@@ -21,4 +21,4 @@ The plugin holds instructions only. Use it where Claude can run commands on your
 
 It gives legal information, not legal advice. The program compares words and dates. It does not judge the argument.
 
-[Source code, guide and test results](https://github.com/vazome/fazan) · MIT licence
+[Source code, guide and test results](https://github.com/vazome/fazan) · [Privacy](https://github.com/vazome/fazan/blob/main/docs/privacy.md) · MIT licence

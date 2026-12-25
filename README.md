@@ -117,6 +117,10 @@ Statutes change quietly, and most sites only show today's version. Fazan pulls t
 
 *Fazan* (фазан) is the word for pheasant in Russian and several other languages. Russian speakers learn the order of the rainbow's colours with the memory aid «Каждый охотник желает знать, где сидит фазан» ("Every hunter wants to know where the pheasant sits"). Each word starts with the first letter of a colour, and фазан stands for violet, the last one. The tool shares that wish to know exactly where something is.
 
+## Privacy
+
+Fazan has no server and no tracking. It saves your case on your computer and sends only searches and document addresses to the sites it reads. What you tell your AI agent is covered by that company's rules: see [privacy](https://github.com/vazome/fazan/blob/main/docs/privacy.md).
+
 ## Licence
 
 [MIT](https://github.com/vazome/fazan/blob/main/LICENSE). The EU corporate-body table in `fazan/registry/bodies.jsonl` comes from the Publications Office of the EU ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Downloaded laws and records keep the terms of their official publishers: see [source terms](https://github.com/vazome/fazan/blob/main/docs/source-terms.md) before you publish them or use them commercially.
