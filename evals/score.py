@@ -1,0 +1,96 @@
+"""Score answers to evals/dated_law.md by program: `python evals/score.py answers.json [more.json ...]`.
+
+Per question: every field right, the right act named for the deciding sentence, and that sentence word for word in the
+official text of that act. Nobody's opinion is asked. It does not measure whether the explanation is good.
+"""
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from fazan import _law, quotes  # noqa: E402
+
+KEY = json.loads((ROOT / "evals" / "dated_law.json").read_text(encoding="utf-8"))
+
+
+def official_text(command: tuple[str, ...]) -> str:
+    with tempfile.TemporaryDirectory() as folder:
+        run = subprocess.run([sys.executable, "-m", f"fazan.{command[0]}", *command[1:], "--out", folder], cwd=ROOT, capture_output=True, text=True, timeout=200)
+        if run.returncode:
+            raise SystemExit(f"cannot score, no official text for {' '.join(command)}: {run.stderr.strip()[-300:]}")
+        path = Path(json.loads(run.stdout.splitlines()[-1])["path"])
+        if path.suffix == ".pdf":
+            return quotes.flat(_law.pdf_text(path.read_bytes()))
+        return quotes.flat(path.read_text(encoding="utf-8"))
+
+
+def act_id(value: object) -> str:
+    """The first official identifier in what the answer gives."""
+    text = str(value).upper()
+    found = re.search(r"BOE-A-\d{4}-\d+|\b[03]\d{4}[A-Z]\d{4}", text)
+    if found:
+        return re.sub(r"^0", "3", found[0])
+    cets = re.search(r"\bC?ETS\s*(?:NO\.?\s*)?(\d{1,3})\b", text)
+    return f"CETS {int(cets[1])}" if cets else ""
+
+
+def same(name: str, got: object, wanted: str) -> bool:
+    if name.endswith("_act"):
+        return act_id(got) == wanted
+    text = str(got).strip().lower()
+    return {"true": "yes", "false": "no"}.get(text, text) == wanted
+
+
+def quoted(text: str, quote: object, must_say: str) -> bool:
+    """Whether the quotation stands word for word in the text, holds the deciding words, and is long enough to be one."""
+    flat = quotes.flat(str(quote or "")).strip(" \"'.,;:-")
+    parts = [p.strip() for p in re.split(r"\[?\(?\.\.\.\)?\]?|…", flat) if p.strip()]
+    if sum(map(len, parts)) < 15 or not re.search(must_say, flat, re.I):
+        return False
+    at = 0
+    for part in parts:
+        found = quotes.find_bounded(text, part, at)
+        if found < 0:
+            return False
+        at = found + len(part)
+    return True
+
+
+def score(key: dict, answer: dict, texts: dict[tuple[str, ...], str]) -> dict:
+    fields = answer.get("fields") if isinstance(answer.get("fields"), dict) else {}
+    named = act_id(answer.get("rule_act"))
+    quote = answer.get("rule_quote")
+    exact = any(
+        named in (rule["act"], *key.get("also_acts", [])) and quoted(texts[command], quote, rule["must_say"])
+        for rule in key["rules"]
+        for command in map(tuple, rule["texts"])
+    )
+    return {
+        "q": key["q"],
+        "fields": all(same(n, fields.get(n), v) for n, v in key["fields"].items()),
+        "rule_act": named in (*(r["act"] for r in key["rules"]), *key.get("also_acts", [])),
+        "sentence": exact,
+    }
+
+
+def main() -> None:
+    commands = sorted({tuple(c) for k in KEY for r in k["rules"] for c in r["texts"]})
+    with ThreadPoolExecutor(4) as pool:
+        texts = dict(zip(commands, pool.map(official_text, commands)))
+    for name in sys.argv[1:]:
+        answers = {a["q"]: a for a in json.loads(Path(name).read_text(encoding="utf-8"))}
+        rows = [score(k, answers.get(k["q"], {}), texts) for k in KEY]
+        for row in rows:
+            print(name, json.dumps(row))
+        print(name, ", ".join(f"{part} {sum(r[part] for r in rows)}/{len(rows)}" for part in ("fields", "rule_act", "sentence")), f"| all three {sum(r['fields'] and r['rule_act'] and r['sentence'] for r in rows)}/{len(rows)}")
+
+
+if __name__ == "__main__":
+    main()

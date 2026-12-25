@@ -1,0 +1,200 @@
+"""What the law sources share: dates, page parsing and how long an answer may be reused."""
+from __future__ import annotations
+
+from datetime import date
+import re
+import shutil
+import subprocess
+from typing import Any
+import warnings
+
+from lxml import etree, html as lxml_html
+
+from fazan._http import EXIT_USAGE, die, info, write_artifact
+
+TOOL = "law"
+# Inserted articles: "5 bis" in Spanish and French is 5a in English, "369 septvicies" 369z and "369 septvicies bis" 369za.
+LATIN = dict(zip(
+    "bis ter quater quinquies sexies septies octies nonies decies undecies duodecies terdecies quaterdecies quindecies sexdecies "
+    "septdecies octodecies novodecies vicies unvicies duovicies tervicies quatervicies quinvicies sexvicies septvicies".split(),
+    "abcdefghijklmnopqrstuvwxyz",
+))
+# One word of such a number; some acts go on to "novosexagies" in one word, others to "ter septdecies" in two.
+_LATIN_WORD = (
+    r"(?:bis|ter|qu[aá]r?ter|quinquies|sexies|septies|octies|nonies"
+    r"|(?:(?:un|duo|ter|quater|quin(?:ques)?|sex|sept|octo|novo?) ?)?(?:decies|vicies|tricies|quadragies|quinquagies|sexagies|quagies))"
+)
+ORDINAL = f"{_LATIN_WORD}(?: {_LATIN_WORD})?"
+FRESH_S = 900  # law is fetched anew for each piece of work; one piece of work may reuse an answer for 15 minutes
+
+_TRANSITION = "transitional rules may still apply it to older cases"
+
+MONTHS = {
+    name: i % 12 + 1
+    for i, name in enumerate(
+        (
+            "january february march april may june july august september october november december "
+            "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre "
+            "janvier février mars avril mai juin juillet août septembre octobre novembre décembre"
+        ).split()
+    )
+}
+LANG_3_TO_2 = {
+    "ENG": "EN", "SPA": "ES", "FRA": "FR", "DEU": "DE", "ITA": "IT",
+    "POR": "PT", "NLD": "NL", "CAT": "CA", "SWE": "SV", "POL": "PL",
+    "ELL": "EL", "CES": "CS", "DAN": "DA", "FIN": "FI", "RON": "RO",
+    "HUN": "HU", "BUL": "BG", "HRV": "HR", "SLK": "SK", "SLV": "SL",
+    "EST": "ET", "LAV": "LV", "LIT": "LT", "MLT": "MT", "GLE": "GA",
+}
+
+
+# "1er janvier 2022" is set with a raised "er", which lands on a line of its own.
+DATE = rf"\b(\d{{1,2}})\s?(?:er|st|nd|rd|th|\.?[ºo°])?\s+(?:de\s+)?({'|'.join(MONTHS)})\s+(?:del?\s+)?(\d{{4}})\b"
+DAY = f"(?:{re.sub(r'\((?!\?)', '(?:', DATE)})"
+# A date given as a limit, not as part of the name of an act ("Regulation ... of 30 June 2021").
+LIMIT = re.compile(
+    rf"\b(?:before|prior to|until|after|as of|from|on|by|between|antes del?|hasta|a partir del?|después del?|desde|entre|avant|jusqu'au|après|à compter du|à partir du|dès|depuis)\s+(?:el |le |la |du )?(?:día )?{DAY}", re.I
+)
+
+
+def dates_in(text: str) -> list[str]:
+    """Dates written out in English, Spanish or French, as YYYYMMDD."""
+    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)})
+
+
+def _check_date8(val: str | None, flag: str) -> str | None:
+    if val is None:
+        return None
+    clean = val.replace("-", "").strip()
+    if not re.fullmatch(r"\d{8}", clean):
+        die(f"{flag} must be YYYYMMDD or YYYY-MM-DD, got {val!r}", EXIT_USAGE, tool=TOOL)
+    try:
+        date.fromisoformat(_iso_date(clean))
+    except ValueError:
+        die(f"{flag} is not a real date: {val!r}", EXIT_USAGE, tool=TOOL)
+    return clean
+
+
+def _iso_date(date8: str) -> str:
+    return f"{date8[:4]}-{date8[4:6]}-{date8[6:8]}"
+
+
+def _today8() -> str:
+    return date.today().strftime("%Y%m%d")
+
+
+def _html_doc(body: bytes, headers: dict[str, str]) -> Any:
+    """Parse a page in the charset the server declares, else UTF-8 (lxml alone would guess Latin-1). None if it has no text."""
+    charset = re.search(r"charset=[\"']?([\w-]+)", headers.get("content-type", ""), re.I)
+    try:
+        doc = lxml_html.document_fromstring(body, parser=lxml_html.HTMLParser(encoding=charset[1] if charset else "utf-8"))
+    except etree.ParserError:
+        return None
+    for bad in doc.xpath("//script|//style"):
+        bad.drop_tree()
+    return doc if doc.text_content().strip("\ufeff \r\n\t\xa0") else None
+
+
+def _numbers(doc: Any, pattern: str) -> list[str]:
+    """Matches of pattern in the page, in order. A number may be split over tags, or touch the next paragraph's."""
+    return re.findall(pattern, " ".join(" ".join(doc.itertext()).split())) + re.findall(pattern, doc.text_content())
+
+
+def _warn_identity(identity: str, what: str) -> None:
+    if identity != "confirmed":
+        info(f"WARNING: {what}: the text does not clearly identify itself as this document; check it before citing", tool=TOOL)
+
+
+MIN_TEXT = 200  # characters; less means a scan
+
+
+def join_soft_hyphens(text: str) -> str:
+    """Undo line-end hyphenation marked with a soft hyphen (U+00AD), which would break exact-quote searches."""
+    return re.sub("\u00ad[ \\t]*\\n\\s*", "", text).replace("\u00ad", "")
+
+
+# Poppler reports a damaged part, leaves it out and still ends well. These parts hold no text.
+_NO_TEXT_LOST = re.compile(r"colou?r ?space|annotation|appearance|destination|link action|shading|pattern|image|JBIG2|CCITT|DCT|JPX|JPEG", re.I)
+
+
+def pdftotext(source: str, *options: str, body: bytes | None = None) -> tuple[str, str]:
+    """(text in reading order, problem). A text that misses a part comes back as "" with the problem, never as the whole.
+
+    source: a path, or "-" for body."""
+    if not shutil.which("pdftotext"):
+        return "", "pdftotext is not installed, so no PDF text can be read"
+    try:
+        run = subprocess.run(["pdftotext", "-enc", "UTF-8", *options, source, "-"], input=body, capture_output=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        return "", "pdftotext did not finish; the PDF has no text here"
+    told = run.stderr.decode("utf-8", "replace").strip()
+    damage = [line for line in told.splitlines() if "Error" in line and not _NO_TEXT_LOST.search(line)]
+    if run.returncode or damage:
+        return "", f"pdftotext could not read the whole PDF: {(damage or [told])[0][:200]}"
+    return run.stdout.decode("utf-8", "replace").replace("\f", "\n"), ""
+
+
+def page_text(body: bytes) -> tuple[str, str]:
+    """(The article of a web page, the headings and paragraphs left out of it). The extraction drops menus, but also titles and news."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        import trafilatura
+    tree = trafilatura.load_html(body)
+    blocks = [] if tree is None else [" ".join(b.text_content().split()) for b in tree.xpath("//body//*[self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6 or self::p]")]
+    text = trafilatura.extract(body, include_links=True, include_tables=True) or ""
+    plain = lambda s: re.sub(r"\W+", "", re.sub(r"\]\([^)\s]*\)", "", s))  # noqa: E731  (the text has the marks of Markdown)
+    kept = plain(text)
+    rest = [b for b in dict.fromkeys(blocks) if plain(b) and plain(b) not in kept]
+    return text, "\n\n## Left out of the text above (menus, titles, side texts)\n\n" + "\n\n".join(rest) if rest else ""
+
+
+def pdf_text(body: bytes) -> str:
+    """The whole PDF in reading order, or "" with a warning."""
+    text, problem = pdftotext("-", body=body)
+    if problem:
+        info(f"WARNING: {problem}", tool=TOOL)
+    return join_soft_hyphens(text).strip()
+
+
+def scanned_pages(body: bytes) -> list[int]:
+    """The pages of a PDF that show much more than their few readable words: scans, maps, text drawn as curves."""
+    def run(*command: str) -> bytes:
+        return subprocess.run(command, input=body, capture_output=True, timeout=120).stdout
+
+    out = []
+    try:
+        for n, page in enumerate(run("pdftotext", "-enc", "UTF-8", "-", "-").split(b"\f")[:-1], 1):
+            words = len(page.split())
+            if words < 80:
+                dots = run("pdftoppm", "-gray", "-r", "20", "-f", str(n), "-l", str(n), "-").split(b"\n", 3)[3]
+                # In real documents 100 printed words blacken about 2% of a page, and a logo or a line less than 1%.
+                if 100 * sum(dot < 170 for dot in dots) / len(dots) > 1.5 + 0.03 * words:
+                    out.append(n)
+    except (OSError, IndexError, subprocess.TimeoutExpired):
+        info("WARNING: the PDF could not be searched for scanned pages: compare its text with the pages", tool=TOOL)
+    return out
+
+
+def told_scans(body: bytes, name: str) -> dict[str, list[int]]:
+    """Warn of the pages of a PDF whose words are not in its text; what to record about them."""
+    if not (scans := scanned_pages(body)):
+        return {}
+    info(f"WARNING: {name}: page(s) {', '.join(map(str, scans))} show more than can be read from them (scans, maps or drawn text), and that is missing from the text saved: read them with OCR", tool=TOOL)
+    return {"scanned_pages": scans}
+
+
+def save_document(
+    out: str, base: str, ext: str, body: bytes, text: str, *, kind: str, title: str, fields: dict[str, Any], source_url: str, retrieved_at: str, citation_url: str
+) -> None:
+    """Save an official file as it came, and its text as Markdown. fields are recorded, `version_or_as_of` among them."""
+    fmt = ext[1:]
+    common = {"kind": kind, "source_url": source_url, "retrieved_at": retrieved_at, "citation_url": citation_url, "version_or_as_of": fields.pop("version_or_as_of", None)}
+    write_artifact(out, base + ext, body, **common, extra={**fields, "format": fmt})
+    if len(text) < MIN_TEXT:
+        info(f"WARNING: {base}{ext} has almost no readable text (a scan?): read it with OCR", tool=TOOL)
+        return
+    if fmt == "pdf":
+        fields = {**fields, **told_scans(body, base + ext)}
+    head = "".join(f"- **{k}:** {v}\n" for k, v in fields.items() if v)
+    md = f"# {title}\n\n- **Citation URL:** {citation_url}\n- **Format:** text of the official {fmt.upper()} (`{base}{ext}`)\n{head}\n---\n\n{text}\n"
+    write_artifact(out, base + ".md", md, **common, source_bytes=body, extra={**fields, "format": f"markdown_from_{fmt}", "derived_from": base + ext})

@@ -1,0 +1,749 @@
+# Where official documents live, and how we may read them. Kept by hand: one [[source]] per place, reviewed as a diff.
+# Bodies of the EU are imported (bodies.jsonl). Bodies outside that list are the [[body]] entries here.
+#
+# automation: allowed = a program may download; browser = `fazan sources get` opens it in a headless browser by itself;
+#             person_only = `fazan sources get` does not read it. A `command` still does, if there is one; `routes` lists what else an
+#             agent can use, best first; without both, ask the user.
+# law:        true = the laws of a country; of a page saved from there with `sources get`, `check` says that it did not check the dates.
+# checked:    the day somebody last opened the address. Nothing here proves that a source is complete.
+
+[[body]]
+id = "coe-treaties"
+names = ["Council of Europe Treaty Office", "Council of Europe", "European Convention on Human Rights", "ECHR Convention", "CEDH", "Convenio Europeo de Derechos Humanos"]
+homepage = "https://www.coe.int/en/web/conventions"
+
+[[body]]
+id = "coe-cpt"
+names = ["European Committee for the Prevention of Torture", "CPT", "Comité para la Prevención de la Tortura"]
+homepage = "https://www.coe.int/en/web/cpt"
+
+[[body]]
+id = "coe-cm"
+names = ["Committee of Ministers of the Council of Europe", "Committee of Ministers", "Comité de Ministros"]
+homepage = "https://www.coe.int/en/web/cm"
+
+[[body]]
+id = "coe-ecsr"
+names = ["European Committee of Social Rights", "ECSR", "Comité Europeo de Derechos Sociales", "European Social Charter", "Carta Social Europea"]
+homepage = "https://www.coe.int/en/web/european-social-charter"
+
+[[body]]
+id = "un-treaty-bodies"
+names = [
+    "UN treaty bodies", "Committee on Economic, Social and Cultural Rights", "CESCR", "Human Rights Committee", "CCPR",
+    "Committee against Torture", "CAT", "Committee on the Elimination of Discrimination against Women", "CEDAW",
+    "Committee on the Rights of the Child", "CRC", "Comité de Derechos Económicos, Sociales y Culturales", "Comité de Derechos Humanos",
+]
+homepage = "https://www.ohchr.org/en/treaty-bodies"
+
+[[body]]
+id = "accord"
+names = ["ACCORD", "ecoi.net", "ecoi", "Austrian Centre for Country of Origin and Asylum Research and Documentation"]
+homepage = "https://www.ecoi.net"
+
+[[body]]
+id = "es-boe"
+names = ["Boletín Oficial del Estado", "BOE", "Agencia Estatal Boletín Oficial del Estado"]
+homepage = "https://www.boe.es"
+
+[[body]]
+id = "es-ts"
+names = ["Tribunal Supremo", "Spanish Supreme Court"]
+homepage = "https://www.poderjudicial.es"
+
+[[body]]
+id = "es-an"
+names = ["Audiencia Nacional", "Spanish National High Court"]
+homepage = "https://www.poderjudicial.es"
+
+[[body]]
+id = "es-cgpj"
+names = ["Consejo General del Poder Judicial", "CENDOJ", "Spanish General Council of the Judiciary"]
+homepage = "https://www.poderjudicial.es"
+
+[[body]]
+id = "es-tc"
+names = ["Tribunal Constitucional", "Spanish Constitutional Court"]
+homepage = "https://www.tribunalconstitucional.es"
+
+[[body]]
+id = "es-defensor"
+names = ["Defensor del Pueblo", "Spanish Ombudsman"]
+homepage = "https://www.defensordelpueblo.es"
+
+[[body]]
+id = "es-transparencia"
+names = ["Consejo de Transparencia y Buen Gobierno", "Spanish Transparency Council", "CTBG"]
+homepage = "https://www.consejodetransparencia.es"
+
+[[body]]
+id = "es-aepd"
+names = ["Agencia Española de Protección de Datos", "AEPD", "Spanish Data Protection Agency"]
+homepage = "https://www.aepd.es"
+
+[[body]]
+id = "es-ct-dogc"
+names = ["Diari Oficial de la Generalitat de Catalunya", "DOGC", "Generalitat de Catalunya", "Portal Jurídic de Catalunya"]
+homepage = "https://dogc.gencat.cat"
+
+[[body]]
+id = "es-oar"
+names = ["Oficina de Asilo y Refugio", "OAR", "Spanish Asylum Office"]
+homepage = "https://proteccion-asilo.interior.gob.es"
+
+[[body]]
+id = "fr-cnda"
+names = ["Cour nationale du droit d'asile", "CNDA", "French National Court of Asylum"]
+homepage = "https://www.cnda.fr"
+
+[[body]]
+id = "nl-rvs"
+names = ["Raad van State", "Dutch Council of State"]
+homepage = "https://www.raadvanstate.nl"
+
+[[body]]
+id = "de-bamf"
+names = ["Bundesamt für Migration und Flüchtlinge", "BAMF", "Federal Office for Migration and Refugees"]
+homepage = "https://www.bamf.de"
+
+[[body]]
+id = "unhcr"
+names = ["UNHCR", "United Nations High Commissioner for Refugees", "ACNUR"]
+homepage = "https://www.unhcr.org"
+
+[[body]]
+id = "es-dgt-tax"
+names = ["Dirección General de Tributos", "DGT Tributos", "Spanish Directorate-General for Taxation"]
+homepage = "https://www.hacienda.gob.es"
+
+[[body]]
+id = "es-cnmv"
+names = ["Comisión Nacional del Mercado de Valores", "CNMV", "Spanish securities regulator"]
+homepage = "https://www.cnmv.es"
+
+[[body]]
+id = "es-cnmc"
+names = ["Comisión Nacional de los Mercados y la Competencia", "CNMC", "Spanish competition authority"]
+homepage = "https://www.cnmc.es"
+
+[[body]]
+id = "es-aemps"
+names = ["Agencia Española de Medicamentos y Productos Sanitarios", "AEMPS", "Spanish medicines agency"]
+homepage = "https://www.aemps.gob.es"
+
+[[body]]
+id = "es-oepm"
+names = ["Oficina Española de Patentes y Marcas", "OEPM", "Spanish Patent and Trademark Office"]
+homepage = "https://www.oepm.es"
+
+[[body]]
+id = "un-treaties"
+names = ["United Nations Treaty Collection", "UNTC"]
+homepage = "https://treaties.un.org"
+
+[[body]]
+id = "de-law"
+names = ["Gesetze im Internet", "German federal law", "Germany", "German", "Deutschland"]
+homepage = "https://www.gesetze-im-internet.de"
+
+[[body]]
+id = "uk-law"
+names = ["legislation.gov.uk", "UK legislation", "United Kingdom", "UK", "England", "Scotland", "Wales", "British"]
+homepage = "https://www.legislation.gov.uk"
+
+[[body]]
+id = "uk-courts"
+names = ["Find Case Law", "UK Supreme Court", "UK case law", "High Court of England and Wales", "Upper Tribunal"]
+homepage = "https://caselaw.nationalarchives.gov.uk"
+
+[[body]]
+id = "us-gpo"
+names = ["GovInfo", "US Government Publishing Office", "United States", "USA"]
+homepage = "https://www.govinfo.gov"
+
+[[body]]
+id = "es-migraciones"
+names = ["Secretaría de Estado de Migraciones", "Ministerio de Inclusión, Seguridad Social y Migraciones", "Spanish Secretariat of State for Migration"]
+homepage = "https://www.inclusion.gob.es"
+
+[[body]]
+id = "es-exteriores"
+names = ["Ministerio de Asuntos Exteriores", "MAEC", "Spanish Ministry of Foreign Affairs"]
+homepage = "https://www.exteriores.gob.es"
+
+[[body]]
+id = "es-justicia"
+names = ["Ministerio de Justicia", "Spanish Ministry of Justice"]
+homepage = "https://www.mjusticia.gob.es"
+
+[[body]]
+id = "pl-law"
+names = ["Internetowy System Aktów Prawnych", "Dziennik Ustaw", "ISAP", "Poland", "Polish", "Polska"]
+homepage = "https://isap.sejm.gov.pl"
+
+[[body]]
+id = "it-law"
+names = ["Normattiva", "Italy", "Italian", "Italia"]
+homepage = "https://www.normattiva.it"
+
+[[body]]
+id = "pt-law"
+names = ["Diário da República", "Portugal", "Portuguese"]
+homepage = "https://diariodarepublica.pt"
+
+[[body]]
+id = "nl-law"
+names = ["Wettenbank", "Netherlands", "Dutch", "Nederland"]
+homepage = "https://wetten.overheid.nl"
+
+[[body]]
+id = "at-law"
+names = ["Rechtsinformationssystem des Bundes", "Austria", "Austrian", "Österreich"]
+homepage = "https://www.ris.bka.gv.at"
+
+[[body]]
+id = "ie-law"
+names = ["Irish Statute Book", "Ireland", "Irish"]
+homepage = "https://www.irishstatutebook.ie"
+
+[[body]]
+id = "fr-law"
+names = ["Légifrance", "France", "French"]
+homepage = "https://www.legifrance.gouv.fr"
+
+[[body]]
+id = "hu-law"
+names = ["Nemzeti Jogszabálytár", "Hungary", "Hungarian", "Magyarország"]
+homepage = "https://njt.hu"
+
+[[body]]
+id = "eu-n-lex"
+names = ["N-Lex", "Belgium", "Belgian", "Bulgaria", "Croatia", "Cyprus", "Czechia", "Czech Republic", "Czech", "Denmark", "Danish", "Estonia", "Finland", "Finnish", "Greece", "Greek", "Latvia", "Lithuania", "Luxembourg", "Malta", "Romania", "Slovakia", "Slovenia", "Sweden", "Swedish"]
+homepage = "https://n-lex.europa.eu"
+
+# ---------------- EU ----------------
+
+[[source]]
+id = "eu/euaa-publications"
+bodies = ["EUAA"]
+url = "https://euaa.europa.eu/publications"
+holds = "guides, country guidance, country reports"
+automation = "allowed"
+checked = 2026-12-22
+
+[[source]]
+id = "eu/euaa-caselaw"
+bodies = ["EUAA"]
+url = "https://caselaw.euaa.europa.eu/"
+holds = "summaries of national and European asylum judgments"
+automation = "person_only"
+reason = "backlog: TCP ConnectTimeout (185.179.102.71) from direct, headless browser, and Firecrawl — portal may be down or firewalled"
+checked = 2026-12-23
+
+[[source]]
+id = "eu/euaa-coi"
+bodies = ["EUAA"]
+url = "https://coi.euaa.europa.eu/"
+holds = "country of origin information"
+automation = "person_only"
+reason = "backlog: TCP ConnectTimeout (185.179.102.72) from direct, headless browser, and Firecrawl — portal may be down or firewalled"
+checked = 2026-12-23
+
+[[source]]
+id = "eu/frontex-register"
+bodies = ["FRONTEX"]
+url = "https://prd.frontex.europa.eu/"
+holds = "public register of documents"
+automation = "allowed"
+checked = 2026-12-22
+
+[[source]]
+id = "eu/edps-documents"
+bodies = ["EDPS"]
+url = "https://www.edps.europa.eu/data-protection/our-work/our-work-by-type_en"
+holds = "opinions, decisions, guidelines"
+automation = "allowed"
+checked = 2026-12-22
+
+[[source]]
+id = "eu/edpb-documents"
+bodies = ["EDPB"]
+url = "https://www.edpb.europa.eu/documents_en"
+holds = "guidelines, binding decisions; this body has nothing in CELLAR under its own code"
+automation = "allowed"
+cellar = false
+checked = 2026-12-22
+
+[[source]]
+id = "eu/ombudsman-decisions"
+bodies = ["OMB"]
+url = "https://www.ombudsman.europa.eu/en/decisions"
+holds = "decisions and recommendations"
+automation = "browser"
+checked = 2026-12-23
+
+[[source]]
+id = "eu/council-register"
+bodies = ["CONSIL"]
+url = "https://www.consilium.europa.eu/en/documents/public-register/"
+holds = "public register of Council documents"
+automation = "person_only"
+reason = "answers programs with a browser check"
+routes = ["firecrawl", "t3-browser", "user"]
+checked = 2026-12-23
+
+[[source]]
+id = "eu/cjeu"
+bodies = ["CURIA", "CJ", "GCEU"]
+url = "https://infocuria.curia.europa.eu/"
+holds = "judgments, orders, opinions of Advocates General"
+command = "fazan law eu search \"<words>\" --sector 6"
+automation = "allowed"
+checked = 2026-12-22
+
+[[source]]
+id = "eu/europarl-opendata"
+bodies = ["EP"]
+url = "https://data.europarl.europa.eu/"
+holds = "adopted texts, legislative procedures, plenary reports and motions, MEPs (open data API v2, CC BY 4.0, at most 500 requests in 5 minutes)"
+command = 'fazan law eu ep search "<words>"'
+automation = "allowed"
+checked = 2026-12-23
+
+# shared_host: ec.europa.eu holds much else, so only addresses below this one belong to the register.
+[[source]]
+id = "eu/commission-infringements"
+bodies = ["COM"]
+url = "https://ec.europa.eu/implementing-eu-law/search-infringement-decisions/"
+holds = "infringement procedures of the Commission against member states and its published decisions in them; not Court judgments"
+command = 'fazan law eu infringements search "<words>" --country ESP'
+automation = "allowed"
+shared_host = true
+checked = 2026-12-23
+
+# ---------------- Council of Europe ----------------
+
+[[source]]
+id = "coe/treaties"
+bodies = ["coe-treaties", "ECHR"]
+url = "https://rm.coe.int/"
+holds = "official texts of Council of Europe treaties and protocols (ETS/CETS, including the ECHR and its Protocols)"
+automation = "allowed"
+cellar = false
+checked = 2026-12-23
+
+[[source]]
+id = "coe/hudoc"
+bodies = ["ECHR"]
+url = "https://hudoc.echr.coe.int/"
+holds = "judgments and decisions of the European Court of Human Rights"
+command = "fazan law hudoc search \"<words>\" --lang ALL"
+automation = "allowed"
+cellar = false
+checked = 2026-12-22
+
+[[source]]
+id = "coe/hudoc-cpt"
+bodies = ["coe-cpt"]
+url = "https://hudoc.cpt.coe.int/"
+holds = "visit reports and government responses"
+automation = "allowed"
+command = 'fazan law hudoc search "<words>" --site cpt'
+checked = 2026-12-23
+
+[[source]]
+id = "coe/hudoc-exec"
+bodies = ["coe-cm", "ECHR"]
+url = "https://hudoc.exec.coe.int/"
+holds = "ECtHR judgment execution case summaries, state action reports/plans, Rule 9 communications, and Committee of Ministers decisions"
+automation = "allowed"
+command = 'fazan law hudoc search "<words>" --site exec'
+checked = 2026-12-23
+
+[[source]]
+id = "coe/hudoc-esc"
+bodies = ["coe-ecsr"]
+url = "https://hudoc.esc.coe.int/"
+holds = "European Social Charter: decisions on collective complaints, conclusions on state reports, follow-up, resolutions"
+automation = "allowed"
+command = 'fazan law hudoc search "<words>" --site esc --respondent ESP'
+checked = 2026-12-23
+
+# ---------------- Spain ----------------
+
+[[source]]
+id = "es/boe"
+bodies = ["es-boe"]
+url = "https://www.boe.es/"
+holds = "Spanish legislation, consolidated and as published"
+command = "fazan law boe search \"<words>\""
+automation = "allowed"
+checked = 2026-12-22
+
+[[source]]
+id = "es/cendoj"
+bodies = ["es-ts", "es-an", "es-cgpj"]
+url = "https://www.poderjudicial.es/search/indexAN.jsp"
+holds = "judgments of the Supreme Court, Audiencia Nacional and regional courts"
+automation = "person_only"
+reason = "curl and headless browser get HTTP 403; Wayback holds only the legal notice. Use the T3 browser (preview_*) one judgment at a time (Aviso legal bans bulk harvesting / descarga masiva), copy the downloaded PDF before closing the tab, then ingest with `fazan sources add FILE URL --via t3-browser --expect <ECLI>` + `pdf-extract`"
+routes = ["t3-browser", "user"]
+checked = 2026-12-23
+
+[[source]]
+id = "es/constitucional"
+bodies = ["es-tc"]
+url = "https://hj.tribunalconstitucional.es/"
+holds = "judgments, orders and declarations of the Constitutional Court"
+command = "fazan law es tc search \"<words>\""
+automation = "allowed"
+checked = 2026-12-23
+
+[[source]]
+id = "es/dogc"
+bodies = ["es-ct-dogc"]
+url = "https://portaljuridic.gencat.cat/"
+holds = "Catalan laws, decree-laws, legislative decrees, decrees and orders; the search runs on the Generalitat's open data, `fazan law es dogc text <control number>` reads one PDF. The Spanish PDF may be the text as published and the Catalan one the consolidated text"
+command = "fazan law es dogc search \"<words>\""
+automation = "person_only"
+reason = "robots.txt keeps crawlers out (Disallow: /), so only `fazan law es dogc text` reads these texts, one act at a time. BOE holds many of the laws too"
+routes = ["user", "web-archive"]
+checked = 2026-12-23
+
+[[source]]
+id = "es/aepd"
+bodies = ["es-aepd"]
+url = "https://www.aepd.es/"
+holds = "data-protection guides and resolutions; `fazan law es aepd text <number>` reads one resolution PDF of any kind. The command's search covers guides and the newest resolutions only: the site's full search answers programs with 'Acceso Bloqueado' or 503 after a few questions. Bulk decision ZIPs suspended by AEPD on 2026-12-16 over anonymization failures (informes-juridicos.zip remains live)"
+command = "fazan law es aepd search \"<words>\""
+automation = "allowed"
+checked = 2026-12-23
+
+[[source]]
+id = "es/defensor"
+bodies = ["es-defensor"]
+url = "https://www.defensordelpueblo.es/resoluciones/"
+holds = "recommendations and answers of the authorities"
+automation = "allowed"
+checked = 2026-12-22
+
+[[source]]
+id = "es/transparencia"
+bodies = ["es-transparencia"]
+url = "https://www.consejodetransparencia.es/"
+holds = "decisions on access to public information"
+automation = "allowed"
+checked = 2026-12-22
+
+[[source]]
+id = "es/oar"
+bodies = ["es-oar"]
+url = "https://proteccion-asilo.interior.gob.es/es/datos-e-informacion-estadistica/"
+holds = "asylum statistics; no static PDF links"
+automation = "browser"
+checked = 2026-12-23
+
+[[source]]
+id = "es/residence-permits"
+bodies = ["es-migraciones"]
+url = "https://www.inclusion.gob.es/web/migraciones/hojas-informativas"
+holds = "information sheets on residence and work permits: conditions, papers, fees"
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "es/visas"
+bodies = ["es-exteriores"]
+url = "https://www.exteriores.gob.es/es/ServiciosAlCiudadano/Paginas/Servicios-consulares.aspx"
+holds = "consular services, visas included; each consulate has its own page"
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "es/nationality"
+bodies = ["es-justicia"]
+url = "https://www.mjusticia.gob.es/es/ciudadania/nacionalidad"
+holds = "how to get Spanish nationality, by route"
+automation = "allowed"
+checked = 2026-12-25
+
+# ---------------- other countries and the UN ----------------
+
+[[source]]
+id = "fr/cnda"
+bodies = ["fr-cnda"]
+url = "https://www.cnda.fr/"
+holds = "asylum decisions; bulk files at https://opendata.justice-administrative.fr/"
+automation = "allowed"
+checked = 2026-12-22
+
+[[source]]
+id = "nl/rechtspraak-rvs"
+bodies = ["nl-rvs"]
+url = "https://data.rechtspraak.nl/uitspraken/zoeken?max=20&creator=http://standaarden.overheid.nl/owms/terms/Raad_van_State"
+holds = "open data feed of rulings; one ruling: https://data.rechtspraak.nl/uitspraken/content?id=<ECLI>"
+automation = "allowed"
+checked = 2026-12-22
+
+[[source]]
+id = "de/bamf"
+bodies = ["de-bamf"]
+url = "https://www.bamf.de/"
+holds = "guidance and statistics"
+automation = "browser"
+checked = 2026-12-23
+
+[[source]]
+id = "un/refworld"
+bodies = ["unhcr"]
+url = "https://www.refworld.org/"
+holds = "UNHCR guidelines, country information, case law"
+automation = "person_only"
+reason = "shows a human check, which only a person may complete"
+routes = ["web-archive", "user"]
+checked = 2026-12-23
+
+# Free to use, but the imprint reserves text and data mining: single lookups only, no harvesting.
+[[source]]
+id = "at/ecoi"
+bodies = ["accord"]
+url = "https://www.ecoi.net/"
+holds = "country of origin information from many publishers: hosted reports, and links to the rest"
+command = 'fazan coi ecoi search "<words>" --country <ISO3 or name>'
+automation = "allowed"
+checked = 2026-12-23
+
+[[source]]
+id = "un/unhcr-statistics"
+bodies = ["unhcr"]
+url = "https://api.unhcr.org/"
+holds = "refugee and asylum statistics"
+command = "fazan stats unhcr applications --coa ESP --from 2015 --to 2025"
+automation = "allowed"
+checked = 2026-12-22
+
+[[source]]
+id = "un/ohchr-juris"
+bodies = ["un-treaty-bodies", "OHCHR"]
+url = "https://juris.ohchr.org/"
+holds = "UN treaty body decisions on individual complaints. `fazan law un text <symbol or case address>` reads one; `fazan law un search` asks the UN Digital Library's catalogue. The full-text search here (state, committee, article, words) is for a person"
+command = "fazan law un search \"<words>\""
+automation = "person_only"
+reason = "robots.txt keeps crawlers out (Disallow: /), also on docstore.ohchr.org and tbinternet.ohchr.org: use `fazan law un text \"<symbol or case address>\"`, one decision at a time"
+routes = ["t3-browser", "user"]
+checked = 2026-12-23
+
+[[source]]
+id = "un/docs"
+bodies = ["un-treaty-bodies", "OHCHR"]
+url = "https://docs.un.org/"
+holds = "one UN document by its symbol: https://docs.un.org/en/<SYMBOL> (en, es, fr, ru, ar, zh). For treaty bodies: `fazan law un text \"CEDAW/C/75/D/138/2018\"`"
+automation = "person_only"
+reason = "the page only frames a PDF from documents.un.org; for a treaty body symbol use `fazan law un text \"<symbol>\"`"
+routes = ["t3-browser", "user"]
+checked = 2026-12-23
+
+# ---------------- tax, markets, medicines, patents, law of other countries ----------------
+
+[[source]]
+id = "es/tax-rulings"
+bodies = ["es-dgt-tax"]
+url = "https://petete.tributos.hacienda.gob.es/consultas"
+holds = "answers of the tax administration to questions on taxes; a search form"
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "es/cnmv"
+bodies = ["es-cnmv"]
+url = "https://www.cnmv.es/portal/home"
+holds = "registers and warnings on investment firms, circulars"
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "es/cnmc"
+bodies = ["es-cnmc"]
+url = "https://www.cnmc.es/"
+holds = "decisions on competition, energy, telecoms and rail"
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "es/medicines"
+bodies = ["es-aemps"]
+url = "https://cima.aemps.es/cima/publico/home.html"
+holds = "leaflets and technical sheets of medicines (CIMA)"
+automation = "browser"
+checked = 2026-12-25
+
+[[source]]
+id = "es/patents"
+bodies = ["es-oepm"]
+url = "https://www.oepm.es/es/"
+holds = "Spanish patents, trademarks and designs"
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "eu/medicines"
+bodies = ["EMEA"]
+url = "https://www.ema.europa.eu/en/medicines"
+holds = "EU medicines and their assessment reports"
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "eu/esma-registers"
+bodies = ["ESMA"]
+url = "https://www.esma.europa.eu/publications-and-data/databases-and-registers"
+holds = "registers of prospectuses, funds, firms and sanctions"
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "eu/epc"
+bodies = ["EPOFF"]
+url = "https://www.epo.org/en/legal/epc"
+holds = "European Patent Convention"
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "un/treaties"
+bodies = ["un-treaties"]
+url = "https://treaties.un.org/"
+holds = "which State is bound by a UN treaty, since when, with which reservations"
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "un/wipolex"
+bodies = ["WIPO"]
+url = "https://www.wipo.int/en/web/wipolex/index"
+holds = "intellectual property laws and treaties of most countries"
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "de/laws"
+bodies = ["de-law"]
+url = "https://www.gesetze-im-internet.de/"
+holds = "German federal law in today's wording only; one section: https://www.gesetze-im-internet.de/bgb/__433.html. The law of the states, such as Saxony, is not here"
+law = true
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "uk/find-case-law"
+bodies = ["uk-courts"]
+url = "https://caselaw.nationalarchives.gov.uk/"
+holds = "judgments of the courts and tribunals of the UK"
+automation = "person_only"
+reason = "robots.txt refuses AI agents by name"
+checked = 2026-12-25
+
+[[source]]
+id = "uk/legislation"
+bodies = ["uk-law"]
+url = "https://www.legislation.gov.uk/"
+command = "fazan search --uk <words>, then fazan compare <number> <section>"
+holds = "acts and instruments of the UK, Scotland, Wales and Northern Ireland, most acts with every earlier wording"
+law = true
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "us/govinfo"
+bodies = ["us-gpo"]
+url = "https://www.govinfo.gov/"
+holds = "US federal statutes, regulations and court opinions"
+law = true
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "pl/laws"
+bodies = ["pl-law"]
+url = "https://api.sejm.gov.pl/eli/"
+holds = "Polish law from the parliament. Search by title: https://api.sejm.gov.pl/eli/acts/search?title=WORD&publisher=DU; an act and what changed it: https://api.sejm.gov.pl/eli/acts/DU/YEAR/NUMBER; its text: the same address with /text.pdf. A consolidated text leaves out later changes"
+law = true
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "it/laws"
+bodies = ["it-law"]
+url = "https://www.normattiva.it/"
+holds = "Italian law with earlier wordings: https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:1998-12-09;431~art2!vig=2010-01-01"
+law = true
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "pt/laws"
+bodies = ["pt-law"]
+url = "https://diariodarepublica.pt/"
+holds = "Portuguese law, consolidated: https://diariodarepublica.pt/dr/legislacao-consolidada/lei/YEAR-ID (find the address with a web search)"
+law = true
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "nl/laws"
+bodies = ["nl-law"]
+url = "https://wetten.overheid.nl/"
+holds = "Dutch law: https://wetten.overheid.nl/BWBR0005290/ is today's wording, and a date at the end gives the version that starts on that day"
+law = true
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "at/laws"
+bodies = ["at-law"]
+url = "https://www.ris.bka.gv.at/"
+holds = "Austrian federal law with earlier wordings: https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10002531&FassungVom=2015-01-01"
+law = true
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "ie/laws"
+bodies = ["ie-law"]
+url = "https://www.irishstatutebook.ie/"
+holds = "Irish acts as enacted, without later changes: https://www.irishstatutebook.ie/eli/2004/act/27/enacted/en/html"
+law = true
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "fr/laws"
+bodies = ["fr-law"]
+url = "https://www.legifrance.gouv.fr/"
+holds = "French law with earlier wordings"
+law = true
+automation = "person_only"
+reason = "answers programs with an empty page"
+routes = ["t3-browser", "user"]
+checked = 2026-12-25
+
+[[source]]
+id = "hu/laws"
+bodies = ["hu-law"]
+url = "https://njt.hu/"
+holds = "Hungarian law with earlier wordings"
+law = true
+automation = "person_only"
+reason = "ends the connection of programs"
+routes = ["web-archive", "t3-browser", "user"]
+checked = 2026-12-25
+
+[[source]]
+id = "eu/n-lex"
+bodies = ["eu-n-lex"]
+url = "https://n-lex.europa.eu/n-lex/index"
+holds = "the EU's list of the official law collection of each member state, with a search form for people"
+law = true
+automation = "allowed"
+shared_host = true
+checked = 2026-12-25

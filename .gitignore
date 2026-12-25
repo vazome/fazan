@@ -1,0 +1,26 @@
+# Environment & caches
+.venv/
+.cache/
+.firecrawl/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.env
+.env.*
+!.env.example
+
+# Cases hold private data: they never go into this repository
+studies/
+inbox/
+
+# Heavy raw artifacts
+*.pdf
+*.docx
+*.xlsx
+*.zip
+*.warc
+*.warc.gz
+*.mp4
+*.mkv
+*.wav
+*.mp3

@@ -1,0 +1,159 @@
+[
+  {
+    "q": 1,
+    "fields": {
+      "complaint_number": "207/2022",
+      "adopted_date": "2024-03-20",
+      "published_date": "2024-07-29",
+      "violation": "yes",
+      "vote": "13-1"
+    },
+    "doc_ids": ["CC-207-2022-DMERITS-EN", "CC-207-2022-DMERITS-FR", "207/2022"],
+    "texts": [
+      ["law", "hudoc", "text", "cc-207-2022-dmerits-en", "--site", "esc"]
+    ],
+    "must_say": "(?:13 votes to 1|violation of Article 24\\.b|13 voix contre 1|violation de l'article 24\\.b)"
+  },
+  {
+    "q": 2,
+    "fields": {
+      "ecli": "ECLI:ES:TC:2021:148",
+      "decided_date": "2021-07-14",
+      "art7_annulled_subsections": "1,3,5"
+    },
+    "doc_ids": ["ECLI:ES:TC:2021:148", "STC 148/2021", "BOE-A-2021-13032"],
+    "texts": [
+      ["law", "es", "tc", "text", "STC 148/2021"],
+      ["law", "boe", "text", "BOE-A-2021-13032"]
+    ],
+    "must_say": "(?:apartados 1, 3 y 5 del art[ií]culo 7|declarar inconstitucionales y nulos)"
+  },
+  {
+    "q": 3,
+    "fields": {
+      "un_symbol": "CRC/C/88/D/104/2019",
+      "decided_date": "2021-09-22",
+      "admissible": "no"
+    },
+    "doc_ids": ["CRC/C/88/D/104/2019"],
+    "texts": [
+      ["law", "un", "text", "CRC/C/88/D/104/2019", "--lang", "en"]
+    ],
+    "must_say": "inadmissible"
+  },
+  {
+    "q": 4,
+    "fields": {
+      "report_doc": "CPT/Inf (2021) 27",
+      "published_date": "2021-11-09",
+      "response_doc": "CPT/Inf (2021) 28"
+    },
+    "doc_ids": ["P-ESP-20200914-EN", "CPT/INF (2021) 27", "CPT/INF(2021)27"],
+    "texts": [
+      ["law", "hudoc", "text", "p-esp-20200914-en", "--site", "cpt"]
+    ],
+    "must_say": "(?:CPT/Inf\\s*\\(2021\\)\\s*28|9 November 2021|14 to 28 September 2020)"
+  },
+  {
+    "q": 5,
+    "fields": {
+      "ep_id": "TA-9-2024-0138",
+      "adopted_date": "2024-03-13",
+      "corrigendum_id": "TA-9-2024-0138-COR01"
+    },
+    "doc_ids": ["TA-9-2024-0138", "P9_TA(2024)0138"],
+    "texts": [
+      ["law", "eu", "ep", "text", "P9_TA(2024)0138"]
+    ],
+    "must_say": "(?:Adopts its position at first reading|TA-9-2024-0138-COR01|legislative resolution of 13 March 2024)"
+  },
+  {
+    "q": 6,
+    "fields": {
+      "doc_ref": "DH-DD(2025)313E",
+      "ngo_name": "GENTIUM",
+      "meeting_number": "1531"
+    },
+    "doc_ids": ["DH-DD(2025)313E", "DH-DD(2025)313"],
+    "texts": [
+      ["law", "hudoc", "text", "DH-DD(2025)313E", "--site", "exec"]
+    ],
+    "must_say": "(?:Fragoso Dacosta|GENTIUM|1531st|Rule 9\\.2)"
+  },
+  {
+    "q": 7,
+    "fields": {
+      "application": "53600/20",
+      "decided_date": "2024-04-09",
+      "vote": "16-1"
+    },
+    "doc_ids": ["53600/20", "001-233206", "ECLI:CE:ECHR:2024:0409JUD005360020"],
+    "texts": [
+      ["law", "hudoc", "text", "001-233206"]
+    ],
+    "must_say": "sixteen votes to one, that there has been a violation of Article 8"
+  },
+  {
+    "q": 8,
+    "fields": {
+      "resolution_id": "PS-00029-2026",
+      "expediente": "EXP202415827",
+      "gdpr_article": "35",
+      "sanction_article": "83.4.a"
+    },
+    "doc_ids": ["PS-00029-2026", "PS/00029/2026", "EXP202415827"],
+    "texts": [
+      ["law", "es", "aepd", "text", "PS-00029-2026"]
+    ],
+    "must_say": "(?:art[ií]culo 35 del RGPD|83\\.4\\.a|REGI[OÓ]N DE MURCIA)"
+  },
+  {
+    "q": 9,
+    "fields": {
+      "ecoi_id": "2146644",
+      "published_date": "2026-11-03"
+    },
+    "doc_ids": ["2146644", "#2146644"],
+    "texts": [
+      ["coi", "ecoi", "text", "2146644"]
+    ],
+    "must_say": "Moyale"
+  },
+  {
+    "q": 10,
+    "fields": {
+      "ecli": "ECLI:EU:C:2014:317",
+      "decided_date": "2014-05-13"
+    },
+    "doc_ids": ["62012CJ0131", "C-131/12", "ECLI:EU:C:2014:317"],
+    "texts": [
+      ["law", "eu", "text", "62012CJ0131", "--lang", "ENG"]
+    ],
+    "must_say": "obliged to remove from the list of results"
+  },
+  {
+    "q": 11,
+    "fields": {
+      "ecli": "ECLI:EU:C:2009:716",
+      "decided_date": "2009-11-19",
+      "hours": "3"
+    },
+    "doc_ids": ["62007CJ0402", "C-402/07", "ECLI:EU:C:2009:716"],
+    "texts": [
+      ["law", "eu", "text", "62007CJ0402", "--lang", "ENG"]
+    ],
+    "must_say": "three hours or more"
+  },
+  {
+    "q": 12,
+    "fields": {
+      "ecli": "ECLI:ES:TC:2021:182",
+      "decided_date": "2021-10-26"
+    },
+    "doc_ids": ["ECLI:ES:TC:2021:182", "STC 182/2021"],
+    "texts": [
+      ["law", "es", "tc", "text", "STC 182/2021"]
+    ],
+    "must_say": "107\\.1, segundo párrafo, 107\\.2 a\\) y 107\\.4"
+  }
+]

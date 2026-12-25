@@ -1,0 +1,41 @@
+# What was measured, and what others found
+
+All of it on 23 to 25 December 2026, with invented cases. Runs were few and most were graded by an AI model, never by a lawyer. The raw answers are not in this repository.
+
+## Our own tests
+
+| Question | Result | What it does not show |
+|---|---|---|
+| Thirteen dated questions | 13 of 13 right | Web search alone also got 13 of 13 with the stronger model, 12 of 13 with the other. We wrote the questions and repaired the tool on them |
+| Find the right document without its name, 10 questions | Every question right | The same |
+| Web search alone, 30 fresh simple questions | 28 of 30 right | These questions are too easy to show a gain from Fazan. The large test was stopped for that reason |
+| Five new answers written with Fazan | Main conclusion and main date right in all five. Wrong or misleading side statements in four. Something useful missing in all five, mostly the next remedy with its deadline | Five answers, one grader |
+| Does the quotation prove the sentence beside it? | 116 of 255 deciding sentences (45%). The target was 65%: missed. 205 of 255 (80%) if you open the linked article | The rules were changed afterwards, see below |
+| Second reader | Found 20 of 20 planted errors, questioned at most 3 of 20 correct sentences | One run; planted errors are cleaner than real ones |
+| `fazan check` alone | Stopped 8 of 27 planted errors | Before the present warnings were added |
+
+**Not measured yet:** most of the questions in [evals](../../evals/). Also, the instructions now ask for a part "The words of the law", outside the length limit, and for six checks of what the five answers got wrong. Whether this helps is not known.
+
+**Lessons**
+
+- The check proves that words and dates are right. It does not prove a conclusion, and it cannot see what is missing.
+- A tight length limit made it worse: fewer words left fewer quotations.
+- `PASSED` said too much, because false answers passed. The result line now says what was counted.
+- `SAME WORDING` does not mean that the rule applied. Outdated and suspended articles are now marked.
+
+## The last review
+
+One reviewer tried to get wrong answers past the tool and found 13 ways. All are closed, with tests in [test_gate.py](../../tests/test_gate.py). Among them: a law that had not started yet, a quotation that had moved to another date, articles that do not exist, another EU version than the one asked for, hidden words in a PDF. **Nobody has reviewed the corrections themselves.**
+
+## Outside research
+
+Recent papers, mostly not yet reviewed by other experts, read in part. None tests Fazan.
+
+- **Real quotations are not enough.** In a 2026 study of medical questions, 98.0% of the claims had a real quotation and [37.1% were fully supported by it](https://arxiv.org/pdf/2609.15964).
+- **Choosing the version by date first helps.** On 113 German questions under older law: [64% right with web search, 79 to 81% with law filtered by date](https://arxiv.org/pdf/2605.23497).
+- **Transitional rules matter more than changed amounts:** [LexTemporis](https://arxiv.org/pdf/2611.24055). It also shows why people who grade their own work score it too high.
+- **Links create trust that readers do not test.** People checked a citation in [9.77% of the answers that had one](https://arxiv.org/pdf/2501.01303).
+- **A model should advise and not decide.** In one legal system it found [87.5% of the doubtful claims, and 80% of its warnings were right](https://arxiv.org/pdf/2609.10293). Forcing rewrites until the model was satisfied cost 22.7 points of accuracy.
+- **A limit in the program works, a sentence in the instructions only partly:** [study of seven agents](https://arxiv.org/pdf/2610.06191).
+- **Short skills written by people help:** success rose [from 33.9% to 50.5%](https://arxiv.org/pdf/2602.12670), on technical tasks.
+- **No evidence about people.** We found no trial with people who have a legal problem. In a large medical one, [those using an AI chose no better](https://pmc.ncbi.nlm.nih.gov/articles/PMC12920132/).

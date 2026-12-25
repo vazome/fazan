@@ -1,0 +1,189 @@
+"""How a saved law file is laid out: the headings and marks that `boe` and `applicable` write, and what they tell about
+the lines below them. Dates, annulments, notes and rules are read back through `read`, and what a note says about a court
+through `judgments`. Three things are found elsewhere: `quotes` ends a quotation at any heading, `eu_articles.article_lines`
+finds the articles of an EU text, which has none, and `evidence` looks for the heading of a corrigendum printed in a text."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from functools import lru_cache
+import re
+
+BOE_NOTE = "> [BOE note, not law] "  # a note by BOE's editors, which often quotes the previous wording
+UK_NOTE = "> [legislation.gov.uk note, not law] "
+ANNULLED = "ANNULLED IN PART"  # in the heading of a provision with a note about a judgment
+SECTION = "## In force on "  # + YYYYMMDD (event): the date the wording below was printed for
+FOOTNOTES = "### Footnotes"  # after them the articles of an EU act are over
+EDITION = 6  # of `applicable`: raise it when a comparison finds more than before, and older files are refused
+WHOLE = "act"  # the provision of BOE's opening note, which speaks of the act as a whole
+RULES = "## Transitional and application rules"
+COURTS = "## Court rulings and pending challenges"
+NO_RULES = "No transitional or entry-into-force provision found in this act."
+FULL_TEXT = "Full text: law eu text"  # our own words in a comparison of a whole EU act, not the law
+# What pdf-extract writes around words that a reader of the PDF cannot see: nobody may quote them.
+HIDDEN = re.compile(r"\[HIDDEN TEXT: [^\]]*\]")
+
+_BOE_ID = re.compile(r"BOE-[A-Z]-\d{4}-\d+")
+_WHICH = r"\d{1,4}/\d{4}|\d{1,2} de [^\W\d_]+ del? \d{4}"  # a judgment goes by its number, one of the Supreme Court by its date
+_RULING = re.compile(
+    r"\b(?:(?:sentencia|auto|providencia)s?(?: (?:del?|el|la|n[uú]m\.?|TC|TS|TSJ|Tribunal (?:Constitucional|Supremo)))*|S?STC|ATC|STS)"
+    rf" (?P<which>{_WHICH})",
+    re.I,
+)
+_COURT_NAMED = re.compile(r"\b(?:Sentencia|Auto|Providencia)s? del?\b")
+_LAW_NAMED = re.compile(r"\b(?:Ley(?:es)?|(?:Real |Reales )?Decretos?|Orden|[OÓ]rdenes|Resoluci[oó]n|Reglamento|Acuerdos?|Instrumento|Correcci[oó]n|Circular|Instrucci[oó]n|Directiva)\b")
+_NEXT = re.compile(rf"(?:, de \d{{1,2}} de [^\W\d_]+)?\W*(?:y|e)?\W*(?P<which>{_WHICH})\b")  # "137/2010, de 16 de diciembre, y 138/2010"
+_LISTED = re.compile(rf"({_BOE_ID.pattern}) on {_BOE_ID.pattern}\b")  # a line `applicable` writes itself: ruling on act: words
+_ANNULS = re.compile(r"\s*(?:\d+\.\s*\(?)?(?:atenci[oó]n|t[eé]ngase en cuenta|asimismo|se declara|se anula|declarad[oa]|anulad[oa])\b.*(?:nul[oa]s?\b|nulidad|anula|inconstitucional)", re.I)
+_EFFECT = re.compile(r"declara|anula|nul[oa]s?\b|nulidad|inconstitucional|interpret|suspen|sentido|inaplicable", re.I)
+# Marks a writer puts in a heading. Such a wording is not, or not certainly, the one in force on the date asked.
+_MARKED = re.compile(r"(?<!ACT )NOT IN FORCE|NOT YET IN FORCE|CHECK:")
+
+
+def is_note(line: str) -> bool:
+    return line.startswith((BOE_NOTE.strip(), UK_NOTE.strip()))
+
+
+def _more(text: str, at: int) -> list[str]:
+    out = []
+    while again := _NEXT.match(text, at):
+        out.append(again["which"])
+        at = again.end()
+    return out
+
+
+def rulings(text: str) -> list[str]:
+    """The number or date of every court decision named in a text, also in a list such as "SSTC 137/2010 y 138/2010"."""
+    return [which for named in _RULING.finditer(text) for which in (named["which"], *_more(text, named.end()))]
+
+
+def judgments(note: str) -> dict[str, str]:
+    """The decisions of a court that a note by BOE's editors reports: BOE id -> its number or date, "" when not given.
+
+    A note can name several, and the acts that wrote the provision too: "en la redacción dada por la Ley Orgánica 2/2011.
+    Ref. BOE-A-2011-1639, por Sentencia del TC 134/2025, de 10 de junio. Ref. BOE-A-2025-14587". The id of each document
+    follows its name. A decision without an id goes by its number or date, and a note that annuls and gives neither by
+    its own words."""
+    if listed := _LISTED.match(note):
+        return {listed[1]: (rulings(note) or [""])[-1]}
+    out: dict[str, str] = {}
+    unnumbered: list[str] = []
+    court, which, start = False, "", 0
+    for ref in _BOE_ID.finditer(note):
+        named = note[start : ref.start()]
+        start = ref.end()
+        told = rulings(named) or _more(named, 0)
+        loose, law = (list(p.finditer(named)) for p in (_COURT_NAMED, _LAW_NAMED))
+        if told and law and named.rfind(told[-1]) < law[-1].start() and ref[0][6:10] < told[-1][-4:]:
+            unnumbered += told  # "Sentencia 134/2025 ... la Ley Orgánica 2/2011. Ref. BOE-A-2011-1639": the id is older than the decision
+            court, which = False, ""
+        elif told and (court or rulings(named)):
+            unnumbered += told[:-1]
+            court, which = True, told[-1]
+        elif loose or law:
+            court, which = bool(loose) and (not law or loose[-1].start() > law[-1].start()), ""
+        if court:
+            out[ref[0]] = which
+    unnumbered += rulings(note[start:]) or (_more(note, start) if court else [])
+    if _EFFECT.search(note):
+        out |= {which: which for which in unnumbered if which not in out.values()}
+    if not out and not _BOE_ID.search(note) and _ANNULS.match(note):
+        out[note] = ""
+    return out
+
+
+def tells(quote: str, note: str) -> set[str]:
+    """The decisions in this note that a quotation from it names, with what the court did."""
+    if _EFFECT.search(note) and not _EFFECT.search(quote):
+        return set()
+    found = judgments(note)
+    alone = len(found) == 1
+    return {i for i, which in found.items() if i in quote or (re.search(rf"(?<!\d){re.escape(which)}(?!\d)", quote) if which else alone)}
+
+
+@dataclass(frozen=True)
+class Passage:
+    """The lines under one heading of a saved text."""
+
+    heading: str  # "" for text that stands under no `### ` heading
+    start: int
+    end: int
+    rule: bool = False  # under the rules or the court rulings of a comparison, not under its wordings
+    act: str = ""  # comparison only: the act whose rules these are; "" for the wordings compared
+    days: tuple[str, ...] = ()  # comparison only: the dates this wording was printed for
+    notes: tuple[str, ...] = field(default=(), repr=False)
+
+    @property
+    def provision(self) -> str:
+        """BOE's block id (`### a5 — Artículo 5`) or the article number of an EU act (`### 02012R1215-20130629 Article 3`)."""
+        found = re.match(r"### (\S+) — ", self.heading) or re.match(r"### \S+ Article (.+?)(?: \[|$)", self.heading)
+        return found[1] if found else ""
+
+    @property
+    def begins(self) -> str:
+        found = re.search(r"(?:vigente desde|in force since) (\d{8})", self.heading)
+        return found[1] if found else ""
+
+    @property
+    def marked(self) -> bool:
+        return bool(_MARKED.search(self.heading))
+
+    @property
+    def act_over(self) -> bool:
+        return "ACT NOT IN FORCE" in self.heading
+
+    @property
+    def annulled(self) -> bool:
+        return ANNULLED in self.heading or bool(self.provision and self.court_notes)
+
+    @property
+    def court_notes(self) -> dict[str, str]:
+        """BOE id of each decision that BOE's notes report here -> the first note that names it."""
+        found: dict[str, str] = {}
+        known: set[str] = set()
+        for note in sorted((n.removeprefix(BOE_NOTE) for n in self.notes), key=lambda n: not _BOE_ID.search(n)):
+            for ref, which in judgments(note).items():
+                # "Atención: se declara nulo ..." without an id belongs to the judgment another note names.
+                if _BOE_ID.fullmatch(ref) or not known or which and which not in known:
+                    found.setdefault(ref, note)
+                    known.add(which)
+        return found
+
+
+def _whole_notes(lines: list[str]) -> tuple[str, ...]:
+    """BOE's notes among these lines. "En el mismo sentido se pronuncian:" is one note with the decisions listed below it."""
+    out: list[str] = []
+    listing = False
+    for line in filter(is_note, lines):
+        listing = listing and bool(_RULING.match(line.removeprefix(BOE_NOTE)))
+        if listing:
+            out[-1] += " " + line.removeprefix(BOE_NOTE)
+        else:
+            out.append(line)
+            listing = line.rstrip().endswith(":")
+    return tuple(out)
+
+
+@lru_cache(maxsize=64)
+def read(body: str) -> tuple[Passage, ...]:
+    """The passages of a saved text, in order. Every line belongs to exactly one."""
+    lines = body.splitlines()
+    starts = sorted({0, *(n for n, line in enumerate(lines) if line.startswith(("## ", "### ")))})
+    out: list[Passage] = []
+    days: list[str] = []
+    rule, act = False, ""
+    for start, end in zip(starts, [*starts[1:], len(lines)]):
+        first = lines[start] if lines else ""
+        rule = rule or first.startswith((RULES, COURTS))
+        heading = first if first.startswith("### ") else ""
+        if rule and first.startswith("## "):
+            act = named[1] if (named := re.match(r"## (BOE-[A-Z]-\d{4}-\d+|\d{5}[A-Z]{1,2}\d{4}[^\s:]*|[a-z]{2,5}/[\w/-]+)(?::|$)", first)) else ""
+        out.append(Passage(heading, start, end, rule, act, tuple(days) if heading else (), _whole_notes(lines[start:end])))
+        if first.startswith(SECTION) and not any(x.strip() for x in lines[start + 1 : end]):
+            days.append(first.removeprefix(SECTION)[:8])  # several dates can share the wording that follows
+        else:
+            days = []
+    return tuple(out)
+
+
+def at(passages: tuple[Passage, ...], line: int) -> Passage:
+    return next(p for p in reversed(passages) if p.start <= line)

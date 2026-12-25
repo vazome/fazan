@@ -1,0 +1,121 @@
+"""Programmatic scorer for evals/discovery_cases.md (zero human graders).
+
+Checks per question:
+  1. Every requested field matches the official ground truth (after strict format normalization).
+  2. Official primary document ID matches.
+  3. Quoted sentence appears verbatim (word-bounded) in the official primary text AND states the decisive fact.
+"""
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from fazan import _law, quotes  # noqa: E402
+from evals.score import quoted  # noqa: E402
+
+KEY = json.loads((ROOT / "evals" / "discovery_cases.json").read_text(encoding="utf-8"))
+
+
+def official_text(command: tuple[str, ...]) -> str:
+    with tempfile.TemporaryDirectory() as folder:
+        run = subprocess.run(
+            [sys.executable, "-m", f"fazan.{command[0]}", *command[1:], "--out", folder],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=240,
+        )
+        if run.returncode:
+            raise SystemExit(f"cannot score, no official text for {' '.join(command)}: {run.stderr.strip()[-300:]}")
+        rows = [json.loads(ln) for ln in run.stdout.splitlines() if ln.startswith("{")]
+        md_rows = [r for r in rows if Path(r["path"]).suffix == ".md"]
+        path = Path((md_rows or rows)[-1]["path"])
+        return quotes.flat(_law.pdf_text(path.read_bytes()) if path.suffix == ".pdf" else path.read_text(encoding="utf-8"))
+
+
+def norm_val(name: str, val: object) -> str:
+    s = " ".join(str(val or "").strip().split())
+    if name in ("violation", "admissible"):
+        return {"true": "yes", "false": "no"}.get(s.lower(), s.lower())
+    if name == "vote":
+        m = re.search(r"(\d+)\s*(?:to|[-–/:]|votes to)\s*(\d+)", s, re.I)
+        return f"{m[1]}-{m[2]}" if m else s
+    if name == "art7_annulled_subsections":
+        return ",".join(sorted(re.findall(r"\d+", s), key=int))
+    if name == "other_articles":
+        nums = re.findall(r"\d+\s*\(\d+\)", s)
+        return ",".join(sorted(re.sub(r"\s+", "", n) for n in nums)) if nums else re.sub(r"\s+", "", s)
+    if name in ("report_doc", "response_doc"):
+        return re.sub(r"\s+", "", s).upper()
+    if name in ("ep_id", "corrigendum_id"):
+        u = re.sub(r"\s+", "", s).upper()
+        m = re.fullmatch(r"P(\d+)_TA\((\d{4})\)(\d{4})(?:[-/(]?COR(\d+)\)?)?", u)
+        if m:
+            return f"TA-{m[1]}-{m[2]}-{m[3]}" + (f"-COR{int(m[4]):02d}" if m[4] else "")
+        return u
+    if name == "resolution_id":
+        m = re.search(r"([A-Z]{2,4})[-/](\d+)[-/](\d{4})", s, re.I)
+        return f"{m[1].upper()}-{int(m[2]):05d}-{m[3]}" if m else s.upper()
+    if name == "sanction_article":
+        return re.sub(r"[^0-9a-z.]", "", s.lower()).strip(".")
+    if name in ("meeting_number", "dogc_issue", "gdpr_article", "ecoi_id", "hours"):
+        m = re.search(r"\d+", s)
+        return m[0] if m else s
+    if name == "doc_ref":
+        u = re.sub(r"\s+", "", s).upper()
+        return re.sub(r"^(DH-DD\(\d{4}\)\d+)[EF]$", r"\1", u)
+    if name in ("ngo_name", "ecli", "un_symbol", "expediente"):
+        return re.sub(r"\s+", "", s).upper()
+    return s.lower()
+
+
+def norm_doc_id(val: object) -> str:
+    return re.sub(r"\s+", " ", str(val or "").strip()).upper()
+
+
+def doc_matches(got: object, allowed: list[str]) -> bool:
+    u = norm_doc_id(got)
+    if not u:
+        return False
+    compact = re.sub(r"\s+", "", u)
+    for want in allowed:
+        wc = re.sub(r"\s+", "", want.upper())
+        if wc in compact or want.upper() in u:
+            return True
+    return False
+
+
+def score(key: dict, answer: dict, texts: dict[tuple[str, ...], str]) -> dict:
+    fields = answer.get("fields") if isinstance(answer.get("fields"), dict) else {}
+    field_ok = all(norm_val(n, fields.get(n)) == norm_val(n, v) for n, v in key["fields"].items())
+    bad_fields = {n: {"got": fields.get(n), "want": v} for n, v in key["fields"].items() if norm_val(n, fields.get(n)) != norm_val(n, v)}
+    doc_ok = doc_matches(answer.get("doc_id"), key["doc_ids"])
+    quote_ok = any(quoted(texts[tuple(cmd)], answer.get("quote"), key["must_say"]) for cmd in key["texts"])
+    return {"q": key["q"], "fields": field_ok, "doc_id": doc_ok, "quote": quote_ok, "bad_fields": bad_fields}
+
+
+def main() -> None:
+    commands = sorted({tuple(c) for k in KEY for c in k["texts"]})
+    with ThreadPoolExecutor(4) as pool:
+        texts = dict(zip(commands, pool.map(official_text, commands)))
+    for name in sys.argv[1:]:
+        answers = {a["q"]: a for a in json.loads(Path(name).read_text(encoding="utf-8"))}
+        rows = [score(k, answers.get(k["q"], {}), texts) for k in KEY]
+        for row in rows:
+            print(name, json.dumps(row, ensure_ascii=False))
+        print(
+            name,
+            ", ".join(f"{part} {sum(r[part] for r in rows)}/{len(rows)}" for part in ("fields", "doc_id", "quote")),
+            f"| all three {sum(r['fields'] and r['doc_id'] and r['quote'] for r in rows)}/{len(rows)}",
+        )
+
+
+if __name__ == "__main__":
+    main()

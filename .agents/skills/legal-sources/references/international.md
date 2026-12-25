@@ -1,0 +1,23 @@
+# ECtHR & International Law
+- **European Court of Human Rights & Council of Europe (HUDOC / CPT / EXEC — direct keyless CLI):**
+  - `fazan law hudoc search "<terms>" [--respondent ESP] [--lang ENG|FRE|SPA|ALL]` (supports quoted phrases and multi-word queries)
+  - `fazan law hudoc text <itemid|ECLI> [--out ./sources]`
+  - **Anti-torture committee (CPT):** `fazan law hudoc search "<words>" --site cpt` · `fazan law hudoc text "<itemid>" --site cpt`
+  - **Judgment execution (HUDOC-EXEC):** `fazan law hudoc search "<words>" --site exec` · `fazan law hudoc text "<execid>" --site exec` — resolves `execcontentstoreid` automatically for both DOCX case summaries (e.g. `004-65935`) and PDF Action Reports / Action Plans / Rule 9 communications (e.g. `DH-DD(2018)536E`, saving both authentic `.pdf` and extracted `.md` for `fazan evidence verify`).
+  - **European Social Charter (HUDOC-ESC):** `fazan law hudoc search "<words>" --site esc [--respondent ESP] [--lang ENG|FRE|ALL]` · `fazan law hudoc text "<itemid>" --site esc` — collective complaints (`cc-206-2022-dmerits-en`), conclusions (`XXII-3/def/ESP/2/1/EN`) and state reports (PDF). Preserves adoption (`escdatedec`) and publication (`escpublicationdate`) dates separately; cite the complaint number (or conclusions cycle, state and article) and both dates when relevant.
+  - Exit code `4` with "a page without text" is usually a scanned old decision: read it on the HUDOC site. `identity: unconfirmed` is normal for old Commission decisions, some translations and advisory opinions; check the parties and date.
+  - Always cite case name, application number (`appno`), date, **ECLI**, and `hudoc.echr.coe.int/eng?i=<itemid>`.
+- **Country of origin information (ecoi.net, Austrian Red Cross / ACCORD — direct keyless CLI):**
+  - `fazan coi ecoi search "<words>" [--country KEN|Syria] [--type "Response"] [--source UNHCR] [--lang en] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--sort relevance] [--limit 10]` (AND/OR/NOT, phrases, wildcards; also searches thesaurus synonyms; newest first)
+  - `fazan coi ecoi text <number|ecoi.net address> [--out ./sources]` — saves the text (`.md`), and the PDF when ecoi.net hosts one. Exit `3` with a `fazan sources get` hint means ecoi.net only links to the publisher.
+  - Cite the publisher, title, date as shown, ecoi.net document number and address. ecoi.net's description and highlights are not the report's words. A document missing there may still exist.
+  - ecoi.net reserves text and data mining (imprint, `tdm-reservation: 1`): look up single documents for a question, never harvest.
+- **UN treaty bodies (CESCR, CCPR, CAT, CEDAW, CRC... — direct keyless CLI):**
+  - `fazan law un text "CEDAW/C/75/D/138/2018" [--lang en|es|fr] [--out ./sources]` — one document by its symbol, or by its `juris.ohchr.org/casedetails/<id>` address. Reads `documents.un.org`, then OHCHR's treaty body database (many decisions of the 1990s are only there). Some old ones are scans: the PDF is saved with an OCR warning.
+  - `fazan law un search "<words>" [--committee CESCR] [--state Spain] [--limit 10]` — catalogue of the UN Digital Library in English (title, subjects, state, parties): all words must match, it does not search the decisions' text, and it lacks many before 2000. Nothing found proves nothing: the full-text search at `https://juris.ohchr.org` is for the user or the T3 browser.
+  - Cite committee, parties or communication number, symbol, date of adoption and `citation_url`. Never cite a search row as the decision.
+- **International treaties & COI portals (no keyless CLI — use built-in fetch or `agent-browser`; if blocked, follow the steps in [blocked-pages.md](blocked-pages.md)):**
+  - **UN Treaty Collection** (`treaties.un.org`): ratification status, reservations, entry into force.
+  - **UNHCR Refworld** (`refworld.org`): COI reports, UNHCR legal guidelines, jurisprudence.
+  - **UN Official Document System (ODS)** (`documents.un.org`): UN resolutions and committee observations.
+  - **ReliefWeb:** v1 is decommissioned (`410`); v2 requires an approved `RELIEFWEB_APPNAME`—do not call v1/v2 anonymously.

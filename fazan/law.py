@@ -1,0 +1,119 @@
+"""law - Official Spanish (BOE; Constitutional Court, DOGC and AEPD under `es`), EU (CELLAR/EUR-Lex), UK (legislation.gov.uk), ECtHR (HUDOC) and UN treaty body (`un`) legal CLI.
+
+All full texts are written to --out (default ./sources) and one compact JSON
+provenance record per file is printed to stdout. Search commands emit bounded JSONL rows.
+"""
+from __future__ import annotations
+
+import argparse
+
+from fazan import applicable, boe, es_sources, eu, eu_extra, hudoc, uk, un_law
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="fazan law", description=__doc__)
+    top = ap.add_subparsers(dest="source", required=True)
+
+    # BOE
+    boe_p = top.add_parser("boe", help="Spain BOE consolidated legislation & daily sumario")
+    bs = boe_p.add_subparsers(dest="cmd", required=True)
+
+    p = bs.add_parser("search", help="Search BOE consolidated legislation")
+    p.add_argument("query")
+    p.add_argument("--field", default="titulo", choices=["titulo", "texto"])
+    p.add_argument("--raw", action="store_true", help="Pass BOE query_string syntax verbatim")
+    p.add_argument("--from", dest="frm", help="Publication date >= YYYYMMDD")
+    p.add_argument("--to", help="Publication date <= YYYYMMDD")
+    p.add_argument("--limit", type=int, default=20)
+    p.set_defaults(fn=boe.cmd_boe_search)
+
+    p = bs.add_parser("text", help="Download BOE consolidated text (supports --as-of, --article, and diario fallback)")
+    p.add_argument("id", help="BOE ID, e.g. BOE-A-2007-20555")
+    p.add_argument("--as-of", help="Point-in-time date YYYYMMDD (selects version active on that date)")
+    p.add_argument("--block", help="Single block ID (from `fazan law boe index`)")
+    p.add_argument("--article", help="Article number(s) or exact title(s), comma-separated (e.g. '10', '66 ter', '5,7,10')")
+    p.add_argument("--all-versions", action="store_true", help="Every historical wording (not with --as-of)")
+    p.add_argument("--out", default="./sources", help="Output directory (default: ./sources)")
+    p.set_defaults(fn=boe.cmd_boe_text)
+
+    p = bs.add_parser("index", help="List block IDs and update dates for a BOE act")
+    p.add_argument("id")
+    p.add_argument("--limit", type=int, default=200)
+    p.set_defaults(fn=boe.cmd_boe_index)
+
+    p = bs.add_parser("meta", help="Fetch BOE metadata or legal analysis JSON")
+    p.add_argument("id")
+    p.add_argument("--analysis", action="store_true", help="Fetch /analisis instead of /metadatos")
+    p.add_argument("--out", help="Write JSON to directory instead of stdout")
+    p.set_defaults(fn=boe.cmd_boe_meta)
+
+    p = bs.add_parser("sumario", help="List items published in the BOE on YYYYMMDD")
+    p.add_argument("date", help="Date YYYYMMDD or YYYY-MM-DD")
+    p.add_argument("--limit", type=int, default=50)
+    p.add_argument("--more", action="store_true", help=f"go on after {boe.MAX_DAYS} different days in one case folder")
+    p.set_defaults(fn=boe.cmd_boe_sumario)
+
+    applicable.add_boe_parser(bs)
+
+    # EU CELLAR
+    eu_p = top.add_parser("eu", help="EU legislation, consolidated versions, and CJEU case law via CELLAR")
+    es = eu_p.add_subparsers(dest="cmd", required=True)
+
+    p = es.add_parser("search", help="Fast title search in CELLAR (legislation sector 3 or CJEU sector 6), or everything by one EU body")
+    p.add_argument("query", nargs="?", default="", help="Words in the title; optional with --author")
+    p.add_argument("--author", help="EU body code, e.g. EDPS, EUAA, FRA (find it with `fazan sources find`); searches every kind of document")
+    p.add_argument("--lang", default="ENG", help="3-letter EU language code (ENG, SPA, FRA, DEU...)")
+    p.add_argument("--sector", default="3", choices=["3", "6", "all"], help="3=legislation, 6=CJEU case law, all")
+    p.add_argument("--limit", type=int, default=20)
+    p.set_defaults(fn=eu.cmd_eu_search)
+
+    p = es.add_parser("versions", help="List consolidated versions of a base EU CELEX act")
+    p.add_argument("celex", help="Base CELEX, e.g. 32016R0679 or 32019L0771")
+    p.add_argument("--as-of", help="Filter consolidated versions <= YYYYMMDD")
+    p.add_argument("--lang", default="ENG")
+    p.add_argument("--limit", type=int, default=30)
+    p.set_defaults(fn=eu.cmd_eu_versions)
+
+    p = es.add_parser("text", help="Download EU act or CJEU ruling via CELLAR (XHTML->Markdown or PDF fallback)")
+    p.add_argument("celex", help="CELEX ID (e.g. 32019L0771, 02016R0679-20160504, 62018CJ0311) or ECLI:EU:...")
+    p.add_argument("--lang", default="ENG", help="3-letter language code (ENG, SPA, FRA...)")
+    p.add_argument("--as-of", help="Resolve latest consolidated version <= YYYYMMDD")
+    p.add_argument("--out", default="./sources")
+    p.set_defaults(fn=eu.cmd_eu_text)
+
+    applicable.add_eu_parser(es)
+    eu_extra.add_eu_parsers(es)
+
+    # HUDOC
+    hud = top.add_parser("hudoc", help="European Court of Human Rights (HUDOC) direct search & text")
+    hs = hud.add_subparsers(dest="cmd", required=True)
+
+    p = hs.add_parser("search", help="Search HUDOC judgments and decisions")
+    p.add_argument("query", help='words, "a phrase", or the name of a case alone, such as "Big Brother Watch and Others v. the United Kingdom": cases of that name come first')
+    p.add_argument("--lang", default="ENG", help="ENG, FRE, SPA, or ALL")
+    p.add_argument("--respondent", help="Respondent state ISO3 code (e.g. ESP, FRA) or common country name; not with --site cpt or exec: put the country in the words")
+    p.add_argument("--limit", type=int, default=20)
+    p.add_argument("--site", choices=sorted(hudoc.HUDOC_SITES), help="cpt = anti-torture committee; exec = how states carry out judgments; esc = European Social Charter")
+    p.set_defaults(fn=hudoc.cmd_hudoc_search)
+
+    p = hs.add_parser("text", help="Download a HUDOC document by itemid")
+    p.add_argument("itemid", help="HUDOC itemid, e.g. 001-210077, or ECLI:CE:ECHR:...")
+    p.add_argument("--out", default="./sources")
+    p.add_argument("--site", choices=sorted(hudoc.HUDOC_SITES), help="Read from one of the side databases")
+    p.set_defaults(fn=hudoc.cmd_hudoc_text)
+
+    uk.add_parser(top)
+    es_sources.add_parser(top)
+    un_law.add_parser(top)
+
+    return ap
+
+
+def main() -> None:
+    ap = build_parser()
+    a = ap.parse_args()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

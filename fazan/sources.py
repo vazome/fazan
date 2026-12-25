@@ -1,0 +1,501 @@
+"""sources - Which official source and command fits an identifier, a web address or a public body, and a checked download.
+
+`find` answers TOOL, GENERIC, PERSON, NO_TOOL, AMBIGUOUS, AGENT or UNKNOWN and gives the command to run. It never guesses.
+`get` tries a plain download, then a headless browser. `add` stores a file that came another way (T3 browser, web
+archive, Firecrawl, the user) after checking that it really holds the document.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+from functools import lru_cache
+import hashlib
+import json
+import os
+from pathlib import Path
+import posixpath
+import re
+import shutil
+import subprocess
+import tomllib
+from typing import Any
+import unicodedata
+from urllib import robotparser
+from urllib.parse import unquote, urlsplit
+
+from fazan import _law, eu, uk
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
+
+TOOL = "sources"
+REGISTRY = Path(__file__).resolve().parent / "registry"
+# What an agent tries when `get` fails, cheapest first. The user is asked last.
+NEXT_ROUTES = (
+    "Next: `fazan archive fetch {url}`, then the T3 browser, then Firecrawl (paid), then ask the user; "
+    "store what you get with `fazan sources add FILE {url} --via ROUTE --expect WORDS`"
+)
+_CHALLENGE = re.compile(r"checking your browser|verify(?:ing)? (?:that )?you are (?:a )?human|just a moment|captcha|are you a robot|security service to protect itself|cloudflare ray id|you have been blocked|you (?:don't|do not) have permission to access.{1,800}on this server", re.I | re.S)
+BODY_TABLE = "http://publications.europa.eu/resource/authority/corporate-body"
+
+UN_SYMBOL = r"(?:E/C\.12|(?:CCPR|CAT|CEDAW|CERD|CRC|CRPD|CED|CMW)/C)/[\w./-]+"
+
+# (scheme, pattern, example, answer, command or address). The first match wins; the tests match every example.
+IDENTIFIERS = [
+    ("BOE", r"[A-Z]{2,8}-[A-Z]-\d{4}-\d{1,6}", "BOE-A-2007-20555", "TOOL", "fazan law boe text {id}"),
+    ("CELEX", r"0\d{4}[A-Z]{1,2}\d{4}(\(\d+\))?-\d{8}", "02012R1215-20130629", "TOOL", 'fazan law eu text "{id}"'),
+    ("CELEX", r"[1-9]\d{4}[A-Z]{1,2}\d{3,4}(\(\d+\))?(R\(\d+\))?", "32019L0771", "TOOL", 'fazan law eu text "{id}"'),
+    ("ECLI", r"ECLI:EU:[CTF]:\d{4}:\d+", "ECLI:EU:C:2018:586", "TOOL", "fazan law eu text {id}"),
+    ("ECLI", r"ECLI:CE:ECHR:\d{4}:[A-Z0-9]+", "ECLI:CE:ECHR:2019:0702JUD000409706", "TOOL", "fazan law hudoc text {id}"),
+    ("HUDOC", r"00\d-\d+", "001-210077", "TOOL", "fazan law hudoc text {id}"),
+    ("INFR", r"INFR\(\d{4}\)\d+", "INFR(2020)2221", "TOOL", 'fazan law eu infringements text "{id}"'),
+    ("UN symbol", UN_SYMBOL, "CEDAW/C/75/D/138/2018", "TOOL", 'fazan law un text "{id}"'),
+    ("ECLI", r"ECLI:NL:[A-Z]+:\d{4}:\w+", "ECLI:NL:RVS:2022:93", "GENERIC", "fazan sources get https://data.rechtspraak.nl/uitspraken/content?id={id}"),
+    ("ECLI", r"ECLI:ES:TC:\d{4}:\w+", "ECLI:ES:TC:2013:17", "TOOL", "fazan law es tc text {id}"),
+    ("ECLI", r"ECLI:ES:[A-Z]+:\d{4}:\w+", "ECLI:ES:TS:2013:1916", "AGENT", "https://www.poderjudicial.es/search/"),
+    ("ECLI", r"ECLI:[A-Z]{2}:[A-Z0-9.]+:\d{4}:[A-Z0-9.]+", "ECLI:DE:BVERWG:2020:200220", "PERSON", "https://e-justice.europa.eu/ecli/{id}"),
+]
+
+
+def _norm(text: str) -> str:
+    plain = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[^\w]+", " ", plain.casefold()).split())
+
+
+@lru_cache
+def registry() -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """(bodies by id, sources)."""
+    hand = tomllib.loads((REGISTRY / "sources.toml").read_text(encoding="utf-8"))
+    bodies: dict[str, dict[str, Any]] = {}
+    with (REGISTRY / "bodies.jsonl").open(encoding="utf-8") as fh:
+        for line in fh:
+            row = json.loads(line)
+            if "id" in row:
+                bodies[row["id"]] = {**row, "eu": True}
+    for row in hand["body"]:
+        bodies[row["id"]] = row
+    return bodies, hand["source"]
+
+
+def _host(url: str) -> str:
+    return (urlsplit(url).hostname or "").lower().removeprefix("www.")
+
+
+def _norm_path(url: str) -> str:
+    p = posixpath.normpath(urlsplit(url).path or "/")
+    return p if p.startswith("/") else "/" + p
+
+
+def _path_under(url: str, base_url: str) -> bool:
+    u, b = _norm_path(url), _norm_path(base_url).rstrip("/")
+    return u == b or u.startswith(b + "/")
+
+
+def _source_for_url(url: str) -> dict[str, Any] | None:
+    host = _host(url)
+    found = [s for s in registry()[1] if _host(s["url"]) == host and (not s.get("shared_host") or _path_under(url, s["url"]))]
+    return max(found, key=lambda s: len(_norm_path(s["url"])) if _path_under(url, s["url"]) else 0, default=None)
+
+
+def _is_official(url: str) -> bool:
+    """Whether the host belongs to a source or body in the registry. Anything else is a lead, not evidence."""
+    host = _host(url)
+    bodies, sources = registry()
+    homes = {_host(s["url"]) for s in sources} | {_host(b["homepage"]) for b in bodies.values() if b.get("homepage")}
+    return host in homes or host.endswith(".europa.eu") or host.endswith(".gob.es")
+
+
+def is_national_law(url: str) -> bool:
+    """Whether this address belongs to a collection of a country's laws that no command reads with its dates."""
+    return bool((_source_for_url(url) or {}).get("law"))
+
+
+def _law_of_country(query: str) -> list[dict[str, Any]]:
+    """Where the law of a country named in the query is."""
+    bodies, sources = registry()
+    asked = f" {_norm(query)} "
+    return [bodies[b] for s in sources if s.get("law") for b in s["bodies"] if any(f" {_norm(n)} " in asked for n in bodies[b]["names"])]
+
+
+def _source_row(s: dict[str, Any]) -> dict[str, Any]:
+    if s.get("command"):
+        kind, action = "TOOL", s["command"]
+    elif s["automation"] == "person_only":
+        kind, action = "AGENT" if s.get("routes") else "PERSON", s["url"]
+    else:
+        kind, action = "GENERIC", f"fazan sources get {s['url']}"
+    row = {"answer": kind, "use": action, "source": s["id"], "holds": s["holds"], "checked": str(s["checked"])}
+    for key in ("reason", "routes"):
+        if s.get(key):
+            row[key] = s[key]
+    return row
+
+
+def _find_body(query: str) -> list[dict[str, Any]]:
+    bodies, _ = registry()
+    if query.upper() in bodies:
+        return [bodies[query.upper()]]
+    q = _norm(query)
+    exact = [b for b in bodies.values() if q in (_norm(b["id"]), *map(_norm, b["names"]))]
+    current = [b for b in exact if not b.get("ended")]
+    if exact:
+        return current or exact
+    words = set(q.split())
+    loose = [b for b in bodies.values() if not b.get("ended") and words and any(words <= set(_norm(n).split()) for n in b["names"])]
+    return sorted(loose, key=lambda b: (not b.get("homepage"), len(b["names"][0])))
+
+
+def _by_title(query: str) -> dict[str, Any] | None:
+    """An act named the way people cite it: Regulation (EU) 2022/2065, Directiva 2011/83/UE, Real Decreto 1007/2023."""
+    m = re.search(r"\b(regulation|reglamento|directive|directiva)\b.*?\b(\d{1,4})/(\d{1,4})\b", query, re.I)
+    if m:
+        letter = "L" if m[1].lower().startswith("directiv") else "R"
+        first, second = int(m[2]), int(m[3])
+        # Regulations before 2015 are number/year; everything else is year/number.
+        year, number = (second, first) if letter == "R" and (re.search(r"\bn[.oº]*\s*\d", query, re.I) or first < 1950) and second > 1950 else (first, second)
+        if letter == "R" and re.search(r"\((?:EC|EEC|CE|CEE|Euratom)\)", query, re.I):  # always number/year
+            year, number = second, first
+        year += 1900 if 50 <= year < 100 else 0
+        if 1950 <= year <= 2100:
+            return {"answer": "TOOL", "scheme": "CELEX", "use": f'fazan law eu text "3{year}{letter}{number:04d}"', "note": "number derived from the name: check the title"}
+    m = re.search(r"\b(ley org[aá]nica|ley|real decreto[- ]ley|real decreto legislativo|real decreto|orden)\b.*?\b(\d+/\d{4})\b", query, re.I)
+    if m:
+        return {"answer": "TOOL", "scheme": "title", "use": f'fazan law boe search "{m[1].lower()} {m[2]}"'}
+    if re.search(r"\b(?:Act|Regulations|Order|Rules|Measure)\b.*\b(?:1[2-9]|20)\d\d$", query.strip()) and not re.search(r"\bof (?:1|2)\d{3}$", query.strip()):
+        return {"answer": "TOOL", "scheme": "title", "use": f'fazan search --uk "{query.strip()}"'}
+    m = re.fullmatch(r"C?ETS\s*(?:no\.?\s*)?(\d{1,3})", query.strip(), re.I)
+    if m:
+        return {
+            "answer": "GENERIC",
+            "scheme": "CETS",
+            "use": f"fazan sources get https://www.coe.int/en/web/conventions/full-list?module=treaty-detail&treatynum={int(m[1])}",
+            "note": "Council of Europe Treaty Office; for Spain's ratification text also search BOE",
+        }
+    m = re.search(r"\b(?:protocol|protocolo)\s*(?:no\.?|n[úu]m\.?|n\.?[ºo]?)?\s*(\d{1,2})\b", query, re.I)
+    if m and (re.search(r"\b(?:echr|cedh|european convention|convenio europeo|coe|council of europe)\b", query, re.I) or m[0] == query.strip()) and not re.search(r"\b(?:optional|facultativo|covenant|pacto)\b", query, re.I):
+        return {
+            "answer": "AGENT",
+            "scheme": "title",
+            "use": f'web search: site:boe.es "Protocolo" "{m[1]}" Convenio Derechos Humanos ratificación; then law boe text <its BOE-A number>',
+            "also": f'fazan law hudoc search "Protocol No. {m[1]}" --lang ALL',
+            "note": "ECHR protocol: BOE published Spain's ratification instrument, but `fazan law boe search` covers consolidated laws only; `fazan law boe meta BOE-A-1999-10148 --analysis` lists those that changed the Convention since 1999; CoE Treaty Office (rm.coe.int) holds the authentic English/French text",
+        }
+    return None
+
+
+def find(query: str) -> list[dict[str, Any]]:
+    query = query.strip()
+    for scheme, pattern, _, answer, use in IDENTIFIERS:
+        if re.fullmatch(pattern, query, re.I):
+            return [{"answer": answer, "scheme": scheme, "use": use.format(id=query.upper())}]
+    if re.match(r"https?://", query):
+        for pattern, use in (
+            (r"boe\.es/.*\b(BOE-[A-Z]-\d{4}-\d+)", "fazan law boe text {}"),
+            (rf"legislation\.gov\.uk/(?:id/)?({uk.ACT}(?:/(?:section|article|regulation|rule|schedule)/[\w/-]+|/\d{{4}}-\d\d-\d\d)?)/?$", "fazan law uk text {}"),
+            (r"eur-lex\.europa\.eu/.*CELEX:([0-9A-Z()-]+)", 'fazan law eu text "{}"'),
+            (r"hudoc\.echr\.coe\.int/.*\b(00\d-\d+)", "fazan law hudoc text {}"),
+            (rf"//(?:docs\.un|undocs)\.org/(?:[a-z]{{2}}/)?({UN_SYMBOL})", 'fazan law un text "{}"'),
+            (r"//juris\.ohchr\.org/(?:\w+/)?casedetails/(\d+)", "fazan law un text {}"),
+            (r"^(https://www\.aepd\.es/\S+\.pdf)$", 'fazan law es aepd text "{}"'),
+            (r"//(?:www\.)?ecoi\.net/(?:.*/)?(?:document|dokument|doc|local)/(\d+)\b", "fazan coi ecoi text {}"),
+        ):
+            m = re.search(pattern, unquote(query), re.I)
+            if m:
+                return [{"answer": "TOOL", "use": use.format(m[1])}]
+        s = _source_for_url(query)
+        if s and s["automation"] == "person_only":
+            return [_source_row(s) if s.get("command") else {**_source_row(s), "use": query}]
+        return [{"answer": "GENERIC", "use": f"fazan sources get {query}", "official": _is_official(query)}]
+
+    matches = _find_body(query)
+    if not matches and (named := _by_title(query)):
+        return [named]
+    matches = matches or _law_of_country(query)
+    if not matches:
+        return [{"answer": "UNKNOWN", "query": query, "note": "not in the registry; this does not prove that the body does not exist. For the law of a country, ask with its name in English"}]
+    if len(matches) > 1:
+        return [{"answer": "AMBIGUOUS", "candidates": [{"id": b["id"], "name": b["names"][0]} for b in matches[:15]], "total": len(matches)}]
+    body = matches[0]
+    rows = [_source_row(s) for s in registry()[1] if body["id"] in s["bodies"]]
+    own = [s for s in registry()[1] if body["id"] in s["bodies"]]
+    if body.get("eu") and all(s.get("cellar", True) for s in own):
+        rows.append({"answer": "TOOL", "use": f"fazan law eu search --author {body['id']}", "holds": "documents this body published through the EU Publications Office; completeness not known"})
+    if not rows:
+        rows.append({"answer": "NO_TOOL", "use": body.get("homepage")})
+    about = {"body": body["id"], "name": body["names"][0]}
+    if body.get("replaced_by"):
+        about["replaced_by"] = body["replaced_by"]
+    older = [b["id"] for b in registry()[0].values() if body["id"] in (b.get("replaced_by") or [])]
+    if older:
+        about["older_documents_under"] = older
+    return [{**about, **r} for r in rows]
+
+
+def cmd_find(a: argparse.Namespace) -> None:
+    rows = find(a.query)
+    for r in rows:
+        print(json.dumps(r, ensure_ascii=False))
+    if rows[0]["answer"] in ("UNKNOWN", "AMBIGUOUS"):
+        raise SystemExit(EXIT_NOT_FOUND)
+
+
+# ---------------- checked download ----------------
+
+
+def _robots_allow(url: str) -> bool:
+    parts = urlsplit(url)
+    try:
+        status, body, _, _ = cached_get(f"{parts.scheme}://{parts.netloc}/robots.txt", ttl_s=86400, retries=0, timeout=20.0, tool=TOOL)
+    except SystemExit:
+        return True  # no readable rules; the document request decides
+    if status != 200:
+        return True
+    rules = robotparser.RobotFileParser()
+    rules.parse(body.decode("utf-8", "replace").splitlines())
+    return rules.can_fetch(USER_AGENT, url)
+
+
+class Refused(SystemExit):
+    """We may not read this address. A browser may not go around that."""
+
+
+def _refuse(message: str) -> None:
+    info(f"ERROR: {message}", tool=TOOL)
+    raise Refused(EXIT_UPSTREAM)
+
+
+def cmd_get(a: argparse.Namespace) -> None:
+    url = a.url
+    if urlsplit(url).scheme not in ("http", "https") or not _host(url):
+        die(f"{url!r} is not a web address", EXIT_USAGE, tool=TOOL)
+    better = find(url)[0]
+    if better["answer"] == "TOOL":
+        info(f"WARNING: `{better['use']}` reads this document with its identity and dates; a plain copy has neither", tool=TOOL)
+    s = _source_for_url(url)
+    if s and s["automation"] == "person_only":
+        die(f"{s['id']}: {s['reason']}. " + (f"Use {' or '.join(s['routes'])}, then `fazan sources add`" if s.get("routes") else f"Ask the user how to open {url}"), EXIT_UPSTREAM, tool=TOOL)
+    if not _robots_allow(url):
+        die(f"{_host(url)} asks programs not to read this address (robots.txt). Ask the user to open {url}", EXIT_UPSTREAM, tool=TOOL)
+
+    cellar = re.match(r"https?://publications\.europa\.eu/resource/cellar/[\w.-]+$", url)
+    try:
+        if s and s["automation"] == "browser":
+            raise SystemExit(EXIT_UPSTREAM)  # known to answer programs with an empty page
+        _get_direct(a, url, s, bool(cellar))
+        return
+    except Refused:
+        raise
+    except SystemExit as exc:
+        if exc.code != EXIT_UPSTREAM or cellar:
+            raise
+    if not rate_limit(urlsplit(url).hostname or "default", 1.0, max_wait_s=5.0):
+        raise SystemExit(EXIT_UPSTREAM)  # the site asked us to wait: a browser may not go around that
+    info("the plain download does not give this page; opening the page in a headless browser", tool=TOOL)
+    page, final_url = _headless(url)
+    if page is None:
+        die(f"{final_url}. {NEXT_ROUTES.format(url=url)}", EXIT_UPSTREAM, tool=TOOL)
+    if final_url != url:
+        s = _check_destination(url, final_url)
+    _store(a, url, s, page, "text/html", final_url, now_iso(), {"via": "headless-browser"})
+
+
+def _check_destination(url: str, final_url: str) -> dict[str, Any] | None:
+    """The registry entry of the address a site sends us on to. Ends the run if we may not read it."""
+    if _host(final_url) != _host(url):
+        info(f"the site sent us on to {final_url}", tool=TOOL)
+    s = _source_for_url(final_url)
+    if re.search(r"/(?:error|not-?found|404)(?:\.\w+)?/?$", urlsplit(final_url).path, re.I) and _norm_path(final_url) != _norm_path(url):
+        die(f"the site answered with its error page, {final_url}: check the address", EXIT_NOT_FOUND, tool=TOOL)
+    if s and s["automation"] == "person_only":
+        _refuse(
+            f"{s['id']}: {s['reason']} (redirected to {final_url}). "
+            + (f"Use {' or '.join(s['routes'])}, then `fazan sources add`" if s.get("routes") else f"Ask the user how to open {final_url}")
+        )
+    if not _robots_allow(final_url):
+        _refuse(f"{_host(final_url)} asks programs not to read this address (robots.txt, redirected to {final_url}). Ask the user to open {final_url}")
+    return s
+
+
+def _get_direct(a: argparse.Namespace, url: str, s: dict[str, Any] | None, cellar: bool) -> None:
+    # CELLAR serves only the exact format it holds, so ask for each in turn; other sites choose themselves.
+    wanted = sorted(eu.CELLAR_FORMATS, key=lambda f: "pdf" not in f) if cellar else [""]
+
+    def on_redirect(place: str) -> None:
+        _check_destination(url, place)
+
+    for accept in wanted:
+        headers = {"Accept": accept, "Accept-Language": a.lang.lower()} if cellar else {}
+        status, body, answer, final_url = cached_get(url, headers=headers, timeout=120.0, min_interval_s=1.0, on_redirect=on_redirect, tool=TOOL)
+        if status == 300 and body and (chosen := eu._pick_300_manifestation(body, final_url)):
+            _check_destination(url, chosen)
+            status, body, answer, final_url = cached_get(chosen, headers={"Accept": accept}, timeout=120.0, min_interval_s=1.0, on_redirect=on_redirect, tool=TOOL)
+        if status == 200 and body.strip():
+            break
+    if final_url != url:
+        s = _check_destination(url, final_url)
+    if status in (404, 410):
+        die(f"not found (HTTP {status}): {url}", EXIT_NOT_FOUND, tool=TOOL)
+    if status != 200 or not body.strip():
+        die(f"HTTP {status} or an empty answer for {url}", EXIT_UPSTREAM, tool=TOOL)
+    _store(a, url, s, body, answer.get("content-type", ""), final_url, answer[RETRIEVED_AT], {})
+
+
+def _store(
+    a: argparse.Namespace, url: str, s: dict[str, Any] | None, body: bytes, content_type: str, final_url: str, retrieved_at: str, how: dict[str, Any]
+) -> None:
+    """Save the document and its readable text, if it holds the words of --expect."""
+    official = _is_official(final_url)
+    if not official:
+        info(f"WARNING: {_host(final_url)} is not in the registry: a lead, not official evidence", tool=TOOL)
+    kind = content_type.split(";")[0].strip().lower()
+    is_pdf = body.lstrip().startswith(b"%PDF")
+    ext = ".pdf" if is_pdf else {"text/html": ".html", "application/xhtml+xml": ".html", "application/xml": ".xml", "text/xml": ".xml", "application/json": ".json", "text/csv": ".csv", "text/plain": ".txt"}.get(kind, ".bin")
+    parts = urlsplit(url)
+    base = safe_filename(f"{_host(url)}{parts.path}" + (f"_{parts.query}" if parts.query else ""))
+    base = base.removesuffix(ext)
+    base = f"{base}_{hashlib.sha256(url.encode('utf-8')).hexdigest()[:8]}"
+    text = ""
+    if ext == ".html":
+        text, rest = _law.page_text(body)
+        if len(text) < 200:
+            die(f"{final_url} answered with almost no text", EXIT_UPSTREAM, tool=TOOL)
+        text += rest
+    sample = body[:3000].decode("utf-8", "replace") if ext == ".txt" else text[:3000]
+    if _CHALLENGE.search(sample):
+        die(f"{final_url} shows a check for people instead of the document. {NEXT_ROUTES.format(url=url)}", EXIT_UPSTREAM, tool=TOOL)
+    if a.expect and not _holds(a.expect, text or (_law.pdf_text(body) if is_pdf else body.decode("utf-8", "replace"))):
+        die(f"the page opened but does not contain {a.expect!r}: it is not the document, nothing was saved. {NEXT_ROUTES.format(url=url)}", EXIT_UPSTREAM, tool=TOOL)
+    common = {"source_url": final_url, "retrieved_at": retrieved_at, "citation_url": url}
+    extra = {"official": official, "source": s["id"] if s else None, **how}
+    write_artifact(a.out, base + ext, body, kind="page", **common, extra=extra)
+    if text:
+        md = f"# {url}\n\n- **Citation URL:** {url}\n- **Retrieved:** {retrieved_at}\n- **Official source:** {'yes' if official else 'NO, a lead only'}\n\n---\n\n{text}\n"
+        write_artifact(a.out, base + ".md", md, kind="page", **common, source_bytes=body, extra={**extra, "derived_from": base + ext})
+    elif is_pdf:
+        info(f"read it with: pdf-extract {Path(a.out) / (base + ext)} --out {a.out}", tool=TOOL)
+
+
+def _holds(expect: str, text: str) -> bool:
+    return " ".join(expect.split()).casefold() in " ".join(text.split()).casefold()
+
+
+def _headless(url: str) -> tuple[bytes | None, str]:
+    """(page, final address) after its scripts ran, or (None, why). An ordinary headless browser, nothing disguised."""
+    if not shutil.which("agent-browser"):
+        return None, "agent-browser is not installed"
+    session = f"sources-{os.getpid()}"
+
+    def step(*args: str) -> str:
+        run = subprocess.run(["agent-browser", "--session", session, *args], capture_output=True, text=True, timeout=45)
+        if run.returncode:
+            raise ValueError((run.stderr or run.stdout).strip().splitlines()[0][:200] if (run.stderr or run.stdout).strip() else "no answer")
+        return run.stdout
+
+    try:
+        step("open", url)
+        step("wait", "4000")
+        final_url = step("get", "url").strip()
+        page = step("get", "html", "html")
+        return f"<html>{page}</html>".encode(), final_url
+    except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
+        return None, f"the headless browser could not open {url}: {exc if isinstance(exc, ValueError) else type(exc).__name__}"
+    finally:
+        with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+            subprocess.run(["agent-browser", "--session", session, "close"], capture_output=True, timeout=20)
+
+
+def cmd_add(a: argparse.Namespace) -> None:
+    """Store a file that an agent or the user got another way, with its address and route."""
+    if urlsplit(a.url).scheme not in ("http", "https") or not _host(a.url):
+        die(f"{a.url!r} is not a web address", EXIT_USAGE, tool=TOOL)
+    if len(a.expect) < 6:
+        die("--expect needs words that only the real document has, such as its ECLI or title", EXIT_USAGE, tool=TOOL)
+    try:
+        body = Path(a.file).read_bytes()
+    except OSError as exc:
+        die(f"cannot read {a.file}: {exc.strerror}", EXIT_USAGE, tool=TOOL)
+    kinds = {".html": "text/html", ".htm": "text/html", ".xml": "application/xml", ".json": "application/json", ".txt": "text/plain", ".md": "text/plain"}
+    kind = kinds.get(Path(a.file).suffix.lower(), "text/html" if re.match(rb"\s*<(!doctype html|html)", body[:200], re.I) else "")
+    if not kind and not body.lstrip().startswith(b"%PDF"):
+        die(f"{a.file} is neither a PDF nor a text or web page", EXIT_USAGE, tool=TOOL)
+    if a.via in ("web-archive", "firecrawl") and not a.copied_at:
+        die(f"--copied-at is needed for {a.via}: the day the copy was made", EXIT_USAGE, tool=TOOL)
+    how = {"via": a.via, "copied_at": _law._iso_date(_law._check_date8(a.copied_at, "--copied-at") or "") if a.copied_at else None}
+    _store(a, a.url, _source_for_url(a.url), body, kind, a.url, now_iso(), how)
+
+
+# ---------------- import of the EU body list ----------------
+
+
+def cmd_refresh(a: argparse.Namespace) -> None:
+    """Import the EU corporate-body table (Publications Office, CC BY 4.0)."""
+    prefixes = (
+        "PREFIX skos: <http://www.w3.org/2004/02/skos/core#> PREFIX dct: <http://purl.org/dc/terms/> "
+        "PREFIX foaf: <http://xmlns.com/foaf/0.1/> PREFIX owl: <http://www.w3.org/2002/07/owl#> "
+    )
+
+    def ask(query: str) -> list[dict[str, str]]:
+        return eu._cellar_sparql(prefixes + query, ttl_s=86400)[1]
+
+    version = ask(f"SELECT ?v WHERE {{ <{BODY_TABLE}> owl:versionInfo ?v }}")[0]["v"]
+    ids = sorted({r["b"].rsplit("/", 1)[1] for r in ask(f"SELECT DISTINCT ?b WHERE {{ ?b skos:inScheme <{BODY_TABLE}> }} LIMIT 10000")})
+    homes = {r["b"].rsplit("/", 1)[1]: r["h"] for r in ask(f"SELECT DISTINCT ?b ?h WHERE {{ ?b skos:inScheme <{BODY_TABLE}> ; foaf:homepage ?h }} LIMIT 10000")}
+    names: dict[str, dict[str, str]] = {}
+    after: dict[str, set[str]] = {}
+    ended: set[str] = set()
+    for i in range(0, len(ids), 60):  # one query for all names never finishes
+        values = " ".join(f"<{BODY_TABLE}/{b}>" for b in ids[i : i + 60])
+        rows = ask(
+            f"SELECT DISTINCT ?b ?l (LANG(?l) AS ?g) ?r ?d WHERE {{ VALUES ?b {{ {values} }} ?b skos:prefLabel ?l . FILTER(LANG(?l) IN ('en','es')) "
+            "OPTIONAL { ?b dct:isReplacedBy ?r } OPTIONAL { ?b owl:deprecated ?d } }"
+        )
+        for r in rows:
+            code = r["b"].rsplit("/", 1)[1]
+            names.setdefault(code, {})[r["g"]] = r["l"]
+            if r.get("r"):
+                after.setdefault(code, set()).add(r["r"].rsplit("/", 1)[1])
+            if r.get("d") in ("1", "true"):
+                ended.add(code)
+    missing = [b for b in ids if b not in names]
+    if len(ids) < 1000 or len(missing) > len(ids) // 10:
+        die(f"the EU list looks incomplete ({len(ids)} bodies, {len(missing)} without a name); kept the old one", EXIT_UPSTREAM, tool=TOOL)
+    lines = [json.dumps({"_": "EU corporate-body table, Publications Office of the EU, CC BY 4.0. Generated by `fazan sources refresh`; do not edit.", "version": version})]
+    for b in ids:
+        row: dict[str, Any] = {"id": b, "names": list(dict.fromkeys(names.get(b, {}).get(g, b) for g in ("en", "es")))}
+        if b in homes:
+            row["homepage"] = homes[b]
+        if b in after:
+            row["replaced_by"] = sorted(after[b])
+        if b in ended:
+            row["ended"] = True
+        lines.append(json.dumps(row, ensure_ascii=False))
+    (REGISTRY / "bodies.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(json.dumps({"version": version, "bodies": len(ids), "ended": len(ended), "without_name": len(missing)}))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(prog="fazan sources", description=__doc__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("find", help="Which command or address fits an identifier, a URL or a body (EDPS, 32019L0771, Defensor del Pueblo)")
+    p.add_argument("query")
+    p.set_defaults(fn=cmd_find)
+    p = sub.add_parser("get", help="Download one public document, with its readable text and a provenance record")
+    p.add_argument("url")
+    p.add_argument("--lang", default="ENG", help="Language for EU Publications Office documents (3 letters)")
+    p.add_argument("--out", default="./sources")
+    p.set_defaults(fn=cmd_get)
+    p.add_argument("--expect", help="Words the document must contain, such as its number; otherwise nothing is saved")
+    p = sub.add_parser("add", help="Store a file obtained another way, after checking that it is the document")
+    p.add_argument("file")
+    p.add_argument("url", help="The official address of the document")
+    p.add_argument("--via", required=True, choices=["t3-browser", "agent-browser", "web-archive", "firecrawl", "user"])
+    p.add_argument("--expect", required=True, help="Words that only the real document has, such as its ECLI")
+    p.add_argument("--copied-at", help="web-archive and firecrawl: the day of the copy")
+    p.add_argument("--out", default="./sources")
+    p.set_defaults(fn=cmd_add)
+    p = sub.add_parser("refresh", help="Import the current EU list of bodies into the registry")
+    p.set_defaults(fn=cmd_refresh)
+    a = ap.parse_args()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()
