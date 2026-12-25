@@ -18,6 +18,11 @@ dependencies = [
     "trafilatura>=2.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/vazome/fazan"
+Repository = "https://github.com/vazome/fazan"
+Issues = "https://github.com/vazome/fazan/issues"
+
 [project.scripts]
 fazan = "fazan.kit:main"
 
