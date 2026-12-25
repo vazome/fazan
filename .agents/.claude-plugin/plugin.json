@@ -1,7 +1,7 @@
 {
   "name": "fazan",
   "displayName": "Fazan",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Finds official law, shows what it said on the dates of a case, and blocks answers that misquote it. Spain, EU, UK (legislation only), European Court of Human Rights, UN human rights committees. Needs the free fazan command. Legal information, not legal advice.",
   "author": { "name": "vazome", "url": "https://github.com/vazome" },
   "homepage": "https://github.com/vazome/fazan",
