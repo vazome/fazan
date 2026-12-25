@@ -17,11 +17,6 @@
       "description": "One pull request for all GitHub Actions: upload-artifact and download-artifact must move together",
       "matchManagers": ["github-actions"],
       "groupName": "github-actions"
-    },
-    {
-      "description": "A new Python needs .python-version and requires-python changed together",
-      "matchDepNames": ["python"],
-      "groupName": "python version"
     }
   ]
 }

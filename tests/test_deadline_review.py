@@ -125,6 +125,15 @@ class TestDeadline(unittest.TestCase):
                 (f'El plazo termina el 1 de septiembre de 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-01"),
                 (f'The deadline is therefore 1 September 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-01"),
                 (f'The right to withdraw lapses on 1 September 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-01"),
+                (f'El plazo finalizó el 1 de septiembre de 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-01"),
+                (f'El plazo terminó el martes 1 de septiembre de 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-01"),
+                (f'El plazo acaba el 1 de septiembre de 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-01"),
+                (f'El plazo expira el 1 de septiembre de 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-01"),
+                (f'El plazo expiró el 1 de septiembre de 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-01"),
+                (f'El plazo vencerá el 1 de septiembre de 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-01"),
+                (f'The deadline passed on 1 September 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-01"),
+                (f'The deadline would be 1 September 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-01"),
+                (f'Le délai est le 1 septembre 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-01"),
             ):
                 with self.subTest(wrong_prose=wrong_prose[:50]):
                     answer.write_text(wrong_prose, encoding="utf-8")
@@ -149,6 +158,7 @@ class TestDeadline(unittest.TestCase):
                 f'El plazo empieza el 25 de agosto de 2026: "Last day: Monday 7 September 2026 (2026-09-07)." [deadline](sources/{saved[0].name}).\n',
                 f'You missed the deadline, as the refusal of 10 September 2026 confirms: "Last day: Monday 7 September 2026 (2026-09-07)." [deadline](sources/{saved[0].name}).\n',
                 f'El plazo venció, pero el 10 de septiembre de 2026 presentó recurso: "Last day: Monday 7 September 2026 (2026-09-07)." [deadline](sources/{saved[0].name}).\n',
+                f'El plazo terminó y el 1 de septiembre de 2026 no había respuesta: "Last day: Monday 7 September 2026 (2026-09-07)." [deadline](sources/{saved[0].name}).\n',
                 f'You gave notice on 1 September 2026, before the deadline: "Last day: Monday 7 September 2026 (2026-09-07)." [deadline](sources/{saved[0].name}).\n',
                 f'The shop refused on 10 September 2026, after the deadline had passed: "Last day: Monday 7 September 2026 (2026-09-07)." [deadline](sources/{saved[0].name}).\n',
                 f'As of 25 December 2026 the deadline has passed: "Last day: Monday 7 September 2026 (2026-09-07)." [deadline](sources/{saved[0].name}).\n',

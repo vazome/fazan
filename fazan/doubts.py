@@ -144,7 +144,7 @@ _STRONG_DEADLINE_AFTER = re.compile(
     rf"\b(?:deadlines?|last day|final day|time limits?|plazos?|vencimientos?|último día|ultimo dia|d[eé]lais?|date limite)\s*(?:of|:)\s*{_OPT_WEEKDAY}({_DATE_TOKEN})\b"
     rf"|\b(?:deadlines?|last day|final day|time limits?|withdrawal\s+period|appeal\s+period|limitation\s+period|grace\s+period|right\s+to\s+(?:withdraw|appeal|claim|file)|plazos?|vencimientos?|último día|ultimo dia|d[eé]lais?|date limite)\b"
     rf"{_NO_START_CROSS}{{0,45}}?"
-    rf"\b(?:(?:is|was|are|were|will\s+be|es|ser[aá]){_OPT_ADV}(?:\s+el)?|ends?(?:\s+on)?|ended(?:\s+on)?|expires?(?:\s+at\s+\w+)?(?:\s+on)?|expired(?:\s+on)?|lapses?(?:\s+on)?|falls?\s+on|runs?\s+(?:to|until)|on\s+or\s+before|no\s+later\s+than|before|until|termina(?:\s+el)?|finaliza(?:\s+el)?|vence(?:\s+el)?|venci[oó](?:\s+el)?|al|hasta(?:\s+el)?|au|jusqu['’]au)\s+"
+    rf"\b(?:(?:is|was|are|were|will\s+be|es|ser[aá]){_OPT_ADV}(?:\s+el)?|ends?(?:\s+on)?|ended(?:\s+on)?|expires?(?:\s+at\s+\w+)?(?:\s+on)?|expired(?:\s+on)?|lapses?(?:\s+on)?|falls?\s+on|passed\s+on|would\s+be|runs?\s+(?:to|until)|on\s+or\s+before|no\s+later\s+than|before|until|(?:termin|finaliz|acab|expir)(?:a|[oó]|ar[aá])(?:\s+el)?|venc(?:e|i[oó]|er[aá])(?:\s+el)?|est(?:\s+le)?|al|hasta(?:\s+el)?|au|jusqu['’]au)\s+"
     rf"{_OPT_WEEKDAY}({_DATE_TOKEN})\b"
     rf"|\b(?:expires?|expired|lapses?)\s+(?:(?:at\s+\w+\s+)?on\s+)?{_OPT_WEEKDAY}({_DATE_TOKEN})\b"
     rf"|\b(?:must\s+(?:file|submit|send|appeal|respond|withdraw)|(?:file|submit|send)\s+(?:the\s+|your\s+)?(?:notice|claim|appeal|application|withdrawal|form))\s+"

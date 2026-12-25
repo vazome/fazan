@@ -43,7 +43,7 @@ fazan setup     # install the three agent skills (recommended way to use Fazan)
 fazan doctor    # check dependencies, network access, and optional keys
 ```
 
-`fazan setup` links the skills into `~/.agents/skills` (and `~/.claude/skills`), and `fazan setup --remove` takes them out. To update, run `uv tool upgrade --python 3.15 fazan` and then `fazan setup` again.
+`fazan setup` links the skills into `~/.agents/skills` (and `~/.claude/skills`), and `fazan setup --remove` takes them out. `uv tool upgrade fazan` updates the tool.
 
 ## Skills
 
