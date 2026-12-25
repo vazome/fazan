@@ -28,6 +28,23 @@ Pick the route that fits what the user gave you:
 
 **Never silently drop a requested source, date, or check.** Disclosing a limit does not waive a check that could have been run.
 
+## Checklist for a dated case
+
+Copy it, and tick a step only when it is done:
+
+```markdown
+- [ ] Every dated fact is in case.toml; what is missing was asked
+- [ ] The law was searched at each level, and for newer acts
+- [ ] Every article to be used was compared on the dates of the case
+- [ ] Each OPEN POINT, DOUBT and NOT KNOWN was closed or will be told
+- [ ] Exceptions and judgments against the answer were searched
+- [ ] Each deadline was counted with `fazan deadline`
+- [ ] answer.md: every deciding sentence has its quotation and link
+- [ ] `fazan check` exits 0, and every LOOK AT THIS was settled
+- [ ] High stakes: second reader, then `fazan check --require-review`
+- [ ] "What is not settled" names what stays open
+```
+
 ## 1. Fix the facts
 
 - Give `fazan new` **every dated fact** (order, delivery, decision, notification, offence, contract). Which one governs is a legal question: do not choose yet. A new date goes into `case.toml`; then run `compare` again.
@@ -60,9 +77,9 @@ Search for exceptions, contrary judgments and later amendments, Strasbourg in En
 
 ## 5. Count deadlines and write the answer
 
-**Never count deadlines or weekdays in your head.** For any time limit, choose the legal regime from [references/answering.md](references/answering.md), run `fazan deadline --from YYYY-MM-DD --days|--months|--years N --regime eu|civil|es-admin|es-court|ecthr [--holidays YYYY-MM-DD,...]` (passing known national/regional/local holidays, or noting that local holidays were not checked), and quote the saved `sources/deadline_...md` result in `answer.md`. `fazan check` warns if a deadline calculation appears without a cited `fazan deadline` record, and blocks if a stated deadline contradicts a linked calculation.
+**Never count deadlines or weekdays in your head.** For any time limit, choose the legal regime from [references/deadlines.md](references/deadlines.md), run `fazan deadline --from YYYY-MM-DD --days|--months|--years N --regime eu|civil|es-admin|es-court|ecthr [--holidays YYYY-MM-DD,...]` (passing known national/regional/local holidays, or noting that local holidays were not checked), and quote the saved `sources/deadline_...md` result in `answer.md`. `fazan check` warns if a deadline calculation appears without a cited `fazan deadline` record, and blocks if a stated deadline contradicts a linked calculation.
 
-Answer first, with why and what speaks against it; then "The words of the law", which quotes every statement that decides; last "What is not settled". **Open [references/answering.md](references/answering.md) before you write**: it lists what each kind of answer must contain (for a deadline also the court and what a missed one leaves open) and how each regime counts days.
+Answer first, with why and what speaks against it; then "The words of the law", which quotes every statement that decides; last "What is not settled". **Open [references/answering.md](references/answering.md) before you write**: it lists what each kind of answer must contain (for a deadline also the court and what a missed one leaves open).
 
 ```markdown
 "exact statutory wording here" [Article 15](sources/<file named by compare>.md#delivery).

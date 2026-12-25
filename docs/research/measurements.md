@@ -36,7 +36,7 @@ One article compared with `fazan compare`, against the page of the whole act as 
 | UK Consumer Rights Act 2015, s. 20 | 136,924 | 1,025 |
 
 - The consumer act is the best of the three. An agent that opens only the page of the UK section reads 2,744 tokens, against 1,025.
-- The skills have a cost of their own: about 2,600 tokens to start, and about 10,000 for a full Spanish case.
+- The skills have a cost of their own: about 2,800 tokens to start, and about 10,400 for a full Spanish case with a deadline.
 - **Not measured:** a whole case with and without Fazan. We do not know how much it saves in total.
 
 ## The last review
