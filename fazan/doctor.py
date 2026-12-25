@@ -106,8 +106,23 @@ def _browser() -> Finding:
     return "Agent integration", "OK", what, ""
 
 
-def _instructions() -> Iterator[Finding]:
+def _has_plugin() -> bool:
+    """Whether Claude Code has the skills from its plugin. Any doubt means no: the advice is then the usual one."""
+    if not shutil.which("claude"):
+        return False
+    try:
+        run = subprocess.run(["claude", "plugin", "list", "--json"], stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
+        return any(p["id"].startswith("fazan@") and p["enabled"] for p in json.loads(run.stdout))
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
+def _instructions(plugin: bool = False) -> Iterator[Finding]:
+    if plugin:
+        yield "Agent integration", "OK", "agent skills from the Claude plugin", ""
     for place in _places():
+        if plugin and not any((place / s.name).is_symlink() or (place / s.name).exists() for s in _skills()):
+            continue  # `fazan setup` would give Claude every skill twice
         lost = [s.name for s in _skills() if (place / s.name).resolve() != s.resolve()]
         yield ("Agent integration", "OPTIONAL", f"agent skills in {place}: {', '.join(lost)} missing or outdated", "fazan setup") if lost else ("Agent integration", "OK", f"agent skills in {place}", "")
 
@@ -123,8 +138,9 @@ def _keys() -> Iterator[Finding]:
 
 def cmd_doctor(a: argparse.Namespace) -> None:
     with ThreadPoolExecutor() as pool:
-        sites, browser = list(pool.map(_site, SITES)), pool.submit(_browser)
-        found = [_cache(), _pdf(), *sites, *_instructions(), browser.result(), *_keys()]
+        browser, plugin = pool.submit(_browser), pool.submit(_has_plugin)
+        sites = list(pool.map(_site, SITES))
+        found = [_cache(), _pdf(), *sites, *_instructions(plugin.result()), browser.result(), *_keys()]
     missing = sum(state == "MISSING" for _, state, *_ in found)
     if getattr(a, "json", False):
         print(json.dumps({

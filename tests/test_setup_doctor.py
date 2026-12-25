@@ -97,6 +97,24 @@ class TestDoctor(Home):
         for said in ("Environment", "Official sources", "Agent integration", "Optional API keys", "npm install -g agent-browser", "-> fazan setup", "EUIPO_CLIENT_ID and EUIPO_CLIENT_SECRET not set", "https://dev.euipo.europa.eu"):
             self.assertIn(said, out)
 
+    def test_with_the_claude_plugin_it_does_not_ask_for_a_second_copy_of_the_skills(self) -> None:
+        def listed(answer: str) -> str:
+            with mock.patch.object(doctor.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, answer.encode())):
+                return self.doctor(programs=("pdftotext", "agent-browser", "claude"))[1]
+
+        (self.home / ".claude").mkdir()
+        out = listed('[{"id": "fazan@synced", "enabled": true}]')
+        self.assertIn("agent skills from the Claude plugin", out)
+        self.assertNotIn("fazan setup", out)
+        for other in ('[{"id": "fazan@synced", "enabled": false}]', '[{"id": "other@synced", "enabled": true}]', "[]", "not JSON", "[1]", '{"id": 1}'):
+            with self.subTest(other=other):
+                self.assertIn("-> fazan setup", listed(other))
+        # Links that point to an earlier install are still repaired.
+        old = self.home / ".claude" / "skills" / "fazan-legal-research"
+        old.parent.mkdir()
+        old.symlink_to(self.home / "gone")
+        self.assertIn("-> fazan setup", listed('[{"id": "fazan@synced", "enabled": true}]'))
+
     def test_a_sandbox_or_a_missing_program_fails(self) -> None:
         code, out = self.doctor(reachable=False, programs=())
         self.assertEqual((code, out.count("MISSING")), (EXIT_BLOCKED, 5))
