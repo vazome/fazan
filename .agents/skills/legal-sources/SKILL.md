@@ -1,6 +1,6 @@
 ---
 name: legal-sources
-description: Official International, EU, Spanish, and UK legal, case-law, historical-archive, and statistics retrieval workflows. Load when researching Spanish (BOE/DOGC/CENDOJ/TC), EU (EUR-Lex/CELLAR/CJEU), UK (legislation.gov.uk), ECtHR (HUDOC), UN/international law, country information, or official statistics.
+description: Official International, EU, Spanish, and UK legal, case-law, historical-archive, and statistics retrieval workflows. Load when researching Spanish (BOE/DOGC/CENDOJ/TC), EU (EUR-Lex/CELLAR/CJEU), UK (legislation.gov.uk), ECtHR (HUDOC), UN/international law, country information, trademark registers, or official statistics.
 ---
 
 # Official sources: which command, and what to know first
@@ -24,6 +24,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | European Parliament, infringement procedures | `fazan law eu ep`, `fazan law eu infringements` | [eu.md](references/eu.md) |
 | Strasbourg court, anti-torture committee, Social Charter | `fazan law hudoc search "<words>" [--site cpt\|exec\|esc]`, `fazan law hudoc text <itemid>` | [international.md](references/international.md) |
 | UN treaty bodies | `fazan law un search`, `fazan law un text "<symbol>"` | [international.md](references/international.md) |
+| Is a name registered as a trademark | `fazan law trademark search "<name>" --office eu\|es`, `fazan law trademark text <number> --office eu\|es\|us` | [trademarks.md](references/trademarks.md) |
 | Country information | `fazan coi ecoi search`, `fazan coi ecoi text` | [international.md](references/international.md) |
 | Statistics, tables in PDFs | `fazan stats eurostat\|unhcr\|ine`, `fazan pdf-extract` | [statistics.md](references/statistics.md) |
 | Prices, wages, crime, asylum and other figures by topic | as above | [data-by-topic.md](references/data-by-topic.md) |

@@ -72,6 +72,7 @@ Weeks later, or before you send it: `fazan recheck` downloads the sources again 
 |---|---|
 | `fazan new`, `search`, `compare`, `check`, `recheck` | A case, from start to finish |
 | `fazan law` | Search and download laws and judgments |
+| `fazan law trademark` | Find a name in the trademark registers of the EU and Spain, or save one record (also US); needs a free key from the office |
 | `fazan sources` | Which command or address to use for a body; download one public document |
 | `fazan coi` | Reports on the situation in a country (ecoi.net) |
 | `fazan stats` | Eurostat, UNHCR, INE |

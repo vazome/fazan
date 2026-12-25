@@ -217,6 +217,21 @@ names = ["Nemzeti Jogszabálytár", "Hungary", "Hungarian", "Magyarország"]
 homepage = "https://njt.hu"
 
 [[body]]
+id = "euipo"
+names = ["EUIPO", "EU trademark register", "European Union Intellectual Property Office trademarks", "Marca de la Unión Europea"]
+homepage = "https://www.euipo.europa.eu"
+
+[[body]]
+id = "uspto"
+names = ["USPTO", "United States Patent and Trademark Office", "US trademark register"]
+homepage = "https://www.uspto.gov"
+
+[[body]]
+id = "uk-ipo"
+names = ["UK IPO", "UKIPO", "UK Intellectual Property Office", "UK trademark register", "UK trade marks"]
+homepage = "https://www.gov.uk/government/organisations/intellectual-property-office"
+
+[[body]]
 id = "eu-n-lex"
 names = ["N-Lex", "Belgium", "Belgian", "Bulgaria", "Croatia", "Cyprus", "Czechia", "Czech Republic", "Czech", "Denmark", "Danish", "Estonia", "Finland", "Finnish", "Greece", "Greek", "Latvia", "Lithuania", "Luxembourg", "Malta", "Romania", "Slovakia", "Slovenia", "Sweden", "Swedish"]
 homepage = "https://n-lex.europa.eu"
@@ -583,6 +598,58 @@ bodies = ["es-oepm"]
 url = "https://www.oepm.es/es/"
 holds = "Spanish patents, trademarks and designs"
 automation = "allowed"
+checked = 2026-12-25
+
+# Trademark registers. Terms and documents read on 25 December 2026.
+
+[[source]]
+id = "eu/trademarks"
+bodies = ["euipo"]
+url = "https://euipo.europa.eu/eSearch/"
+shared_host = true
+holds = "EU trademarks and international registrations that name the EU; not the marks of the member states"
+command = "fazan law trademark search \"<name>\" --office eu"
+automation = "person_only"
+reason = "robots.txt closes the search page to programs. The command uses EUIPO's service for programs, which needs a free key"
+checked = 2026-12-25
+
+[[source]]
+id = "es/trademarks"
+bodies = ["es-oepm"]
+url = "https://consultas2.oepm.es/LocalizadorWeb/"
+shared_host = true
+holds = "Spanish trademarks, trade names, shop signs and international registrations"
+command = "fazan law trademark search \"<name>\" --office es"
+automation = "person_only"
+reason = "the search page is for people. The command uses OEPM's web service for programs, which needs a free user name"
+checked = 2026-12-25
+
+[[source]]
+id = "us/trademarks"
+bodies = ["uspto"]
+url = "https://tsdr.uspto.gov/"
+holds = "US federal trademarks, one record by its serial number. A person searches names at https://tmsearch.uspto.gov/"
+command = "fazan law trademark text <serial number> --office us"
+automation = "person_only"
+reason = "USPTO has no service in which a program can search names. The command reads one record and needs a free key"
+checked = 2026-12-25
+
+[[source]]
+id = "uk/trademarks"
+bodies = ["uk-ipo"]
+url = "https://trademarks.ipo.gov.uk/"
+holds = "UK trademarks. A person starts at https://www.gov.uk/search-for-trademark"
+automation = "person_only"
+reason = "robots.txt keeps all programs out, and no official service for programs was found"
+checked = 2026-12-25
+
+[[source]]
+id = "un/wipo-brands"
+bodies = ["WIPO"]
+url = "https://branddb.wipo.int/"
+holds = "trademarks of many offices and international registrations (Global Brand Database)"
+automation = "person_only"
+reason = "the terms of use forbid automated queries and web scraping, and the page shows a human check"
 checked = 2026-12-25
 
 [[source]]

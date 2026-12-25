@@ -184,13 +184,16 @@ def told_scans(body: bytes, name: str) -> dict[str, list[int]]:
 
 
 def save_document(
-    out: str, base: str, ext: str, body: bytes, text: str, *, kind: str, title: str, fields: dict[str, Any], source_url: str, retrieved_at: str, citation_url: str
+    out: str, base: str, ext: str, body: bytes, text: str, *, kind: str, title: str, fields: dict[str, Any], source_url: str, retrieved_at: str, citation_url: str,
+    min_text: int = MIN_TEXT,
 ) -> None:
-    """Save an official file as it came, and its text as Markdown. fields are recorded, `version_or_as_of` among them."""
+    """Save an official file as it came, and its text as Markdown. fields are recorded, `version_or_as_of` among them.
+
+    min_text: fewer characters mean a scan; 0 for text that was made from data."""
     fmt = ext[1:]
     common = {"kind": kind, "source_url": source_url, "retrieved_at": retrieved_at, "citation_url": citation_url, "version_or_as_of": fields.pop("version_or_as_of", None)}
     write_artifact(out, base + ext, body, **common, extra={**fields, "format": fmt})
-    if len(text) < MIN_TEXT:
+    if len(text) < min_text:
         info(f"WARNING: {base}{ext} has almost no readable text (a scan?): read it with OCR", tool=TOOL)
         return
     if fmt == "pdf":

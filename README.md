@@ -18,6 +18,8 @@ BLOCKED: 1 to correct in answer.md
 
 It covers Spain, Catalonia, the EU, the UK (acts and regulations, not court rulings), the European Court of Human Rights and the UN human rights committees. For other countries it only shows where the official law is, and does not check which version applied on your dates.
 
+It can also look up a name in the trademark registers of the EU and Spain, and save one US record by its number. You first need a free key from each office, and the EU one asks for a copy of your ID. This part has not been tried with real keys yet. If it finds nothing, the name may still be taken: similar names and other registers are not checked.
+
 ## Install
 
 You need [uv](https://docs.astral.sh/uv/) and `pdftotext` (`sudo apt install poppler-utils`, or `brew install poppler`). On Windows, use WSL.
@@ -60,7 +62,7 @@ If losing would really hurt, see a lawyer.
 
 ## Who sees your case
 
-Your cases stay in `studies/` on your computer, and git ignores that folder. Official sites see law numbers, dates and search words. `fazan archive` and `fazan sources get` send the whole address you type, so never give them a private link.
+Your cases stay in `studies/` on your computer, and git ignores that folder. Official sites see law numbers, dates and search words, and trademark offices see the names you look up. `fazan archive` and `fazan sources get` send the whole address you type, so never give them a private link.
 
 An AI agent is another story. Its company gets everything you type and every file the agent reads. Turn off training, and leave out names and file numbers. If that's still too much, do it by hand.
 

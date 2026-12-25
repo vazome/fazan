@@ -65,7 +65,7 @@ class EsCase(unittest.TestCase):
         out, err, code = io.StringIO(), io.StringIO(), 0
         with (
             mock.patch.dict(os.environ, {"XDG_CACHE_HOME": f"{tmp.name}/cache"}),
-            mock.patch.object(_http, "make_client", side_effect=lambda **_: httpx.Client(transport=httpx.MockTransport(answer), follow_redirects=True)),
+            mock.patch.object(_http, "make_client", side_effect=lambda **k: httpx.Client(transport=httpx.MockTransport(answer), follow_redirects=k.get("follow_redirects", True))),
             mock.patch.object(_http, "rate_limit", return_value=True),
             mock.patch.object(_law.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, pdf_text.encode(), b"")),
             mock.patch("sys.argv", ["law", *argv]),

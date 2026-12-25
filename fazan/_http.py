@@ -237,6 +237,7 @@ def cached_get(
     *,
     params: Any = None,
     json_body: Any = None,
+    body: bytes | None = None,
     headers: dict[str, str] | None = None,
     timeout: float = 60.0,
     ttl_s: int = 0,
@@ -256,9 +257,10 @@ def cached_get(
     fixed marks a document that never changes under its address; it may come from the cache even in a recheck.
     on_redirect is told each address the site sends us on to, before it is opened, and may end the run.
     An HTTP 200 body that check gives a reason against ends the run (exit 4) and is never cached.
+    body is POSTed as it is. It may hold a password, so its answer is never cached; use it only for read-only questions.
     """
     accept = next((v for k, v in (headers or {}).items() if k.lower() == "accept"), "")
-    if os.environ.get(NO_CACHE) and not fixed:
+    if body is not None or (os.environ.get(NO_CACHE) and not fixed):
         ttl_s = 0
     entry: Path | None = None
     if ttl_s > 0:
@@ -278,7 +280,9 @@ def cached_get(
             die(f"{host} is in a rate-limit pause started by another process", EXIT_UPSTREAM, tool=tool)
         try:
             with make_client(timeout=timeout, follow_redirects=follow_redirects, on_redirect=on_redirect) as client:
-                if json_body is None:
+                if body is not None:
+                    r = client.post(url, params=params, headers=headers, content=body)
+                elif json_body is None:
                     r = client.get(url, params=params, headers=headers)
                 else:
                     r = client.post(url, params=params, headers=headers, json=json_body)
