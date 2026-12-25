@@ -140,6 +140,11 @@ class Decisions(unittest.TestCase):
             r = self.run_law("uk", "applicable", british.ACT, "--article", "4", "--event", f"facts={day}")
             self.assertEqual((r["decision"], len(r["gaps"])), (wanted, gaps), (day, path, r["gaps"]))
 
+    def test_a_country_cannot_forget_the_status_of_the_act(self) -> None:
+        found = {"act": "x", "article": "1", "title": "x", "body": [], "differs": False, "changing_acts": [], "gaps": {}, "source_url": "u", "citation_url": "u"}
+        for status, wanted in (("in_force", "same"), ("not_in_force", "choose"), ("unknown", "choose")):
+            self.assertEqual(applicable.Comparison(act_status={"filed": status, "today": status}, **found).decision, wanted)
+
     def test_a_choice_without_a_rule_to_choose_by_is_an_open_point(self) -> None:
         act = _act("BOE-A-2010-1", ("a5", "Artículo 5", [("20100101", "BOE-A-2010-1", OLD), ("20240101", "BOE-A-2010-1", NEW)]))
         self.boe("BOE-A-2010-1", [], act)

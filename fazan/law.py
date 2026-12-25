@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import argparse
 
-from fazan import applicable, boe, es_sources, eu, eu_extra, hudoc, trademark, uk, un_law
+from fazan import boe, boe_applicable, es_sources, eu, eu_applicable, eu_extra, hudoc, trademark, uk, un_law
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -53,7 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--more", action="store_true", help=f"go on after {boe.MAX_DAYS} different days in one case folder")
     p.set_defaults(fn=boe.cmd_boe_sumario)
 
-    applicable.add_boe_parser(bs)
+    boe_applicable.add_parser(bs)
 
     # EU CELLAR
     eu_p = top.add_parser("eu", help="EU legislation, consolidated versions, and CJEU case law via CELLAR")
@@ -81,7 +81,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=eu.cmd_eu_text)
 
-    applicable.add_eu_parser(es)
+    eu_applicable.add_parser(es)
     eu_extra.add_eu_parsers(es)
 
     # HUDOC

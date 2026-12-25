@@ -15,7 +15,7 @@ from unittest import mock
 
 import httpx
 
-from fazan import _http, applicable, coi, es_sources, eu, eu_extra, evidence, hudoc, passages, recheck, sources, un_law
+from fazan import _http, applicable, coi, es_sources, eu, eu_applicable, eu_extra, evidence, hudoc, passages, recheck, sources, un_law
 from fazan._http import EXIT_UPSTREAM, EXIT_USAGE, MANIFEST
 
 NOW = "2026-12-23T07:00:00Z"
@@ -365,7 +365,7 @@ class TestAdaptersRound2Hardening(unittest.TestCase):
         with mock.patch.object(eu, "_eu_consolidated_versions", return_value=versions), \
              mock.patch.object(eu, "_eu_corrigenda", return_value=[]), \
              mock.patch.object(eu, "_eu_text", side_effect=fake_text):
-            keep, gaps, _ = applicable._eu_rules("32020R0001", "ENG", days=["20250501"])
+            keep, gaps, _ = eu_applicable._eu_rules("32020R0001", "ENG", days=["20250501"])
         self.assertTrue(any("02020R0001-20240101" in g for g in gaps))
         self.assertFalse(any("as of 2025-05-01" in k for k in keep))
 

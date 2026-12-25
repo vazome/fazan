@@ -15,7 +15,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from fazan import _http, _law, applicable, boe, doubts, eu_articles, evidence, hudoc, kit, law, passages, quotes, recheck, sources, stored
+from fazan import _http, _law, applicable, boe, boe_applicable, doubts, eu_applicable, eu_articles, evidence, hudoc, kit, law, passages, quotes, recheck, sources, stored
 
 OLD = "El plazo para resolver el recurso sera de seis meses desde su presentacion."
 NEW = "El plazo para resolver el recurso sera de tres meses desde su presentacion."
@@ -57,7 +57,7 @@ class Case(unittest.TestCase):
         meta = {"titulo": "Ley de prueba", "fecha_vigencia": "20100101", "vigencia_agotada": "N"}
         for target, value in (
             ("fazan.boe._boe_get", _boe_get),
-            ("fazan.applicable._boe_meta", lambda *_, **__: meta),
+            ("fazan.boe_applicable._boe_meta", lambda *_, **__: meta),
             ("fazan.boe._boe_json", lambda *_, **__: ({"data": [{**meta, "referencias": {"posteriores": None}}]}, "u", NOW)),
             ("fazan.boe._boe_index_blocks", lambda *_, **__: [{"id": "a5", "titulo": "Artículo 5"}, {"id": "a6", "titulo": "Artículo 6"}]),
             ("fazan._law._today8", lambda: "20261222"),
@@ -90,7 +90,7 @@ class Case(unittest.TestCase):
         def text(path: str, *_: object, **__: object) -> tuple[bytes, str, str]:
             return (AMENDING if "BOE-A-2023-9" in path else act), "https://www.boe.es" + path, NOW
 
-        with mock.patch("fazan.boe._boe_json", answer), mock.patch("fazan.boe._boe_get", text), mock.patch("fazan.applicable.cached_get", document):
+        with mock.patch("fazan.boe._boe_json", answer), mock.patch("fazan.boe._boe_get", text), mock.patch("fazan.boe_applicable.cached_get", document):
             r = self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", article, "--event", "filed=2023-05-01")
         return r, Path(r["path"]).read_text()
 
@@ -133,7 +133,7 @@ class TestApplicable(Case):
     def test_a_later_start_in_the_acts_own_rules_is_never_the_same(self) -> None:
         """The wording stood unchanged since 2010, but the act said that it applies later (Ley 39/2015, article 17)."""
         for rule in ("El archivo producira efectos a partir del dia 2 de abril de 2025.", "El archivo producira efectos a los dos años de su publicacion."):
-            with mock.patch("fazan.applicable._boe_rule_blocks", return_value=([("df", rule)], [])):
+            with mock.patch("fazan.boe_applicable._boe_rule_blocks", return_value=([("df", rule)], [])):
                 r = self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", "6", "--event", "filed=2012-05-01")
             self.assertEqual(r["decision"], "choose", rule)
 
@@ -148,7 +148,7 @@ class TestApplicable(Case):
             mock.patch("fazan.eu._eu_act_status", return_value=("in_force", "", "2016-04-27")),
             mock.patch("fazan.eu._eu_corrigenda", return_value=[]),
             mock.patch("fazan.eu._eu_amended", return_value=False),
-            mock.patch("fazan.applicable._eu_changing_acts", return_value=[]),
+            mock.patch("fazan.eu_applicable._eu_changing_acts", return_value=[]),
             mock.patch("fazan.eu._eu_text", return_value="Artikel 6\nRechtmäßigkeit\nArtikel 99\nSie gilt ab dem 25. Mai 2018."),
         ):
             r = self.run_law("eu", "applicable", "32016R0679", "--article", "6", "--event", "used=2017-07-01", "--lang", "FRA")
@@ -245,12 +245,12 @@ class TestApplicable(Case):
 
     def test_general_entry_into_force_delay_does_not_retrigger_after_act_started(self) -> None:
         df4 = ["El presente real decreto entrará en vigor a los seis meses de su publicación en el BOE."]
-        self.assertFalse(applicable._starts_later(df4, "20261015", "20250520"))
-        self.assertTrue(applicable._starts_later(df4, "20250410", "20250520"))
+        self.assertFalse(applicable.starts_later(df4, "20261015", "20250520"))
+        self.assertTrue(applicable.starts_later(df4, "20250410", "20250520"))
         partial = ["El presente real decreto entrará en vigor al día siguiente. No obstante, el capítulo III entrará en vigor a los dos años de su publicación."]
-        self.assertTrue(applicable._starts_later(partial, "20261015", "20250520"))
+        self.assertTrue(applicable.starts_later(partial, "20261015", "20250520"))
         proto15 = ["El artículo 4 del presente Protocolo entrará en vigor tras la expiración de un periodo de seis meses siguientes a la fecha de entrada en vigor."]
-        self.assertTrue(applicable._starts_later(proto15, "20220128", "20210801"))
+        self.assertTrue(applicable.starts_later(proto15, "20220128", "20210801"))
 
     def test_diario_applicable_and_evidence_pass_for_non_consolidated_act(self) -> None:
         diario_xml = (
@@ -264,7 +264,7 @@ class TestApplicable(Case):
         )
         with (
             mock.patch("fazan.boe._boe_json", return_value=(None, "u", NOW)),
-            mock.patch("fazan.applicable.cached_get", return_value=(200, diario_xml, {_http.RETRIEVED_AT: NOW}, "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-99901")),
+            mock.patch("fazan.boe_applicable.cached_get", return_value=(200, diario_xml, {_http.RETRIEVED_AT: NOW}, "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-99901")),
             mock.patch("fazan.boe.cached_get", return_value=(200, diario_xml, {_http.RETRIEVED_AT: NOW}, "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-99901")),
         ):
             app = self.run_law("boe", "applicable", "BOE-A-2026-99901", "--event", "decided=2026-05-12")
@@ -296,7 +296,7 @@ class TestApplicable(Case):
         ).encode()
         with (
             mock.patch("fazan.boe._boe_json", return_value=(None, "u", NOW)),
-            mock.patch("fazan.applicable.cached_get", return_value=(200, xml, {_http.RETRIEVED_AT: NOW}, "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-99902")),
+            mock.patch("fazan.boe_applicable.cached_get", return_value=(200, xml, {_http.RETRIEVED_AT: NOW}, "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-99902")),
         ):
             app = self.run_law("boe", "applicable", "BOE-A-2026-99902", "--event", "asked=2025-03-03", "--event", "reply=2026-08-07")
         self.assertEqual((app["act_status"], app["decision"], app["rules_found"]), ({"asked": "not_yet_in_force", "reply": "in_force", "today": "in_force"}, "choose", 1))
@@ -360,7 +360,7 @@ class TestApplicable(Case):
         self.assertEqual((r["decision"], [a["id"] for a in r["changing_acts"]]), ("choose", ["BOE-A-2010-1", "BOE-A-2023-9"]))
 
     def test_unreadable_amending_act_is_a_gap_not_silence(self) -> None:
-        with mock.patch("fazan.applicable.boe_rules", side_effect=SystemExit(4)):
+        with mock.patch("fazan.boe_applicable.boe_rules", side_effect=SystemExit(4)):
             r = self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", "5", "--event", "filed=2023-05-01")
         self.assertIsNone(r["changing_acts"][-1]["rules"])
         self.assertIn("could not be read", " ".join(r["gaps"]))
@@ -370,8 +370,8 @@ class TestApplicable(Case):
         with (
             mock.patch("fazan.eu._eu_consolidated_versions", return_value=[]),
             mock.patch("fazan.eu._eu_act_status", return_value=("not_in_force", "ended", "2011-10-25")),
-            mock.patch("fazan.applicable._eu_changing_acts", return_value=[{"c": "32022R1925"}]),
-            mock.patch("fazan.applicable._eu_rules", return_value=(["rule"], {}, [])),
+            mock.patch("fazan.eu_applicable._eu_changing_acts", return_value=[{"c": "32022R1925"}]),
+            mock.patch("fazan.eu_applicable._eu_rules", return_value=(["rule"], {}, [])),
             mock.patch("fazan.eu._eu_text", return_value="Article 1\nx"),
             mock.patch("fazan.eu._eu_amending", side_effect=[[], ["32015R0002"]]),
         ):
@@ -387,7 +387,7 @@ class TestApplicable(Case):
             {"c": "32015R0001", "p": "x#resource_legal_amends_resource_legal", "entry": "2015-01-01"},
         ]
         with mock.patch("fazan.eu._cellar_sparql", return_value=([], rows)):
-            self.assertEqual([r["c"] for r in applicable._eu_changing_acts("32012R1215", "20260807")], ["32022R1925"])
+            self.assertEqual([r["c"] for r in eu_applicable._eu_changing_acts("32012R1215", "20260807")], ["32022R1925"])
 
     def test_eu_articles_ignore_cross_references(self) -> None:
         text = "Article 1\nScope\nas in\nArticle 9\nof the Charter\nArticle 2\nEntry into force\nIt shall apply from 2 August 2026.\nArticle 2a\nInserted"
@@ -413,7 +413,7 @@ class TestApplicable(Case):
             mock.patch("fazan.eu._eu_corrigenda", return_value=[]),
             mock.patch("fazan.eu._eu_text", side_effect=lambda c, *_: texts.get(c)),
         ):
-            passages, gaps, _ = applicable._eu_rules("32024R1689", "ENG", days=["20250915"])
+            passages, gaps, _ = eu_applicable._eu_rules("32024R1689", "ENG", days=["20250915"])
         self.assertEqual(gaps, {})
         joined = "\n".join(passages)
         self.assertIn("2 December 2027", joined)
@@ -458,7 +458,7 @@ class TestEvidence(Case):
         self.assertIn("reply 2026-06-01", " ".join(report["warnings"]), report)
 
     def test_without_any_rule_the_answer_has_to_say_so(self) -> None:
-        with mock.patch("fazan.applicable._Rules.add_changing"):
+        with mock.patch("fazan.boe_applicable._Rules.add_changing"):
             r = self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", "5", "--event", "filed=2023-05-01", "--event", "signed=2022-05-01")
         self.assertEqual((r["decision"], r["rules_found"], r["gaps"]), ("choose", 0, [applicable.NO_RULE]))
         name, events = Path(r["path"]).name, {**self.events, "signed": "20220501"}
@@ -669,8 +669,8 @@ class TestEvidence(Case):
         self.assertEqual([n for p in parts for n in range(p.start, p.end)], list(range(len(saved.splitlines()))))  # every line once
 
     def test_every_gap_of_the_comparison_is_addressed(self) -> None:
-        judgment = applicable._Ref("BOE-A-2025-7", "SE DECLARA", "la nulidad del art. 5", True)
-        with mock.patch("fazan.applicable._boe_later", side_effect=lambda act: applicable._Later([judgment] if act == "BOE-A-2010-1" else [], True)):
+        judgment = boe_applicable._Ref("BOE-A-2025-7", "SE DECLARA", "la nulidad del art. 5", True)
+        with mock.patch("fazan.boe_applicable._boe_later", side_effect=lambda act: boe_applicable._Later([judgment] if act == "BOE-A-2010-1" else [], True)):
             name = Path(self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", "5", "--event", "filed=2023-05-01")["path"]).name
         gap = applicable.gap_id(stored.load_manifest(self.dir)[name]["gaps"][0])
         self.assertIn(gap, (self.dir / name).read_text())
