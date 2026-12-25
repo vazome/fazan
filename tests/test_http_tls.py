@@ -34,10 +34,13 @@ class SslContextTest(unittest.TestCase):
         with mock.patch.object(httpx.HTTPTransport, "handle_request", autospec=True, side_effect=answer), make_client() as client:
             for host in hosts:
                 client.get(f"https://{host}/")
+        expected_extra = {"AES256-SHA"} - ciphers(plain)
         for host, ctx in seen.items():
             self.assertEqual((ctx.verify_mode, ctx.check_hostname, ctx.security_level), (ssl.CERT_REQUIRED, True, plain.security_level), host)
             self.assertEqual(ctx.minimum_version, plain.minimum_version)
-            self.assertEqual(ciphers(ctx) - ciphers(plain), {"AES256-SHA"} if host == hosts[0] else set(), host)
+            if host == hosts[0]:
+                self.assertIn("AES256-SHA", ciphers(ctx), host)
+            self.assertEqual(ciphers(ctx) - ciphers(plain), expected_extra if host == hosts[0] else set(), host)
             self.assertLessEqual(ciphers(plain), ciphers(ctx))
 
     def test_each_host_of_a_redirect_chain_gets_its_own_trust(self):
