@@ -185,7 +185,7 @@ def _compare(record: dict[str, Any], quotes: list[str], old_body: str, folder: s
     said = lambda value: None if value == [] else value  # noqa: E731 - older records leave out what is empty
     changes = [
         f"{k}: {record.get(k)} -> {new.get(k)}"
-        for k in ("act_status", "estado_consolidacion", "decision", "doubts", "changing_acts", "gaps", "celex", "amended", "official", "identity", "language_fallback", "adopted_date", "published_date", "version_or_as_of")
+        for k in ("act_status", "status_in_open_data", "estado_consolidacion", "decision", "doubts", "changing_acts", "gaps", "celex", "amended", "official", "identity", "language_fallback", "adopted_date", "published_date", "version_or_as_of")
         if said(record.get(k)) != said(new.get(k))
     ]
     if record.get("kind", new.get("kind")) != new.get("kind") and not (record.get("kind_inferred") and record["kind"] == "page"):
@@ -194,6 +194,9 @@ def _compare(record: dict[str, Any], quotes: list[str], old_body: str, folder: s
         changes.append("new ANNULLED IN PART heading added")
     listed = lambda r: [c["celex"] for c in r.get("corrigenda") or []]  # noqa: E731
     changes += [f"new corrigendum {c}" for c in listed(new) if c not in listed(record)]
+    before, now = (r.get("unmerged_changes", []) for r in (record, new))  # None: the search for them failed
+    if now != before:
+        changes.append("the search for amendments failed this time; run the recheck again" if now is None else f"amendments this text does not hold: {before} -> {now}")
     if new.get("corrigenda", []) is None and record.get("corrigenda") is not None:
         changes.append("the search for corrigenda failed this time; run the recheck again")
     for quote in quotes:

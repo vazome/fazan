@@ -67,10 +67,6 @@ fazan compare BOE-A-2007-20555 102
 
 Write your answer in `answer.md`, put the `Cite:` link from `compare` right after each quote, and run `fazan check`. The [guide](https://github.com/vazome/fazan/blob/main/docs/guide.md) walks through this case step by step and explains every status label.
 
-## When to use something else
-
-For law from 110+ countries, use [World Wide Law](https://github.com/worldwidelaw/legal-sources). For whole countries as git history, use [legalize](https://github.com/legalize-dev/legalize-pipeline). For quick questions about Spanish law inside an AI agent, [boe-insights-mcp](https://github.com/davidbejar/boe-insights-mcp) also reads past dates and compares quotations. We read these projects and did not run them: [notes on each](https://github.com/vazome/fazan/blob/main/docs/research/alternatives.md#five-projects-read-again), [more tools and sources](https://github.com/vazome/fazan/blob/main/docs/research/legal-tools-and-sources.md).
-
 ## Limits
 
 - **It does not judge your argument.** Fazan checks wording and dates; a true quote can still sit beside a bad conclusion. In a test of five answers written with Fazan, all five got the main conclusion right, and four still had an error elsewhere. In a follow-up test of two answers with longer quotes, 135 of 148 deciding sentences matched their quotation, yet one still mistook a question put to a court for its ruling ([full measurements](https://github.com/vazome/fazan/blob/main/docs/research/measurements.md)).

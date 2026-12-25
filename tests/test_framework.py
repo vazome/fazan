@@ -821,6 +821,11 @@ class TestEvidence(Case):
         self.assertEqual(compare(body, act_status="not_in_force")["state"], "changed")
         self.assertEqual(compare(body + "\nOtra frase.")["state"], "text_changed_elsewhere")
         self.assertEqual(compare(body, official=False)["state"], "changed")
+        # `check` refuses a text with these, so the recheck may not call it the same.
+        self.assertIn("ukpga/2026/9", str(compare(body, unmerged_changes=["ukpga/2026/9"])["changes"]))
+        self.assertIn("failed this time", str(compare(body, unmerged_changes=None)["changes"]))
+        self.assertEqual(compare(body, unmerged_changes=[])["state"], "same")
+        self.assertEqual(compare(body, status_in_open_data="Derogada")["state"], "changed")
         with mock.patch.object(recheck, "_fetch_again", return_value=([], "HTTP 503")):
             self.assertEqual(recheck._compare(record, [OLD], body, str(fresh))["state"], "not_rechecked")
 
