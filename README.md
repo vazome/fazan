@@ -1,4 +1,4 @@
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/questions-dark.svg"><img src="assets/questions.svg" alt="Fazan. Which law applied back then? When is the last day to appeal? Has the law changed since?" width="840"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/questions-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/questions.svg" alt="Fazan. Which law applied back then? When is the last day to appeal? Has the law changed since?" width="840"></picture>
 
 Fazan finds official law, shows what it said on the dates of your case, and checks that your answer quotes it correctly. It works from a terminal or through an AI agent.
 
@@ -10,7 +10,7 @@ It also searches trademark registers, reports on countries of origin, official s
 
 Take a home rented from a private owner in Madrid on 10 February 2019. The minimum term is three years. Look the law up today and it says five.
 
-<a href="https://www.boe.es/buscar/act.php?id=BOE-A-1994-26003#a9"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dates-dark.svg"><img src="assets/dates.svg" alt="The minimum term was 3 years, 5 from 19 December 2018, 3 from 24 January 2019, and 5 from 6 March 2019 until today. The lease was signed on 10 February 2019." width="840"></picture></a>
+<a href="https://www.boe.es/buscar/act.php?id=BOE-A-1994-26003#a9"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/dates-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/dates.svg" alt="The minimum term was 3 years, 5 from 19 December 2018, 3 from 24 January 2019, and 5 from 6 March 2019 until today. The lease was signed on 10 February 2019." width="840"></picture></a>
 
 Source: [Article 9 of the Spanish tenancy act, BOE](https://www.boe.es/buscar/act.php?id=BOE-A-1994-26003#a9)
 
@@ -20,7 +20,7 @@ Fazan pulls the wording in force on each date of your case from the official sou
 
 Fazan also compares every quotation in your answer with the source. Here somebody wrote *quince*, fifteen days to return a purchase. The law says *catorce*, fourteen.
 
-<a href="https://www.boe.es/buscar/act.php?id=BOE-A-2007-20555#a102"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/quote-dark.svg"><img src="assets/quote.svg" alt="“durante un periodo de quince días naturales sin indicar el motivo”. The law says catorce." width="840"></picture></a>
+<a href="https://www.boe.es/buscar/act.php?id=BOE-A-2007-20555#a102"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/quote-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/quote.svg" alt="“durante un periodo de quince días naturales sin indicar el motivo”. The law says catorce." width="840"></picture></a>
 
 Source: [Article 102 of the Spanish consumer act, BOE](https://www.boe.es/buscar/act.php?id=BOE-A-2007-20555#a102)
 
@@ -65,15 +65,15 @@ fazan search Defensa de los Consumidores
 fazan compare BOE-A-2007-20555 102
 ```
 
-Write your answer in `answer.md`, put the `Cite:` link from `compare` right after each quote, and run `fazan check`. The [guide](docs/guide.md) walks through this case step by step and explains every status label.
+Write your answer in `answer.md`, put the `Cite:` link from `compare` right after each quote, and run `fazan check`. The [guide](https://github.com/vazome/fazan/blob/main/docs/guide.md) walks through this case step by step and explains every status label.
 
 ## When to use something else
 
-For law from 110+ countries, use [World Wide Law](https://github.com/worldwidelaw/legal-sources). For whole countries as git history, use [legalize](https://github.com/legalize-dev/legalize-pipeline). For quick questions about Spanish law inside an AI agent, [boe-insights-mcp](https://github.com/davidbejar/boe-insights-mcp) also reads past dates and compares quotations. We read these projects and did not run them: [notes on each](docs/research/alternatives.md#five-projects-read-again), [more tools and sources](docs/research/legal-tools-and-sources.md).
+For law from 110+ countries, use [World Wide Law](https://github.com/worldwidelaw/legal-sources). For whole countries as git history, use [legalize](https://github.com/legalize-dev/legalize-pipeline). For quick questions about Spanish law inside an AI agent, [boe-insights-mcp](https://github.com/davidbejar/boe-insights-mcp) also reads past dates and compares quotations. We read these projects and did not run them: [notes on each](https://github.com/vazome/fazan/blob/main/docs/research/alternatives.md#five-projects-read-again), [more tools and sources](https://github.com/vazome/fazan/blob/main/docs/research/legal-tools-and-sources.md).
 
 ## Limits
 
-- **It does not judge your argument.** Fazan checks wording and dates; a true quote can still sit beside a bad conclusion. In a test of five answers written with Fazan, all five got the main conclusion right, and four still had an error elsewhere. In a follow-up test of two answers with longer quotes, 135 of 148 deciding sentences matched their quotation, yet one still mistook a question put to a court for its ruling ([full measurements](docs/research/measurements.md)).
+- **It does not judge your argument.** Fazan checks wording and dates; a true quote can still sit beside a bad conclusion. In a test of five answers written with Fazan, all five got the main conclusion right, and four still had an error elsewhere. In a follow-up test of two answers with longer quotes, 135 of 148 deciding sentences matched their quotation, yet one still mistook a question put to a court for its ruling ([full measurements](https://github.com/vazome/fazan/blob/main/docs/research/measurements.md)).
 - **Overkill for quick lookups.** On 30 straightforward test questions, plain web search got 28 right.
 - **You still pick the legal regime and local holidays.** `fazan deadline` counts days and months under the regime you give it (EU, Spanish civil, Spanish administrative, Spanish courts, ECtHR), while choosing the right regime and supplying local public holidays stays with you.
 
@@ -93,4 +93,4 @@ Statutes change quietly, and most sites only show today's version. Fazan pulls t
 
 ## Licence
 
-[MIT](LICENSE). The EU corporate-body table in `fazan/registry/bodies.jsonl` comes from the Publications Office of the EU ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Downloaded laws and records keep the terms of their official publishers.
+[MIT](https://github.com/vazome/fazan/blob/main/LICENSE). The EU corporate-body table in `fazan/registry/bodies.jsonl` comes from the Publications Office of the EU ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Downloaded laws and records keep the terms of their official publishers.

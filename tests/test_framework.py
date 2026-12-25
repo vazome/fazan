@@ -9,6 +9,8 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -492,6 +494,8 @@ class TestEvidence(Case):
         self.assertIn("No,", doubts.of_quotation("No, en este caso el plazo será de dos meses.", "el plazo será de dos meses", 0, ""))
         chamber = "2. The parties’ submissions to the Grand Chamber\nIt ends early.\n3. The Grand Chamber’s assessment\nIt ends on Sunday."
         self.assertEqual([bool(doubts.of_speaker(chamber, [n], "x", "")) for n in (1, 3)], [True, False])
+        for number in ("", "1. ", "II. ", "III ", "IV.", "A. ", "1.2. ", "XVIII. B. "):
+            self.assertTrue(doubts.of_speaker(f"## {number}Concurring opinion\nIt ends early.", [1], "x", ""), number)
         self.assertEqual(doubts.of_dates("The reply came after 19 December 2018.", {"reply": "20190110"}), [])
         ruling = "## I. Antecedentes\nEl plazo es de tres meses.\n## II. Fundamentos jurídicos\nEl plazo es de dos meses."
         self.assertIn("Antecedentes", doubts.of_speaker(ruling, [1], "x", "The court held this"))
@@ -508,6 +512,10 @@ class TestEvidence(Case):
         report = self.verify(self.good_answer.replace("[Art. 5]", "[Art. 7]"))
         self.assertEqual(report["result"], "passed", report["problems"])
         self.assertIn("Art. 7", " ".join(report["warnings"]))
+
+    def test_a_long_run_of_numerals_does_not_stall_the_check(self) -> None:
+        code = "from fazan import doubts; [doubts.of_speaker((run * 100)[:100] + '!\\nIt ends.', [1], 'x', '') for run in ('c', 'c.', 'c ', 'cc.')]"
+        subprocess.run([sys.executable, "-c", code], check=True, timeout=20)
 
     def test_good_answers_pass(self) -> None:
         self.assertEqual(self.verify(self.good_answer)["problems"], [])
