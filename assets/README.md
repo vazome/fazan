@@ -5,13 +5,14 @@ The letters are Besley Bold (SIL Open Font License 1.1), converted to outlines.
 
 | Name | Hex | Used for |
 |---|---|---|
-| Blotter | `#F2B6BC` | Ground of the icon; text on dark |
-| Neck | `#12382F` | Text on light; dark surfaces |
-| Balduque | `#D92B2B` | Warnings and changed text, on light only |
-| Slip | `#FCF5F5` | Light page surface |
+| Blotter | `#F2B6BC` | Text on dark |
+| Neck | `#12382F` | Ground of the icon; text on light; dark surfaces |
+| Balduque | `#D92B2B` | Face and margin line; warnings and changed text. On light only |
+| Lit | `#E8423E` | Face and margin line on dark. Not for small text |
+| Slip | `#FCF5F5` | The bird and the lines on dark; light page surface |
 | Stamp | `#CF7484` | Lines; warnings on dark, large text only |
 | Rump | `#9DB5AA` | Borders; second text on dark |
 
-Contrast: Neck on Slip 11.9, Neck on Blotter 7.4, Balduque on Slip 4.5. Stamp on Slip (3.0) and Stamp on Neck (3.9) are for large text and lines only. Balduque on Neck (2.6) is not for text.
+Contrast: Neck on Slip 11.9, Neck on Blotter 7.4, Balduque on Slip 4.5. Stamp on Slip (3.0) and Stamp on Neck (3.9) are for large text and lines only. Balduque on Neck (2.6) is too dark: use Lit there (3.2).
 
 `icon-mono*.svg` have one colour. These files are made by [design/build.sh](../design/README.md): change them there.

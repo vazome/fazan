@@ -1,55 +1,61 @@
-import os,re
+"""Draws the icon, the logo and the social image. Run: design/build.sh"""
+import os
+from pathops import Path,PathOp,op,LineCap,LineJoin
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
-from geo import *
-W=os.path.dirname(os.path.abspath(__file__)); B=os.path.dirname(W)
-PINK,ROSE,GREEN,RED,SLIP='#F2B6BC','#CF7484','#12382F','#D92B2B','#FCF5F5'
-def aff(d,k=1.08,ox=222,oy=236,dx=16,dy=0):
-    i=[0]
-    def f(m):
-        o,t=((oy,dy) if i[0]%2 else (ox,dx)); i[0]+=1
-        return n((float(m[0])-o)*k+o+t)
-    return re.sub(r'-?\d+\.?\d*',f,d)
-HEAD=aff('M86 151C94 133 108 122 126 119C137 80 170 56 210 56C234 56 253 63 267 75L303 66C301 94 286 112 279 134C273 158 275 188 284 212Q216 243 146 235C153 214 151 195 139 182C126 164 107 153 86 151z')
-FACE=aff('M131 131C139 103 163 85 192 86C222 87 237 109 233 137C229 167 204 185 182 175C159 164 154 145 131 131z')
-RING=aff('M146 235Q216 243 284 212L294 239Q220 274 138 262z')
-q=lambda s:tuple(tuple(map(float,p.split())) for p in aff(s).split('|'))
-(A,Br)=q('138 262|294 239')
-L=[(A,(114,286),(104,316),(104,352)),((104,352),(104,380),(104,406),(104,432))]
-R=[(Br,(330,300),(366,356),(436,384)),((436,384),(436,400),(436,416),(436,432))]
-rect=lambda x,y,w,h:f'M{n(x)} {n(y)}h{n(w)}v{n(h)}h{n(-w)}z'
-def body():
-    a,b=cut(L,0,304),cut(R,0,304)
-    c=aff('220 274')
-    return 'M'+P(a[0][0])+f'Q{c} '+P(b[0][0])+'C'+' '.join(map(P,b[0][1:]))+'L'+P(a[-1][3])+'C'+' '.join(map(P,(a[0][2],a[0][1],a[0][0])))+'z'+band(L,R,320,368)
-TAIL=rect(104,384,232,48)+rect(352,384,64,48)+rect(432,384,80,48)
-ex,ey=201,119
-def dot(r,sw=0): return f'M{n(ex-r)} {n(ey)}a{r} {r} 0 1 {sw} {2*r} 0a{r} {r} 0 1 {sw} {-2*r} 0z'
-BIRD=f'<path fill="{SLIP}" d="{RING}"/><path fill="{GREEN}" d="{HEAD}{body()}{TAIL}"/><path fill="{RED}" d="{FACE}"/><path fill="{GREEN}" d="{dot(11)}"/>'
-def svg(vb,b): return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb}"><title>Fazan</title>{b}</svg>\n'
-def save(p,s): open(f'{B}/{p}','w').write(s)
-save('assets/icon.svg',svg('0 0 512 512',f'<path fill="{PINK}" d="M0 0h512v512H0z"/>'+BIRD))
-MONO=lambda c:svg('0 0 512 512',f'<path fill="{c}" fill-rule="evenodd" d="{HEAD}{FACE}{dot(11)}{body()}{TAIL}"/>')
-save('assets/icon-mono.svg',MONO(ROSE)); save('assets/icon-mono-light.svg',MONO(GREEN)); save('assets/icon-mono-dark.svg',MONO(PINK))
-save('assets/icon-16.svg',svg('0 0 16 16',f'<path fill="{PINK}" d="M0 0h16v16H0z"/><path fill="{SLIP}" d="M5 7h4v1H5z"/><path fill="{GREEN}" d="M2 5C2.4 4 3 3.6 4 3.5C4.2 2 5.3 1 7 1C7.9 1 8.5 1.3 9 1.8L10 1.6C10 2.8 9 3.4 9 5V7H5V6C4.4 5.3 3.4 5 2 5zM4.6 8H9.2L10.8 10H3.6zM3 11h8v2H3zM12 11h4v2h-4z"/><path fill="{RED}" d="M5 3h3v3H6V5H5z"/>'))
-f700=None
-def word(txt,wght,cap,x0,base,track=0):
+from fontTools.svgLib.path import parse_path
+W=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.dirname(W)+'/assets'
+GREEN,CREAM,RED='#12382F','#FCF5F5','#D92B2B'
+RED2='#E8423E' # red on dark: 3.2 on GREEN, where RED has only 2.65
+n=lambda v:f'{v:.1f}'.rstrip('0').rstrip('.').replace('-0','0') if abs(v)<.05 else f'{v:.1f}'.rstrip('0').rstrip('.')
+# the bird, looking right, in its own units; beak tip at (271,160)
+HEAD='M271 160C261 133 238 115 212 113C199 64 158 34 108 34C60 34 24 69 21 119C20 154 25 196 15 229Q100 268 188 258C179 232 181 208 196 192C210 169 240 154 271 160z'
+BUST='M270 262Q236 286 198 292Q95 306 2 263Q-50 320 -60 520H270z'
+FACE='M135 72C168 72 189 95 189 129C189 172 158 204 110 214L104 199C125 190 136 179 139 165C104 169 80 149 80 120C80 92 104 72 135 72z'
+def path(d,t=(1,0,0,1,0,0)):
+    p=Path(); parse_path(d,TransformPen(p.getPen(glyphSet=None),t)); return p
+def rect(x,y,X,Y): return path(f'M{x} {y}H{X}V{Y}H{x}z')
+def dot(x,y,r):
+    k=r*.5523; return path(f'M{x-r} {y}C{x-r} {y-k} {x-k} {y-r} {x} {y-r}C{x+k} {y-r} {x+r} {y-k} {x+r} {y}C{x+r} {y+k} {x+k} {y+r} {x} {y+r}C{x-k} {y+r} {x-r} {y+k} {x-r} {y}z')
+def U(*ps):
+    r=ps[0]
+    for p in ps[1:]: r=op(r,p,PathOp.UNION)
+    return r
+sub=lambda a,b:op(a,b,PathOp.DIFFERENCE); both=lambda a,b:op(a,b,PathOp.INTERSECTION)
+def d(p,k=1,dx=0,dy=0):
+    pen=SVGPathPen(None,ntos=n); p.draw(TransformPen(pen,(k,0,0,k,dx,dy))); return pen.getCommands()
+def mark(y0=6,y1=506):
+    """ink, red line, face, eye; the red line runs from y0 to y1"""
+    w,h,b,s=270,347,15,.95; top=256-h/2; E=6+w; I=E-b
+    x,y=E-224*s,top+h*.47-160*s; t=(s,0,0,s,x,y)
+    photo=rect(6+b,top+b,I,top+h-b); head=path(HEAD,t)
+    halo=path(HEAD,t); halo.stroke(28*s,LineCap.BUTT_CAP,LineJoin.MITER_JOIN,4); right=rect(I-1,top,600,top+h); halo=both(U(halo,head),right)
+    lines=U(*(rect(x+271*s+22,top+i*63,(512 if i<5 else 440),top+i*63+32) for i in range(6)))
+    ink=U(sub(rect(6,top,E,top+h),photo),both(U(head,path(BUST,t)),rect(6+b-1,top+b-1,I+1,top+h-b+1)),lines)
+    ink=U(sub(ink,halo),both(head,right)); eye=dot(x+135*s,y+119*s,16*s)
+    return sub(ink,eye),sub(rect(E+12,y0,E+30,y1),halo),sub(path(FACE,t),eye),eye
+def word(txt,wght,cap,x0,base,track):
     f=instantiateVariableFont(TTFont(W+'/font/Besley.ttf'),{'wght':wght}); gs=f.getGlyphSet(); cm=f.getBestCmap()
-    s=cap/f['OS/2'].sCapHeight; x=x0; d=''
+    k=cap/f['OS/2'].sCapHeight; x=x0; r=''
     for c in txt:
-        g=cm[ord(c)]; p=SVGPathPen(gs,ntos=n); gs[g].draw(TransformPen(p,(s,0,0,-s,x,base))); d+=p.getCommands(); x+=gs[g].width*s+track-(8 if c=='F' else 0)
-    return d,x-track
-def tail(x0,x1,y0=384,h=48,tip=7,gap=16,N=7,r=1.13):
-    k=(x1-x0-gap*(N-1))/sum(r**i for i in range(N)); d='';x=x0
-    top=lambda x:y0+(h-tip)*(x-x0)/(x1-x0)
-    for i in range(N):
-        e=x+k*r**i; d+=f'M{n(x)} {n(top(x))}L{n(e)} {n(top(e))}V{y0+h}H{n(x)}z'; x=e+gap
-    return d
-w,x1=word('Fazan',700,232,560,362,4); x1=round(x1)
-for nme,ink in(('logo',GREEN),('logo-dark',PINK)):
-    save(f'assets/{nme}.svg',svg(f'0 0 {x1} 512',f'<rect width="512" height="512" rx="96" fill="{PINK}"/>{BIRD}<path fill="{ink}" d="{w}{tail(528,x1)}"/>'))
-line,_=word('Hunt down the right version of the law',480,37,560,520,1.2)
-x0=66; k=1080/(x1-x0)
-save('design/social.svg',svg('0 0 1280 640',f'<path fill="{PINK}" d="M0 0h1280v640H0z"/><g transform="translate({100-x0*k:.1f} {320-285*k:.1f}) scale({k:.4f})">{BIRD}<path fill="{GREEN}" d="{w}{tail(528,x1)}{line}"/></g>'))
+        p=SVGPathPen(gs,ntos=n); gs[cm[ord(c)]].draw(TransformPen(p,(k,0,0,-k,x,base))); r+=p.getCommands(); x+=gs[cm[ord(c)]].width*k+track-(8 if c=='F' else 0)
+    return r,x-track
+def svg(vb,b): return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb}"><title>Fazan</title>{b}</svg>\n'
+def save(name,s): open(f'{OUT}/{name}','w').write(s)
+fill=lambda c,p:f'<path fill="{c}" d="{p}"/>'
+K=512/632; ic=lambda p:d(p,K,60*K,60*K)
+ink,line,face,eye=mark(-60,572); ground='M0 0h512v512H0z'
+save('icon.svg',svg('0 0 512 512',fill(GREEN,ground)+fill(CREAM,ic(ink))+fill(RED2,ic(line)+ic(face))))
+one=U(sub(ink,path(d(face))),eye) # one colour: the face becomes a hole with the eye in it
+ink,line,face,eye=mark()
+one=U(sub(ink,face),eye,line)
+for name,c in(('icon-mono','#CF7484'),('icon-mono-light',GREEN),('icon-mono-dark',CREAM)): save(name+'.svg',svg('0 0 512 512',fill(c,d(one))))
+name,x1=word('Fazan',700,232,600,372,4); x1=round(x1)
+for f,c,r in(('logo',GREEN,RED),('logo-dark',CREAM,RED2)): save(f+'.svg',svg(f'0 0 {x1} 512',fill(c,d(ink)+name)+fill(r,d(line)+d(face))))
+# 16 px: only the head and the red line, on the pixel grid
+save('icon-16.svg',svg('0 0 16 16',fill(GREEN,'M0 0h16v16H0z')+fill(RED2,'M11 0h2v5h-2zM11 10h2v6h-2z')+fill(CREAM,'M1 12V7C1 3.5 3 1 6 1C8.7 1 10.4 2.6 10.8 5.4C12.8 5.6 14.2 6.7 15 9C12.8 8.4 11 9.4 10 11V12zM1 13H10V16H1z')+fill(RED2,'M4 4H8V9H7V10H5V9H6V8H4z')+fill(GREEN,'M6 5h1v1h-1z')))
+# social image: the card is the pad, so the red line runs from edge to edge
+k=1080/(x1-6); X,Y=100-6*k,320-256*k; ink,line,face,eye=mark(-Y/k,(640-Y)/k)
+save('../design/social.svg',svg('0 0 1280 640',fill(GREEN,'M0 0h1280v640H0z')+f'<g transform="translate({X:.1f} {Y:.1f}) scale({k:.4f})">'+fill(CREAM,d(ink)+name)+fill(RED2,d(line)+d(face))+'</g>'))

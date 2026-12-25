@@ -3,8 +3,6 @@
   <img src="assets/logo.svg" alt="Fazan" width="420">
 </picture>
 
-**Hunt down the right version of the law.**
-
 If you rented a flat in Madrid from a private landlord on 10 January 2019, the law let you stay five years. Two weeks later it was three. In March it went back to five.
 
 Look it up now and you get today's text. Fazan gets the one that was in force on your day, from the official gazette, and saves a copy with the link.

@@ -4,25 +4,27 @@
 
 | File | What it is |
 |---|---|
-| `geo.py` | The shapes of the bird |
-| `build.py` | Colours, icon, logo, social image. The line under the name is in the last part |
+| `build.py` | The shapes of the bird, colours, icon, logo and social image |
 | `sheet.py` | The overview page |
 | `shot.sh` | Turns an SVG or a page into a PNG |
 | `font/` | Besley, with its licence (SIL Open Font License 1.1) |
-| `rejected/` | Five earlier ideas |
+| `rejected/` | Six earlier ideas |
 
-`assets/icon-16.svg` is drawn separately for the smallest size.
+`assets/icon-16.svg` is drawn separately for the smallest size: only the head and the red line.
 
 ## The idea
 
-The pheasant puts its head up out of a text. Its body is three lines, and the last line is the barred tail, which leaves the icon and underlines the word. So the icon is a part of the logo.
+A pheasant looks out of a passport photo on a legal pad, like the person in a case file. Its beak leaves the photo, crosses the red margin line and points at the text. The red face is a quotation mark, because Fazan checks quotes.
 
-The pink is blotting paper, the red is *balduque*, the ribbon that ties Spanish case files. The greens come from the bird. Use and limits of each colour: [assets/README.md](../assets/README.md).
+The text is six even lines: each space is as thick as a line. The bird is only a head and neck, and its beak holds nothing.
+
+The red is *balduque*, the ribbon that ties Spanish case files. The green comes from the bird. On dark the red is a little lighter, so that it can be seen. Use and limits of each colour: [assets/README.md](../assets/README.md).
 
 ## Rejected
 
 | Idea | Why |
 |---|---|
+| `three-lines` | The logo before this one. Its line under the name did not read as a tail |
 | `duck` | The first version. The body was a boat on a line, so everyone saw a duck |
 | `standing` | The head is too small at 24 px; reads as a gull |
 | `ring-text` | The writing on the ring is lost at 32 px, and there is no tail for the logo |
