@@ -36,7 +36,7 @@ BLOCKED: 1 to correct in answer.md
 Requires [uv](https://docs.astral.sh/uv/) and `pdftotext` (`sudo apt install poppler-utils` or `brew install poppler`). On Windows, run it in WSL.
 
 ```bash
-uv tool install git+https://github.com/vazome/fazan
+uv tool install fazan
 fazan setup     # link agent skills into ~/.agents/skills (and ~/.claude/skills)
 fazan doctor    # check dependencies, network access, and optional keys
 ```

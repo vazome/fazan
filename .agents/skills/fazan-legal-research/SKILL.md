@@ -7,7 +7,7 @@ description: Answer a legal question about dated facts, count a legal deadline, 
 
 You find and argue; the programs decide what programs can decide. The result is **one** `answer.md` whose quotations link to files in `./sources/`.
 
-`fazan` not found? Inside the repository write `uv run --frozen fazan ...`; elsewhere `uv tool install git+https://github.com/vazome/fazan`, with the user's consent. It cannot write or reach a site? Run `fazan doctor` **yourself**, because your sandbox can be stricter than the user's terminal, and show the user what it says.
+`fazan` not found? Inside the repository write `uv run --frozen fazan ...`; elsewhere `uv tool install fazan`, with the user's consent. It cannot write or reach a site? Run `fazan doctor` **yourself**, because your sandbox can be stricter than the user's terminal, and show the user what it says.
 
 ```bash
 fazan new studies/my-case purchase=2025-03-04 delivery=2025-03-11    # it makes exactly this folder

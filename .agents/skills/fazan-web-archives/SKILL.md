@@ -5,7 +5,7 @@ description: Internet-history and web-archive research using Wayback Machine CDX
 
 # Web Archives & Internet-History Research
 
-`fazan` not found? Inside the repository write `uv run --frozen fazan ...`; elsewhere `uv tool install git+https://github.com/vazome/fazan`, with the user's consent. It cannot write or reach a site? Run `fazan doctor` **yourself**, because your sandbox can be stricter than the user's terminal, and show the user what it says.
+`fazan` not found? Inside the repository write `uv run --frozen fazan ...`; elsewhere `uv tool install fazan`, with the user's consent. It cannot write or reach a site? Run `fazan doctor` **yourself**, because your sandbox can be stricter than the user's terminal, and show the user what it says.
 
 Run archive commands via `fazan archive --help` from the active study folder (`studies/<topic>/`) so captures land in `./sources`, or pass `--out studies/<topic>/sources`.
 
