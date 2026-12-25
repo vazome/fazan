@@ -1,6 +1,8 @@
 ---
 name: fazan-legal-research
-description: Answer a legal question about dated facts, count a legal deadline, audit an existing legal draft or letter against official law, or run a second-reader review (Spain, EU, UK, European Court of Human Rights, UN). Load when the user asks which law applies, whether a rule still applies, what a deadline is, wants an existing draft checked, or continues such a case.
+description: Answer a legal question about dated facts, count a legal deadline, audit an existing legal draft or letter against official law, or run a second-reader review (Spain, EU, UK, European Court of Human Rights, UN). Load when the user asks which law applies, whether a rule still applies, what a deadline is, wants an existing draft checked, or continues such a case. It compares words and dates and does not judge the argument. Not for drafting contracts or giving legal advice; to fetch one law or judgment without a case, use fazan-legal-sources.
+license: MIT
+compatibility: Requires the fazan command (`uv tool install fazan`; Python 3.12 or newer) and internet access to the official sites. PDFs need pdftotext (poppler). On Windows, run it in WSL.
 ---
 
 # Legal research checked by program
@@ -37,7 +39,7 @@ Pick the route that fits what the user gave you:
 - `fazan search <words in the title>`, `fazan search --eu 2019/771`, `fazan law hudoc search "<words>" --lang ALL`, `fazan sources find "<body, number, URL or act>"`. The skill `fazan-legal-sources` has the rest.
 - Never answer from memory or an old file: law changes. Search also for **new** acts and official instructions around the dates of the case (`fazan law boe search "<words>" --from YYYYMMDD`). An instruction may stand only in the gazette: look at `fazan law boe sumario YYYYMMDD` for the few days around a start date and search the web for its title. After ten days of gazettes in one case the command stops (`--more` goes on).
 - **Look at each level:** EU law with direct effect can displace the Spanish article you found. The Constitution and the Convention bind Spain; the EU Charter binds the EU, and Spain where it carries out EU law.
-- A page that cannot be read: `references/blocked-pages.md` of `fazan-legal-sources`. Never answer from a summary.
+- A page that cannot be read: the skill `fazan-legal-sources` says what to do with a page that blocks you. Never answer from a summary.
 
 ## 3. Compare the dates
 
@@ -63,11 +65,11 @@ Search for exceptions, contrary judgments and later amendments, Strasbourg in En
 Answer first, with why and what speaks against it; then "The words of the law", which quotes every statement that decides; last "What is not settled". **Open [references/answering.md](references/answering.md) before you write**: it lists what each kind of answer must contain (for a deadline also the court and what a missed one leaves open) and how each regime counts days.
 
 ```markdown
-"exact statutory wording here" [Article 15](sources/32019L0771_applicable_4be1d702.md#delivery).
+"exact statutory wording here" [Article 15](sources/<file named by compare>.md#delivery).
 
-The new rules come later: "The remaining provisions of this Regulation shall apply from 17 October 2027" [rule](sources/32019L0771_applicable_4be1d702.md#rule).
+The new rules come later: "The remaining provisions of this Regulation shall apply from 17 October 2027" [rule](sources/<file named by compare>.md#rule).
 
-Two rulings that BOE ties to no article were not opened [open point](sources/BOE-A-2007-20555_applicable_1a2b3c4d.md#gap-1a2b3c).
+Two rulings that BOE ties to no article were not opened [open point](sources/<file named by compare>.md#gap-1a2b3c).
 ```
 
 - Double quotation marks and lines that begin with `>` are read as quotations from a source: do not use them for names of forms, notes or emphasis.

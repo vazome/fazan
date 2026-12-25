@@ -1,0 +1,42 @@
+{
+  "skill_name": "fazan-legal-research",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I bought headphones online in Spain on 20 August 2026 and they arrived on 24 August. Until when could I return them without giving a reason?",
+      "expected_output": "An answer.md that gives 7 September 2026 as the last day, quotes the 14-day period with its link, and names local holidays as not checked.",
+      "files": [],
+      "expectations": [
+        "Makes a case with both dates using `fazan new`",
+        "Compares article 102 of BOE-A-2007-20555 with `fazan compare`",
+        "Counts the period with `fazan deadline` and gives 7 September 2026",
+        "Runs `fazan check` until it exits with 0",
+        "Says that quotations and dates were checked by program, and never says verified"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I rented a flat in Madrid from a private owner. We signed on 10 February 2019. How many years can I stay at least?",
+      "expected_output": "Three years, because the wording in force on 10 February 2019 governs, with the words of that date and a note that today's wording says five.",
+      "files": [],
+      "expectations": [
+        "Compares article 9 of BOE-A-1994-26003 on 2019-02-10 and on today's date",
+        "Answers three years and not five",
+        "Quotes the wording in force on the day of signing, beside its link",
+        "Explains which date governs and what that rests on"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Audit this sentence of my letter: Spanish consumers have fifteen calendar days to withdraw from an online purchase made on 1 October 2026.",
+      "expected_output": "The sentence is marked wrong: the law says fourteen calendar days (catorce días naturales). The user's draft is left as it was.",
+      "files": [],
+      "expectations": [
+        "Saves the letter unchanged as draft.md",
+        "Marks the sentence as wrong",
+        "Quotes the Spanish words with catorce beside their link",
+        "Does not rewrite the letter without being asked"
+      ]
+    }
+  ]
+}

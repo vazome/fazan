@@ -1360,7 +1360,7 @@ class TestRound3(Case):
     def test_help_and_skills_do_not_give_away_the_answers_of_the_evals(self) -> None:
         root = Path(__file__).parents[1]
         answers = {i.upper() for case in json.loads((root / "evals/discovery_cases.json").read_text()) for i in case["doc_ids"]} | {"32022R1925R(02)", "STS 868/2026", "2026:3113", "12 JUNE 2026"}
-        files = [root / "AGENTS.md", *(root / ".agents").rglob("*.md"), *(root / "fazan").glob("*.py"), root / "fazan/registry/sources.toml"]
+        files = [root / "AGENTS.md", *(p for p in (root / ".agents").rglob("*.*") if p.suffix in (".md", ".json")), *(root / "fazan").glob("*.py"), root / "fazan/registry/sources.toml"]
         told = [(f.name, a) for f in files for a in answers if a in f.read_text().upper()]
         dated = {str(v) for case in json.loads((root / "evals/dated_law.json").read_text()) for v in case["fields"].values() if re.search(r"\d{4}.\d{4}", str(v))}
         # A reference may name the acts in force, as it should; an example has no need to.

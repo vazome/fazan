@@ -16,7 +16,7 @@
   - `fazan law un text "CEDAW/C/75/D/138/2018" [--lang en|es|fr] [--out ./sources]` — one document by its symbol, or by its `juris.ohchr.org/casedetails/<id>` address. Reads `documents.un.org`, then OHCHR's treaty body database (many decisions of the 1990s are only there). Some old ones are scans: the PDF is saved with an OCR warning.
   - `fazan law un search "<words>" [--committee CESCR] [--state Spain] [--limit 10]` — catalogue of the UN Digital Library in English (title, subjects, state, parties): all words must match, it does not search the decisions' text, and it lacks many before 2000. Nothing found proves nothing: the full-text search at `https://juris.ohchr.org` is for the user or a browser shared with the user.
   - Cite committee, parties or communication number, symbol, date of adoption and `citation_url`. Never cite a search row as the decision.
-- **International treaties & COI portals (no keyless CLI — use built-in fetch or `agent-browser`; if blocked, follow the steps in [blocked-pages.md](blocked-pages.md)):**
+- **International treaties & COI portals (no keyless CLI — use built-in fetch or `agent-browser`; if blocked, follow the reference for a page that blocks you, named in SKILL.md):**
   - **UN Treaty Collection** (`treaties.un.org`): ratification status, reservations, entry into force.
   - **UNHCR Refworld** (`refworld.org`): COI reports, UNHCR legal guidelines, jurisprudence.
   - **UN Official Document System (ODS)** (`documents.un.org`): UN resolutions and committee observations.

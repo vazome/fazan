@@ -2,7 +2,7 @@
 
 ## EU law or national law? Look here before you search
 
-EU law often sets only a limit or a minimum, and the answer stands in national law. For the UK: [uk.md](uk.md). For another country than Spain: `fazan sources find "<country>"`; no command compares those laws by date.
+EU law often sets only a limit or a minimum, and the answer stands in national law. For the UK, open the UK reference named in SKILL.md. For another country than Spain: `fazan sources find "<country>"`; no command compares those laws by date.
 
 | Question | EU law | National law decides |
 |---|---|---|

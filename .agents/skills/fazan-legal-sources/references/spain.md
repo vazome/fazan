@@ -18,6 +18,6 @@
 - **Data protection (AEPD):** `fazan law es aepd search "<words>"` · `fazan law es aepd text <resolution number | PDF address>`. The search covers the addresses of guides and pages and the short extracts of the 10 newest resolutions (which often leave out who the case is about), never all resolutions: the site's full search answers programs with "Acceso Bloqueado" or `503` after a few questions, so ask the user to open the address printed. `text` reads one resolution of any kind (PS, PD, PA, AI...); `identity: unconfirmed` is normal, because many resolutions show only their case number (`expediente`). Bulk decision ZIPs were suspended by AEPD on 2026-12-16 over anonymization failures (do not pull withdrawn datasets from mirrors); `datos-abiertos.aepd.es/informes-juridicos.zip` remains live. The site sometimes answers `503`; try again later.
 
 ## Historical Archives (Spain & Europe)
-- **BOE *Gazeta* historical collection** (`boe.es/buscar/gazeta.php`, 1661–1959): use `agent-browser`; if blocked, follow the steps in [blocked-pages.md](blocked-pages.md).
+- **BOE *Gazeta* historical collection** (`boe.es/buscar/gazeta.php`, 1661–1959): use `agent-browser`; if blocked, follow the reference for a page that blocks you, named in SKILL.md.
 - **BNE Hemeroteca Digital** (`hemerotecadigital.bne.es`): historical Spanish newspapers & periodicals.
 - **PARES** (`pares.mcu.es`): Portal de Archivos Españoles (state archives).
