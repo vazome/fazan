@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 from unittest import mock
 
-from fazan import _law, applicable, boe, eu, pdf_extract, quotes, recheck, sources
+from fazan import _http, _law, applicable, boe, eu, pdf_extract, quotes, recheck, sources
 from fazan.stored import Problem
 from tests.test_framework import ACT, NEW, NOW, OLD, Case, TestEvidence as _Evidence
 
@@ -23,7 +23,7 @@ class Answers(Case):
     events = {"filed": "20230501"}
 
     def diario(self, day: str, *article: str) -> str:
-        with mock.patch("fazan.boe._boe_json", return_value=(None, "u", NOW)), mock.patch("fazan.applicable.cached_get", return_value=(200, DIARIO, {}, "https://www.boe.es/x")):
+        with mock.patch("fazan.boe._boe_json", return_value=(None, "u", NOW)), mock.patch("fazan.boe_applicable.cached_get", return_value=(200, DIARIO, {}, "https://www.boe.es/x")):
             return Path(self.run_law("boe", "applicable", "BOE-A-2010-1", *article, "--event", f"filed={day}")["path"]).name
 
     def test_an_act_that_had_not_started_needs_more_than_an_open_point(self) -> None:
@@ -100,7 +100,7 @@ class Rechecks(Case):
 
             def again(today: str, **changed: object) -> dict:
                 path.write_text("h\n\n---\n" + body(today))
-                with mock.patch.object(recheck, "_fetch_again", return_value=([{**record, "path": str(path)}], "")):
+                with mock.patch.object(recheck, "_fetch_again", return_value=_http.Call([{**record, "path": str(path)}])):
                     return recheck._compare({**record, **changed}, [OLD], body(OLD), tmp, placed=placed)
 
             self.assertEqual(again(OLD)["state"], "same")

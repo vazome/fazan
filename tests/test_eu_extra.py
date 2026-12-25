@@ -356,7 +356,7 @@ class TestAround(unittest.TestCase):
 
             body, record = evidence.read_source(Path(tmp) / "sources" / "INFR_2022_2158_EN.md")
             self.assertEqual(recheck.fresh_command(record), ["law", "eu", "infringements", "text", REF])
-            again = (save(f"{tmp}/again"), "")
+            again = _http.Call(save(f"{tmp}/again"))
             self.assertEqual(recheck._compare(record, [quote], body, tmp, prefetched=again)["state"], "same")
 
 

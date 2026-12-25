@@ -13,7 +13,7 @@ import unicodedata
 from lxml import etree
 
 from fazan import _law
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, manifest_lock, safe_filename, write_artifact
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, manifest_lock, safe_filename, write_artifact
 from fazan._law import FRESH_S, TOOL, _TRANSITION, _check_date8
 from fazan.act import BOE
 from fazan.passages import ANNULLED, BOE_NOTE, WHOLE, heading, judgments
@@ -111,23 +111,17 @@ def cmd_boe_search(a: argparse.Namespace) -> None:
     if not items:
         die(f"No BOE consolidated laws matched {qs!r}", EXIT_NOT_FOUND, tool=TOOL)
     for x in items[: a.limit]:
-        print(
-            json.dumps(
-                {
-                    "id": x.get("identificador"),
-                    "titulo": x.get("titulo"),
-                    "rango": _boe_field_text(x.get("rango")),
-                    "publicada": x.get("fecha_publicacion"),
-                    "actualizada": x.get("fecha_actualizacion"),
-                    "vigencia_agotada": x.get("vigencia_agotada"),
-                    "estado": _boe_field_text(x.get("estado_consolidacion")),
-                    "url_eli": x.get("url_eli"),
-                    "url_html": x.get("url_html_consolidada"),
-                },
-                ensure_ascii=False,
-            ),
-            flush=True,
-        )
+        emit({
+            "id": x.get("identificador"),
+            "titulo": x.get("titulo"),
+            "rango": _boe_field_text(x.get("rango")),
+            "publicada": x.get("fecha_publicacion"),
+            "actualizada": x.get("fecha_actualizacion"),
+            "vigencia_agotada": x.get("vigencia_agotada"),
+            "estado": _boe_field_text(x.get("estado_consolidacion")),
+            "url_eli": x.get("url_eli"),
+            "url_html": x.get("url_html_consolidada"),
+        })
 
 
 _ES_MONTHS = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()

@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
-import json
 import re
 from typing import Any, Iterable
 from urllib.parse import quote
@@ -15,7 +14,7 @@ from urllib.parse import quote
 from lxml import etree
 
 from fazan import _law, applicable
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, safe_filename, write_artifact
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, UK_NOTE, heading
 
@@ -396,7 +395,7 @@ def cmd_search(a: argparse.Namespace) -> None:
     if not rows:
         die(f"No UK law has {a.query!r} in its title", EXIT_NOT_FOUND, tool=TOOL)
     for r in rows[: a.limit]:
-        print(json.dumps(r, ensure_ascii=False))
+        emit(r)
 
 
 def _request(a: argparse.Namespace) -> tuple[str, str]:
@@ -503,18 +502,16 @@ def _rules(places: list[tuple[str, str, str]]) -> tuple[list[tuple[str, str]], d
     return list(titles.items()), texts, gaps
 
 
-def cmd_applicable(a: argparse.Namespace) -> None:
-    events = applicable.parse_events(a.event)
+def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
     act, path = _request(a)
     if not path and not a.article:
         die(f"which provision? For example `fazan compare {act} 21` or `fazan compare {act} \"schedule 2 paragraph 1\"`", EXIT_USAGE, tool=TOOL)
-    days = {**events, "today": _law._today8()}
     path, now = _provision_of(act, path, a.article, days["today"])
     act = now[0].page.act
     found: dict[str, list[Wording]] = {days["today"]: now}
     for day in sorted(set(days.values()) - {days["today"]}, reverse=True):
         found[day] = wording(act, path, day, [w[0].page for w in found.values()]) or die(f"legislation.gov.uk stopped giving {act}", EXIT_UPSTREAM, tool=TOOL)
-    first, a.article = min(days.values()), _label(path)
+    first = min(days.values())
     gaps: dict[str, bool] = {}
     notes, body, names = [], [], {day: ", ".join(n for n, d in days.items() if d == day) for day in found}
     by_words: dict[str, list[str]] = {}
@@ -546,29 +543,23 @@ def cmd_applicable(a: argparse.Namespace) -> None:
     titles, texts, unread = _rules(places)
     gaps |= unread
     rules = [part for law, title in titles for part in (f"## {law}: {title}", "", *(t + "\n" for t in texts[law]))]
-    later = any(first < d for ts in texts.values() for t in ts for d in applicable._rule_dates("\n".join(x for x in t.splitlines() if not x.startswith((">", "#")))))
+    later = any(first < d for ts in texts.values() for t in ts for d in applicable.rule_dates("\n".join(x for x in t.splitlines() if not x.startswith((">", "#")))))
     statuses = {name: found[day][0].state for name, day in days.items()}
     differs = len({"\n".join(w.plain for w in ws) for ws in found.values()}) > 1
     changed = any(n.kind in ("F", "I") and n.date > first for n in all_notes)
-    choose = set(statuses.values()) != {"in_force"} or differs or later and changed
-    applicable._save(
-        a,
-        act,
-        f"{page.title}, {a.article}",
-        days,
-        [*body, RULES, "", *rules],
-        {
-            "events": events,
-            "decision": "incomplete" if any(gaps.values()) else "choose" if choose else "same",
-            "notes": notes,
-            "rules_found": sum(map(len, texts.values())),
-            "recent": [law for law, _ in titles],
-            "changing_acts": [{"id": law, "rules": len(texts[law])} for law, _ in titles],
-            "act_status": statuses,
-            "gaps": list(gaps),
-        },
-        page.url,
-        SITE + f"{act}/{path}",
+    return applicable.Comparison(
+        act=act,
+        article=_label(path),
+        title=f"{page.title}, {_label(path)}",
+        body=[*body, RULES, "", *rules],
+        act_status=statuses,
+        differs=differs or later and changed,
+        changing_acts=[{"id": law, "rules": len(texts[law])} for law, _ in titles],
+        gaps=gaps,
+        source_url=page.url,
+        citation_url=SITE + f"{act}/{path}",
+        notes=notes,
+        recent=[law for law, _ in titles],
     )
 
 
@@ -584,9 +575,6 @@ def add_parser(top: Any) -> None:
     p.add_argument("--as-of", help="YYYYMMDD (default: today)")
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=cmd_text)
-    p = sub.add_parser("applicable", help="Which wording applied to a case: compares dated events and prints the savings the notes name")
+    p = applicable.add_parser(sub, "Which wording applied to a case: compares dated events and prints the savings the notes name", comparison)
     p.add_argument("id")
     p.add_argument("--article")
-    p.add_argument("--event", action="append", required=True, help="A dated fact of the case, name=YYYY-MM-DD; repeat for each one")
-    p.add_argument("--out", default="./sources")
-    p.set_defaults(fn=cmd_applicable)

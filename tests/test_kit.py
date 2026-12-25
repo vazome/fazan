@@ -6,14 +6,14 @@ import hashlib
 import io
 import json
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import unittest
 from unittest import mock
 
 from fazan import kit
-from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_USAGE
+from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_USAGE, Call
+from fazan.applicable import gap_id
 from fazan.passages import BOE_NOTE, EDITION, RULES, SECTION
 
 NAME = "BOE-A-2009-1_applicable_ab.md"
@@ -38,13 +38,13 @@ class Kit(unittest.TestCase):
     def store(self, decision: str = "choose") -> dict[str, object]:
         """What `fazan law boe applicable` leaves behind."""
         gap = "2 court ruling(s) or challenge(s) that BOE attaches to no provision (list 1): say what remains open"
-        gap_id = kit.gap_id(gap)
+        name = gap_id(gap)
         body = "\n".join([
-            "# Which law applied: Ley 1/2009, de prueba, 29", "", f"- **GAP {gap_id}:** {gap}", "", "---", "",
+            "# Which law applied: Ley 1/2009, de prueba, 29", "", f"- **GAP {name}:** {gap}", "", "---", "",
             f"{SECTION}20251202 (order)", "", "### a29 — Artículo 29 [vigente desde 20100301; norma BOE-A-2009-1]", "Artículo 29. El plazo será de un mes.", "",
             f"{SECTION}20260811 (reply)", f"{SECTION}20261224 (today)", "", "### a29 — Artículo 29 [vigente desde 20260802; norma BOE-A-2026-1]", "Artículo 29. El plazo será de dos meses.", "",
             RULES, "", "## BOE-A-2026-1: Ley 1/2026", "", "### dtprimera — Disposición transitoria primera [vigente desde 20260802; norma BOE-A-2026-1]", RULE, "",
-            "## Court rulings and pending challenges", "", f"### 2 that BOE attaches to no provision ({gap_id})", "", f"{BOE_NOTE}BOE-A-2020-1 on BOE-A-2009-1: Cuestión 1/2020", "",
+            "## Court rulings and pending challenges", "", f"### 2 that BOE attaches to no provision ({name})", "", f"{BOE_NOTE}BOE-A-2020-1 on BOE-A-2009-1: Cuestión 1/2020", "",
         ])
         (self.case / "sources").mkdir(parents=True, exist_ok=True)
         (self.case / "sources" / NAME).write_text(body, encoding="utf-8")
@@ -100,11 +100,11 @@ class Kit(unittest.TestCase):
 
     def test_a_comparison_shows_words_rules_and_open_points_of_every_date(self) -> None:
         self.run_kit("new", self.case, "order=2025-12-02", "reply=2026-08-11")
-        done = subprocess.CompletedProcess([], 0, json.dumps(self.store()) + "\n", "")
-        failed = subprocess.CompletedProcess([], EXIT_NOT_FOUND, "", "[law] ERROR: BOE document not found: BOE-A-9999-1\n")
-        with mock.patch("fazan.kit._run", side_effect=lambda tool, args, folder: failed if "BOE-A-9999-1" in args else done) as ran:
+        done = Call([self.store()])
+        failed = Call(code=EXIT_NOT_FOUND, error="[law] ERROR: BOE document not found: BOE-A-9999-1")
+        with mock.patch("fazan.law.run", side_effect=lambda args, out: failed if "BOE-A-9999-1" in args else done) as ran:
             code, out, _ = self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29", "BOE-A-9999-1", "3")
-        self.assertIn("order=2025-12-02", ran.call_args_list[0].args[1])
+        self.assertIn("order=2025-12-02", ran.call_args_list[0].args[0])
         self.assertEqual(code, EXIT_NOT_FOUND)  # one failure is told and does not hide the other result
         for wanted in ("DEPENDS ON THE DATE", "un mes", "dos meses", RULE, f"(sources/{NAME}#order)", f"(sources/{NAME}#rule)", "OPEN POINT gap-", "  * BOE-A-2020-1", "FAILED: [law] ERROR"):
             self.assertIn(wanted, out)
@@ -113,11 +113,10 @@ class Kit(unittest.TestCase):
     def test_many_articles_start_with_a_table_and_fit_on_the_screen(self) -> None:
         self.run_kit("new", self.case, "order=2025-12-02", "reply=2026-08-11")
         record = self.store()
-        def run(_: str, args: list[str], __: object) -> subprocess.CompletedProcess[str]:
-            bad = args[4] == "99"
-            return subprocess.CompletedProcess(args, EXIT_NOT_FOUND if bad else 0, "" if bad else json.dumps({**record, "article": args[4]}), "no article '99'" if bad else "")
+        def run(args: list[str], *, out: Path) -> Call:
+            return Call(code=EXIT_NOT_FOUND, error="no article '99'") if args[4] == "99" else Call([{**record, "article": args[4]}])
         articles = [str(n) for n in range(1, 60)]
-        with mock.patch("fazan.kit._run", run):
+        with mock.patch("fazan.law.run", run):
             code, out, _ = self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", *articles)
             self.assertEqual(code, EXIT_OK)
             self.assertLess(len(out), 30000)
@@ -143,7 +142,7 @@ class Kit(unittest.TestCase):
         line["sha256"] = hashlib.sha256(file.read_bytes()).hexdigest()
         (self.case / "sources" / "manifest.jsonl").write_text(json.dumps(line) + "\n")
         self.assertEqual(self.run_kit("check", self.case / "answer.md")[0], EXIT_NOT_FOUND)
-        gap = kit.gap_id(record["gaps"][0])  # type: ignore[index]
+        gap = gap_id(record["gaps"][0])  # type: ignore[index]
         good = f'It is "El plazo será de un mes" [29](sources/{NAME}#order).\n\nThe rule: "{RULE}" [rule](sources/{NAME}#rule)\n\nTwo rulings were not opened [open](sources/{NAME}#{gap}).\n'
         for text, code, word in ((good, EXIT_OK, "QUOTATIONS MATCH"), (good.replace("un mes", "dos meses"), EXIT_BLOCKED, "BLOCKED")):
             (self.case / "answer.md").write_text(text)
@@ -177,10 +176,10 @@ class Kit(unittest.TestCase):
         self.assertEqual(shown.splitlines(), ["[1 line as on reply 2026-08-11]", "El plazo es de dos meses.", "[1 line as on reply 2026-08-11]", "[no longer there: Frase suprimida.]"])
 
     def test_search_prints_one_law_a_line_and_says_when_there_is_none(self) -> None:
-        rows = '{"id": "BOE-A-2009-1", "titulo": "Ley 1/2009", "vigencia_agotada": "S"}\n'
-        with mock.patch("fazan.kit._run", return_value=subprocess.CompletedProcess([], 0, rows, "")):
+        rows = [{"id": "BOE-A-2009-1", "titulo": "Ley 1/2009", "vigencia_agotada": "S"}]
+        with mock.patch("fazan.law.run", return_value=Call(rows)):
             self.assertEqual(self.run_kit("search", "una", "ley")[:2], (EXIT_OK, "BOE-A-2009-1  Ley 1/2009  [NO LONGER IN FORCE]\n"))
-        with mock.patch("fazan.kit._run", return_value=subprocess.CompletedProcess([], EXIT_NOT_FOUND, "", "[law] ERROR: none")):
+        with mock.patch("fazan.law.run", return_value=Call(code=EXIT_NOT_FOUND, error="[law] ERROR: none")):
             code, out, err = self.run_kit("search", "nada")
         self.assertEqual((code, out), (EXIT_NOT_FOUND, ""))
         self.assertIn("Try fewer words", err)

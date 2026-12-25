@@ -18,7 +18,7 @@ from unittest import mock
 import httpx
 from lxml import html as lxml_html
 
-from fazan import _http, _law, applicable, boe, es_sources, eu, eu_articles, evidence, hudoc, passages, pdf_extract, quotes, recheck, sources, stored
+from fazan import _http, _law, applicable, boe, boe_applicable, es_sources, eu, eu_applicable, eu_articles, evidence, hudoc, passages, pdf_extract, quotes, recheck, sources, stored
 from test_framework import ACT, NEW, NOW, OLD, RULE, Case, _version
 from test_round2_hardening import _write_src
 
@@ -177,7 +177,7 @@ class TestRound3(Case):
                 mock.patch("fazan.eu._eu_act_status", return_value=("in_force", "", "2011-10-25")),
                 mock.patch("fazan.eu._eu_corrigenda", return_value=[]),
                 mock.patch("fazan.eu._eu_amended", side_effect=lambda c, until="", n=name: c == "32019R0001" and n != "relative delay"),
-                mock.patch("fazan.applicable._eu_changing_acts", return_value=[{"c": "32019R0001", "p": "x_amends_x", "entry": "2019-01-01", "earlier": "yes"}]),
+                mock.patch("fazan.eu_applicable._eu_changing_acts", return_value=[{"c": "32019R0001", "p": "x_amends_x", "entry": "2019-01-01", "earlier": "yes"}]),
                 mock.patch("fazan.eu._eu_text", side_effect=lambda c, *_, t=readable: act if "2012R1215" in c else t.get(c)),
                 mock.patch("fazan.eu._eu_page", return_value=None),
             ):
@@ -202,8 +202,8 @@ class TestRound3(Case):
         with (
             mock.patch("fazan.eu._eu_consolidated_versions", return_value=[{"cons_celex": "02012R1215-20190101", "date": "2019-01-01"}]),
             mock.patch("fazan.eu._eu_act_status", return_value=("in_force", "", "2011-10-25")),
-            mock.patch("fazan.applicable._eu_changing_acts", return_value=[{"c": "32019R0001", "p": "x_amends_x", "entry": "2019-01-01", "earlier": "yes"}]),
-            mock.patch("fazan.applicable._eu_rules", side_effect=rules),
+            mock.patch("fazan.eu_applicable._eu_changing_acts", return_value=[{"c": "32019R0001", "p": "x_amends_x", "entry": "2019-01-01", "earlier": "yes"}]),
+            mock.patch("fazan.eu_applicable._eu_rules", side_effect=rules),
             mock.patch("fazan.eu._eu_text", return_value="Article 1\nx"),
             mock.patch("fazan.eu._eu_page", return_value=None),
         ):
@@ -245,7 +245,7 @@ class TestRound3(Case):
                 with mock.patch("fazan._law._today8", lambda: "20261230"):
                     again = recheck.fresh_command(record)[1:]
                     new = self.run_law(*again)
-                    state = recheck._compare(record, [OLD], body, "", prefetched=([new], ""))
+                    state = recheck._compare(record, [OLD], body, "", prefetched=_http.Call([new]))
             self.assertEqual(state["state"], "same", state)
 
     def test_single_quotation_marks_and_headings_are_checked(self) -> None:
@@ -314,7 +314,7 @@ class TestRound3(Case):
             mock.patch("fazan.eu._eu_act_status", return_value=("in_force", "", "2011-12-13")),
             mock.patch("fazan.eu._eu_corrigenda", return_value=[]),
             mock.patch("fazan.eu._eu_amended", side_effect=lambda c, until="": c in versions and c != "32011L0092"),
-            mock.patch("fazan.applicable._eu_changing_acts", return_value=[{"c": c, "p": "x_amends_x", "entry": "2014-05-15", "earlier": "yes"} for c in changing]),
+            mock.patch("fazan.eu_applicable._eu_changing_acts", return_value=[{"c": c, "p": "x_amends_x", "entry": "2014-05-15", "earlier": "yes"} for c in changing]),
             mock.patch("fazan.eu._eu_text", side_effect=lambda c, *_: texts.get(c)),
         ):
             return self.run_law(*argv)
@@ -343,7 +343,7 @@ class TestRound3(Case):
         self.assertNotIn("The end", eu_articles.own_articles(table)["3"])
         rule = "The Regulation shall apply to applications filed after its entry into force."
         long = "Article 1\nAct Y is amended as follows:\n" + "word\n" * 4000 + rule
-        self.assertIn(long, applicable._printed("X", "1", long))  # never shortened
+        self.assertIn(long, eu_applicable._printed("X", "1", long))  # never shortened
         for limit in ("AIFMs managing AIFs constituted before 15 April 2024 shall be deemed to comply.", "For the first three years of the application of the measures, undertakings may explain."):
             self.assertEqual(list(eu_articles.rule_articles(f"Article 1\nAct Y is amended as follows:\n{limit}\nArticle 2\nScope\nx")), ["1"], limit)
 
@@ -487,15 +487,15 @@ class TestRound3(Case):
         head = lambda word: "\n".join(f"{word} {n}\nTexto de {n}." for n in range(1, 66)) + "\n"  # noqa: E731
         with mock.patch("fazan.eu._eu_text", return_value=head("Article") + odd):
             for words, kept, lost in ((head("Artículo") + spanish, ["66"], []), (head("Artículo"), [], ["66"])):
-                found, missing, compared = applicable._rules_in(words, "32012R1215", "32012R1215", "", "SPA", False)
+                found, missing, compared = eu_applicable._rules_in(words, "32012R1215", "32012R1215", "", "SPA", False)
                 self.assertEqual((list(found), missing, compared), (kept, lost, [odd]))
         with mock.patch("fazan.eu._eu_text", return_value=f"Article 1\nOne\nArticle 1b\n{odd}"):
-            self.assertEqual(applicable._rules_in("Artículo 1\nUno\nArtículo 1 ter\nTexto.", "x", "x", "", "SPA", False), ({"1 ter": "Artículo 1 ter\nTexto."}, [], [f"Article 1b\n{odd}"]))
+            self.assertEqual(eu_applicable._rules_in("Artículo 1\nUno\nArtículo 1 ter\nTexto.", "x", "x", "", "SPA", False), ({"1 ter": "Artículo 1 ter\nTexto."}, [], [f"Article 1b\n{odd}"]))
         with mock.patch("fazan.eu._eu_text", return_value=None):
-            self.assertIsNone(applicable._rules_in(head("Artículo") + spanish, "x", "x", "", "SPA", False)[2])
+            self.assertIsNone(eu_applicable._rules_in(head("Artículo") + spanish, "x", "x", "", "SPA", False)[2])
         for amended, compared in ((False, True), (True, False), (None, False)):
             with mock.patch("fazan.eu._eu_text", side_effect=lambda version, *_: head("Article") + odd if version == "32008L0048" else None), mock.patch("fazan.eu._eu_amended", return_value=amended):
-                self.assertEqual(applicable._rules_in(head("Artículo") + spanish, "02008L0048-20111220", "32008L0048", "2011-12-20", "SPA", False)[2] is not None, compared)
+                self.assertEqual(eu_applicable._rules_in(head("Artículo") + spanish, "02008L0048-20111220", "32008L0048", "2011-12-20", "SPA", False)[2] is not None, compared)
         self.assertNotIn("Hecho", eu_articles.articles("Artículo 1\nUno\nHecho en Bruselas, el 1 de enero de 2020.\nx")["1"])
 
     def test_6_every_governing_version_of_a_rule_is_read(self) -> None:
@@ -513,7 +513,7 @@ class TestRound3(Case):
         row = {"id_norma": "BOE-A-2025-5", "relacion": "SE DECLARA", "texto": "la nulidad"}
         for groups, complete, refs in (([row], False, 1), ([{"posterior": row}], True, 1), ([{}], False, 0), (["x"], False, 0), ([], True, 0), (None, True, 0)):
             with mock.patch("fazan.boe._boe_json", return_value=({"data": {"referencias": {"posteriores": groups}}}, "u", NOW)):
-                later = applicable._boe_later("BOE-A-2010-1")
+                later = boe_applicable._boe_later("BOE-A-2010-1")
             self.assertEqual((later.complete, len(later.refs)), (complete, refs), groups)
 
     def test_8_a_record_that_contradicts_itself_is_refused(self) -> None:
@@ -533,7 +533,7 @@ class TestRound3(Case):
     def test_8_recheck_tells_a_changed_kind(self) -> None:
         file = _write_src(self.dir, "k.md", f"# x\n\n---\n\n{OLD}\n", {"celex": "62018CC0311", "act_status": "not_applicable", "kind": "judgment"})
         body, record = stored.read_source(file)
-        self.assertIn("kind: judgment -> document", recheck._compare(record, [], body, "", prefetched=([{**record, "kind": "document"}], ""))["changes"])
+        self.assertIn("kind: judgment -> document", recheck._compare(record, [], body, "", prefetched=_http.Call([{**record, "kind": "document"}]))["changes"])
 
     def test_9_no_answer_of_a_forbidden_address_opens_the_browser(self) -> None:
         args = argparse.Namespace(url="https://open.example/doc", out=str(self.dir), expect=None, lang="ENG")
@@ -592,7 +592,7 @@ class TestRound3(Case):
         def after(old: str, new: str, quote: str) -> dict:
             path = _write_src(self.dir, "act.md", f"# x\n\n---\n\n{new}\n", {"id": "BOE-A-2010-1", "kind": "law", "act_status": "in_force"})
             record = {**stored.load_manifest(self.dir)["act.md"], "path": str(path)}
-            return recheck._compare(record, [quote], old, "", prefetched=([record], ""))
+            return recheck._compare(record, [quote], old, "", prefetched=_http.Call([record]))
 
         note = passages.BOE_NOTE + COURT_NOTE
         self.assertIn("only in a note", str(after(f"{OLD}\n{RULE}", f"{RULE}\n{passages.BOE_NOTE}{OLD}", OLD).get("changes")))
@@ -609,16 +609,16 @@ class TestRound3(Case):
         text = _write_src(self.dir, "act.md", f"# x\n\n---\n\n{OLD}\n", {"source_url": f"file://{pdf}", "source_sha256": origin["sha256"], "kind": "page", "command": ["pdf-extract", "act.pdf"]})
         body, record = stored.read_source(text)
         self.assertEqual(recheck.fresh_command(recheck._download_of(record)), ["law", "un", "text", "X"])
-        self.assertEqual(recheck._compare(record, [OLD], body, "", prefetched=([origin], ""))["state"], "same")
+        self.assertEqual(recheck._compare(record, [OLD], body, "", prefetched=_http.Call([origin]))["state"], "same")
         for now, state in ((OLD, "text_changed_elsewhere"), (NEW, "changed"), ("", "not_rechecked")):
             with mock.patch.object(_law, "pdf_text", return_value=now):
-                self.assertEqual(recheck._compare(record, [OLD], body, "", prefetched=([{**origin, "sha256": "0"}], ""))["state"], state, now)
+                self.assertEqual(recheck._compare(record, [OLD], body, "", prefetched=_http.Call([{**origin, "sha256": "0"}]))["state"], state, now)
         # The PDF was fetched again since, and the text still comes from the old one.
         newer = {**origin, "sha256": "0"}
         with mock.patch.object(recheck, "_download_of", return_value=newer), mock.patch.object(_law, "pdf_text", return_value=NEW):
-            self.assertEqual(recheck._compare(record, [OLD], body, "", prefetched=([newer], ""))["state"], "changed")
+            self.assertEqual(recheck._compare(record, [OLD], body, "", prefetched=_http.Call([newer]))["state"], "changed")
         (self.dir / "answer.md").write_text(f'"{OLD}" [x](act.md)')
-        with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(recheck, "_fetch_again", return_value=([], "no answer")):
+        with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(recheck, "_fetch_again", return_value=_http.Call(code=_http.EXIT_UPSTREAM, error="no answer")):
             for run in (evidence.cmd_verify, recheck.cmd_recheck):
                 with self.assertRaises(SystemExit):
                     run(argparse.Namespace(answer=str(self.dir / "answer.md"), target=str(self.dir / "answer.md"), general=True, event=None))
@@ -769,7 +769,7 @@ class TestRound3(Case):
             texts = {"ENG": "Article 1\nScope\nArticle 2\nTransposition\nThey shall apply those measures from 1 January 2022.", lang: f"Article 1\nx\n{rule}"}
             with mock.patch("fazan.eu._eu_consolidated_versions", return_value=[]), mock.patch("fazan.eu._eu_act_status", return_value=("in_force", "", "2019-05-20")), \
                  mock.patch("fazan.eu._eu_corrigenda", return_value=[]), mock.patch("fazan.eu._eu_amended", return_value=False), \
-                 mock.patch("fazan.applicable._eu_changing_acts", return_value=[]), mock.patch("fazan.eu._eu_text", side_effect=lambda c, b, d, asked, t=texts: t[asked]):
+                 mock.patch("fazan.eu_applicable._eu_changing_acts", return_value=[]), mock.patch("fazan.eu._eu_text", side_effect=lambda c, b, d, asked, t=texts: t[asked]):
                 self.assertEqual(self.run_law("eu", "applicable", "32019L0770", "--article", "1", "--event", "a=2021-08-01", "--lang", lang)["decision"], "choose", lang)
 
     def test_chapter_headings_and_signed_acts_end_an_article(self) -> None:
@@ -853,7 +853,7 @@ class TestRound3(Case):
 
     def test_eu_law_in_a_language_that_is_not_read_is_refused(self) -> None:
         with self.assertRaises(SystemExit) as stop:
-            applicable.cmd_eu_applicable(argparse.Namespace(celex="32016R0679", article="6", event=["a=2020-01-01"], lang="deu", out=str(self.dir)))
+            applicable.compare(argparse.Namespace(celex="32016R0679", article="6", event=["a=2020-01-01"], lang="deu", out=str(self.dir)), eu_applicable.comparison)
         self.assertEqual(stop.exception.code, _http.EXIT_USAGE)
         base = {"celex": "32022R1925", "act_status": "in_force", "amended": False, "requested_as_of": None, "language_fallback": None, "corrigenda": []}
         act, fix, case = (_write_src(self.dir, f"{n}.md", f"# x\n\n---\n\n{OLD}\n", {**base, "lang": "ITA", **more}).name for n, more in (
@@ -891,11 +891,11 @@ class TestRound3(Case):
             self.assertEqual(r["decision"], decision, name)
             self.assertEqual("1 de marzo de 2025" in text.partition(passages.RULES)[2], decision == "choose", name)
             self.assertEqual("hold a date and do not name" in " ".join(r["notes"]), decision == "same", name)
-        self.assertFalse(applicable._names(["Artículo 8"]).search("el artículo 82 y el artículo 8 bis"))
+        self.assertFalse(boe_applicable._names(["Artículo 8"]).search("el artículo 82 y el artículo 8 bis"))
         for words, there in (("en el párrafo b) del artículo 82.1 de esta ley", True), ("los artículos 16.2, 17 bis y 82", True), ("los arts. 81 a 82", True), ("el artículo 5, a partir del 82", False), ("el artículo 7 de la Ley 82/2003", False)):
-            self.assertEqual(bool(applicable._names(["Artículo 82"]).search(words)), there, words)
+            self.assertEqual(bool(boe_applicable._names(["Artículo 82"]).search(words)), there, words)
         text = f"x\n\nDisposición adicional única. Del artículo 6\nEl artículo 6 {late}\n\nDisposición final primera. Otra\n{far}"
-        self.assertEqual([len(found) for found in applicable._boe_diario_rules_from_text(text, applicable._names(["6"]))], [1, 1])
+        self.assertEqual([len(found) for found in boe_applicable._boe_diario_rules_from_text(text, boe_applicable._names(["6"]))], [1, 1])
 
     def test_a_gap_does_not_tell_the_judgment_on_a_quoted_rule(self) -> None:
         gap = "BOE-T-2024-7 on the rule"
@@ -1253,23 +1253,23 @@ class TestRound3(Case):
 
     def test_only_article_numbers_count_as_naming_the_article(self) -> None:
         lines = ["SE DECLARA en el art. 1, por Sentencia 110/2018, de 17 de octubre", "en relación al art. 171.4, párrafo 17", "CUESTIONES acumuladas 8300 y 17/2008, art. 153.1", "la disposición final 17 de la Ley 1/2024", "contra los arts. 3 y 17", "las disposiciones adicionales 1, 3 y 17"]
-        courts = [applicable._Courts(unplaced=[(f"BOE-A-2020-{i}", f"BOE-A-2020-{i} on X: {line}") for i, line in enumerate(lines)])]
-        printed, gaps = applicable._court_section(courts, "17")
+        courts = [boe_applicable._Courts(unplaced=[(f"BOE-A-2020-{i}", f"BOE-A-2020-{i} on X: {line}") for i, line in enumerate(lines)])]
+        printed, gaps = boe_applicable._court_section(courts, "17")
         self.assertIn("where the first 1 name", gaps[0])
         self.assertIn(lines[4], next(line for line in printed if line.startswith(passages.BOE_NOTE)))
-        self.assertIn("where the first 3 name", applicable._court_section(courts, "df17")[1][0])
+        self.assertIn("where the first 3 name", boe_applicable._court_section(courts, "df17")[1][0])
 
     def test_a_boe_note_that_a_change_starts_later_is_told(self) -> None:
         # Real notes: BOE dates the wording by the act that made it, and the change itself starts later.
         text = "### a35 — Artículo 35 [vigente desde 20210801; norma BOE-A-2021-1]\nEl plazo es de cuatro meses.\n" + passages.BOE_NOTE
         dated = "Téngase en cuenta que esta actualización del apartado 1, establecida por el art. 4 del Protocolo, Ref. BOE-A-2021-1, entra en vigor el 1 de febrero de 2022, pasado un plazo"
-        self.assertEqual(applicable._told_later(text + dated, "20220128"), [(dated, "20220201")])
-        self.assertEqual(applicable._told_later(text + dated, "20220201"), [])
+        self.assertEqual(boe_applicable.told_later(text + dated, "20220128"), [(dated, "20220201")])
+        self.assertEqual(boe_applicable.told_later(text + dated, "20220201"), [])
         for waits in ("Téngase en cuenta que esta modificación entrará en vigor cuando se apruebe su desarrollo reglamentario", "Téngase en cuenta que esta última actualización no entrará en vigor hasta que no se apruebe su desarrollo reglamentario"):
-            self.assertEqual(applicable._told_later(text + waits, "20220128"), [(waits, "")])
+            self.assertEqual(boe_applicable.told_later(text + waits, "20220128"), [(waits, "")])
         for other in ("Téngase en cuenta que esta modificación entra en vigor el día de su publicación, según establece la disposición final sexta", "Se modifica por la Ley 1/2021, que entra en vigor el 1 de febrero de 2030"):
-            self.assertEqual(applicable._told_later(text + other, "20220128"), [], other)
-        self.assertEqual(applicable._told_later("El apartado 2 entrará en vigor el 1 de febrero de 2030.", "20220128"), [])  # the law itself is no note
+            self.assertEqual(boe_applicable.told_later(text + other, "20220128"), [], other)
+        self.assertEqual(boe_applicable.told_later("El apartado 2 entrará en vigor el 1 de febrero de 2030.", "20220128"), [])  # the law itself is no note
 
     def test_dt1_is_the_first_transitional_provision_not_the_only_one_of_an_annex(self) -> None:
         blocks = [{"id": "dt", "titulo": "Disposición transitoria primera"}, {"id": "dt-6", "titulo": "Disposición transitoria única"}]

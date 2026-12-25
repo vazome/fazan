@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-import contextlib
 from datetime import date
 from difflib import SequenceMatcher
 import hashlib
@@ -28,9 +27,7 @@ import json
 import os
 from pathlib import Path
 import re
-import subprocess
 import sys
-import threading
 import tomllib
 from typing import Any
 
@@ -40,8 +37,6 @@ EXIT_OK = 0
 EXIT_BLOCKED = 1
 EXIT_USAGE = 2
 EXIT_NOT_FOUND = 3
-EXIT_UPSTREAM = 4
-_STDOUT_LOCK = threading.Lock()
 
 TOOL = "fazan"
 CASE = "case.toml"
@@ -54,10 +49,6 @@ def die(msg: str, code: int = EXIT_USAGE, *, tool: str = TOOL) -> None:
     raise SystemExit(code)
 
 
-def gap_id(text: str) -> str:
-    return "gap-" + hashlib.sha256(text.encode()).hexdigest()[:6]
-
-
 def _iso_date(day: str) -> str:
     return f"{day[:4]}-{day[4:6]}-{day[6:8]}" if len(day) == 8 and day.isdigit() else day
 
@@ -66,26 +57,6 @@ def _today8() -> str:
     return date.today().strftime("%Y%m%d")
 
 
-def _parse_events(values: list[str]) -> dict[str, str]:
-    events: dict[str, str] = {}
-    for value in values:
-        name, sep, day = value.partition("=")
-        name = name.strip()
-        if name == "today":
-            die("--event today is not needed: today is always compared", EXIT_USAGE, tool="law")
-        if not sep or not re.fullmatch(r"[\w-]+", name):
-            die(f"--event must be name=YYYY-MM-DD, such as application=2025-03-01, got {value!r}", EXIT_USAGE, tool="law")
-        if name in events:
-            die(f"--event {name} is given twice", EXIT_USAGE, tool="law")
-        clean = day.strip().replace("-", "")
-        if not re.fullmatch(r"\d{8}", clean):
-            die(f"--event {name} must be YYYY-MM-DD, got {day!r}", EXIT_USAGE, tool="law")
-        try:
-            date(int(clean[:4]), int(clean[4:6]), int(clean[6:8]))
-        except ValueError:
-            die(f"--event {name} is not a real date: {day!r}", EXIT_USAGE, tool="law")
-        events[name] = clean
-    return events
 MAX_WORDS = 6000  # characters of one wording on the screen; the file always holds all of it
 SCREEN = 28000  # characters of a whole comparison: agents are shown about 30,000 of a command that worked
 SCREEN_FAILED = 9000  # and about 10,000 of one that failed
@@ -119,7 +90,9 @@ def read_case(folder: Path) -> tuple[dict[str, str], bool]:
         die(f"cannot read {file}: {exc}. A date looks like this: purchase = 2026-08-20", EXIT_USAGE, tool=TOOL)
     if general == bool(found):
         die(f"{file} needs either dates under [events] or `general = true`, not {'both' if found else 'neither'}", EXIT_USAGE, tool=TOOL)
-    return _parse_events([f"{name}={day}" for name, day in found.items()]), general
+    from fazan.applicable import parse_events
+
+    return parse_events([f"{name}={day}" for name, day in found.items()]), general
 
 
 def _ask_dates() -> list[str]:
@@ -144,7 +117,9 @@ def cmd_new(a: argparse.Namespace) -> None:
             date.fromisoformat(given.partition("=")[2])
         except ValueError:
             die(f"{given!r}: write a name, = and a real date as YYYY-MM-DD, such as delivered=2026-08-24", EXIT_USAGE, tool=TOOL)
-    events = _parse_events(dates)
+    from fazan.applicable import parse_events
+
+    events = parse_events(dates)
     (folder / "sources").mkdir(parents=True, exist_ok=True)
     lines = ["general = true  # a question about today's law, without dates of a case"] if a.general else [
         "# Every dated fact of the case. After a change, run `fazan compare` again.", "[events]", *(f'"{name}" = {_iso_date(day)}' for name, day in events.items())
@@ -165,49 +140,54 @@ def cmd_new(a: argparse.Namespace) -> None:
 _KIND_WORDS = {"ley", "real", "decreto", "orden", "para", "sobre", "como", "desde", "entre", "según"}
 
 
-def _find(a: argparse.Namespace, query: str, *options: str) -> tuple[list[dict[str, Any]], subprocess.CompletedProcess[str]]:
+def _find(a: argparse.Namespace, query: str, *options: str) -> Any:
+    from fazan import law
+
     source = "eu" if a.eu else "uk" if a.uk else "boe"
-    run = _run("law", [source, "search", query, *(["--limit", "200"] if source != "eu" and not options else []), *options], Path("."))
-    return [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")], run
+    return law.run([source, "search", query, *(["--limit", "200"] if source != "eu" and not options else []), *options])
 
 
-def _near(a: argparse.Namespace, words: list[str]) -> tuple[list[dict[str, Any]], subprocess.CompletedProcess[str] | None]:
-    """The laws whose title has most of the words, when none has them all."""
+def _near(a: argparse.Namespace, words: list[str]) -> Any:
+    """The laws whose title has most of the words, when none has them all; None when there are none of these either."""
     if a.eu or a.uk:
         for left in reversed([w for w in words if len(w) > 3][:6]):
-            rows, run = _find(a, " ".join(w for w in words if w != left))
-            if rows:
+            run = _find(a, " ".join(w for w in words if w != left))
+            if run.records:
                 print(f"No title has all these words. Without {left!r}:", file=sys.stderr)
-                return rows, run
-        return [], None
+                return run
+        return None
     asked = [w for w in words if re.fullmatch(r"\w{4,}", w) and w.lower() not in _KIND_WORDS]
     if len(asked) < 2:
-        return [], None
+        return None
     from fazan.sources import _norm
 
-    rows, run = _find(a, " or ".join(f"titulo:{w}" for w in asked), "--raw", "--limit", "2000")
+    run = _find(a, " or ".join(f"titulo:{w}" for w in asked), "--raw", "--limit", "2000")
     has = lambda r: sum(bool(re.search(rf"\b{_norm(w)}", _norm(r["titulo"]))) for w in asked)  # noqa: E731
-    most = max(map(has, rows), default=0)
-    if rows:
-        print(f"No title has all these words. These have {most} of {', '.join(asked)}:", file=sys.stderr)
-    return [r for r in rows if most and has(r) == most], run
+    most = max(map(has, run.records), default=0)
+    if not most:
+        return None
+    print(f"No title has all these words. These have {most} of {', '.join(asked)}:", file=sys.stderr)
+    run.records = [r for r in run.records if has(r) == most]
+    return run
 
 
 def cmd_search(a: argparse.Namespace) -> None:
     words = " ".join(a.words).split()
-    rows, run = _find(a, " ".join(words))
-    if not rows and run.returncode == EXIT_NOT_FOUND and len(words) > 1:
-        rows, again = _near(a, words)
-        run = again if rows and again else run
+    run = _find(a, " ".join(words))
+    if run.code == EXIT_NOT_FOUND and len(words) > 1:
+        run = _near(a, words) or run
+    rows = run.records
     if not a.eu and not a.uk:  # the laws themselves before the many that only change them
         rows = sorted(rows, key=lambda r: (r.get("vigencia_agotada") == "S", bool(re.search(r"\b(?:modifica|reforma|correcci[oó]n|deroga|convalida)", r["titulo"], re.I)), len(r["titulo"])))
     for r in rows[:20]:
         print(f"{r.get('id') or r['celex']}  {r.get('titulo') or r['title']}" + ("  [NO LONGER IN FORCE]" if r.get("vigencia_agotada") == "S" else ""))
-    if run.returncode not in (EXIT_OK, EXIT_NOT_FOUND):
-        print((run.stderr.strip().splitlines() or [f"exit {run.returncode}"])[-1] + "\nThe search did not work, so this does not say whether such a law exists.", file=sys.stderr)
+    for line in run.said:
+        print(line, file=sys.stderr)
+    if run.code not in (EXIT_OK, EXIT_NOT_FOUND):
+        print("The search did not work, so this does not say whether such a law exists.", file=sys.stderr)
     elif not rows:
-        print((run.stderr.strip().splitlines() or ["nothing found"])[-1] + "\nTry fewer words, or words of the official title" + ("." if a.eu or a.uk else " in Spanish. This searches the law of Spain only: `fazan search --eu WORDS` for EU law, `fazan search --uk WORDS` for UK law, `fazan sources find COUNTRY` for another country."), file=sys.stderr)
-    raise SystemExit(run.returncode or (EXIT_OK if rows else EXIT_NOT_FOUND))
+        print("Try fewer words, or words of the official title" + ("." if a.eu or a.uk else " in Spanish. This searches the law of Spain only: `fazan search --eu WORDS` for EU law, `fazan search --uk WORDS` for UK law, `fazan sources find COUNTRY` for another country."), file=sys.stderr)
+    raise SystemExit(run.code or (EXIT_OK if rows else EXIT_NOT_FOUND))
 
 
 def _requests(words: list[str]) -> list[tuple[str, str | None]]:
@@ -223,59 +203,6 @@ def _requests(words: list[str]) -> list[tuple[str, str | None]]:
         else:
             asked[-1][1].extend(part.strip() for part in word.split(",") if part.strip())
     return list(dict.fromkeys((act, article) for act, articles in asked for article in articles or [None]))
-
-
-def _run_inprocess_law(args: list[str], folder: Path) -> subprocess.CompletedProcess[str]:
-    """Run `fazan law ... applicable|search` in-process so connections, XML parses and run_cache are shared across articles."""
-    from fazan import _http, law
-
-    cmd = ["law", *args]
-    is_applicable = len(args) >= 2 and args[1] == "applicable"
-    parse_argv = [*args, "--out", str(folder / "sources")] if is_applicable and "--out" not in args else list(args)
-    code = EXIT_OK
-    with _http.capture_call(cmd) as (out, err):
-        def invoke() -> None:
-            nonlocal code
-            try:
-                ap = law.build_parser()
-                _http.bind_parser_err(ap, err)
-                parsed = ap.parse_args(parse_argv)
-                parsed.fn(parsed)
-            except SystemExit as exc:
-                code = int(exc.code) if isinstance(exc.code, int) else (EXIT_BLOCKED if exc.code else EXIT_OK)
-            except Exception as exc:
-                code = EXIT_UPSTREAM
-                err.write(f"[law] ERROR: {type(exc).__name__}: {exc}\n")
-
-        if is_applicable:
-            invoke()
-        else:
-            with _STDOUT_LOCK, contextlib.redirect_stdout(out):  # type: ignore[type-var]
-                invoke()
-    stdout = out.getvalue()
-    if is_applicable and stdout:
-        fixed_lines: list[str] = []
-        for line in stdout.splitlines():
-            if line.startswith("{"):
-                try:
-                    row = json.loads(line)
-                    if "path" in row:
-                        row["path"] = os.path.relpath(row["path"], folder)
-                    fixed_lines.append(json.dumps(row, ensure_ascii=False))
-                    continue
-                except ValueError:
-                    pass
-            fixed_lines.append(line)
-        stdout = "\n".join(fixed_lines) + "\n"
-    return subprocess.CompletedProcess(cmd, code, stdout, err.getvalue())
-
-
-def _run(tool: str, args: list[str], folder: Path) -> subprocess.CompletedProcess[str]:
-    """One tool on its own, so that the record of a file names the command that made it and one failure stops nothing else."""
-    if tool == "law" and len(args) >= 2 and args[1] in ("applicable", "search"):
-        return _run_inprocess_law(args, folder)
-    root = str(Path(__file__).resolve().parent.parent)
-    return subprocess.run([sys.executable, "-m", f"fazan.{MODULES[tool]}", *args], cwd=folder, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=600, env={**os.environ, "PYTHONPATH": root})
 
 
 def _shown(text: str, file: str, first_line: int) -> str:
@@ -366,6 +293,7 @@ def _heading_marks(heading: str) -> str:
 def describe(folder: Path, record: dict[str, Any], told: set[tuple[str, str]]) -> str:
     """A comparison as a person or an agent needs it: the words on each date, how to cite them, and what is still open."""
     from fazan import passages, uk
+    from fazan.applicable import gap_id
 
     file = record["path"]
     body = (folder / file).read_text(encoding="utf-8")  # with our header, so that the line numbers are those of the file
@@ -407,17 +335,20 @@ def cmd_compare(a: argparse.Namespace) -> None:
     asked = _requests(a.what)
     dates = [part for name, day in events.items() for part in ("--event", f"{name}={_iso_date(day)}")]
 
-    def one(request: tuple[str, str | None]) -> tuple[dict[str, Any] | None, str, int]:
+    from fazan import _http, law
+    from fazan.applicable import gap_id
+
+    def one(request: tuple[str, str | None]) -> tuple[dict[str, Any] | None, list[str], int]:
+        """(the record, or None when it failed; what else has to be told, the reason of a failure first; exit code)"""
         act, article = request
         kind = recognise(act).source
-        run = _run("law", [kind, "applicable", act, *(["--article", article] if article else []), *dates, *(["--lang", a.lang] if kind == "eu" else [])], folder)
-        rows = [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")]
-        if run.returncode or not rows:
-            why = (run.stderr.strip().splitlines() or [f"exit {run.returncode}"])[-1]
-            return None, f"=== {act} {article or ''}\nFAILED: {why}", run.returncode or EXIT_NOT_FOUND
-        return rows[-1], "", EXIT_OK
-
-    from fazan import _http
+        run = law.run([kind, "applicable", act, *(["--article", article] if article else []), *dates, *(["--lang", a.lang] if kind == "eu" else [])], out=folder / "sources")
+        if run.code:
+            return None, [run.error, *(line for line in run.said if line != run.error)], run.code
+        record = {**run.records[-1]}
+        record["path"] = f"sources/{Path(record['path']).name}"
+        # Its open points are in the comparison already, and a wait for a site is over.
+        return record, [line for line in run.said if re.match(r"\[\w+\] (?:WARNING|ERROR): ", line) and not any(f"{gap_id(gap)}: {gap}" in line for gap in record["gaps"])], EXIT_OK
 
     with _http.run_cache(), ThreadPoolExecutor(4) as pool:
         done = list(pool.map(_http.with_ctx(one), asked))
@@ -428,9 +359,10 @@ def cmd_compare(a: argparse.Namespace) -> None:
     table: list[str] = []
     parts: list[list[str]] = []
     for n in order:
-        record, failure, _ = done[n]
-        lines = [line for line in (describe(folder, record, told) if record else failure).splitlines() if line not in listed]  # the rulings on a law are the same for each of its articles
-        listed.update(line for line in lines if line.startswith("  * "))
+        record, said, _ = done[n]
+        shown = [describe(folder, record, told), *(f"LOOK AT THIS: {line}" for line in said)] if record else [f"=== {' '.join(filter(None, asked[n]))}", f"FAILED: {said[0]}", *said[1:]]
+        lines = [line for line in "\n".join(shown).splitlines() if line not in listed]  # the rulings on a law, and what went wrong with it, are the same for each of its articles
+        listed.update(line for line in lines if line.startswith(("  * ", "LOOK AT THIS: ")))
         result = lines[1].partition(":")[0].partition(" on every date")[0] if record else lines[1]
         table.append(" ".join(filter(None, asked[n])) + f": {result}" + (f"; open points: {len(record['gaps'])}" if record and record.get("gaps") else "") + f"; line {len(asked) + 3 + sum(map(len, parts))}")
         parts.append([*lines, ""])
@@ -527,14 +459,15 @@ def cmd_recheck(a: argparse.Namespace) -> None:
         report = {}  # evidence says what to do
     if report and (report.get("events"), report.get("general")) != ({} if general else events, general):
         die("the dates in case.toml changed after the last check: run `fazan compare` again for each law, then `fazan check`", EXIT_BLOCKED, tool=TOOL)
-    run = _run("evidence", ["recheck", answer.name], answer.parent)
-    for line in run.stdout.splitlines():
-        row = json.loads(line)
+    from fazan import _http, recheck
+
+    run = _http.call_command(["evidence", "recheck", answer.name], lambda: recheck.cmd_recheck(argparse.Namespace(target=str(answer))))
+    for row in run.records:
         more = "; ".join(str(x) for x in [*(row.get("changes") or []), row.get("why")] if x)
         print(f"{row['state'].replace('_', ' ').upper()}: {row['file']}" + (f": {more}" if more else ""))
-    if run.stderr.strip():
-        print(re.sub(r"`fazan evidence verify [^`]*`", "`fazan check`", run.stderr.strip()), file=sys.stderr)
-    raise SystemExit(run.returncode)
+    for line in run.said:
+        print(re.sub(r"`fazan evidence verify [^`]*`", "`fazan check`", line), file=sys.stderr)
+    raise SystemExit(run.code)
 
 
 def _cmd_setup(a: argparse.Namespace) -> None:

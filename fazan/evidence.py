@@ -26,7 +26,8 @@ from typing import Any, Iterable
 from fazan import _law, doubts, passages
 from fazan._http import EXIT_BLOCKED, EXIT_OK, EXIT_USAGE, die, now_iso
 from fazan.act import corrected
-from fazan.applicable import NO_RULE, _told_later, doc_key, gap_id, parse_events
+from fazan.applicable import NO_RULE, gap_id, parse_events
+from fazan.boe_applicable import doc_key, told_later as _told_later
 from fazan.eu_articles import INSERTED, LANGS, article_lines, article_name
 from fazan.quotes import DOGC_BIS, DOGC_HEADING, LINK, MIN_QUOTE, Superseded, Unit, beside, corrected_pairs, cut, flat, in_note, locate_all, named_files, not_corrected, parse_units, unread_links
 from fazan.recheck import cmd_recheck, standing
