@@ -3,13 +3,12 @@
   "extends": ["config:best-practices"],
   "osvVulnerabilityAlerts": true,
   "minimumReleaseAge": "3 days",
-  "schedule": ["* * * * 1"],
   "lockFileMaintenance": {
     "schedule": ["* * * * 1"]
   },
   "packageRules": [
     {
-      "description": "One weekly pull request for small Python updates",
+      "description": "One pull request for small Python package updates",
       "matchManagers": ["pep621"],
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "python non-major dependencies"
@@ -20,9 +19,9 @@
       "groupName": "github-actions"
     },
     {
-      "description": "A new Python needs .python-version and requires-python changed together: wait for a tick in the dashboard",
+      "description": "A new Python needs .python-version and requires-python changed together",
       "matchDepNames": ["python"],
-      "dependencyDashboardApproval": true
+      "groupName": "python version"
     }
   ]
 }
