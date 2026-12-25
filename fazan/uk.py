@@ -432,7 +432,7 @@ def cmd_text(a: argparse.Namespace) -> None:
     state = found[0].state if path else "in_force" if any(w.state == "in_force" for w in found) else "not_in_force"
     for told in (*(f"NOT IN THIS TEXT: {m}" for m in missing), *gaps, *([] if state == "in_force" else [state.replace("_", " ").upper()])):
         info(f"WARNING: {page.act}: {told}", tool=TOOL)
-    head = [f"# {page.title}{f', {_label(path)}' if path else ''}", "", f"- **Act:** `{page.act}`", f"- **Citation URL:** {page.url}", f"- **Text of:** {_law._iso_date(day)}"]
+    head = [f"# {page.title}{f', {_label(path)}' if path else ''}", "", f"- **Act:** `{page.act}`", f"- **Citation URL:** {page.url}", f"- **Text of:** {_law._iso_date(day)}", f"- **Source:** {_law.CREDITS['uk']}"]
     head += [f"- **WARNING, not in this text:** {m}" for m in missing] + [f"- **WARNING:** {g}" for g in gaps] + [f"- **Also said of it:** {o}" for o in other]
     write_artifact(
         a.out,

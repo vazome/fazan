@@ -272,6 +272,10 @@ class TestApplicable(Case):
             txt = self.run_law("boe", "text", "BOE-A-2026-99901")
             self.assertEqual((app["consolidated"], app["decision"], app["rules_found"]), (False, "same", 2))
             self.assertEqual((txt["consolidated"], txt["amended"]), (False, False))
+            for saved in (app, txt):  # the credit BOE asks for; "informativo" is for consolidated texts only
+                head = (self.dir / Path(saved["path"]).name).read_text().partition("\n---\n")[0]
+                self.assertIn("Basado en datos de la Agencia Estatal Boletín Oficial del Estado", head)
+                self.assertNotIn("informativo", head)
             (self.dir / "answer.md").write_text(
                 f'Only a signed form is needed: "Las solicitudes presentadas antes de la entrada en vigor requerirán únicamente un modelo firmado." [RD 222/2026]({Path(txt["path"]).name}#decided)\n'
             )

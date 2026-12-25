@@ -27,6 +27,15 @@ _LATIN_WORD = (
 ORDINAL = f"{_LATIN_WORD}(?: {_LATIN_WORD})?"
 FRESH_S = 900  # law is fetched anew for each piece of work; one piece of work may reuse an answer for 15 minutes
 
+# The credit each publisher asks for in a copy of its texts: docs/source-terms.md.
+_BOE = "Basado en datos de la Agencia Estatal Boletín Oficial del Estado (https://www.boe.es)."
+CREDITS = {
+    "es": _BOE,
+    "es_consolidated": f"{_BOE} Texto consolidado de carácter meramente informativo.",
+    "uk": "Contains public sector information licensed under the Open Government Licence v3.0 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)",
+    "echr": "© ECHR-CEDH",
+}
+
 _TRANSITION = "transitional rules may still apply it to older cases"
 
 MONTHS = {

@@ -113,4 +113,4 @@ Statutes change quietly, and most sites only show today's version. Fazan pulls t
 
 ## Licence
 
-[MIT](https://github.com/vazome/fazan/blob/main/LICENSE). The EU corporate-body table in `fazan/registry/bodies.jsonl` comes from the Publications Office of the EU ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Downloaded laws and records keep the terms of their official publishers.
+[MIT](https://github.com/vazome/fazan/blob/main/LICENSE). The EU corporate-body table in `fazan/registry/bodies.jsonl` comes from the Publications Office of the EU ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Downloaded laws and records keep the terms of their official publishers: see [source terms](https://github.com/vazome/fazan/blob/main/docs/source-terms.md) before you publish them or use them commercially.

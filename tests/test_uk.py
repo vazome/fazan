@@ -189,6 +189,7 @@ class Uk(unittest.TestCase):
         self.site[ACT] = page(ACT, provision("section-4", NEW, "2020-06-01")).replace(b"<Commentaries>", schedules.encode() + b"<Commentaries>")
         self.site[f"{ACT}/schedule/1"] = self.site[ACT]
         text = self.run_uk("text", ACT, "--as-of", "2022-01-01")[1]
+        self.assertIn("Open Government Licence v3.0", text.partition("\n---\n")[0])
         for words in (NEW, "Schedule 1 chapter 1: Article 2 Right to a berth", "Every ship has a right to a berth.", "chapter 2 paragraph 1: Article 3 Limits", "\nNo ship may stay a year."):
             self.assertIn(words, text)
         self.assertIn("1. No ship may stay a year.", self.run_uk("text", ACT, "--article", "schedule 1", "--as-of", "2022-01-01")[1])

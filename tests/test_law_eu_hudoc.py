@@ -290,6 +290,7 @@ class HudocTest(CliCase):
         code, rec, _, saved = self.hudoc(body, appno="4321/10;4322/10", doctype="HFJUD")
         self.assertEqual((code, rec["identity"]), (0, "confirmed"))
         self.assertIn("Requête", saved)
+        self.assertIn("© ECHR-CEDH", saved.partition("\n---\n")[0])
 
     def test_wrong_judgment_exits_4_and_is_not_cached(self) -> None:
         for body in (b"<p>Maintenance</p>", b"<p>Application no. 1234/99</p>"):

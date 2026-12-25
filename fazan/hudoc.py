@@ -8,7 +8,7 @@ from typing import Any
 from urllib.parse import quote
 
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, parse_json, safe_filename, write_artifact
-from fazan._law import FRESH_S, MONTHS, TOOL, _html_doc, _numbers, _warn_identity, pdf_text, save_document
+from fazan._law import CREDITS, FRESH_S, MONTHS, TOOL, _html_doc, _numbers, _warn_identity, pdf_text, save_document
 
 HUDOC_SEARCH = "https://hudoc.echr.coe.int/app/query/results"
 HUDOC_BODY = "https://hudoc.echr.coe.int/app/conversion/docx/html/body"
@@ -422,7 +422,7 @@ def cmd_hudoc_text(a: argparse.Namespace) -> None:
     if not lines:
         lines = [" ".join(t.split()) for t in doc.xpath("//text()") if t.strip()]
     citation_url = f"https://hudoc.echr.coe.int/eng?i={iid}"
-    md = f"# ECtHR HUDOC Document `{iid}`\n\n- **Citation URL:** {citation_url}\n\n---\n\n" + "\n\n".join(lines) + "\n"
+    md = f"# ECtHR HUDOC Document `{iid}`\n\n- **Citation URL:** {citation_url}\n- **Source:** {CREDITS['echr']}\n\n---\n\n" + "\n\n".join(lines) + "\n"
     write_artifact(
         a.out,
         safe_filename(f"hudoc_{iid}.md"),

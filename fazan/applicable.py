@@ -155,12 +155,15 @@ def _save(out: str, events: dict[str, str], days: dict[str, str], c: Comparison)
     }
     listed = ", ".join(f"{name} {day}" for name, day in days.items())
     gaps = [*c.gaps, *([NO_RULE] if c.decision == "choose" and not c.rules_found else [])]
+    place = jurisdiction({"id": c.act})
+    credit = _law.CREDITS.get("es_consolidated" if place == "es" and c.own.get("consolidated", True) else place)
     head = [
         f"# Which law applied: {c.title}",
         "",
         f"- **Act:** `{c.act}`",
         f"- **Dates compared:** {listed}",
         f"- **Result:** {results[c.decision]}",
+        *([f"- **Source:** {credit}"] if credit else []),
         *(f"- **Doubt:** {d}" for d in c.doubts or []),
         *(f"- **Note:** {n}" for n in c.notes),
         *(f"- **GAP {gap_id(g)}:** {g}" for g in gaps),
@@ -181,7 +184,7 @@ def _save(out: str, events: dict[str, str], days: dict[str, str], c: Comparison)
         citation_url=c.citation_url,
         version_or_as_of="applicable",
         extra={
-            "id": c.act, "jurisdiction": jurisdiction({"id": c.act}), "official": official({"source_url": c.source_url}), "article": c.article, "today": days["today"], "edition": EDITION, "events": events, **c.own, "act_status": c.act_status, "decision": c.decision, "notes": c.notes,
+            "id": c.act, "jurisdiction": place, "official": official({"source_url": c.source_url}), "article": c.article, "today": days["today"], "edition": EDITION, "events": events, **c.own, "act_status": c.act_status, "decision": c.decision, "notes": c.notes,
             **({} if c.doubts is None else {"doubts": c.doubts}), **({} if c.recent is None else {"recent": c.recent}),
             "rules_found": c.rules_found, "changing_acts": c.changing_acts, "gaps": gaps,
         },
