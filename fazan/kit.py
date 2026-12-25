@@ -564,6 +564,8 @@ def main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] in MODULES:
         sys.argv = sys.argv[1:]  # the record of a saved file names the tool that made it
         return importlib.import_module(f"fazan.{MODULES[sys.argv[0]]}").main()
+    from fazan.deadline import REGIMES
+
     ap = argparse.ArgumentParser(prog=TOOL, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True, metavar="{new,search,compare,deadline,check,review,recheck,setup,doctor}")
     ap.add_argument("--version", action="version", version=f"fazan {version('fazan')}")
@@ -588,7 +590,7 @@ def main() -> None:
     p.add_argument("--days", type=int, help="number of days")
     p.add_argument("--months", type=int, help="number of months")
     p.add_argument("--years", type=int, help="number of years")
-    p.add_argument("--regime", required=True, choices=["eu", "civil", "es-admin", "es-court", "ecthr"], help="legal counting regime")
+    p.add_argument("--regime", required=True, choices=list(REGIMES), help="legal counting regime")
     p.add_argument("--holidays", action="append", metavar="YYYY-MM-DD,...", help="public holidays to skip (comma-separated or repeated)")
     p.add_argument("--start-inclusive", action="store_true", help="days only: include the start date as day 1 instead of starting the next day")
     p.add_argument("--calendar-days", action="store_true", help="es-admin + days: count calendar days (rolling off non-working end per Law 39/2015 art. 30.5)")

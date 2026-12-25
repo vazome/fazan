@@ -7,6 +7,7 @@ from typing import Any
 
 from fazan import passages
 from fazan._law import DAY, MONTHS, _iso_date, dates_in
+from fazan.deadline import REGIMES
 from fazan.quotes import LINK, around, cut
 
 _NO_BEFORE = re.compile(r"\b(?:no(?! obstante)|not|never|nor|neither|cannot|ni|nunca|tampoco|salvo|excepto|unless|except|ne)(?:,? \w+){0,3}\W*$", re.I)
@@ -271,7 +272,7 @@ def of_deadlines(
     global_years = _years_of(known_all_dates)
     min_start = min((str(rec.get("start") or "").replace("-", "") for rec in deadline_records.values() if rec.get("start")), default="")
     hint = (
-        "run `fazan deadline --from YYYY-MM-DD --days|--months|--years N --regime eu|civil|es-admin|es-court|ecthr [--holidays ...]` "
+        f"run `fazan deadline --from YYYY-MM-DD --days|--months|--years N --regime {'|'.join(REGIMES)} [--holidays ...]` "
         "and cite the saved calculation so calendar math is checked by program"
     )
     for number, unit in enumerate(units, 1):
