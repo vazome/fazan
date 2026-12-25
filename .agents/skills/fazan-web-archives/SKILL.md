@@ -27,7 +27,7 @@ Run archive commands via `fazan archive --help` from the active study folder (`s
 - **Secondary archive (Arquivo.pt — strong European/Iberian coverage):**
   - `fazan archive arquivo <url> [--limit 50] [--out ./sources]`
 - **Preserve a live public URL (Save Page Now):**
-  - `fazan archive save <url>` — requires `IA_S3_ACCESS_KEY` and `IA_S3_SECRET_KEY` (exits `5` with manual browser URL if unset). **Only archive public pages** (captures are public).
+  - `fazan archive save <url>` — requires `IA_S3_ACCESS_KEY` and `IA_S3_SECRET_KEY` (exits `5` with manual browser URL if unset). **Only when the user asks for it, and only for public pages:** the copy is public and stays.
 
 ## 2. Rate-Limit Discipline (Critical)
 - Wayback CDX enforces ~24 req/min; repeated `429` responses trigger 1-hour+ IP firewall bans.

@@ -33,7 +33,7 @@ TOOL = "sources"
 REGISTRY = Path(__file__).resolve().parent / "registry"
 # What an agent tries when `get` fails, cheapest first. The user is asked last.
 NEXT_ROUTES = (
-    "Next: `fazan archive fetch {url}`, then a browser you share with the user, then Firecrawl (paid), then ask the user; "
+    "Next: `fazan archive fetch {url}`, then a browser you share with the user, then ask the user; "
     "store what you get with `fazan sources add FILE {url} --via ROUTE --expect WORDS`"
 )
 _CHALLENGE = re.compile(r"checking your browser|verify(?:ing)? (?:that )?you are (?:a )?human|just a moment|captcha|are you a robot|security service to protect itself|cloudflare ray id|you have been blocked|you (?:don't|do not) have permission to access.{1,800}on this server", re.I | re.S)

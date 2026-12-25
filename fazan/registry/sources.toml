@@ -353,7 +353,7 @@ url = "https://www.consilium.europa.eu/en/documents/public-register/"
 holds = "public register of Council documents"
 automation = "person_only"
 reason = "answers programs with a browser check"
-routes = ["firecrawl", "shared-browser", "user"]
+routes = ["shared-browser", "user"]
 checked = 2026-12-23
 
 [[source]]
