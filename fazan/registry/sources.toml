@@ -5,6 +5,10 @@
 #             person_only = `fazan sources get` does not read it. A `command` still does, if there is one; `routes` lists what else an
 #             agent can use, best first; without both, ask the user.
 # law:        true = the laws of a country; of a page saved from there with `sources get`, `check` says that it did not check the dates.
+# legalize:   the repository of the country in the open project legalize, where `find COUNTRY --law` looks for titles and numbers. Only where
+#             the main acts are in it: on 25 December 2026 several were missing for Poland, Finland and Estonia.
+# law_page:   the official address of a law, made from its number there after the first hyphen, where the address in the dataset is dead or
+#             opens only a part of the law.
 # checked:    the day somebody last opened the address. Nothing here proves that a source is complete.
 
 [[body]]
@@ -43,7 +47,7 @@ homepage = "https://www.ecoi.net"
 
 [[body]]
 id = "es-boe"
-names = ["Boletín Oficial del Estado", "BOE", "Agencia Estatal Boletín Oficial del Estado"]
+names = ["Boletín Oficial del Estado", "BOE", "Spain", "España", "Agencia Estatal Boletín Oficial del Estado"]
 homepage = "https://www.boe.es"
 
 [[body]]
@@ -237,8 +241,48 @@ names = ["UK IPO", "UKIPO", "UK Intellectual Property Office", "UK trademark reg
 homepage = "https://www.gov.uk/government/organisations/intellectual-property-office"
 
 [[body]]
+id = "se-law"
+names = ["Svensk författningssamling", "SFS", "Sweden", "Swedish", "Sverige"]
+homepage = "https://data.riksdagen.se"
+
+[[body]]
+id = "fi-law"
+names = ["Finlex", "Finland", "Finnish", "Suomi"]
+homepage = "https://www.finlex.fi"
+
+[[body]]
+id = "ee-law"
+names = ["Riigi Teataja", "Estonia", "Estonian", "Eesti"]
+homepage = "https://www.riigiteataja.ee"
+
+[[body]]
+id = "lv-law"
+names = ["Likumi.lv", "Latvia", "Latvian", "Latvija"]
+homepage = "https://likumi.lv"
+
+[[body]]
+id = "ad-law"
+names = ["Butlletí Oficial del Principat d'Andorra", "BOPA", "Andorra", "Andorran"]
+homepage = "https://www.bopa.ad"
+
+[[body]]
+id = "uy-law"
+names = ["IMPO", "Uruguay", "Uruguayan"]
+homepage = "https://www.impo.com.uy"
+
+[[body]]
+id = "be-law"
+names = ["Justel", "Moniteur belge", "Belgisch Staatsblad", "Belgium", "Belgian", "Belgique", "België"]
+homepage = "https://www.ejustice.just.fgov.be"
+
+[[body]]
+id = "no-law"
+names = ["Lovdata", "Norway", "Norwegian", "Norge"]
+homepage = "https://lovdata.no"
+
+[[body]]
 id = "eu-n-lex"
-names = ["N-Lex", "Belgium", "Belgian", "Bulgaria", "Croatia", "Cyprus", "Czechia", "Czech Republic", "Czech", "Denmark", "Danish", "Estonia", "Finland", "Finnish", "Greece", "Greek", "Latvia", "Lithuania", "Luxembourg", "Malta", "Romania", "Slovakia", "Slovenia", "Sweden", "Swedish"]
+names = ["N-Lex", "Bulgaria", "Croatia", "Cyprus", "Czechia", "Czech Republic", "Czech", "Denmark", "Danish", "Greece", "Greek", "Lithuania", "Luxembourg", "Malta", "Romania", "Slovakia", "Slovenia"]
 homepage = "https://n-lex.europa.eu"
 
 # ---------------- EU ----------------
@@ -713,6 +757,7 @@ bodies = ["de-law"]
 url = "https://www.gesetze-im-internet.de/"
 holds = "German federal law in today's wording only; one section: https://www.gesetze-im-internet.de/bgb/__433.html. The law of the states, such as Saxony, is not here"
 law = true
+legalize = "de"
 automation = "allowed"
 checked = 2026-12-25
 
@@ -759,6 +804,7 @@ bodies = ["it-law"]
 url = "https://www.normattiva.it/"
 holds = "Italian law with earlier wordings: https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:1998-12-09;431~art2!vig=2010-01-01"
 law = true
+legalize = "it"
 automation = "allowed"
 checked = 2026-12-25
 
@@ -767,6 +813,16 @@ id = "pt/laws"
 bodies = ["pt-law"]
 url = "https://diariodarepublica.pt/"
 holds = "Portuguese law, consolidated: https://diariodarepublica.pt/dr/legislacao-consolidada/lei/YEAR-ID (find the address with a web search)"
+law = true
+legalize = "pt"
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "pt/eli"
+bodies = ["pt-law"]
+url = "https://data.dre.pt/"
+holds = "lasting addresses of Portuguese laws; they lead to diariodarepublica.pt"
 law = true
 automation = "allowed"
 checked = 2026-12-25
@@ -777,6 +833,7 @@ bodies = ["nl-law"]
 url = "https://wetten.overheid.nl/"
 holds = "Dutch law: https://wetten.overheid.nl/BWBR0005290/ is today's wording, and a date at the end gives the version that starts on that day"
 law = true
+legalize = "nl"
 automation = "allowed"
 checked = 2026-12-25
 
@@ -786,6 +843,8 @@ bodies = ["at-law"]
 url = "https://www.ris.bka.gv.at/"
 holds = "Austrian federal law with earlier wordings: https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10002531&FassungVom=2015-01-01"
 law = true
+legalize = "at"
+law_page = "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer={number}"
 automation = "allowed"
 checked = 2026-12-25
 
@@ -795,6 +854,7 @@ bodies = ["ie-law"]
 url = "https://www.irishstatutebook.ie/"
 holds = "Irish acts as enacted, without later changes: https://www.irishstatutebook.ie/eli/2004/act/27/enacted/en/html"
 law = true
+legalize = "ie"
 automation = "allowed"
 checked = 2026-12-25
 
@@ -804,6 +864,7 @@ bodies = ["fr-law"]
 url = "https://www.legifrance.gouv.fr/"
 holds = "French law with earlier wordings"
 law = true
+legalize = "fr"
 automation = "person_only"
 reason = "answers programs with an empty page"
 routes = ["shared-browser", "user"]
@@ -818,6 +879,87 @@ law = true
 automation = "person_only"
 reason = "ends the connection of programs"
 routes = ["web-archive", "shared-browser", "user"]
+checked = 2026-12-25
+
+[[source]]
+id = "se/laws"
+bodies = ["se-law"]
+url = "https://data.riksdagen.se/"
+holds = "Swedish acts and regulations in today's wording, from the parliament: https://data.riksdagen.se/dokument/sfs-1977-480.html is SFS 1977:480. A changed section ends with the act that last changed it"
+law = true
+legalize = "se"
+law_page = "https://data.riksdagen.se/dokument/sfs-{number}.html"
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "fi/laws"
+bodies = ["fi-law"]
+url = "https://www.finlex.fi/"
+holds = "Finnish law in today's wording: https://www.finlex.fi/fi/lainsaadanto/2001/55 is act 55/2001"
+law = true
+automation = "browser"
+checked = 2026-12-25
+
+[[source]]
+id = "ee/laws"
+bodies = ["ee-law"]
+url = "https://www.riigiteataja.ee/"
+holds = "Estonian law. Each wording has its own number, also one that starts later: the first lines of the page say from when it applies, and the page links to the others"
+law = true
+automation = "browser"
+checked = 2026-12-25
+
+[[source]]
+id = "lv/laws"
+bodies = ["lv-law"]
+url = "https://likumi.lv/"
+holds = "Latvian law in today's wording, from the official publisher: https://likumi.lv/ta/id/26019"
+law = true
+legalize = "lv"
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "ad/laws"
+bodies = ["ad-law"]
+url = "https://www.bopa.ad/"
+holds = "Andorran laws and decrees as published, without later changes"
+law = true
+legalize = "ad"
+automation = "browser"
+checked = 2026-12-25
+
+[[source]]
+id = "uy/laws"
+bodies = ["uy-law"]
+url = "https://www.impo.com.uy/"
+holds = "Uruguayan law in today's wording: https://www.impo.com.uy/bases/leyes/18331-2008 is Law 18331. Some laws are for subscribers only"
+law = true
+legalize = "uy"
+automation = "allowed"
+checked = 2026-12-25
+
+[[source]]
+id = "be/laws"
+bodies = ["be-law"]
+url = "https://www.ejustice.just.fgov.be/"
+holds = "Belgian law in today's wording"
+law = true
+legalize = "be"
+automation = "person_only"
+reason = "robots.txt closes the pages of the laws to programs"
+checked = 2026-12-25
+
+[[source]]
+id = "no/laws"
+bodies = ["no-law"]
+url = "https://lovdata.no/"
+holds = "Norwegian acts and regulations in today's wording"
+law = true
+legalize = "no"
+automation = "person_only"
+reason = "robots.txt closes the pages of the laws to programs"
 checked = 2026-12-25
 
 [[source]]

@@ -20,7 +20,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Supreme Court and other Spanish courts (CENDOJ) | a browser shared with the user, one judgment at a time | [spain.md](references/spain.md) |
 | EU law and EU Court | `fazan law eu search "<words>" [--sector 6]`, `fazan law eu text <CELEX> --as-of YYYYMMDD --lang ENG` | [eu.md](references/eu.md) |
 | UK acts and instruments | `fazan search --uk <words>`, `fazan law uk text ukpga/2015/15 --article 9 --as-of YYYYMMDD` | [uk.md](references/uk.md) |
-| The law of another country | `fazan sources find "<country>"`, then `fazan sources get`; `check` compares the words, never the dates | the entry's `holds` |
+| The law of another country | `fazan sources find "<country>" [--law "<words of the title, or number>"]`, then `fazan sources get`; `check` compares the words, never the dates | the entry's `holds` |
 | European Parliament, infringement procedures | `fazan law eu ep`, `fazan law eu infringements` | [eu.md](references/eu.md) |
 | Strasbourg court, anti-torture committee, Social Charter | `fazan law hudoc search "<words>" [--site cpt\|exec\|esc]`, `fazan law hudoc text <itemid>` | [international.md](references/international.md) |
 | UN treaty bodies | `fazan law un search`, `fazan law un text "<symbol>"` | [international.md](references/international.md) |
@@ -33,7 +33,8 @@ Read the reference of the source you use **before** citing from it: it holds the
 | A page that blocks you | | [blocked-pages.md](references/blocked-pages.md) |
 | The meaning of a field or exit code | | [output.md](references/output.md) |
 
-- **`fazan sources find` answers:** `TOOL` or an address; `AGENT`: programs are refused, but you have other routes ([blocked-pages.md](references/blocked-pages.md)); `PERSON`: the user has to open it; `AMBIGUOUS`: choose from the list; `UNKNOWN` is not proof that nothing exists.
+- **`fazan sources find` answers:** `TOOL` or an address; `AGENT`: programs are refused, but you have other routes ([blocked-pages.md](references/blocked-pages.md)); `PERSON`: the user has to open it; `AMBIGUOUS`: choose from the list; `LEAD`: an open dataset (legalize) names this law; `UNKNOWN` is not proof that nothing exists.
+- **A `LEAD` is not evidence.** Its days and acts can be wrong or missing, and an old law can be absent. Use it to open the official text, and take every date from there. Search in the language of the law; if the full name finds nothing, try the abbreviation. The words go to GitHub's search: never put names or facts of the case in them.
 - `fazan law eu search --author EDPS` lists what an EU body published, newest first.
 - **For a case with dates**, `fazan compare` (skill `fazan-legal-research`) fetches the wording of every date at once. Use `fazan law ... text` for whole acts, judgments and general questions.
 - **Read `act_status` and `identity`** in the JSON line. Anything but `in_force` and `confirmed` needs a look before you cite.

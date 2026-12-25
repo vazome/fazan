@@ -1,6 +1,7 @@
 """sources - Which official source and command fits an identifier, a web address or a public body, and a checked download.
 
 `find` answers TOOL, GENERIC, PERSON, NO_TOOL, AMBIGUOUS, AGENT or UNKNOWN and gives the command to run. It never guesses.
+`find COUNTRY --law WORDS` answers LEAD: a law that an open dataset names, with the official address where its text must be read.
 `get` tries a plain download, then a headless browser. `add` stores a file that came another way (a browser shared with the user, web
 archive, Firecrawl, the user) after checking that it really holds the document.
 """
@@ -15,6 +16,7 @@ import os
 from pathlib import Path
 import posixpath
 import re
+import shlex
 import shutil
 import subprocess
 import tomllib
@@ -23,7 +25,7 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, eu, uk
+from fazan import _law, eu, legalize, uk
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 
 TOOL = "sources"
@@ -112,7 +114,8 @@ def _law_of_country(query: str) -> list[dict[str, Any]]:
     """Where the law of a country named in the query is."""
     bodies, sources = registry()
     asked = f" {_norm(query)} "
-    return [bodies[b] for s in sources if s.get("law") for b in s["bodies"] if any(f" {_norm(n)} " in asked for n in bodies[b]["names"])]
+    ids = dict.fromkeys(b for s in sources if s.get("law") for b in s["bodies"])  # one country can have two places
+    return [bodies[b] for b in ids if any(f" {_norm(n)} " in asked for n in bodies[b]["names"])]
 
 
 def _source_row(s: dict[str, Any]) -> dict[str, Any]:
@@ -229,8 +232,34 @@ def find(query: str) -> list[dict[str, Any]]:
     return [{**about, **r} for r in rows]
 
 
+def find_law(country: str, words: str) -> list[dict[str, Any]]:
+    """Leads to laws of a country, then the place of its official texts. A country without a dataset, or with a command of ours, gets only the latter."""
+    place = find(country)
+    s = next((s for s in registry()[1] if s.get("legalize") and s["id"] == place[0].get("source")), None)
+    if not s:
+        return place
+    laws, total = legalize.search(s["legalize"], words)
+    if not laws:
+        return [{"answer": "UNKNOWN", "query": words, "note": "no title or number in the open dataset has all these words; this does not prove that there is no such law. Ask with fewer words, in the language of the law, or with its abbreviation"}, *place]
+    rows = []
+    for law in laws:
+        address = s["law_page"].format(number=law["number"].partition("-")[2]) if s.get("law_page") else law["address"]
+        if not is_national_law(address):  # the dataset names no address, or one that we do not know as official
+            address = s["url"]
+        note = "a lead from an open dataset, which is not evidence: read and save the official text"
+        if changes := law.get("changes"):
+            note += f". The dataset lists changes on {', '.join(changes)}, and maybe earlier ones: check them in the official text, days and acts can be wrong or missing"
+        elif "changes" in law:
+            note += ". The dataset lists no change, which does not prove that there was none"
+        use = ("" if s["automation"] == "person_only" else "fazan sources get ") + shlex.quote(address)
+        rows.append({"answer": "LEAD", "title": law["title"], "number": law["number"], "use": use, "note": note})
+    if total > len(laws):
+        rows.append({"answer": "MORE", "note": f"{total - len(laws)} more with these words: ask with more words, or with the number of the law"})
+    return [*rows, {"dataset": f"https://github.com/legalize-dev/legalize-{s['legalize']} (the licence of its data is in LICENSE)", **place[0]}]
+
+
 def cmd_find(a: argparse.Namespace) -> None:
-    rows = find(a.query)
+    rows = find_law(a.query, a.law) if a.law else find(a.query)
     for r in rows:
         print(json.dumps(r, ensure_ascii=False))
     if rows[0]["answer"] in ("UNKNOWN", "AMBIGUOUS"):
@@ -481,6 +510,7 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("find", help="Which command or address fits an identifier, a URL or a body (EDPS, 32019L0771, Defensor del Pueblo)")
     p.add_argument("query")
+    p.add_argument("--law", metavar="WORDS", help="with a country as query: find a law by words of its title in its own language, or by its number (the words go to GitHub's search)")
     p.set_defaults(fn=cmd_find)
     p = sub.add_parser("get", help="Download one public document, with its readable text and a provenance record")
     p.add_argument("url")
