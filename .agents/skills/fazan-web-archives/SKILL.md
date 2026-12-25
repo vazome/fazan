@@ -32,7 +32,7 @@ Run archive commands via `fazan archive --help` from the active study folder (`s
 ## 2. Rate-Limit Discipline (Critical)
 - Wayback CDX enforces ~24 req/min; repeated `429` responses trigger 1-hour+ IP firewall bans.
 - `fazan archive` enforces a **shared file-locked rate limiter** across parallel subagents (~2.6s spacing, >=65s backoff on HTTP `429`).
-- **Do not** bypass `fazan archive` with parallel raw `curl` loops against `web.archive.org`.
+- **Do not** bypass `fazan archive` with your own parallel requests to `web.archive.org`.
 - Avoid `timetravel.mementoweb.org` (offline) and scripted scraping of `archive.ph` (anti-bot gated—check `https://archive.ph/newest/<url>` manually or via `agent-browser` only if Wayback + Arquivo.pt have no capture).
 
 ## 3. Verification & Citation Standards
