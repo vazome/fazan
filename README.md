@@ -2,6 +2,8 @@
 
 Fazan finds official law, shows what it said on the dates of your case, and checks that your answer quotes it correctly. It works from a terminal or through an AI agent.
 
+**The recommended way to use Fazan is through the three [skills](#skills) it comes with.** They tell your AI agent how to work a case, and `fazan setup` installs them.
+
 **Coverage:** Spain, Catalonia, the EU, the UK (acts and statutory instruments; no court judgments), the European Court of Human Rights, and UN human rights committees. For other jurisdictions, Fazan points to the official source and checks quotes against what you save, without checking which version applied on your dates. In 13 more countries, among them France, Germany, Italy and the Netherlands, it can also look up a law by its title or number, in an open dataset with gaps.
 
 It also searches trademark registers, reports on countries of origin, official statistics and old copies of web pages.
@@ -37,26 +39,36 @@ Requires [uv](https://docs.astral.sh/uv/) and `pdftotext` (`sudo apt install pop
 
 ```bash
 uv tool install fazan
-fazan setup     # link agent skills into ~/.agents/skills (and ~/.claude/skills)
+fazan setup     # install the three agent skills (recommended way to use Fazan)
 fazan doctor    # check dependencies, network access, and optional keys
 ```
 
-`fazan setup --remove` removes the skill links. `uv tool upgrade fazan` updates the tool.
+`fazan setup` links the skills into `~/.agents/skills` (and `~/.claude/skills`), and `fazan setup --remove` takes them out. `uv tool upgrade fazan` updates the tool.
 
-## Using an AI agent
+## Skills
 
-Open any folder in Claude Code, Codex, or another coding agent. On first use, have it run `fazan doctor` inside its own environment — some sandboxes (including Codex) block network access by default, and `doctor` prints the exact config lines to allow it.
+A skill is a set of instructions that teaches an AI agent how to carry out a task. Here the skills guide the agent, while the `fazan` command does the downloading and checking.
 
-Then describe the situation with every date you know:
+Run `fazan setup` to install all three, then restart your agent session so it loads them.
+
+- **`fazan-legal-research`**: start here. It runs a case from the question to a checked answer: collects the dates, finds the law in force on each, counts deadlines, writes the answer with a source link beside each quotation, and has `fazan check` compare the quotations and dates. It also audits a draft or letter you already have, and calls on the other two skills when needed. Example: *"Audit this draft letter against the law in force on 14 March 2024."*
+- **`fazan-legal-sources`**: knows which official source and command to use, and the traps of each: Spanish, EU and UK law, Strasbourg and UN decisions, trademark registers, country reports and official statistics. Example: *"Find the UK Consumer Rights Act 2015 and save section 20."*
+- **`fazan-web-archives`**: finds what a web page or document said on a past date, and recovers deleted pages (Wayback Machine, Arquivo.pt). With a free Internet Archive key it also archives a public page. Example: *"Find what `example.com/returns` said on 10 October 2023."*
+
+### Start a case
+
+Open any folder in Claude Code, Codex, or another coding agent. The first time, have the agent run `fazan doctor` in its own environment: some sandboxes (Codex too) block network access by default, and `doctor` prints the config lines to allow it.
+
+Then describe the situation with every date you know. The agent picks the right skill, or you can call one by name (`/fazan-legal-research` in Claude Code, `$fazan-legal-research` in Codex):
 
 > New case in studies/headphones. I bought headphones online in Spain on 20 August 2026 and they arrived on 24 August. Until when could I return them without giving a reason? Check the answer with fazan.
 
-You get an answer with a source link beside every quote. Two follow-ups worth knowing:
+You get an answer with a source link beside every quote. Two follow-ups:
 
-- **"Have a second reader check this."** Prints a review brief tied to the current answer (`fazan review`), runs a fresh session to audit the answer line by line into `review.md`, and checks it with `fazan check --require-review`. Worth doing whenever money, housing, or a deadline is at stake.
-- **"Recheck this case."** Re-downloads every online source, recomputes saved deadline calculations, and flags anything that changed before you send or file.
+- **"Have a second reader check this."** Prints a review brief tied to the answer (`fazan review`), runs a fresh session to audit it line by line into `review.md`, and checks it with `fazan check --require-review`. Worth doing when money, housing, or a deadline is at stake.
+- **"Recheck this case."** Re-downloads every online source, recomputes saved deadlines, and flags anything that changed before you send or file.
 
-## Using the CLI directly
+## Without an agent
 
 ```bash
 fazan new studies/headphones purchase=2026-08-20 delivery=2026-08-24
