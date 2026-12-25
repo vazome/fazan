@@ -6,6 +6,7 @@ changed it. It never picks the governing event: the official passage it prints s
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 import hashlib
 import re
@@ -14,7 +15,7 @@ from typing import Any, Callable, Iterable
 from lxml import etree
 
 from fazan import _law, boe, eu, eu_articles
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, cached_get, die, info, now_iso, safe_filename, write_artifact
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, cached_get, die, info, now_iso, run_memo, safe_filename, with_ctx, write_artifact
 from fazan.passages import ANNULLED, BOE_NOTE, COURTS, EDITION, FULL_TEXT, NO_RULES, RULES, SECTION, is_note, judgments, read, rulings
 
 _DEFERRED_DELAY = re.compile(
@@ -493,15 +494,26 @@ class _Rules:
 
     def add_changing(self, acts: set[str], days: dict[str, str], article: str, names: re.Pattern[str] | None) -> None:
         """The rules of the acts that changed the provision, and the court references on those rules."""
-        for act in sorted(acts):
+        ordered = sorted(acts)
+
+        def fetch(act: str) -> tuple[str, Any]:
             try:
-                title, rules, listed, root = boe_rules(act, days.values(), names)
-                later = _boe_later(act)
+                return act, (boe_rules(act, days.values(), names), _boe_later(act))
             except SystemExit:
+                return act, None
+
+        if len(ordered) > 1:
+            with ThreadPoolExecutor(min(4, len(ordered))) as pool:
+                fetched = list(pool.map(with_ctx(fetch), ordered))
+        else:
+            fetched = [fetch(act) for act in ordered]
+        for act, got in fetched:
+            if got is None:
                 self.gaps.append(f"the transitional rules of {act} could not be read; look at https://www.boe.es/buscar/doc.php?id={act}")
                 self.sources.append({"id": act, "rules": None})
                 self.complete = False
                 continue
+            (title, rules, listed, root), later = got
             self.add(act, title, [text for _, text in rules], min(days.values()))
             self.notes += _only_listed(act, article, listed)
             self.add_courts(act, later, root, {bid for bid, _ in rules})
@@ -624,10 +636,23 @@ def cmd_boe_applicable(a: argparse.Namespace) -> None:
         die(f"{a.id} is a consolidated BOE act: specify --article or --block", EXIT_USAGE, tool=_law.TOOL)
     raw_meta = meta_j.get("data") or {}
     meta = raw_meta[0] if isinstance(raw_meta, list) else raw_meta
-    xml, url, _ = boe._boe_get(f"/legislacion-consolidada/id/{a.id}/texto", "application/xml", ttl_s=0)
-    root = etree.fromstring(xml or b"<x/>")
-    versions = boe._boe_versions(root)
-    by_id = {b.get("id"): b for b in root.xpath("//*[local-name()='bloque']")}
+    with ThreadPoolExecutor(3) as pool:
+        f_xml = pool.submit(with_ctx(boe._boe_get), f"/legislacion-consolidada/id/{a.id}/texto", "application/xml", ttl_s=0)
+        f_idx = pool.submit(with_ctx(boe._boe_index_blocks), a.id, ttl_s=_law.FRESH_S) if not a.block else None
+        f_later = pool.submit(with_ctx(_boe_later), a.id)
+        xml, url, _ = f_xml.result()
+        idx_blocks = f_idx.result() if f_idx is not None else None
+        later = f_later.result()
+    xml_key = ("boe_xml", len(xml or b""), hashlib.sha256(xml or b"").digest())
+    root, versions, by_id, note = run_memo(
+        xml_key,
+        lambda: (
+            (r := etree.fromstring(xml or b"<x/>")),
+            boe._boe_versions(r),
+            {b.get("id"): b for b in r.xpath("//*[local-name()='bloque']")},
+            " ".join("".join(op[0].itertext()).split()) if (op := r.xpath("//*[local-name()='bloque'][@tipo='nota_inicial']")) else "",
+        ),
+    )
     if a.block:
         blk_node = by_id.get(a.block)
         if blk_node is None:
@@ -635,9 +660,7 @@ def cmd_boe_applicable(a: argparse.Namespace) -> None:
         chosen = [{"id": a.block, "titulo": blk_node.get("titulo") or a.block}]
         a.article = a.block
     else:
-        chosen = boe._resolve_boe_articles(boe._boe_index_blocks(a.id, ttl_s=_law.FRESH_S), a.article, a.id)
-    opening = root.xpath("//*[local-name()='bloque'][@tipo='nota_inicial']")
-    note = " ".join("".join(opening[0].itertext()).split()) if opening else ""
+        chosen = boe._resolve_boe_articles(idx_blocks or [], a.article, a.id)
 
     body: list[str] = []
     gaps: list[str] = []
@@ -651,7 +674,6 @@ def cmd_boe_applicable(a: argparse.Namespace) -> None:
     differs = set(status.values()) != {"in_force"}
     if differs:
         notes.append("the act as a whole: " + ", ".join(f"{s} on {n}" for n, s in status.items()))
-    later = _boe_later(a.id)
     if "not_in_force" in status.values() or "unknown" in status.values():
         changing |= _boe_repealed_by(later)
     if (state := boe._boe_field_text(meta.get("estado_consolidacion"))) and state != "Finalizado":
@@ -904,9 +926,12 @@ def cmd_eu_applicable(a: argparse.Namespace) -> None:
     seen: dict[str, list[str]] = {}
     statuses: dict[str, str] = {}
     doubts: list[str] = []
+    status_by_iso: dict[str, tuple[str, str, str]] = {}
     for name, day in sorted(days.items(), key=lambda kv: kv[1]):
         iso = _law._iso_date(day)
-        status, text, published = eu._eu_act_status(celex, iso)
+        if iso not in status_by_iso:
+            status_by_iso[iso] = eu._eu_act_status(celex, iso)
+        status, text, published = status_by_iso[iso]
         if not published:
             gaps[f"CELLAR gives no publication date for {celex}; check the number"] = False
         act_start = published.replace("-", "")
@@ -947,8 +972,13 @@ def cmd_eu_applicable(a: argparse.Namespace) -> None:
         gaps[f"CELLAR has no consolidated text of {celex}, so the wording shown is the first one, without what these acts changed: {', '.join(unmerged)}. Quote the act that made the change"] = True
     earlier = {r["c"]: r["entry"][:10].replace("-", "") for r in changing if r.get("earlier")}
     sources, rules, delayed = [], [], False
-    for act in [celex, *(r["c"] for r in changing)]:
-        passages, problems, in_english = _eu_rules(act, lang, days=days.values(), changing=act != celex)
+    rule_acts = [celex, *(r["c"] for r in changing)]
+    if len(rule_acts) > 1:
+        with ThreadPoolExecutor(min(4, len(rule_acts))) as pool:
+            fetched_rules = list(pool.map(with_ctx(lambda act: (act, _eu_rules(act, lang, days=days.values(), changing=act != celex))), rule_acts))
+    else:
+        fetched_rules = [(act, _eu_rules(act, lang, days=days.values(), changing=act != celex)) for act in rule_acts]
+    for act, (passages, problems, in_english) in fetched_rules:
         waits = _starts_later(passages + in_english, first, earlier.get(act, act_start)) if act == celex or act in earlier else False
         if act in earlier and not problems and not waits:
             notes.append(f"{act} amended this act on {_law._iso_date(earlier[act])}, before the first event; its own articles were read and none names a later date")

@@ -1,4 +1,4 @@
-"""`fazan evidence recheck`: downloads the sources of a verified answer, or of a folder, again and says what changed."""
+"""`fazan evidence recheck`: downloads the sources of a checked answer, or of a folder, again and says what changed."""
 from __future__ import annotations
 
 import argparse
@@ -14,7 +14,7 @@ import tempfile
 from typing import Any, Iterable
 
 from fazan import _law, passages
-from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, NO_CACHE, die
+from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, NO_CACHE, bind_parser_err, capture_call, die, run_cache, with_ctx
 from fazan.eu_articles import article_lines
 from fazan.quotes import MIN_QUOTE, flat, in_note, locate, locate_all
 from fazan.stored import Problem, acts, load_manifest, local_day, read_source
@@ -75,6 +75,24 @@ def fresh_command(record: dict[str, Any]) -> list[str] | None:
 
 
 def _fetch_again(command: list[str], folder: str) -> tuple[list[dict[str, Any]], str]:
+    if command[0] == "law" and len(command) >= 3 and command[2] == "applicable":
+        from fazan import law
+
+        code = EXIT_OK
+        with capture_call(command, no_cache=True) as (out, err):
+            try:
+                ap = law.build_parser()
+                bind_parser_err(ap, err)
+                parsed = ap.parse_args([*command[1:], "--out", folder])
+                parsed.fn(parsed)
+            except SystemExit as exc:
+                code = int(exc.code) if isinstance(exc.code, int) else (EXIT_BLOCKED if exc.code else EXIT_OK)
+            except Exception as exc:
+                code = EXIT_UPSTREAM
+                err.write(f"[law] ERROR: {type(exc).__name__}: {exc}\n")
+        rows = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith("{")]
+        err_text = err.getvalue().strip()
+        return (rows if code == 0 else []), err_text.splitlines()[-1] if err_text else f"exit {code}"
     run = subprocess.run(
         [sys.executable, "-m", _MODULES[command[0]], *command[1:], "--out", folder],
         capture_output=True,
@@ -117,6 +135,20 @@ def _in_the_text(body: str, quote: str) -> bool:
 
 
 def _compare(record: dict[str, Any], quotes: list[str], old_body: str, folder: str, *, placed: Iterable[dict[str, Any]] = (), prefetched: tuple[list[dict[str, Any]], str] | None = None) -> dict[str, Any]:
+    if record.get("source_url") == "fazan://deadline":
+        from fazan import deadline as deadline_mod
+
+        recomp = deadline_mod.recompute_record(record)
+        if recomp is None:
+            return {"state": "not_rechecked", "why": "deadline calculation record lacks valid parameters or uses an older edition: rerun `fazan deadline`"}
+        changes = []
+        if recomp["last_day"] != record.get("deadline"):
+            changes.append(f"deadline: {record.get('deadline')} -> {recomp['last_day']}")
+        if recomp["grace_day"] != record.get("grace_day"):
+            changes.append(f"grace_day: {record.get('grace_day')} -> {recomp['grace_day']}")
+        if changes:
+            return {"state": "changed", "changes": changes}
+        return {"state": "same", "note": "local deadline calculation recomputed and unchanged"}
     if record.get("version_or_as_of") == "applicable" and record.get("edition") != passages.EDITION:
         return {"state": "changed", "changes": ["the comparison was made by an older version of this tool, which could miss rules and judgments: compare again"]}
     text, record = record, _download_of(record)  # `text` is another file than the download when pdf-extract made it
@@ -210,8 +242,8 @@ def _recheck_directory(folder: Path) -> None:
                 return cmd, ([], type(exc).__name__)
 
         fetched: dict[tuple[str, ...], tuple[list[dict[str, Any]], str]] = {}
-        with ThreadPoolExecutor(4) as pool:
-            for cmd, res in pool.map(run_cmd, cmds.items()):
+        with run_cache(), ThreadPoolExecutor(4) as pool:
+            for cmd, res in pool.map(with_ctx(run_cmd), cmds.items()):
                 fetched[cmd] = res
 
         states = []
@@ -273,9 +305,21 @@ def cmd_recheck(a: argparse.Namespace) -> None:
     if current_sha != expected_sha:
         die(f"{target} changed since last verify; run `fazan evidence verify {target}` first", EXIT_BLOCKED, tool=TOOL)
     if not deps:
-        die("no verified sources to recheck", EXIT_NOT_FOUND, tool=TOOL)
+        die("no checked sources to recheck", EXIT_NOT_FOUND, tool=TOOL)
 
     base = target.parent
+    review_meta = meta.get("review") or {}
+    if review_meta.get("required") or review_meta.get("ok"):
+        from fazan import review as review_mod
+
+        rf = review_meta.get("review_file")
+        rpath = (Path(rf) if Path(rf).is_absolute() else (base / rf)) if rf else (base / review_mod.REVIEW_FILE)
+        ctx = review_mod.context_digest(base, deps)
+        rev = review_mod.validate_review(target, rpath, answer_sha=current_sha, context_sha=ctx)
+        if not rev["ok"]:
+            die(f"second-reader review is no longer valid ({'; '.join(rev['problems'])}); re-run `fazan check --require-review`", EXIT_BLOCKED, tool=TOOL)
+        if review_meta.get("review_sha256") and rev.get("review_sha256") != review_meta.get("review_sha256"):
+            die(f"{rpath.name} changed since last check; re-run `fazan check --require-review`", EXIT_BLOCKED, tool=TOOL)
 
     def one(dep: dict[str, Any]) -> dict[str, Any]:
         try:
@@ -294,8 +338,8 @@ def cmd_recheck(a: argparse.Namespace) -> None:
             return {"state": "not_rechecked", "why": str(exc), "quotes_checked": False}
 
     states = []
-    with ThreadPoolExecutor(4) as pool:
-        for dep, row in zip(deps, pool.map(one, deps)):
+    with run_cache(), ThreadPoolExecutor(4) as pool:
+        for dep, row in zip(deps, pool.map(with_ctx(one), deps)):
             states.append(row["state"])
             print(json.dumps({"file": dep["file"], **row}, ensure_ascii=False), flush=True)
     if "changed" in states:

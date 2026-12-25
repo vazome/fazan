@@ -179,6 +179,7 @@ class TestRound3(Case):
                 mock.patch("fazan.eu._eu_amended", side_effect=lambda c, until="", n=name: c == "32019R0001" and n != "relative delay"),
                 mock.patch("fazan.applicable._eu_changing_acts", return_value=[{"c": "32019R0001", "p": "x_amends_x", "entry": "2019-01-01", "earlier": "yes"}]),
                 mock.patch("fazan.eu._eu_text", side_effect=lambda c, *_, t=readable: act if "2012R1215" in c else t.get(c)),
+                mock.patch("fazan.eu._eu_page", return_value=None),
             ):
                 r = self.run_law("eu", "applicable", "32012R1215", "--event", "a=2020-01-01")
             self.assertEqual(r["decision"], wanted, (name, r["gaps"]))
@@ -204,6 +205,7 @@ class TestRound3(Case):
             mock.patch("fazan.applicable._eu_changing_acts", return_value=[{"c": "32019R0001", "p": "x_amends_x", "entry": "2019-01-01", "earlier": "yes"}]),
             mock.patch("fazan.applicable._eu_rules", side_effect=rules),
             mock.patch("fazan.eu._eu_text", return_value="Article 1\nx"),
+            mock.patch("fazan.eu._eu_page", return_value=None),
         ):
             r = self.run_law("eu", "applicable", "32012R1215", "--event", "a=2020-01-01")
         self.assertEqual(r["decision"], "incomplete")

@@ -1,12 +1,14 @@
 """fazan - one command for a legal question about a dated case.
 
-  1. fazan new my-case purchase=2026-08-20    a folder that remembers the dates of the case
+  1. fazan new my-case purchase=2026-08-20 delivery=2026-08-24   a folder that remembers the dates of the case
   2. cd my-case
-  3. fazan search Defensa de los Consumidores the number of a law (--eu: EU law, --uk: UK law)
-  4. fazan compare BOE-A-2007-20555 102       the law on each of those dates, with the link to cite it by
-  5. write answer.md: every quotation beside its link
-  6. fazan check                              blocks wrong words, wrong dates and untold gaps
-  7. fazan recheck                            later: has anything changed?
+  3. fazan search Defensa de los Consumidores                    the number of a law (--eu: EU law, --uk: UK law)
+  4. fazan compare BOE-A-2007-20555 102                          the law on each of those dates, with the link to cite it by
+  5. fazan deadline --from 2026-08-24 --days 14 --regime eu      count a deadline instead of doing it in your head
+  6. write answer.md: every quotation beside its link
+  7. fazan check                                                 blocks wrong words, wrong dates and untold gaps
+  8. fazan review                                                second-reader brief; then `fazan check --require-review`
+  9. fazan recheck                                               later: has anything changed?
 
 Once after installing: `fazan setup` links the skills for your coding agents, `fazan doctor` checks dependencies, network access, and optional keys.
 
@@ -16,8 +18,10 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 from datetime import date
 from difflib import SequenceMatcher
+import hashlib
 import importlib
 from importlib.metadata import version
 import json
@@ -26,20 +30,62 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import threading
 import tomllib
 from typing import Any
 
-from fazan import doctor, evidence, passages, uk
-from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_USAGE, die
-from fazan._law import LIMIT, _iso_date, _today8, dates_in
-from fazan.applicable import REPORTING, gap_id, parse_events
-from fazan.sources import _norm
+EXIT_OK = 0
+EXIT_BLOCKED = 1
+EXIT_USAGE = 2
+EXIT_NOT_FOUND = 3
+EXIT_UPSTREAM = 4
+_STDOUT_LOCK = threading.Lock()
 
 TOOL = "fazan"
 CASE = "case.toml"
 COMPARED = "compared.txt"
 MODULES = {"law": "law", "sources": "sources", "coi": "coi", "stats": "stats", "archive": "archive", "pdf-extract": "pdf_extract", "evidence": "evidence"}
-_ACT = re.compile(r"BOE-[A-Z]-\d{4}-\d+|[234]\d{4}[A-Z]{1,2}\d{4}(?:\(\d+\))?|(?:https?://(?:www\.)?legislation\.gov\.uk/(?:id/)?)?"+uk.ACT+r"(?:/[\w./-]+)?")
+_UK_ACT = r"[a-z]{2,5}/(?:\d{4}|[A-Z][A-Za-z0-9]*/[\w-]+)/\d+"
+_ACT = re.compile(r"BOE-[A-Z]-\d{4}-\d+|[234]\d{4}[A-Z]{1,2}\d{4}(?:\(\d+\))?|(?:https?://(?:www\.)?legislation\.gov\.uk/(?:id/)?)?" + _UK_ACT + r"(?:/[\w./-]+)?")
+
+
+def die(msg: str, code: int = EXIT_USAGE, *, tool: str = TOOL) -> None:
+    print(f"[{tool}] ERROR: {msg}", file=sys.stderr)
+    raise SystemExit(code)
+
+
+def gap_id(text: str) -> str:
+    return "gap-" + hashlib.sha256(text.encode()).hexdigest()[:6]
+
+
+def _iso_date(day: str) -> str:
+    return f"{day[:4]}-{day[4:6]}-{day[6:8]}" if len(day) == 8 and day.isdigit() else day
+
+
+def _today8() -> str:
+    return date.today().strftime("%Y%m%d")
+
+
+def _parse_events(values: list[str]) -> dict[str, str]:
+    events: dict[str, str] = {}
+    for value in values:
+        name, sep, day = value.partition("=")
+        name = name.strip()
+        if name == "today":
+            die("--event today is not needed: today is always compared", EXIT_USAGE, tool="law")
+        if not sep or not re.fullmatch(r"[\w-]+", name):
+            die(f"--event must be name=YYYY-MM-DD, such as application=2025-03-01, got {value!r}", EXIT_USAGE, tool="law")
+        if name in events:
+            die(f"--event {name} is given twice", EXIT_USAGE, tool="law")
+        clean = day.strip().replace("-", "")
+        if not re.fullmatch(r"\d{8}", clean):
+            die(f"--event {name} must be YYYY-MM-DD, got {day!r}", EXIT_USAGE, tool="law")
+        try:
+            date(int(clean[:4]), int(clean[4:6]), int(clean[6:8]))
+        except ValueError:
+            die(f"--event {name} is not a real date: {day!r}", EXIT_USAGE, tool="law")
+        events[name] = clean
+    return events
 MAX_WORDS = 6000  # characters of one wording on the screen; the file always holds all of it
 SCREEN = 28000  # characters of a whole comparison: agents are shown about 30,000 of a command that worked
 SCREEN_FAILED = 9000  # and about 10,000 of one that failed
@@ -73,7 +119,7 @@ def read_case(folder: Path) -> tuple[dict[str, str], bool]:
         die(f"cannot read {file}: {exc}. A date looks like this: purchase = 2026-08-20", EXIT_USAGE, tool=TOOL)
     if general == bool(found):
         die(f"{file} needs either dates under [events] or `general = true`, not {'both' if found else 'neither'}", EXIT_USAGE, tool=TOOL)
-    return parse_events([f"{name}={day}" for name, day in found.items()]), general
+    return _parse_events([f"{name}={day}" for name, day in found.items()]), general
 
 
 def _ask_dates() -> list[str]:
@@ -98,7 +144,7 @@ def cmd_new(a: argparse.Namespace) -> None:
             date.fromisoformat(given.partition("=")[2])
         except ValueError:
             die(f"{given!r}: write a name, = and a real date as YYYY-MM-DD, such as delivered=2026-08-24", EXIT_USAGE, tool=TOOL)
-    events = parse_events(dates)
+    events = _parse_events(dates)
     (folder / "sources").mkdir(parents=True, exist_ok=True)
     lines = ["general = true  # a question about today's law, without dates of a case"] if a.general else [
         "# Every dated fact of the case. After a change, run `fazan compare` again.", "[events]", *(f'"{name}" = {_iso_date(day)}' for name, day in events.items())
@@ -137,6 +183,8 @@ def _near(a: argparse.Namespace, words: list[str]) -> tuple[list[dict[str, Any]]
     asked = [w for w in words if re.fullmatch(r"\w{4,}", w) and w.lower() not in _KIND_WORDS]
     if len(asked) < 2:
         return [], None
+    from fazan.sources import _norm
+
     rows, run = _find(a, " or ".join(f"titulo:{w}" for w in asked), "--raw", "--limit", "2000")
     has = lambda r: sum(bool(re.search(rf"\b{_norm(w)}", _norm(r["titulo"]))) for w in asked)  # noqa: E731
     most = max(map(has, rows), default=0)
@@ -175,8 +223,55 @@ def _requests(words: list[str]) -> list[tuple[str, str | None]]:
     return list(dict.fromkeys((act, article) for act, articles in asked for article in articles or [None]))
 
 
+def _run_inprocess_law(args: list[str], folder: Path) -> subprocess.CompletedProcess[str]:
+    """Run `fazan law ... applicable|search` in-process so connections, XML parses and run_cache are shared across articles."""
+    from fazan import _http, law
+
+    cmd = ["law", *args]
+    is_applicable = len(args) >= 2 and args[1] == "applicable"
+    parse_argv = [*args, "--out", str(folder / "sources")] if is_applicable and "--out" not in args else list(args)
+    code = EXIT_OK
+    with _http.capture_call(cmd) as (out, err):
+        def invoke() -> None:
+            nonlocal code
+            try:
+                ap = law.build_parser()
+                _http.bind_parser_err(ap, err)
+                parsed = ap.parse_args(parse_argv)
+                parsed.fn(parsed)
+            except SystemExit as exc:
+                code = int(exc.code) if isinstance(exc.code, int) else (EXIT_BLOCKED if exc.code else EXIT_OK)
+            except Exception as exc:
+                code = EXIT_UPSTREAM
+                err.write(f"[law] ERROR: {type(exc).__name__}: {exc}\n")
+
+        if is_applicable:
+            invoke()
+        else:
+            with _STDOUT_LOCK, contextlib.redirect_stdout(out):  # type: ignore[type-var]
+                invoke()
+    stdout = out.getvalue()
+    if is_applicable and stdout:
+        fixed_lines: list[str] = []
+        for line in stdout.splitlines():
+            if line.startswith("{"):
+                try:
+                    row = json.loads(line)
+                    if "path" in row:
+                        row["path"] = os.path.relpath(row["path"], folder)
+                    fixed_lines.append(json.dumps(row, ensure_ascii=False))
+                    continue
+                except ValueError:
+                    pass
+            fixed_lines.append(line)
+        stdout = "\n".join(fixed_lines) + "\n"
+    return subprocess.CompletedProcess(cmd, code, stdout, err.getvalue())
+
+
 def _run(tool: str, args: list[str], folder: Path) -> subprocess.CompletedProcess[str]:
     """One tool on its own, so that the record of a file names the command that made it and one failure stops nothing else."""
+    if tool == "law" and len(args) >= 2 and args[1] in ("applicable", "search"):
+        return _run_inprocess_law(args, folder)
     root = str(Path(__file__).resolve().parent.parent)
     return subprocess.run([sys.executable, "-m", f"fazan.{MODULES[tool]}", *args], cwd=folder, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=600, env={**os.environ, "PYTHONPATH": root})
 
@@ -201,9 +296,11 @@ def _changes(old: str, when: str, new: str) -> str:
     return "\n".join(out)
 
 
-def _aside(p: passages.Passage, text: str, record: dict[str, Any]) -> bool:
+def _aside(p: Any, text: str, record: dict[str, Any]) -> bool:
     """Whether a rule is only named: one of the law's own that started before the case and gives no later date, or a final
     or additional provision of an amending act that neither sets a start nor names the law compared."""
+    from fazan._law import dates_in
+
     first = min(record["events"].values())
     if p.act == record["id"]:
         return record["id"] not in (record.get("recent") or []) and "" < p.begins <= first and not any(d > first for d in dates_in(text))
@@ -219,8 +316,12 @@ def _names(text: str, article: str) -> bool:
     return bool(re.search(rf"\b{kind.split()[-1] if kind else ''}s? (?:\w+(?:\(\w+\))*(?:,| and| to| or) )*{number}\b", text, re.I))
 
 
-def _rules(record: dict[str, Any], lines: list[str], parts: tuple[passages.Passage, ...], told: set[tuple[str, str]]) -> list[str]:
+def _rules(record: dict[str, Any], lines: list[str], parts: tuple[Any, ...], told: set[tuple[str, str]]) -> list[str]:
     """The sentences of the rules that tell cases apart by date. `told`: the rules that another article of the same law has shown."""
+    from fazan import passages, uk
+    from fazan._law import LIMIT
+    from fazan.applicable import REPORTING
+
     file = record["path"]
     out, aside, known = [], [], 0
     courts = next((n for n, line in enumerate(lines) if line.startswith(passages.COURTS)), len(lines))
@@ -262,6 +363,8 @@ def _heading_marks(heading: str) -> str:
 
 def describe(folder: Path, record: dict[str, Any], told: set[tuple[str, str]]) -> str:
     """A comparison as a person or an agent needs it: the words on each date, how to cite them, and what is still open."""
+    from fazan import passages, uk
+
     file = record["path"]
     body = (folder / file).read_text(encoding="utf-8")  # with our header, so that the line numbers are those of the file
     lines, parts = body.splitlines(), passages.read(body)
@@ -313,8 +416,10 @@ def cmd_compare(a: argparse.Namespace) -> None:
             return None, f"=== {act} {article or ''}\nFAILED: {why}", run.returncode or EXIT_NOT_FOUND
         return rows[-1], "", EXIT_OK
 
-    with ThreadPoolExecutor(4) as pool:
-        done = list(pool.map(one, asked))
+    from fazan import _http
+
+    with _http.run_cache(), ThreadPoolExecutor(4) as pool:
+        done = list(pool.map(_http.with_ctx(one), asked))
     worst = next((code for *_, code in done if code), EXIT_OK)
     # Failures first, then what needs a decision, then equal wordings. Each part is written for a reader of those above it.
     order = sorted(range(len(asked)), key=lambda n: 0 if not (r := done[n][0]) else 2 if r["decision"] == "same" and not r.get("doubts") else 1)
@@ -347,14 +452,51 @@ def cmd_compare(a: argparse.Namespace) -> None:
 
 
 def cmd_check(a: argparse.Namespace) -> None:
+    from fazan import evidence, review
+
     answer = Path(a.answer)
     events, general = read_case(answer.parent)
     if not answer.is_file():
         die(f"{answer} does not exist: write the answer there, each quotation beside its link", EXIT_NOT_FOUND, tool=TOOL)
-    report = evidence.save_report(answer, events, general=general)
-    passed, counted = report["result"] == "passed", report["counted"]
+    answer_bytes = answer.read_bytes()
+    report = evidence.verify(answer, events, general=general)
+    if hashlib.sha256(answer_bytes).hexdigest() != report["answer_sha256"]:
+        die(f"{answer} changed while checking: run `fazan check` again", EXIT_BLOCKED, tool=TOOL)
+
+    problems = list(report["problems"])
+    warnings = list(report["warnings"])
+    rpath = Path(a.review_file) if getattr(a, "review_file", None) else (answer.parent / review.REVIEW_FILE)
+    ctx_sha = review.context_digest(answer.parent, report["dependencies"])
+    rev = review.validate_review(answer, rpath, answer_bytes=answer_bytes, answer_sha=report["answer_sha256"], context_sha=ctx_sha)
+    require_review = bool(getattr(a, "require_review", False))
+    if require_review and not rev["ok"]:
+        for p in rev["problems"]:
+            problems.append({"where": rpath.name, "problem": p})
+    elif rev["present"] and not rev["ok"]:
+        warnings.extend(rev["problems"])
+    elif not rev["present"] and review.HIGH_STAKES_RE.search(answer_bytes.decode("utf-8", errors="replace")):
+        warnings.append("this answer touches a high-stakes topic (deadline, court, appeal, penalty, housing, or claim) with no review.md: run `fazan review`, have a fresh session write review.md, then run `fazan check --require-review`")
+
+    # Confirm answer.md was not edited mid-check, then persist the combined result atomically.
+    if hashlib.sha256(answer.read_bytes()).hexdigest() != report["answer_sha256"]:
+        die(f"{answer} changed while checking: run `fazan check` again", EXIT_BLOCKED, tool=TOOL)
+    report["problems"] = problems
+    report["warnings"] = list(dict.fromkeys(warnings))
+    report["result"] = "blocked" if problems else "passed"
+    report["review"] = {
+        "required": require_review,
+        "present": rev["present"],
+        "ok": rev["ok"],
+        "review_file": os.path.relpath(rpath, answer.parent),
+        "review_sha256": rev.get("review_sha256", ""),
+        "summary": rev.get("summary", ""),
+        "findings": rev.get("findings", 0),
+    }
+    evidence.save_report(answer, events, general=general, report=report)
+
+    passed, counted = not problems, report["counted"]
     if not passed:
-        print(f"BLOCKED: {len(report['problems'])} to correct in {answer}")
+        print(f"BLOCKED: {len(problems)} to correct in {answer}")
     elif counted["quotations"]:
         print(f"QUOTATIONS MATCH: {counted['quotations']} in {answer}, through {counted['links']} links")
     else:
@@ -362,8 +504,11 @@ def cmd_check(a: argparse.Namespace) -> None:
     print("Law checked for: " + (f"{'today' if report['law_of'] in (None, _today8()) else _iso_date(report['law_of']) + ', when the oldest text was downloaded'} (general question)" if general else ", ".join(f"{n} {_iso_date(d)}" for n, d in events.items())))
     for file in report["dates_not_checked"]:
         print(f"DATES NOT CHECKED: {file} is the law of another country. Only its words were compared, and they may not be the law on your dates, or may be repealed: read its notes, and the version of each date if the site has it")
-    print("Support for the conclusions: NOT CHECKED. Read each quotation against the sentence it stands in.")
-    for number, p in enumerate(report["problems"], 1):
+    print("Support for the conclusions: NOT CHECKED BY PROGRAM. Read each quotation against the sentence it stands in.")
+    if rev["present"] and rev["ok"]:
+        disclosed = f"; {rev['findings']} finding(s) disclosed" if rev["findings"] else "; 0 findings"
+        print(f"Second reader: {rpath.name} on file ({rev['summary']}{disclosed}; matches {answer.name} {rev['answer_sha256'][:12]})")
+    for number, p in enumerate(problems, 1):
         print(f"{number}. {p['where']}: {p['problem']}")
     for warning in report["warnings"]:
         print(f"LOOK AT THIS: {warning}")
@@ -391,12 +536,36 @@ def cmd_recheck(a: argparse.Namespace) -> None:
     raise SystemExit(run.returncode)
 
 
+def _cmd_setup(a: argparse.Namespace) -> None:
+    from fazan import doctor
+
+    doctor.cmd_setup(a)
+
+
+def _cmd_doctor(a: argparse.Namespace) -> None:
+    from fazan import doctor
+
+    doctor.cmd_doctor(a)
+
+
+def _cmd_deadline(a: argparse.Namespace) -> None:
+    from fazan import deadline
+
+    deadline.cmd_deadline(a)
+
+
+def _cmd_review(a: argparse.Namespace) -> None:
+    from fazan import review
+
+    review.cmd_review(a)
+
+
 def main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] in MODULES:
         sys.argv = sys.argv[1:]  # the record of a saved file names the tool that made it
         return importlib.import_module(f"fazan.{MODULES[sys.argv[0]]}").main()
     ap = argparse.ArgumentParser(prog=TOOL, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = ap.add_subparsers(dest="cmd", required=True, metavar="{new,search,compare,check,recheck,setup,doctor}")
+    sub = ap.add_subparsers(dest="cmd", required=True, metavar="{new,search,compare,deadline,check,review,recheck,setup,doctor}")
     ap.add_argument("--version", action="version", version=f"fazan {version('fazan')}")
     p = sub.add_parser("new", help="Make the folder of a case, with its dates")
     p.add_argument("folder")
@@ -414,18 +583,42 @@ def main() -> None:
     p.add_argument("--lang", default="ENG", choices=["ENG", "SPA", "FRA"], help="for EU law (default ENG)")
     p.add_argument("--case", default=".", help="folder of the case (default: this one)")
     p.set_defaults(fn=cmd_compare)
+    p = sub.add_parser("deadline", help="Count a legal deadline by program and save a citable calculation record")
+    p.add_argument("--from", dest="frm", required=True, metavar="YYYY-MM-DD", help="start date (notification, delivery, act)")
+    p.add_argument("--days", type=int, help="number of days")
+    p.add_argument("--months", type=int, help="number of months")
+    p.add_argument("--years", type=int, help="number of years")
+    p.add_argument("--regime", required=True, choices=["eu", "civil", "es-admin", "es-court", "ecthr"], help="legal counting regime")
+    p.add_argument("--holidays", action="append", metavar="YYYY-MM-DD,...", help="public holidays to skip (comma-separated or repeated)")
+    p.add_argument("--start-inclusive", action="store_true", help="days only: include the start date as day 1 instead of starting the next day")
+    p.add_argument("--calendar-days", action="store_true", help="es-admin + days: count calendar days (rolling off non-working end per Law 39/2015 art. 30.5)")
+    p.add_argument("--working-days", action="store_true", help="eu + days: count working days instead of calendar days")
+    p.add_argument("--include-august", action="store_true", help="es-court: count August (e.g. dismissals, labour, urgent/fundamental rights)")
+    p.add_argument("--include-christmas", action="store_true", help="es-court: count 24 Dec-6 Jan (e.g. dismissals, urgent matters)")
+    p.add_argument("--pause-august-months", action="store_true", help="es-court + months: pause month counting during August (LJCA art. 128.2)")
+    p.add_argument("--note", help="short single-line note on why this start date and regime apply")
+    p.add_argument("--case", default=None, help="case folder containing case.toml (default: current directory if case.toml exists)")
+    p.add_argument("--out", help="override output directory for the calculation record")
+    p.set_defaults(fn=_cmd_deadline)
     p = sub.add_parser("check", help="Check answer.md against the saved sources and the dates of the case; exit 1 if blocked")
     p.add_argument("answer", nargs="?", default="answer.md")
+    p.add_argument("--require-review", action="store_true", help="also require a valid, up-to-date review.md matching answer.md")
+    p.add_argument("--review-file", help="path to review file (default: review.md beside answer.md)")
     p.set_defaults(fn=cmd_check)
+    p = sub.add_parser("review", help="Print a ready-to-run second-reader brief for answer.md, or validate review.md with --check")
+    p.add_argument("answer", nargs="?", default="answer.md")
+    p.add_argument("--check", action="store_true", help="validate review.md against the current answer.md; exit 1 if missing, stale, or incomplete")
+    p.add_argument("--review-file", help="path to review file (default: review.md beside answer.md)")
+    p.set_defaults(fn=_cmd_review)
     p = sub.add_parser("recheck", help="Download the sources of a checked answer again and say what changed")
     p.add_argument("answer", nargs="?", default="answer.md")
     p.set_defaults(fn=cmd_recheck)
     p = sub.add_parser("setup", help="Link Fazan's skills for your coding agents (~/.agents/skills and ~/.claude/skills)")
     p.add_argument("--remove", action="store_true", help="remove the skill symlinks")
-    p.set_defaults(fn=doctor.cmd_setup)
+    p.set_defaults(fn=_cmd_setup)
     p = sub.add_parser("doctor", help="Check dependencies, network access, skills, and optional keys; exit 1 if anything required is missing")
     p.add_argument("--json", action="store_true", help="print checks as JSON")
-    p.set_defaults(fn=doctor.cmd_doctor)
+    p.set_defaults(fn=_cmd_doctor)
     a = ap.parse_args()
     a.fn(a)
 

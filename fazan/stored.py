@@ -25,10 +25,12 @@ def load_manifest(folder: Path) -> dict[str, dict[str, Any]]:
     """Newest record per file name."""
     records: dict[str, dict[str, Any]] = {}
     try:
-        lines = (folder / MANIFEST).read_text(encoding="utf-8").splitlines()
+        lines = (folder / MANIFEST).read_text(encoding="utf-8").split("\n")
     except OSError:
         return records
     for line in lines:
+        if not line.strip():
+            continue
         try:
             row = json.loads(line)
             if isinstance(row, dict) and "file" in row:

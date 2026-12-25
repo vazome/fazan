@@ -1,11 +1,15 @@
 """Shared HTTP, caching, file-locked rate limiting, and provenance output helpers."""
 from __future__ import annotations
 
+import atexit
 import contextlib
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import fcntl
+import functools
 import hashlib
+import http.cookiejar
+import io
 import json
 import os
 from pathlib import Path
@@ -53,13 +57,93 @@ def cache_dir() -> Path:
     return d
 
 
+class _LockedStringIO:
+    """Thread-safe StringIO wrapper so concurrent worker threads never interleave lines."""
+
+    def __init__(self) -> None:
+        self._buf = io.StringIO()
+        self._lock = threading.Lock()
+
+    def write(self, s: str) -> int:
+        with self._lock:
+            return self._buf.write(s)
+
+    def flush(self) -> None:
+        pass
+
+    def getvalue(self) -> str:
+        with self._lock:
+            return self._buf.getvalue()
+
+
+_CTX = threading.local()
+
+
+@contextlib.contextmanager
+def capture_call(command: list[str], *, no_cache: bool = False) -> Iterator[tuple[_LockedStringIO, _LockedStringIO]]:
+    """Thread-local stdout/stderr/command routing for running subcommands in-process safely across threads."""
+    prev = (
+        getattr(_CTX, "command", None),
+        getattr(_CTX, "out", None),
+        getattr(_CTX, "err", None),
+        getattr(_CTX, "no_cache", False),
+        getattr(_CTX, "run_state", None),
+    )
+    out, err = _LockedStringIO(), _LockedStringIO()
+    _CTX.command, _CTX.out, _CTX.err, _CTX.no_cache = command, out, err, no_cache
+    try:
+        yield out, err
+    finally:
+        _CTX.command, _CTX.out, _CTX.err, _CTX.no_cache, _CTX.run_state = prev
+
+
+def with_ctx(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """Propagate thread-local capture_call and run_cache context into child worker threads."""
+    snap = (
+        getattr(_CTX, "command", None),
+        getattr(_CTX, "out", None),
+        getattr(_CTX, "err", None),
+        getattr(_CTX, "no_cache", False),
+        getattr(_CTX, "run_state", None),
+    )
+    if snap == (None, None, None, False, None):
+        return fn
+
+    def wrapped(*args: Any, **kwargs: Any) -> Any:
+        prev = (
+            getattr(_CTX, "command", None),
+            getattr(_CTX, "out", None),
+            getattr(_CTX, "err", None),
+            getattr(_CTX, "no_cache", False),
+            getattr(_CTX, "run_state", None),
+        )
+        _CTX.command, _CTX.out, _CTX.err, _CTX.no_cache, _CTX.run_state = snap
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            _CTX.command, _CTX.out, _CTX.err, _CTX.no_cache, _CTX.run_state = prev
+
+    return wrapped
+
+
+def bind_parser_err(parser: Any, err: Any) -> None:
+    """Route argparse messages for a parser and all its subparsers into thread-local `err`."""
+    import argparse
+
+    parser._print_message = lambda msg, file=None: err.write(msg) if msg else None
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for sub in action.choices.values():
+                bind_parser_err(sub, err)
+
+
 def die(msg: str, code: int = EXIT_UPSTREAM, *, tool: str = "tool") -> None:
-    print(f"[{tool}] ERROR: {msg}", file=sys.stderr)
+    print(f"[{tool}] ERROR: {msg}", file=getattr(_CTX, "err", None) or sys.stderr)
     raise SystemExit(code)
 
 
 def info(msg: str, *, tool: str = "tool") -> None:
-    print(f"[{tool}] {msg}", file=sys.stderr, flush=True)
+    print(f"[{tool}] {msg}", file=getattr(_CTX, "err", None) or sys.stderr, flush=True)
 
 
 def _iso(dt: datetime) -> str:
@@ -193,6 +277,7 @@ def _read_cache(entry: Path, ttl_s: int, accept: str, check: Check | None) -> tu
         return None
 
 
+@functools.lru_cache(maxsize=None)
 def ssl_context(*, fnmt: bool = False, rsa_exchange: bool = False) -> ssl.SSLContext:
     ctx = ssl.create_default_context(cafile=certifi.where())
     if fnmt:
@@ -224,7 +309,124 @@ def make_client(timeout: float = 60.0, follow_redirects: bool = True, on_redirec
     )
 
 
-def _cache_key(url: str, params: Any, headers: dict[str, str] | None, *, method: str = "GET", json_body: Any = None) -> str:
+_SENSITIVE_HEADERS = frozenset({"authorization", "cookie", "x-api-key", "uspto-api-key", "x-ibm-client-id", "x-xsrf-token"})
+
+
+def _has_sensitive_headers(headers: dict[str, str] | None) -> bool:
+    return bool(headers and any(k.lower() in _SENSITIVE_HEADERS for k in headers))
+
+
+class _NoCookieJar(http.cookiejar.CookieJar):
+    """Stateless cookie jar that never stores or sends cookies across pooled public requests."""
+
+    def extract_cookies(self, response: Any, request: Any) -> None:  # noqa: ARG002
+        return None
+
+    def add_cookie_header(self, request: Any) -> None:  # noqa: ARG002
+        return None
+
+    def set_cookie(self, cookie: Any) -> None:  # noqa: ARG002
+        return None
+
+
+_DEFAULT_MAKE_CLIENT = make_client
+_POOL: httpx.Client | None = None
+_POOL_LOCK = threading.Lock()
+
+
+def _pool_client() -> httpx.Client:
+    global _POOL
+    with _POOL_LOCK:
+        if _POOL is None or _POOL.is_closed:
+            client = _DEFAULT_MAKE_CLIENT()
+            client._cookies = httpx.Cookies(_NoCookieJar())
+            _POOL = client
+        return _POOL
+
+
+def _close_pool() -> None:
+    global _POOL
+    with _POOL_LOCK:
+        if _POOL is not None and not _POOL.is_closed:
+            _POOL.close()
+        _POOL = None
+
+
+atexit.register(_close_pool)
+
+
+class _RunState:
+    """Per-command in-memory single-flight HTTP and derived-value cache (propagated to worker threads via with_ctx)."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        # key -> (event, [(result, from_disk)] | [])
+        self.http: dict[str, tuple[threading.Event, list[tuple[tuple[int, bytes, dict[str, str], str], bool]]]] = {}
+        # key -> (event, owner_thread_id, [value] | [])
+        self.memo: dict[Any, tuple[threading.Event, int, list[Any]]] = {}
+
+
+@contextlib.contextmanager
+def run_cache() -> Iterator[None]:
+    """Scoped single-flight in-memory cache for one command run (cleared on exit; isolated per command)."""
+    prev = getattr(_CTX, "run_state", None)
+    state = prev or _RunState()
+    _CTX.run_state = state
+    try:
+        yield
+    finally:
+        _CTX.run_state = prev
+        if prev is None:
+            with state.lock:
+                state.http.clear()
+                state.memo.clear()
+
+
+def run_memo(key: Any, builder: Callable[[], Any]) -> Any:
+    """Memoize a read-only derived value (such as parsed XML) for the duration of an active `run_cache()`."""
+    state: _RunState | None = getattr(_CTX, "run_state", None)
+    if state is None:
+        return builder()
+    tid = threading.get_ident()
+    with state.lock:
+        existing = state.memo.get(key)
+        if existing is None:
+            ev = threading.Event()
+            slot: list[Any] = []
+            state.memo[key] = (ev, tid, slot)
+            owner = True
+        else:
+            ev, owner_tid, slot = existing
+            if owner_tid == tid and not ev.is_set():
+                # Re-entrant builder on the same thread: compute directly rather than self-deadlocking.
+                return builder()
+            owner = False
+    if not owner:
+        ev.wait()
+        if slot:
+            return slot[0]
+        return builder()
+    try:
+        value = builder()
+        slot.append(value)
+        return value
+    finally:
+        if not slot:
+            with state.lock:
+                if state.memo.get(key) == (ev, tid, slot):
+                    state.memo.pop(key, None)
+        ev.set()
+
+
+def _cache_key(
+    url: str,
+    params: Any,
+    headers: dict[str, str] | None,
+    *,
+    method: str = "GET",
+    json_body: Any = None,
+    follow_redirects: bool = True,
+) -> str:
     payload = json.dumps(
         {
             "method": method,
@@ -232,6 +434,7 @@ def _cache_key(url: str, params: Any, headers: dict[str, str] | None, *, method:
             "params": params if isinstance(params, list) else sorted((params or {}).items()),
             "json_body": json_body,
             "headers": sorted((headers or {}).items()),
+            **({} if follow_redirects else {"follow_redirects": False}),
         },
         sort_keys=True,
         ensure_ascii=False,
@@ -267,75 +470,146 @@ def cached_get(
     body is POSTed as it is. It may hold a password, so its answer is never cached; use it only for read-only questions.
     """
     accept = next((v for k, v in (headers or {}).items() if k.lower() == "accept"), "")
-    if body is not None or (os.environ.get(NO_CACHE) and not fixed):
+    sensitive = body is not None or _has_sensitive_headers(headers)
+    no_cache = bool(os.environ.get(NO_CACHE) or getattr(_CTX, "no_cache", False))
+    if sensitive or (no_cache and not fixed) or on_redirect is not None:
         ttl_s = 0
-    entry: Path | None = None
-    if ttl_s > 0:
-        # One file holds the metadata line and the body, so parallel writers cannot mix two answers.
-        method = "GET" if json_body is None else "POST"
-        entry = cache_dir() / "http" / f"{_cache_key(url, params, headers, method=method, json_body=json_body)}.entry"
-        entry.parent.mkdir(parents=True, exist_ok=True)
-        hit = _read_cache(entry, ttl_s, accept, check)
-        if hit:
-            return hit
+    method = "GET" if json_body is None else "POST"
+    req_key = _cache_key(url, params, headers, method=method, json_body=json_body, follow_redirects=follow_redirects) if not sensitive else ""
 
-    host = urlsplit(url).hostname or "default"
-    last_err: str | None = None
-    for attempt in range(retries + 1):
-        # Allow the normal queue, but do not sit out another process's 429 pause with --no-wait.
-        if not rate_limit(host, min_interval_s, max_wait_s=30.0 if no_wait_429 else None):
-            die(f"{host} is in a rate-limit pause started by another process", EXIT_UPSTREAM, tool=tool)
-        try:
-            with make_client(timeout=timeout, follow_redirects=follow_redirects, on_redirect=on_redirect) as client:
-                if body is not None:
-                    r = client.post(url, params=params, headers=headers, content=body)
-                elif json_body is None:
-                    r = client.get(url, params=params, headers=headers)
-                else:
-                    r = client.post(url, params=params, headers=headers, json=json_body)
-        except httpx.HTTPError as exc:
-            last_err = f"{type(exc).__name__}: {exc}"
-            if attempt < retries:
-                time.sleep(min(10.0, 2.0 ** (attempt + 1)))
+    run_state: _RunState | None = getattr(_CTX, "run_state", None)
+    run_owner = False
+    run_ev: threading.Event | None = None
+    run_slot: list[tuple[tuple[int, bytes, dict[str, str], str], bool]] | None = None
+    require_live = ttl_s == 0
+    # Separate forced-live keys from disk-eligible keys so a disk hit never satisfies a ttl_s=0 caller.
+    run_key = f"{req_key}:{'live' if require_live else 'any'}" if (req_key and run_state is not None and on_redirect is None) else ""
+    if run_key and run_state is not None:
+        while True:
+            with run_state.lock:
+                # If a live fetch is already present or in flight, even ttl_s>0 callers can reuse it.
+                live_entry = run_state.http.get(f"{req_key}:live")
+                existing = live_entry if (not require_live and live_entry is not None) else run_state.http.get(run_key)
+                if existing is None:
+                    run_ev = threading.Event()
+                    run_slot = []
+                    run_state.http[run_key] = (run_ev, run_slot)
+                    run_owner = True
+                    break
+                wait_ev, wait_slot = existing
+            wait_ev.wait()
+            if wait_slot:
+                cached, from_disk = wait_slot[0]
+                c_status, c_body, c_headers, c_url = cached
+                disk_fresh = True
+                if from_disk:
+                    if require_live:
+                        disk_fresh = False
+                    else:
+                        try:
+                            age = time.time() - datetime.fromisoformat(c_headers[RETRIEVED_AT]).timestamp()
+                            disk_fresh = 0 <= age <= ttl_s
+                        except (KeyError, ValueError, TypeError):
+                            disk_fresh = False
+                if disk_fresh:
+                    problem = _wrong_content(accept, c_body) or (check(c_body, c_headers) if check else None)
+                    if problem:
+                        die(f"{urlsplit(url).hostname or 'default'} answered HTTP 200 with {problem}: {c_url}", EXIT_UPSTREAM, tool=tool)
+                    return cached
+                # Cached disk hit is too old for our ttl_s; upgrade to the forced-live slot instead of spinning on :any.
+                require_live = True
+                run_key = f"{req_key}:live"
                 continue
-            die(f"HTTP request failed for {url}: {last_err}", EXIT_UPSTREAM, tool=tool)
+            # Owner failed or produced a non-200 response and evicted itself; loop to elect a single new owner.
 
-        if r.status_code == 429:
-            retry_after = r.headers.get("retry-after")
-            wait = max(_retry_after_s(retry_after), backoff_429_s)
-            back_off(host, wait)  # rate_limit waits for it before the retry
-            if no_wait_429 or attempt >= retries or wait > MAX_PAUSE_S:
-                die(f"HTTP 429 rate-limited by {host} (back off >= {int(wait)}s)", EXIT_UPSTREAM, tool=tool)
-            info(f"HTTP 429 from {host}; backing off {int(wait)}s", tool=tool)
-            continue
+    try:
+        entry: Path | None = None
+        if ttl_s > 0 and req_key:
+            # One file holds the metadata line and the body, so parallel writers cannot mix two answers.
+            entry = cache_dir() / "http" / f"{req_key}.entry"
+            entry.parent.mkdir(parents=True, exist_ok=True)
+            hit = None if require_live else _read_cache(entry, ttl_s, accept, check)
+            if hit:
+                if run_owner and run_slot is not None and hit[0] == 200:
+                    run_slot.append((hit, True))
+                return hit
 
-        if r.status_code in (502, 503, 504) and attempt < retries:
-            time.sleep(min(15.0, 2.0 ** (attempt + 1)))
-            continue
+        host = urlsplit(url).hostname or "default"
+        last_err: str | None = None
+        req_timeout = httpx.Timeout(timeout, connect=20.0)
+        use_pool = make_client is _DEFAULT_MAKE_CLIENT and on_redirect is None and not sensitive
+        for attempt in range(retries + 1):
+            # Allow the normal queue, but do not sit out another process's 429 pause with --no-wait.
+            if not rate_limit(host, min_interval_s, max_wait_s=30.0 if no_wait_429 else None):
+                die(f"{host} is in a rate-limit pause started by another process", EXIT_UPSTREAM, tool=tool)
+            try:
+                if use_pool:
+                    client = _pool_client()
+                    if json_body is None:
+                        r = client.get(url, params=params, headers=headers, timeout=req_timeout, follow_redirects=follow_redirects)
+                    else:
+                        r = client.post(url, params=params, headers=headers, json=json_body, timeout=req_timeout, follow_redirects=follow_redirects)
+                else:
+                    with make_client(timeout=timeout, follow_redirects=follow_redirects, on_redirect=on_redirect) as client:
+                        if body is not None:
+                            r = client.post(url, params=params, headers=headers, content=body)
+                        elif json_body is None:
+                            r = client.get(url, params=params, headers=headers)
+                        else:
+                            r = client.post(url, params=params, headers=headers, json=json_body)
+            except httpx.HTTPError as exc:
+                last_err = f"{type(exc).__name__}: {exc}"
+                if attempt < retries:
+                    time.sleep(min(10.0, 2.0 ** (attempt + 1)))
+                    continue
+                die(f"HTTP request failed for {url}: {last_err}", EXIT_UPSTREAM, tool=tool)
 
-        resp_headers = {k.lower(): v for k, v in r.headers.items()}
-        final_url = str(r.url)
-        retrieved_at = now_iso()
-        problem = None
-        if r.status_code == 200:
-            problem = _wrong_content(accept, r.content) or (check(r.content, resp_headers) if check else None)
-        if problem:
-            die(f"{host} answered HTTP 200 with {problem}: {final_url}", EXIT_UPSTREAM, tool=tool)
-        if entry is not None and r.status_code == 200 and r.content.strip():
-            meta = {
-                "status": r.status_code,
-                "headers": resp_headers,
-                "final_url": final_url,
-                "retrieved_at": retrieved_at,
-                "sha256": hashlib.sha256(r.content).hexdigest(),
-            }
-            tmp = entry.with_name(f".{entry.name}.{os.getpid()}.{threading.get_ident()}.{uuid.uuid4().hex[:8]}.tmp")
-            tmp.write_bytes(json.dumps(meta).encode("utf-8") + b"\n" + r.content)
-            os.replace(tmp, entry)
-        return r.status_code, r.content, {**resp_headers, RETRIEVED_AT: retrieved_at}, final_url
+            if r.status_code == 429:
+                retry_after = r.headers.get("retry-after")
+                wait = max(_retry_after_s(retry_after), backoff_429_s)
+                back_off(host, wait)  # rate_limit waits for it before the retry
+                if no_wait_429 or attempt >= retries or wait > MAX_PAUSE_S:
+                    die(f"HTTP 429 rate-limited by {host} (back off >= {int(wait)}s)", EXIT_UPSTREAM, tool=tool)
+                info(f"HTTP 429 from {host}; backing off {int(wait)}s", tool=tool)
+                continue
 
-    die(f"Exhausted retries for {url}: {last_err}", EXIT_UPSTREAM, tool=tool)
-    raise AssertionError("unreachable")
+            if r.status_code in (502, 503, 504) and attempt < retries:
+                time.sleep(min(15.0, 2.0 ** (attempt + 1)))
+                continue
+
+            resp_headers = {k.lower(): v for k, v in r.headers.items()}
+            final_url = str(r.url)
+            retrieved_at = now_iso()
+            problem = None
+            if r.status_code == 200:
+                problem = _wrong_content(accept, r.content) or (check(r.content, resp_headers) if check else None)
+            if problem:
+                die(f"{host} answered HTTP 200 with {problem}: {final_url}", EXIT_UPSTREAM, tool=tool)
+            result = (r.status_code, r.content, {**resp_headers, RETRIEVED_AT: retrieved_at}, final_url)
+            if entry is not None and r.status_code == 200 and r.content.strip():
+                meta = {
+                    "status": r.status_code,
+                    "headers": resp_headers,
+                    "final_url": final_url,
+                    "retrieved_at": retrieved_at,
+                    "sha256": hashlib.sha256(r.content).hexdigest(),
+                }
+                tmp = entry.with_name(f".{entry.name}.{os.getpid()}.{threading.get_ident()}.{uuid.uuid4().hex[:8]}.tmp")
+                tmp.write_bytes(json.dumps(meta).encode("utf-8") + b"\n" + r.content)
+                os.replace(tmp, entry)
+            if run_owner and run_slot is not None and r.status_code == 200 and r.content.strip():
+                run_slot.append((result, False))
+            return result
+
+        die(f"Exhausted retries for {url}: {last_err}", EXIT_UPSTREAM, tool=tool)
+        raise AssertionError("unreachable")
+    finally:
+        if run_owner and run_state is not None and run_ev is not None and run_slot is not None:
+            if not run_slot:
+                with run_state.lock:
+                    if run_state.http.get(run_key) == (run_ev, run_slot):
+                        run_state.http.pop(run_key, None)
+            run_ev.set()
 
 
 def cached_post_json(url: str, payload: Any, **how: Any) -> tuple[int, bytes, dict[str, str], str]:
@@ -396,8 +670,10 @@ def write_artifact(
     raw = content.encode("utf-8") if isinstance(content, str) else content
     tmp = dest.with_name(f".{dest.name}.{os.getpid()}.{threading.get_ident()}.{uuid.uuid4().hex[:8]}.tmp")
 
+    # Store relative path when writing under a `sources/` directory so absolute local paths do not leak into manifest.jsonl.
+    stored_path = f"sources/{filename}" if dest_dir.name == "sources" else str(dest)
     record: dict[str, Any] = {
-        "path": str(dest),
+        "path": stored_path,
         "kind": kind,
         "source_url": source_url,
         "citation_url": citation_url or source_url,
@@ -412,11 +688,14 @@ def write_artifact(
         record.update(extra)
     # The command lets `fazan evidence recheck` ask the same question again. asked_at is not retrieved_at when the text came
     # from the cache: a question about "today" is recognised by the day it was asked.
-    line = json.dumps({"file": filename, "asked_at": now_iso(), "command": [Path(sys.argv[0]).stem, *sys.argv[1:]], **record}, ensure_ascii=False)
+    command = getattr(_CTX, "command", None) or [Path(sys.argv[0]).stem, *sys.argv[1:]]
+    # Escape U+2028/U+2029 (ensure_ascii=False leaves them raw) so JSONL lines cannot split on Unicode line separators.
+    line = json.dumps({"file": filename, "asked_at": now_iso(), "command": command, **record}, ensure_ascii=False).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     # File and record change under one lock, so the newest record always describes the file that is there.
     with manifest_lock(dest_dir), (dest_dir / MANIFEST).open("a", encoding="utf-8") as fh:
         tmp.write_bytes(raw)
         os.replace(tmp, dest)
         fh.write(line + "\n")
-    print(json.dumps(record, ensure_ascii=False), flush=True)
-    return record
+    out_record = {**record, "path": str(dest)}
+    print(json.dumps(out_record, ensure_ascii=False), file=getattr(_CTX, "out", None) or sys.stdout, flush=True)
+    return out_record

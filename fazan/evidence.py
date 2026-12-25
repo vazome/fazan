@@ -932,7 +932,10 @@ def verify(answer_file: Path, events: dict[str, str], *, general: bool = False) 
     for odd in unread_links(answer):
         check.problem("answer", f"this link cannot be read, so its file is not checked: write `[label](path#date)`: {cut(odd)}")
     for name in named_files(answer):
-        if (check.base / name.removeprefix("file://")).is_file():
+        rel_name = name.removeprefix("file://")
+        if Path(rel_name) == Path("draft.md"):
+            continue  # review-only audits may name the top-level user draft file without citing it as official law
+        if (check.base / rel_name).is_file():
             check.problem("answer", f"{name} is named without a link that can be read, so it is not checked: write `[label](path#date)`")
     for rel in dict.fromkeys(lk["path"] for u in units for lk in u.links):
         check.load(rel)
@@ -961,6 +964,32 @@ def verify(answer_file: Path, events: dict[str, str], *, general: bool = False) 
     for comparison, needs_rule in check.comparisons.values():
         check.check_comparison(comparison, needs_rule)
 
+    # Validate any cited `fazan://deadline` records deterministically and check paragraph deadline claims.
+    deadline_records: dict[str, dict[str, Any]] = {}
+    for rel, src in check.sources.items():
+        if src and src.record.get("source_url") == "fazan://deadline":
+            from fazan import deadline as deadline_mod
+
+            recomp = deadline_mod.recompute_record(src.record)
+            expected_line = f"Last day: {recomp['last_day_human']} ({recomp['last_day']})." if recomp else ""
+            if (
+                recomp is None
+                or recomp["last_day"] != src.record.get("deadline")
+                or recomp["grace_day"] != src.record.get("grace_day")
+                or expected_line not in src.body
+            ):
+                check.problem(rel, f"{rel} does not match a recomputed `fazan deadline` result: rerun `fazan deadline`")
+            else:
+                deadline_records[rel] = src.record
+                if not general and events and str(src.record.get("start") or "").replace("-", "") not in events.values():
+                    check.warnings.append(
+                        f"{rel}: deadline starts on {src.record.get('start')}, which is not in case.toml events ({', '.join(_law._iso_date(d) for d in events.values())})"
+                    )
+    dl_problems, dl_warnings = doubts.of_deadlines(units, bare, deadline_records, events=events)
+    for where, msg in dl_problems:
+        check.problem(where, msg)
+    check.warnings += dl_warnings
+
     return {
         "result": "blocked" if check.problems else "passed",
         "checked_at": now_iso(),
@@ -979,11 +1008,14 @@ def verify(answer_file: Path, events: dict[str, str], *, general: bool = False) 
     }
 
 
-def save_report(answer_file: Path, events: dict[str, str], *, general: bool = False) -> dict[str, Any]:
-    """Verify, and leave the report beside the answer, where `recheck` looks for it."""
-    report = verify(answer_file, events, general=general)
-    answer_file.with_suffix(".check.json").write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    return report
+def save_report(answer_file: Path, events: dict[str, str], *, general: bool = False, report: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Check, and leave the report beside the answer, where `recheck` looks for it."""
+    data = report if report is not None else verify(answer_file, events, general=general)
+    target = answer_file.with_suffix(".check.json")
+    tmp = target.with_name(f".{target.name}.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    tmp.replace(target)
+    return data
 
 
 def cmd_verify(a: argparse.Namespace) -> None:
@@ -1000,13 +1032,13 @@ def cmd_verify(a: argparse.Namespace) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(prog="fazan evidence", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("verify", help="Verify a Markdown answer directly against its cited stored texts; exit 1 if blocked")
+    p = sub.add_parser("verify", help="Check a Markdown answer directly against its cited stored texts; exit 1 if blocked")
     p.add_argument("answer", help="the answer in Markdown; cited paths are relative to its folder")
     p.add_argument("--event", action="append", help="dated fact of the case, name=YYYY-MM-DD; repeat for each one")
     p.add_argument("--general", action="store_true", help="general legal question without dated case facts (today's law)")
     p.set_defaults(fn=cmd_verify)
-    p = sub.add_parser("recheck", help="Re-download sources for a verified answer (`answer.md`) or a sources folder (`./sources`) and report changes")
-    p.add_argument("target", help="verified Markdown answer (`answer.md`) or sources directory (`./sources`)")
+    p = sub.add_parser("recheck", help="Re-download sources for a checked answer (`answer.md`) or a sources folder (`./sources`) and report changes")
+    p.add_argument("target", help="checked Markdown answer (`answer.md`) or sources directory (`./sources`)")
     p.set_defaults(fn=cmd_recheck)
     a = ap.parse_args()
     a.fn(a)

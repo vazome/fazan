@@ -52,7 +52,7 @@ fazan check
 ```console
 QUOTATIONS MATCH: 1 in answer.md, through 1 links
 Law checked for: purchase 2026-08-20, delivery 2026-08-24
-Support for the conclusions: NOT CHECKED. Read each quotation against the sentence it stands in.
+Support for the conclusions: NOT CHECKED BY PROGRAM. Read each quotation against the sentence it stands in.
 ```
 
 To see the checker block an error, change `catorce` to `quince`, run `fazan check` again, and then change it back:
@@ -90,13 +90,38 @@ The transitional rule determines which version applies: "words of the rule" [rul
 I did not review the pending court ruling on this provision [open point](sources/FILE.md#gap-1a2b3c).
 ```
 
+### Compute a deadline
+
+Never count days or weekdays by hand. Run `fazan deadline` inside the case folder to calculate the last day under the legal regime and save a citable calculation under `sources/`:
+
+```bash
+fazan deadline --from 2026-08-24 --days 14 --regime eu
+fazan deadline --from 2026-12-23 --days 10 --regime es-admin --holidays 2026-12-25,2027-01-01,2027-01-06
+```
+
+Supported regimes: `eu`, `civil`, `es-admin`, `es-court`, `ecthr`. `fazan check` blocks if a deadline contradicts its linked `fazan deadline` record, and warns if an answer computes a deadline without citing one.
+
+### Run a second-reader review
+
+For high-stakes answers (a deadline, court filing, penalty, housing, or claim):
+
+```bash
+fazan review                   # prints a review brief tied to answer.md and case.toml
+# ... a fresh session writes review.md beside answer.md ...
+fazan check --require-review   # blocks if review.md is missing, stale, or has undisclosed findings
+```
+
+### Audit an existing draft
+
+To check a letter or legal draft you already have, keep the original untouched as `draft.md`, create a case folder with its dates (`fazan new`), run `fazan compare` and `fazan deadline` for the rules it relies on, and write the findings in `answer.md` (paraphrasing draft claims and reserving quotation marks for official sources) before running `fazan check`.
+
 ### Recheck a case before sending or filing
 
 ```bash
 fazan recheck
 ```
 
-`fazan recheck` re-downloads every source cited in `answer.md` and reports whether the wording, status, or notes changed. For a brand-new question, always start a fresh case folder rather than reusing old files.
+`fazan recheck` re-downloads every cited online source, recomputes saved `fazan deadline` calculations, re-checks any required `review.md`, and reports what changed. For a brand-new question, always start a fresh case folder rather than reusing old files.
 
 ### Configure optional API keys
 
@@ -144,7 +169,7 @@ Statutes and court judgments need no keys. Optional sources — such as trademar
 
 | Command | Purpose |
 |---|---|
-| `fazan new`, `search`, `compare`, `check`, `recheck` | Run a case from start to finish |
+| `fazan new`, `search`, `compare`, `deadline`, `check`, `review`, `recheck` | Run a case from start to finish (including deadline counting and second-reader checks) |
 | `fazan setup`, `fazan doctor` | Link agent skills; check dependencies, network access, and optional keys (`--json` supported) |
 | `fazan law` | Search and download legislation and judgments |
 | `fazan law trademark` | Check trademark registers (EU, Spain, France/WIPO, US single records; UK and WIPO open in your browser) |

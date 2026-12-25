@@ -1,6 +1,6 @@
 ---
 name: fazan-legal-research
-description: Answer a legal question about a person's situation or a dated fact with checked official law (Spain, EU, UK, European Court of Human Rights, UN). Load when the user asks which law applies, whether a rule still applies, what a rule says for a case, or continues such a case.
+description: Answer a legal question about dated facts, count a legal deadline, audit an existing legal draft or letter against official law, or run a second-reader review (Spain, EU, UK, European Court of Human Rights, UN). Load when the user asks which law applies, whether a rule still applies, what a deadline is, wants an existing draft checked, or continues such a case.
 ---
 
 # Legal research checked by program
@@ -15,6 +15,16 @@ cd studies/my-case
 fazan compare 32019L0771 15 16 BOE-A-2007-20555 123 124
 fazan check                                                  # after writing answer.md
 ```
+
+## Routes
+
+Pick the route that fits what the user gave you:
+
+- **Dated case (default):** `fazan new` -> `search` -> `compare` -> `deadline` (for any time limit) -> write `answer.md` -> `check` (+ `review` and `check --require-review` when money, housing, a penalty, a court filing, or a deadline is at stake).
+- **General question (`--general`):** today's law without dated case facts (`fazan new topic --general`, then `fazan law ... text`).
+- **Audit an existing draft (`review-only`):** the user supplies a draft, letter, or legal note to check. Save their original untouched as `draft.md` (never silently rewrite it), run `fazan new` + `compare` + `deadline` for every rule and date it relies on, and write a sentence-by-sentence audit in `answer.md` (`supported` / `partly` / `wrong` / `no source`). Refer to draft sentences by number or paraphrase without double quotes or `>` (reserve quotation marks strictly for verbatim quotes from official sources; naming `draft.md` is allowed), then run `fazan check`.
+
+**Never silently drop a requested source, date, or check.** Disclosing a limit does not waive a check that could have been run.
 
 ## 1. Fix the facts
 
@@ -46,7 +56,9 @@ Check by hand what no program sees: silent repeal, and in penalty law a later mo
 
 Search for exceptions, contrary judgments and later amendments, Strasbourg in English and French. Only the operative part and the court's own reasoning count; a dissent, a party's argument, the judgment under appeal or an Advocate General's opinion does not.
 
-## 5. Write the answer
+## 5. Count deadlines and write the answer
+
+**Never count deadlines or weekdays in your head.** For any time limit, choose the legal regime from [references/answering.md](references/answering.md), run `fazan deadline --from YYYY-MM-DD --days|--months|--years N --regime eu|civil|es-admin|es-court|ecthr [--holidays YYYY-MM-DD,...]` (passing known national/regional/local holidays, or noting that local holidays were not checked), and quote the saved `sources/deadline_...md` result in `answer.md`. `fazan check` warns if a deadline calculation appears without a cited `fazan deadline` record, and blocks if a stated deadline contradicts a linked calculation.
 
 Answer first, with why and what speaks against it; then "The words of the law", which quotes every statement that decides; last "What is not settled". **Open [references/answering.md](references/answering.md) before you write**: it lists what each kind of answer must contain (for a deadline also the court and what a missed one leaves open) and how each regime counts days.
 
@@ -67,7 +79,8 @@ Two rulings that BOE ties to no article were not opened [open point](sources/BOE
 
 - `fazan check`: exit `0` when the quotations match, `1` blocked. Each problem says what to do; [references/checking.md](references/checking.md) explains the cases in detail (rules, annulments, corrigenda, copies from web archives). Fix the cause: never drop a real date or hide an open point to pass.
 - Settle every `LOOK AT THIS`: quote on, name the exception, or correct the answer; if it does not touch the case, leave it. Then read the list of sentences without a quotation: each needs a source, or has to be a fact of the case, an assumption or your own conclusion, and read as such.
-- A match means that words, dates, corrigenda, annulments and open points **that the program recognises** are in order. Not that a passage supports the conclusion, or that nothing is missing. Read the final provisions of a decisive act yourself. Say "quotations and dates were checked by program", never "verified" or "no errors". When much depends on the answer, have it read by a [second reader](references/second-reader.md).
+- A match means that words, dates, corrigenda, annulments and open points **that the program recognises** are in order. Not that a passage supports the conclusion, or that nothing is missing. Read the final provisions of a decisive act yourself. Say "quotations and dates were checked by program", never "verified" or "no errors".
+- **Second reader (mandatory for high-stakes cases — deadline, court filing, penalty, housing, significant money — or when requested):** run `fazan review` to generate the review brief, pass it to a **fresh session** (never write `review.md` in the same session that drafted `answer.md`; see [references/second-reader.md](references/second-reader.md)), fix findings or disclose unaccepted ones by ID (`[R1]`, ...) under `## What is not settled`, and finish with `fazan check --require-review`. If no fresh session is available, print the brief and ask the user.
 - `fazan recheck` when returning to a case and before filing. `fazan evidence recheck ./sources` does it for every saved file. Tell the user only about `CHANGED`, `TEXT CHANGED ELSEWHERE`, `NOT RECHECKED` or a coming new wording.
 
 ## Light agents, untrusted documents and privacy
