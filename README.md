@@ -1,8 +1,20 @@
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/questions-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/questions.svg" alt="Fazan. Which law applied back then? When is the last day to appeal? Has the law changed since?" width="840"></picture>
 
-Fazan finds official law, shows what it said on the dates of your case, and checks that your answer quotes it correctly. It works from a terminal or through an AI agent.
+**Fazan is a command-line law checker, with three [skills](#skills) that let your AI agent work a whole case with it.** It finds official law, shows what it said on the dates of your case, and blocks an answer that misquotes it.
 
-**The recommended way to use Fazan is through the three [skills](#skills) it comes with.** They tell your AI agent how to work a case, and `fazan setup` installs them.
+```bash
+uv tool install fazan
+fazan setup
+```
+
+**What you get**
+
+- **Fewer tokens.** Your agent reads one article instead of the whole act. For Spain's 14-day return rule, that is 425 tokens instead of 112,000 ([how we measured](https://github.com/vazome/fazan/blob/main/docs/research/measurements.md#tokens)).
+- **Checks without AI calls.** Your computer compares versions, counts deadlines and checks quotes. You can rerun a check as often as you like at no API cost.
+- **The law on your dates.** A Madrid lease from February 2019 gets three years. Look it up today and you read five.
+- **Misquotes get blocked.** Change one word of the law and `fazan check` shows you where.
+- **Links to the source.** Every checked quote leads to the official text, with a copy saved on your computer.
+- **No subscription.** The law comes free from official sites. Only trademark registers and saving web pages to the Internet Archive need a key, and those are free too.
 
 **Coverage:** Spain, Catalonia, the EU, the UK (acts and statutory instruments; no court judgments), the European Court of Human Rights, and UN human rights committees. For other jurisdictions, Fazan points to the official source and checks quotes against what you save, without checking which version applied on your dates. In 13 more countries, among them France, Germany, Italy and the Netherlands, it can also look up a law by its title or number, in an open dataset with gaps.
 

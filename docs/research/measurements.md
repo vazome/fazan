@@ -25,6 +25,20 @@ All of it on 23 to 25 December 2026, with invented cases. Runs were few and most
 - `PASSED` said too much, because false answers passed. The result line now says what was counted.
 - `SAME WORDING` does not mean that the rule applied. Outdated and suspended articles are now marked.
 
+## Tokens
+
+One article compared with `fazan compare`, against the page of the whole act as clean text (no HTML, menus or scripts). Counted on 25 December 2026 with the `o200k_base` tokenizer; other models count a little differently.
+
+| Law | Whole act | `fazan compare` |
+|---|---|---|
+| Spanish consumer act, art. 102 | 112,457 | 425 |
+| Spanish tenancy act, art. 9, on two dates with different wording | 51,648 | 5,795 |
+| UK Consumer Rights Act 2015, s. 20 | 136,924 | 1,025 |
+
+- The consumer act is the best of the three. An agent that opens only the page of the UK section reads 2,744 tokens, against 1,025.
+- The skills have a cost of their own: about 2,600 tokens to start, and about 10,000 for a full Spanish case.
+- **Not measured:** a whole case with and without Fazan. We do not know how much it saves in total.
+
 ## The last review
 
 One reviewer tried to get wrong answers past the tool and found 13 ways. All are closed, with tests in [test_gate.py](../../tests/test_gate.py). Among them: a law that had not started yet, a quotation that had moved to another date, articles that do not exist, another EU version than the one asked for, hidden words in a PDF. **Nobody has reviewed the corrections themselves.**
