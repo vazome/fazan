@@ -125,8 +125,8 @@ class TestDoctor(Home):
 class TestHonestMessages(Home):
     def test_a_search_that_failed_does_not_sound_like_an_unknown_law(self) -> None:
         for code, wanted, unwanted in ((EXIT_UPSTREAM, "does not say whether such a law exists", "Try fewer words"), (EXIT_NOT_FOUND, "Try fewer words", "did not work")):
-            run = subprocess.CompletedProcess([], code, "", "[law] ERROR: x\n")
-            with self.subTest(code=code), mock.patch.object(kit, "_run", return_value=run):
+            run = _http.Call(code=code, error="[law] ERROR: x")
+            with self.subTest(code=code), mock.patch("fazan.law.run", return_value=run):
                 got, _, err = self.run_kit("search", "consumidores")
                 self.assertEqual(got, code)
                 self.assertIn(wanted, err)

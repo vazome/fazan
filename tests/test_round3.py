@@ -245,7 +245,7 @@ class TestRound3(Case):
                 with mock.patch("fazan._law._today8", lambda: "20261230"):
                     again = recheck.fresh_command(record)[1:]
                     new = self.run_law(*again)
-                    state = recheck._compare(record, [OLD], body, "", prefetched=([new], ""))
+                    state = recheck._compare(record, [OLD], body, "", prefetched=_http.Call([new]))
             self.assertEqual(state["state"], "same", state)
 
     def test_single_quotation_marks_and_headings_are_checked(self) -> None:
@@ -533,7 +533,7 @@ class TestRound3(Case):
     def test_8_recheck_tells_a_changed_kind(self) -> None:
         file = _write_src(self.dir, "k.md", f"# x\n\n---\n\n{OLD}\n", {"celex": "62018CC0311", "act_status": "not_applicable", "kind": "judgment"})
         body, record = stored.read_source(file)
-        self.assertIn("kind: judgment -> document", recheck._compare(record, [], body, "", prefetched=([{**record, "kind": "document"}], ""))["changes"])
+        self.assertIn("kind: judgment -> document", recheck._compare(record, [], body, "", prefetched=_http.Call([{**record, "kind": "document"}]))["changes"])
 
     def test_9_no_answer_of_a_forbidden_address_opens_the_browser(self) -> None:
         args = argparse.Namespace(url="https://open.example/doc", out=str(self.dir), expect=None, lang="ENG")
@@ -592,7 +592,7 @@ class TestRound3(Case):
         def after(old: str, new: str, quote: str) -> dict:
             path = _write_src(self.dir, "act.md", f"# x\n\n---\n\n{new}\n", {"id": "BOE-A-2010-1", "kind": "law", "act_status": "in_force"})
             record = {**stored.load_manifest(self.dir)["act.md"], "path": str(path)}
-            return recheck._compare(record, [quote], old, "", prefetched=([record], ""))
+            return recheck._compare(record, [quote], old, "", prefetched=_http.Call([record]))
 
         note = passages.BOE_NOTE + COURT_NOTE
         self.assertIn("only in a note", str(after(f"{OLD}\n{RULE}", f"{RULE}\n{passages.BOE_NOTE}{OLD}", OLD).get("changes")))
@@ -609,16 +609,16 @@ class TestRound3(Case):
         text = _write_src(self.dir, "act.md", f"# x\n\n---\n\n{OLD}\n", {"source_url": f"file://{pdf}", "source_sha256": origin["sha256"], "kind": "page", "command": ["pdf-extract", "act.pdf"]})
         body, record = stored.read_source(text)
         self.assertEqual(recheck.fresh_command(recheck._download_of(record)), ["law", "un", "text", "X"])
-        self.assertEqual(recheck._compare(record, [OLD], body, "", prefetched=([origin], ""))["state"], "same")
+        self.assertEqual(recheck._compare(record, [OLD], body, "", prefetched=_http.Call([origin]))["state"], "same")
         for now, state in ((OLD, "text_changed_elsewhere"), (NEW, "changed"), ("", "not_rechecked")):
             with mock.patch.object(_law, "pdf_text", return_value=now):
-                self.assertEqual(recheck._compare(record, [OLD], body, "", prefetched=([{**origin, "sha256": "0"}], ""))["state"], state, now)
+                self.assertEqual(recheck._compare(record, [OLD], body, "", prefetched=_http.Call([{**origin, "sha256": "0"}]))["state"], state, now)
         # The PDF was fetched again since, and the text still comes from the old one.
         newer = {**origin, "sha256": "0"}
         with mock.patch.object(recheck, "_download_of", return_value=newer), mock.patch.object(_law, "pdf_text", return_value=NEW):
-            self.assertEqual(recheck._compare(record, [OLD], body, "", prefetched=([newer], ""))["state"], "changed")
+            self.assertEqual(recheck._compare(record, [OLD], body, "", prefetched=_http.Call([newer]))["state"], "changed")
         (self.dir / "answer.md").write_text(f'"{OLD}" [x](act.md)')
-        with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(recheck, "_fetch_again", return_value=([], "no answer")):
+        with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(recheck, "_fetch_again", return_value=_http.Call(code=_http.EXIT_UPSTREAM, error="no answer")):
             for run in (evidence.cmd_verify, recheck.cmd_recheck):
                 with self.assertRaises(SystemExit):
                     run(argparse.Namespace(answer=str(self.dir / "answer.md"), target=str(self.dir / "answer.md"), general=True, event=None))

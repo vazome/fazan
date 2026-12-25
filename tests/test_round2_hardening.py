@@ -216,7 +216,7 @@ class TestEvidenceRound2Hardening(unittest.TestCase):
             encoding="utf-8",
         )
         rec = {"file": self.new_file.name, "id": "BOE-A-2000-1", "act_status": "in_force", "citation_url": "https://www.boe.es/x", "retrieved_at": NOW, "command": ["law", "boe", "text", "BOE-A-2000-1"]}
-        with mock.patch.object(recheck, "_fetch_again", return_value=([{**rec, "path": str(ann_new)}], "")):
+        with mock.patch.object(recheck, "_fetch_again", return_value=_http.Call([{**rec, "path": str(ann_new)}])):
             res = recheck._compare(rec, ["The period to file is 30 days for all applicants."], self.new_body, str(fresh))
         self.assertEqual(res["state"], "changed")
 

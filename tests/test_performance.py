@@ -16,7 +16,7 @@ from unittest import mock
 
 import httpx
 
-from fazan import _http, kit, stored
+from fazan import _http, kit, law, stored
 
 
 class PerformanceSafetyTests(unittest.TestCase):
@@ -209,10 +209,11 @@ class PerformanceSafetyTests(unittest.TestCase):
                 self.assertTrue(rec["path"].startswith("sources/"), rec["path"])
                 self.assertNotIn("--out", rec["command"])
 
-            # In-process argparse diagnostics are captured in stderr rather than escaping.
-            bad_run = kit._run("law", ["boe", "applicable", "--unknown-flag"], case)
-            self.assertEqual(bad_run.returncode, _http.EXIT_USAGE)
-            self.assertIn("required", bad_run.stderr)
+            # A wrong argument is an error for the caller, and nothing of it reaches the screen.
+            with contextlib.redirect_stderr(io.StringIO()) as screen:
+                bad_run = law.run(["boe", "applicable", "--unknown-flag"])
+            self.assertEqual((bad_run.code, screen.getvalue()), (_http.EXIT_USAGE, ""))
+            self.assertIn("required", bad_run.error)
 
 
 if __name__ == "__main__":

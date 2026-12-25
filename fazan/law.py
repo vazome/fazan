@@ -6,12 +6,16 @@ provenance record per file is printed to stdout. Search commands emit bounded JS
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
+
+from lxml import etree
 
 from fazan import boe, boe_applicable, es_sources, eu, eu_applicable, eu_extra, hudoc, trademark, uk, un_law
+from fazan._http import EXIT_UPSTREAM, EXIT_USAGE, Call, call_command, die
 
 
-def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="fazan law", description=__doc__)
+def build_parser(kind: type[argparse.ArgumentParser] = argparse.ArgumentParser) -> argparse.ArgumentParser:
+    ap = kind(prog="fazan law", description=__doc__)
     top = ap.add_subparsers(dest="source", required=True)
 
     # BOE
@@ -110,10 +114,25 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
+def _do(a: argparse.Namespace) -> None:
+    try:
+        a.fn(a)
+    except etree.XMLSyntaxError as exc:
+        die(f"the site answered with XML that cannot be read: {exc}", EXIT_UPSTREAM, tool="law")
+
+
+class _Called(argparse.ArgumentParser):
+    def error(self, message: str) -> None:  # one more reason for the caller, instead of the usage on the screen
+        die(message, EXIT_USAGE, tool="law")
+
+
+def run(args: list[str], *, out: str | Path | None = None, no_cache: bool = False) -> Call:
+    """`fazan law ARGS` for another part of Fazan. The record of a saved file names these arguments, so that `recheck` can ask again, and not the folder."""
+    return call_command(["law", *args], lambda: _do(build_parser(_Called).parse_args([*args, *(["--out", str(out)] if out else [])])), no_cache=no_cache)
+
+
 def main() -> None:
-    ap = build_parser()
-    a = ap.parse_args()
-    a.fn(a)
+    _do(build_parser().parse_args())
 
 
 if __name__ == "__main__":

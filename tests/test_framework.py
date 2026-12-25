@@ -738,7 +738,7 @@ class TestEvidence(Case):
 
         # Directory audit rechecks manifest entries and explicitly sets quotes_checked=False
         out = io.StringIO()
-        with mock.patch.object(recheck, "_fetch_again", return_value=([], "offline")), contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+        with mock.patch.object(recheck, "_fetch_again", return_value=_http.Call(code=_http.EXIT_UPSTREAM, error="offline")), contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
             evidence.cmd_recheck(argparse.Namespace(target=str(self.dir)))
         rows = [json.loads(line) for line in out.getvalue().splitlines() if line.strip()]
         self.assertTrue(rows)
@@ -813,7 +813,7 @@ class TestEvidence(Case):
         def compare(text: str, **new: object) -> dict:
             (fresh / self.old).write_text("h\n\n---\n" + text)
             row = {**record, **new, "path": str(fresh / self.old)}
-            with mock.patch.object(recheck, "_fetch_again", return_value=([row], "")):
+            with mock.patch.object(recheck, "_fetch_again", return_value=_http.Call([row])):
                 return recheck._compare(record, [OLD], body, str(fresh))
 
         self.assertEqual(compare(body)["state"], "same")
@@ -826,7 +826,7 @@ class TestEvidence(Case):
         self.assertIn("failed this time", str(compare(body, unmerged_changes=None)["changes"]))
         self.assertEqual(compare(body, unmerged_changes=[])["state"], "same")
         self.assertEqual(compare(body, status_in_open_data="Derogada")["state"], "changed")
-        with mock.patch.object(recheck, "_fetch_again", return_value=([], "HTTP 503")):
+        with mock.patch.object(recheck, "_fetch_again", return_value=_http.Call(code=_http.EXIT_UPSTREAM, error="HTTP 503")):
             self.assertEqual(recheck._compare(record, [OLD], body, str(fresh))["state"], "not_rechecked")
 
 
@@ -836,12 +836,12 @@ class TestEvidence(Case):
         (fresh / "new.md").write_text("h\n\n---\nThe period is two months for everybody.")
         record = {"file": "old.md", "celex": "02016R0679-20250901", "lang": "ENG", "citation_url": "a", "retrieved_at": NOW, "command": ["law", "eu", "text", "32016R0679"]}
         new = {**record, "celex": "02016R0679-20270101", "citation_url": "b", "path": str(fresh / "new.md")}
-        with mock.patch.object(recheck, "_fetch_again", return_value=([new], "")):
+        with mock.patch.object(recheck, "_fetch_again", return_value=_http.Call([new])):
             self.assertEqual(recheck._compare(record, ["The period is six months for everybody."], "x", str(fresh))["state"], "changed")
         body, record = evidence.read_source(self.dir / self.rule_file)
         record["command"] = ["law", "boe", "applicable", "X"]
         (fresh / self.rule_file).write_text("h\n\n---\n" + body.replace("20261222 (today)", "20261230 (today)"))
-        with mock.patch.object(recheck, "_fetch_again", return_value=([{**record, "path": str(fresh / self.rule_file)}], "")):
+        with mock.patch.object(recheck, "_fetch_again", return_value=_http.Call([{**record, "path": str(fresh / self.rule_file)}])):
             self.assertEqual(recheck._compare(record, [RULE], body, str(fresh))["state"], "same")
 
     def test_dogc_dated_error_names_dogc_not_boe(self) -> None:
@@ -864,12 +864,12 @@ class TestEvidence(Case):
         }
         (sub / _http.MANIFEST).write_text(json.dumps(rec) + "\n", encoding="utf-8")
         out = io.StringIO()
-        with mock.patch.object(recheck, "_fetch_again", return_value=([rec], "")), contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as stop:
+        with mock.patch.object(recheck, "_fetch_again", return_value=_http.Call([rec])), contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as stop:
             evidence.cmd_recheck(argparse.Namespace(target=str(sub)))
         self.assertEqual(stop.exception.code, 0)
         self.assertEqual(json.loads(out.getvalue().strip())["state"], "same")
         out2 = io.StringIO()
-        with mock.patch.object(recheck, "_fetch_again", return_value=([{**rec, "sha256": "0" * 64}], "")), contextlib.redirect_stdout(out2), self.assertRaises(SystemExit) as stop2:
+        with mock.patch.object(recheck, "_fetch_again", return_value=_http.Call([{**rec, "sha256": "0" * 64}])), contextlib.redirect_stdout(out2), self.assertRaises(SystemExit) as stop2:
             evidence.cmd_recheck(argparse.Namespace(target=str(sub)))
         self.assertEqual(stop2.exception.code, evidence.EXIT_BLOCKED)
         self.assertEqual(json.loads(out2.getvalue().strip())["state"], "changed")

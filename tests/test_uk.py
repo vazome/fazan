@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 from fazan import evidence, kit, passages, uk
-from fazan._http import EXIT_NOT_FOUND, RETRIEVED_AT
+from fazan._http import EXIT_NOT_FOUND, RETRIEVED_AT, Call
 
 XMLNS = (
     'xmlns="http://www.legislation.gov.uk/namespaces/legislation" xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata" '
@@ -250,13 +250,13 @@ class Search(unittest.TestCase):
     def test_a_word_that_no_title_has_does_not_hide_the_law(self) -> None:
         asked: list[list[str]] = []
 
-        def run(_: str, args: list[str], __: Path) -> object:
+        def run(args: list[str]) -> Call:
             asked.append(args)
             rows = {"BOE-A-1": "Ley 3/2003, de pesca marítima.", "BOE-A-2": "Ley 8/2009, de pesca marítima y licencias.", "BOE-A-3": "Ley 5/2001, de licencias de confianza."} if "--raw" in args else {}
-            return mock.Mock(stdout="\n".join(json.dumps({"id": k, "titulo": v, "vigencia_agotada": "N"}) for k, v in rows.items()), stderr="none", returncode=0 if rows else EXIT_NOT_FOUND)
+            return Call([{"id": k, "titulo": v, "vigencia_agotada": "N"} for k, v in rows.items()], code=0 if rows else EXIT_NOT_FOUND)
 
         out, err = io.StringIO(), io.StringIO()
-        with mock.patch.object(kit, "_run", run), mock.patch("sys.argv", ["fazan", "search", "ley", "pesca", "maritima", "licencias", "fianza"]), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with mock.patch("fazan.law.run", run), mock.patch("sys.argv", ["fazan", "search", "ley", "pesca", "maritima", "licencias", "fianza"]), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             with self.assertRaises(SystemExit) as stop:
                 kit.main()
         self.assertEqual(stop.exception.code, 0)

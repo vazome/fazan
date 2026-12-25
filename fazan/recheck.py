@@ -14,7 +14,7 @@ import tempfile
 from typing import Any, Iterable
 
 from fazan import _law, passages
-from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, NO_CACHE, bind_parser_err, capture_call, die, run_cache, with_ctx
+from fazan._http import EXIT_BLOCKED, EXIT_INTERNAL, EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, NO_CACHE, OWN_FAULT, Call, die, emit, run_cache, with_ctx
 from fazan.eu_articles import article_lines
 from fazan.quotes import MIN_QUOTE, flat, in_note, locate, locate_all
 from fazan.stored import Problem, acts, load_manifest, local_day, read_source
@@ -74,34 +74,39 @@ def fresh_command(record: dict[str, Any]) -> list[str] | None:
     return out
 
 
-def _fetch_again(command: list[str], folder: str) -> tuple[list[dict[str, Any]], str]:
-    if command[0] == "law" and len(command) >= 3 and command[2] == "applicable":
+def _fetch_again(command: list[str], folder: str) -> Call:
+    if command[0] == "law" and command[2:3] == ["applicable"]:
         from fazan import law
 
-        code = EXIT_OK
-        with capture_call(command, no_cache=True) as (out, err):
-            try:
-                ap = law.build_parser()
-                bind_parser_err(ap, err)
-                parsed = ap.parse_args([*command[1:], "--out", folder])
-                parsed.fn(parsed)
-            except SystemExit as exc:
-                code = int(exc.code) if isinstance(exc.code, int) else (EXIT_BLOCKED if exc.code else EXIT_OK)
-            except Exception as exc:
-                code = EXIT_UPSTREAM
-                err.write(f"[law] ERROR: {type(exc).__name__}: {exc}\n")
-        rows = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith("{")]
-        err_text = err.getvalue().strip()
-        return (rows if code == 0 else []), err_text.splitlines()[-1] if err_text else f"exit {code}"
-    run = subprocess.run(
-        [sys.executable, "-m", _MODULES[command[0]], *command[1:], "--out", folder],
-        capture_output=True,
-        text=True,
-        timeout=300,
-        env={**os.environ, NO_CACHE: "1", "PYTHONPATH": str(Path(__file__).resolve().parent.parent)},
-    )
-    rows = [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")]
-    return (rows if run.returncode == 0 else []), run.stderr.strip().splitlines()[-1] if run.stderr.strip() else f"exit {run.returncode}"
+        return law.run(command[1:], out=folder, no_cache=True)
+    # The other commands get a process each, which shares nothing with this one and is stopped after five minutes.
+    try:
+        run = subprocess.run(
+            [sys.executable, "-m", _MODULES[command[0]], *command[1:], "--out", folder],
+            capture_output=True,
+            text=True,
+            timeout=300,
+            env={**os.environ, NO_CACHE: "1", "PYTHONPATH": str(Path(__file__).resolve().parent.parent)},
+        )
+        rows = [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")]
+    except (subprocess.TimeoutExpired, ValueError) as exc:
+        return Call(code=EXIT_UPSTREAM, error=type(exc).__name__)
+    said = run.stderr.strip().splitlines()
+    if run.returncode == 1 and "Traceback (most recent call last):" in said:
+        return Call(said=said, code=EXIT_INTERNAL, error=f"{OWN_FAULT}: {said[-1]}")
+    return Call(rows, said, run.returncode, (said or [f"exit {run.returncode}"])[-1] if run.returncode else "")
+
+
+def _not_rechecked(again: Call) -> dict[str, Any]:
+    why = again.error or (again.said or ["the command worked, but gave no such file this time"])[-1]
+    return {"state": "not_rechecked", "why": why, **({"internal_error": True} if again.code == EXIT_INTERNAL else {})}
+
+
+def _finish(rows: list[dict[str, Any]]) -> None:
+    states = {row["state"] for row in rows}
+    if "changed" in states:
+        raise SystemExit(EXIT_BLOCKED)
+    raise SystemExit(EXIT_INTERNAL if any(row.get("internal_error") for row in rows) else EXIT_UPSTREAM if "not_rechecked" in states else EXIT_OK)
 
 
 def standing(body: str, line: int) -> dict[str, Any]:
@@ -134,7 +139,7 @@ def _in_the_text(body: str, quote: str) -> bool:
     return True
 
 
-def _compare(record: dict[str, Any], quotes: list[str], old_body: str, folder: str, *, placed: Iterable[dict[str, Any]] = (), prefetched: tuple[list[dict[str, Any]], str] | None = None) -> dict[str, Any]:
+def _compare(record: dict[str, Any], quotes: list[str], old_body: str, folder: str, *, placed: Iterable[dict[str, Any]] = (), prefetched: Call | None = None) -> dict[str, Any]:
     if record.get("source_url") == "fazan://deadline":
         from fazan import deadline as deadline_mod
 
@@ -156,24 +161,20 @@ def _compare(record: dict[str, Any], quotes: list[str], old_body: str, folder: s
     command = fresh_command(record)
     if command is None:
         return {"state": "not_rechecked", "why": f"no read-only command that can be replayed ({' '.join((record.get('command') or ['unknown'])[:2])})"}
-    if prefetched is not None:
-        rows, error = prefetched
-    else:
-        try:
-            rows, error = _fetch_again(command, folder)
-        except (subprocess.TimeoutExpired, ValueError) as exc:
-            return {"state": "not_rechecked", "why": f"{type(exc).__name__}"}
+    again = prefetched or _fetch_again(command, folder)
+    if again.code:
+        return _not_rechecked(again)
     suffix = Path(record["file"]).suffix
     stem = re.sub(r"_asof_\d{8}", "", record["file"])
     same_text = lambda r: r.get("celex") and record.get("celex") and acts(r) & acts(record) and r.get("lang") == record.get("lang")  # noqa: E731
-    same_suffix = [r for r in rows if Path(r["path"]).suffix == suffix]
+    same_suffix = [r for r in again.records if Path(r["path"]).suffix == suffix]
     same_kind = [r for r in same_suffix if r.get("citation_url") == record.get("citation_url") or same_text(r)]
     exact = [r for r in same_kind if re.sub(r"_asof_\d{8}", "", Path(r["path"]).name) == stem]
     if not (exact or same_kind):
         # Fallback to filename stem match even if upstream citation_url switched (e.g., UN ODS <-> OHCHR TBDB).
         exact = [r for r in same_suffix if re.sub(r"_asof_\d{8}", "", Path(r["path"]).name) == stem]
     if not (exact or same_kind):
-        return {"state": "not_rechecked", "why": error}
+        return _not_rechecked(again)
     new = (exact or same_kind)[0]
     same_file = extracted and new.get("sha256") == text["source_sha256"]  # the PDF is the one we extracted from
     body = old_body if same_file else _text_of(Path(new["path"]))
@@ -237,19 +238,10 @@ def _recheck_directory(folder: Path) -> None:
         for out_dir in cmds.values():
             Path(out_dir).mkdir(parents=True, exist_ok=True)
 
-        def run_cmd(item: tuple[tuple[str, ...], str]) -> tuple[tuple[str, ...], tuple[list[dict[str, Any]], str]]:
-            cmd, out_dir = item
-            try:
-                return cmd, _fetch_again(list(cmd), out_dir)
-            except (subprocess.TimeoutExpired, ValueError) as exc:
-                return cmd, ([], type(exc).__name__)
-
-        fetched: dict[tuple[str, ...], tuple[list[dict[str, Any]], str]] = {}
         with run_cache(), ThreadPoolExecutor(4) as pool:
-            for cmd, res in pool.map(with_ctx(run_cmd), cmds.items()):
-                fetched[cmd] = res
+            fetched = dict(zip(cmds, pool.map(with_ctx(lambda item: _fetch_again(list(item[0]), item[1])), cmds.items())))
 
-        states = []
+        rows = []
         for fname, rec in manifest.items():
             path = folder / fname
             try:
@@ -262,10 +254,11 @@ def _recheck_directory(folder: Path) -> None:
                     if cmd is None:
                         row = {"state": "not_rechecked", "why": f"no read-only command that can be replayed ({' '.join((rec.get('command') or ['unknown'])[:2])})"}
                     else:
-                        rows, error = fetched.get(tuple(cmd), ([], "not fetched"))
-                        same_bin = [r for r in rows if Path(r["path"]).name == fname] or [r for r in rows if Path(r["path"]).suffix == path.suffix and r.get("citation_url") == rec.get("citation_url")]
+                        again = fetched.get(tuple(cmd)) or Call(code=EXIT_UPSTREAM, error="not fetched")
+                        found = [] if again.code else again.records
+                        same_bin = [r for r in found if Path(r["path"]).name == fname] or [r for r in found if Path(r["path"]).suffix == path.suffix and r.get("citation_url") == rec.get("citation_url")]
                         if not same_bin:
-                            row = {"state": "not_rechecked", "why": error}
+                            row = _not_rechecked(again)
                         elif same_bin[0].get("sha256") == rec["sha256"]:
                             row = {"state": "same", "note": "directory audit: binary file hash unchanged"}
                         else:
@@ -280,11 +273,9 @@ def _recheck_directory(folder: Path) -> None:
                     row = {**row, "last_read": checked_rec["retrieved_at"], "quotes_checked": False, "note": row.get("note") or "directory audit: source status and text checked; quoted passages not checked"}
             except Problem as exc:
                 row = {"state": "not_rechecked", "why": str(exc), "quotes_checked": False}
-            states.append(row["state"])
-            print(json.dumps({"file": fname, **row}, ensure_ascii=False), flush=True)
-    if "changed" in states:
-        raise SystemExit(EXIT_BLOCKED)
-    raise SystemExit(EXIT_UPSTREAM if "not_rechecked" in states else EXIT_OK)
+            rows.append(row)
+            emit({"file": fname, **row})
+    _finish(rows)
 
 
 def cmd_recheck(a: argparse.Namespace) -> None:
@@ -340,11 +331,9 @@ def cmd_recheck(a: argparse.Namespace) -> None:
         except Problem as exc:
             return {"state": "not_rechecked", "why": str(exc), "quotes_checked": False}
 
-    states = []
+    rows = []
     with run_cache(), ThreadPoolExecutor(4) as pool:
         for dep, row in zip(deps, pool.map(with_ctx(one), deps)):
-            states.append(row["state"])
-            print(json.dumps({"file": dep["file"], **row}, ensure_ascii=False), flush=True)
-    if "changed" in states:
-        raise SystemExit(EXIT_BLOCKED)
-    raise SystemExit(EXIT_UPSTREAM if "not_rechecked" in states else EXIT_OK)
+            rows.append(row)
+            emit({"file": dep["file"], **row})
+    _finish(rows)

@@ -11,7 +11,7 @@ from urllib.parse import quote, urljoin
 from lxml import etree, html as lxml_html
 
 from fazan import _law
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, safe_filename, write_artifact
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, safe_filename, write_artifact
 from fazan._law import FRESH_S, LANG_3_TO_2, TOOL, _TRANSITION, _check_date8, _html_doc, _iso_date, _numbers, _warn_identity
 from fazan.passages import FOOTNOTES
 from fazan.stored import court_kind
@@ -78,7 +78,7 @@ SELECT DISTINCT ?work ?date ?title ?celex WHERE {{
     for r in list({r["work"]: r for r in reversed(rows)}.values())[::-1][:limit]:
         celex = r.get("celex") or None
         fetch = f'fazan law eu text "{celex}" --lang {lang3}' if celex else f"fazan sources get {r['work']} --lang {lang3}"
-        print(json.dumps({"celex": celex, "work": r["work"], "date": r["date"], "title": r["title"], "fetch": fetch}, ensure_ascii=False), flush=True)
+        emit({"celex": celex, "work": r["work"], "date": r["date"], "title": r["title"], "fetch": fetch})
 
 
 def cmd_eu_search(a: argparse.Namespace) -> None:
@@ -131,7 +131,7 @@ SELECT ?celex ?date ?title ?ecli WHERE {{
         }
         if r.get("ecli"):
             out_obj["ecli"] = r["ecli"]
-        print(json.dumps(out_obj, ensure_ascii=False), flush=True)
+        emit(out_obj)
 
 
 def _eu_consolidated_versions(celex: str) -> list[dict[str, str]]:

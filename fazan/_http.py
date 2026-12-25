@@ -3,13 +3,13 @@ from __future__ import annotations
 
 import atexit
 import contextlib
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import fcntl
 import functools
 import hashlib
 import http.cookiejar
-import io
 import json
 import os
 from pathlib import Path
@@ -18,6 +18,7 @@ import ssl
 import sys
 import threading
 import time
+import traceback
 from typing import Any, Callable, Iterator
 from urllib.parse import urlsplit
 import uuid
@@ -31,6 +32,7 @@ EXIT_USAGE = 2
 EXIT_NOT_FOUND = 3
 EXIT_UPSTREAM = 4
 EXIT_CREDS = 5
+EXIT_INTERNAL = 6  # an error in Fazan itself; none of the others may be read into it, least of all that a site failed
 
 RETRIEVED_AT = "x-retrieved-at"
 NO_CACHE = "FAZAN_NO_CACHE"  # set by `fazan evidence recheck`: whatever can change must come from the source now
@@ -57,93 +59,104 @@ def cache_dir() -> Path:
     return d
 
 
-class _LockedStringIO:
-    """Thread-safe StringIO wrapper so concurrent worker threads never interleave lines."""
+@dataclass
+class Call:
+    """What a command gives back to another part of Fazan that runs it in this process, instead of printing it."""
 
-    def __init__(self) -> None:
-        self._buf = io.StringIO()
-        self._lock = threading.Lock()
-
-    def write(self, s: str) -> int:
-        with self._lock:
-            return self._buf.write(s)
-
-    def flush(self) -> None:
-        pass
-
-    def getvalue(self) -> str:
-        with self._lock:
-            return self._buf.getvalue()
+    records: list[dict[str, Any]] = field(default_factory=list)
+    said: list[str] = field(default_factory=list)  # its warnings and errors, in order, also when it worked
+    code: int = EXIT_OK
+    error: str = ""  # why it failed
+    command: list[str] = field(default_factory=list)  # for the record of a saved file
+    no_cache: bool = False
 
 
-_CTX = threading.local()
+class _Context(threading.local):
+    call: Call | None = None
+    run_state: _RunState | None = None
+
+
+_CTX = _Context()
 
 
 @contextlib.contextmanager
-def capture_call(command: list[str], *, no_cache: bool = False) -> Iterator[tuple[_LockedStringIO, _LockedStringIO]]:
-    """Thread-local stdout/stderr/command routing for running subcommands in-process safely across threads."""
-    prev = (
-        getattr(_CTX, "command", None),
-        getattr(_CTX, "out", None),
-        getattr(_CTX, "err", None),
-        getattr(_CTX, "no_cache", False),
-        getattr(_CTX, "run_state", None),
-    )
-    out, err = _LockedStringIO(), _LockedStringIO()
-    _CTX.command, _CTX.out, _CTX.err, _CTX.no_cache = command, out, err, no_cache
+def capture_call(command: list[str], *, no_cache: bool = False) -> Iterator[Call]:
+    """Collect what this thread, and the workers it starts through with_ctx, would print."""
+    prev = _CTX.call, _CTX.run_state
+    _CTX.call = call = Call(command=command, no_cache=no_cache)
     try:
-        yield out, err
+        yield call
     finally:
-        _CTX.command, _CTX.out, _CTX.err, _CTX.no_cache, _CTX.run_state = prev
+        _CTX.call, _CTX.run_state = prev
+
+
+def call_command(command: list[str], run: Callable[[], None], *, no_cache: bool = False) -> Call:
+    """Run a command in this process: its records, everything it said, and the error that really ended it."""
+    with capture_call(command, no_cache=no_cache) as call:
+        try:
+            run()
+        except SystemExit as exc:
+            call.code = exc.code if isinstance(exc.code, int) else EXIT_BLOCKED if exc.code else EXIT_OK
+            if call.code:
+                call.error = exc.reason if isinstance(exc, Stop) else f"exit {call.code}"
+        except Exception as exc:
+            at = [f for f in traceback.extract_tb(exc.__traceback__) if Path(f.filename).parent == Path(__file__).parent][-1]
+            call.code, call.error = EXIT_INTERNAL, f"{OWN_FAULT}: {type(exc).__name__}: {exc} ({Path(at.filename).name}:{at.lineno})"
+            call.said.append(call.error)
+    return call
 
 
 def with_ctx(fn: Callable[..., Any]) -> Callable[..., Any]:
     """Propagate thread-local capture_call and run_cache context into child worker threads."""
-    snap = (
-        getattr(_CTX, "command", None),
-        getattr(_CTX, "out", None),
-        getattr(_CTX, "err", None),
-        getattr(_CTX, "no_cache", False),
-        getattr(_CTX, "run_state", None),
-    )
-    if snap == (None, None, None, False, None):
+    snap = _CTX.call, _CTX.run_state
+    if snap == (None, None):
         return fn
 
     def wrapped(*args: Any, **kwargs: Any) -> Any:
-        prev = (
-            getattr(_CTX, "command", None),
-            getattr(_CTX, "out", None),
-            getattr(_CTX, "err", None),
-            getattr(_CTX, "no_cache", False),
-            getattr(_CTX, "run_state", None),
-        )
-        _CTX.command, _CTX.out, _CTX.err, _CTX.no_cache, _CTX.run_state = snap
+        prev = _CTX.call, _CTX.run_state
+        _CTX.call, _CTX.run_state = snap
         try:
             return fn(*args, **kwargs)
         finally:
-            _CTX.command, _CTX.out, _CTX.err, _CTX.no_cache, _CTX.run_state = prev
+            _CTX.call, _CTX.run_state = prev
 
     return wrapped
 
 
-def bind_parser_err(parser: Any, err: Any) -> None:
-    """Route argparse messages for a parser and all its subparsers into thread-local `err`."""
-    import argparse
+OWN_FAULT = "ERROR IN FAZAN ITSELF, which says nothing about the law or its site"
 
-    parser._print_message = lambda msg, file=None: err.write(msg) if msg else None
-    for action in parser._actions:
-        if isinstance(action, argparse._SubParsersAction):
-            for sub in action.choices.values():
-                bind_parser_err(sub, err)
+
+class Stop(SystemExit):
+    """The end of a command, with the reason: a caller may go on without it, and then a later error is the real one."""
+
+    def __init__(self, code: int, reason: str) -> None:
+        super().__init__(code)
+        self.reason = reason
+
+
+def _say(line: str) -> None:
+    if _CTX.call:
+        _CTX.call.said.append(line)
+    else:
+        print(line, file=sys.stderr, flush=True)
 
 
 def die(msg: str, code: int = EXIT_UPSTREAM, *, tool: str = "tool") -> None:
-    print(f"[{tool}] ERROR: {msg}", file=getattr(_CTX, "err", None) or sys.stderr)
-    raise SystemExit(code)
+    line = f"[{tool}] ERROR: {msg}"
+    _say(line)
+    raise Stop(code, line)
 
 
 def info(msg: str, *, tool: str = "tool") -> None:
-    print(f"[{tool}] {msg}", file=getattr(_CTX, "err", None) or sys.stderr, flush=True)
+    _say(f"[{tool}] {msg}")
+
+
+def emit(record: dict[str, Any]) -> None:
+    """One result of a command: a line of JSON on the screen, or a record for the caller."""
+    if _CTX.call:
+        _CTX.call.records.append(record)
+    else:
+        print(json.dumps(record, ensure_ascii=False), flush=True)
 
 
 def _iso(dt: datetime) -> str:
@@ -369,7 +382,7 @@ class _RunState:
 @contextlib.contextmanager
 def run_cache() -> Iterator[None]:
     """Scoped single-flight in-memory cache for one command run (cleared on exit; isolated per command)."""
-    prev = getattr(_CTX, "run_state", None)
+    prev = _CTX.run_state
     state = prev or _RunState()
     _CTX.run_state = state
     try:
@@ -384,7 +397,7 @@ def run_cache() -> Iterator[None]:
 
 def run_memo(key: Any, builder: Callable[[], Any]) -> Any:
     """Memoize a read-only derived value (such as parsed XML) for the duration of an active `run_cache()`."""
-    state: _RunState | None = getattr(_CTX, "run_state", None)
+    state = _CTX.run_state
     if state is None:
         return builder()
     tid = threading.get_ident()
@@ -471,13 +484,13 @@ def cached_get(
     """
     accept = next((v for k, v in (headers or {}).items() if k.lower() == "accept"), "")
     sensitive = body is not None or _has_sensitive_headers(headers)
-    no_cache = bool(os.environ.get(NO_CACHE) or getattr(_CTX, "no_cache", False))
+    no_cache = bool(os.environ.get(NO_CACHE) or _CTX.call and _CTX.call.no_cache)
     if sensitive or (no_cache and not fixed) or on_redirect is not None:
         ttl_s = 0
     method = "GET" if json_body is None else "POST"
     req_key = _cache_key(url, params, headers, method=method, json_body=json_body, follow_redirects=follow_redirects) if not sensitive else ""
 
-    run_state: _RunState | None = getattr(_CTX, "run_state", None)
+    run_state = _CTX.run_state
     run_owner = False
     run_ev: threading.Event | None = None
     run_slot: list[tuple[tuple[int, bytes, dict[str, str], str], bool]] | None = None
@@ -688,7 +701,7 @@ def write_artifact(
         record.update(extra)
     # The command lets `fazan evidence recheck` ask the same question again. asked_at is not retrieved_at when the text came
     # from the cache: a question about "today" is recognised by the day it was asked.
-    command = getattr(_CTX, "command", None) or [Path(sys.argv[0]).stem, *sys.argv[1:]]
+    command = _CTX.call.command if _CTX.call else [Path(sys.argv[0]).stem, *sys.argv[1:]]
     # Escape U+2028/U+2029 (ensure_ascii=False leaves them raw) so JSONL lines cannot split on Unicode line separators.
     line = json.dumps({"file": filename, "asked_at": now_iso(), "command": command, **record}, ensure_ascii=False).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     # File and record change under one lock, so the newest record always describes the file that is there.
@@ -697,5 +710,5 @@ def write_artifact(
         os.replace(tmp, dest)
         fh.write(line + "\n")
     out_record = {**record, "path": str(dest)}
-    print(json.dumps(out_record, ensure_ascii=False), file=getattr(_CTX, "out", None) or sys.stdout, flush=True)
+    emit(out_record)
     return out_record

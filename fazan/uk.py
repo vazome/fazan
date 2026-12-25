@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
-import json
 import re
 from typing import Any, Iterable
 from urllib.parse import quote
@@ -15,7 +14,7 @@ from urllib.parse import quote
 from lxml import etree
 
 from fazan import _law, applicable
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, safe_filename, write_artifact
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, safe_filename, write_artifact
 from fazan.passages import RULES, SECTION, UK_NOTE
 
 TOOL = "law"
@@ -395,7 +394,7 @@ def cmd_search(a: argparse.Namespace) -> None:
     if not rows:
         die(f"No UK law has {a.query!r} in its title", EXIT_NOT_FOUND, tool=TOOL)
     for r in rows[: a.limit]:
-        print(json.dumps(r, ensure_ascii=False))
+        emit(r)
 
 
 def _request(a: argparse.Namespace) -> tuple[str, str]:
