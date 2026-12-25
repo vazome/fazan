@@ -25,6 +25,7 @@ Run it as `uv run --frozen fazan ...` in this folder, or `fazan ...` once instal
 - Tests need no network and take a few seconds: `uv run --frozen python -m unittest discover -s tests`. Lint: `uvx pyflakes fazan/*.py tests/*.py`.
 - Every fault corrected in the checker gets a test that fails without the correction. A false pass is worse than a false block.
 - Raise `EDITION` in `fazan/passages.py` when comparisons saved earlier must be made again.
+- Words used in the code: `GLOSSARY.md`. A new country is a row in `fazan/act.py`, a module of its own that writes headings with `passages.heading` and states its law facts, and a function that returns a `Comparison` (`fazan/uk.py` is the example to copy).
 - `evals/` holds two sets of questions with known answers. Help texts and skills must not contain those answers; a test checks this.
 
 ## Writing for people (README, guide, messages)

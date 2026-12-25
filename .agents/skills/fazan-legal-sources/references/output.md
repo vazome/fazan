@@ -8,4 +8,4 @@
   - Search and list commands print their own JSON lines and save nothing, and `fazan law boe meta` without `--out` prints the full JSON. `fazan archive save` saves Internet Archive's receipt: the capture is submitted, not yet confirmed. A UNHCR file cut short by `--max-pages` ends in `_INCOMPLETE.csv`.
   - Every saved file is also recorded in `<out>/manifest.jsonl` with the command that made it. `evidence` needs that file: do not edit it.
   - In BOE texts, lines starting `> [BOE note, not law]` are notes by BOE's editors and often quote the previous wording: never cite them as the law. `> [legislation.gov.uk note, not law]` marks the notes in UK texts.
-  - Exit codes: `0` ok, `1` blocked, changed on recheck, invalid review, or required item missing in `doctor`/`setup`, `2` usage, `3` not found / no translation, `4` upstream/rate-limited, `5` credentials needed.
+  - Exit codes: `0` ok, `1` blocked, changed on recheck, invalid review, or required item missing in `doctor`/`setup`, `2` usage, `3` not found / no translation, `4` upstream/rate-limited, `5` credentials needed, `6` an error in Fazan itself.

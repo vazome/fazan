@@ -21,6 +21,8 @@ Small follow-ups and known edge cases left for later passes.
 
 ## Maintenance and live checks
 
-- **Helper parity:** `gap_id` and `parse_events` are duplicated between `fazan/kit.py` and `fazan/evidence.py`; share one implementation or test that both agree.
+- **EU acts under a BOE number:** `DOUE-L-…` numbers are recognised as Spanish law. Their EU number (CELEX) is the one to use.
+- **Marks of a new source:** `passages.heading()` blocks an unknown mark in the brackets, but not one written into the name of the provision. Look at this when a country is added.
+- **Law finder (`fazan sources find COUNTRY --law`):** it reads the commit messages of the legalize project, so a change of their format breaks it. Finland, Estonia and Poland were left out because main acts were missing there on 25 December 2026.
 - **Trademark registers (`fazan law trademark`):** `--office euipo`, `oepm`, `uspto`, and `inpi` have not been run against live offices with real credentials yet. Compare the first live result from each office against that office's web page.
 - **GitHub polish:** verify the clickable SVG links in `README.md` (`dates.svg`, `quote.svg`) on GitHub and upload `assets/social.png` as the repository social preview image in GitHub settings.

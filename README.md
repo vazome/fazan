@@ -2,7 +2,7 @@
 
 Fazan finds official law, shows what it said on the dates of your case, and checks that your answer quotes it correctly. It works from a terminal or through an AI agent.
 
-**Coverage:** Spain, Catalonia, the EU, the UK (acts and statutory instruments; no court judgments), the European Court of Human Rights, and UN human rights committees. For other jurisdictions, Fazan points to the official source and checks quotes against what you save, without checking which version applied on your dates.
+**Coverage:** Spain, Catalonia, the EU, the UK (acts and statutory instruments; no court judgments), the European Court of Human Rights, and UN human rights committees. For other jurisdictions, Fazan points to the official source and checks quotes against what you save, without checking which version applied on your dates. In 13 more countries, among them France, Germany, Italy and the Netherlands, it can also look up a law by its title or number, in an open dataset with gaps.
 
 It also searches trademark registers, reports on countries of origin, official statistics and old copies of web pages.
 
@@ -77,7 +77,7 @@ Fazan gives legal information, not legal advice. Quotations and dates are checke
 
 ## Privacy
 
-Cases stay on your machine, and `fazan new` adds a `.gitignore` so a case folder is not committed by mistake. Official legal sites see only law IDs, dates, and search words. `fazan archive` and `fazan sources get` send the full URL you pass, so never give them a private link.
+Cases stay on your machine, and `fazan new` adds a `.gitignore` so a case folder is not committed by mistake. Official legal sites see only law IDs, dates, and search words. Looking up a law of another country (`fazan sources find COUNTRY --law WORDS`) sends those words to GitHub. `fazan archive` and `fazan sources get` send the full URL you pass, so never give them a private link.
 
 Using an AI agent is different: its provider receives everything you type and every file the agent reads. Disable model training and leave out real names and file numbers, or run Fazan directly from your terminal.
 

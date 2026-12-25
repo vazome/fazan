@@ -111,6 +111,16 @@ fazan review                   # prints a review brief tied to answer.md and cas
 fazan check --require-review   # blocks if review.md is missing, stale, or has undisclosed findings
 ```
 
+### Find a law of another country
+
+```bash
+fazan sources find Netherlands --law Arbeidstijdenwet
+```
+
+This looks for the words of the title, or the number, in the open dataset [legalize](https://github.com/legalize-dev), through GitHub's search. It works for Andorra, Austria, Belgium, France, Germany, Ireland, Italy, Latvia, the Netherlands, Norway, Portugal, Sweden and Uruguay. For other countries you get only the address of the official collection. The answer is a lead: the number of the law, the days on which the dataset lists a change, and the official address.
+
+The dataset has gaps and wrong dates, so read the official text and take the dates from there. `fazan check` blocks a quotation from the dataset itself. For the official text it compares the words and says that it did not check the dates. For Belgium, France and Norway you open the official page yourself.
+
 ### Audit an existing draft
 
 To check a letter or legal draft you already have, keep the original untouched as `draft.md`, create a case folder with its dates (`fazan new`), run `fazan compare` and `fazan deadline` for the rules it relies on, and write the findings in `answer.md` (paraphrasing draft claims and reserving quotation marks for official sources) before running `fazan check`.
@@ -164,6 +174,7 @@ Statutes and court judgments need no keys. Optional sources — such as trademar
 | `3` | Official source answered, no matching record or translation found |
 | `4` | Network failure, rate limit, upstream error, or manual-only source |
 | `5` | Missing or rejected credentials for an optional API |
+| `6` | An error in Fazan itself, with the file and line: please report it |
 
 ### Commands
 
@@ -173,7 +184,7 @@ Statutes and court judgments need no keys. Optional sources — such as trademar
 | `fazan setup`, `fazan doctor` | Link agent skills; check dependencies, network access, and optional keys (`--json` supported) |
 | `fazan law` | Search and download legislation and judgments |
 | `fazan law trademark` | Check trademark registers (EU, Spain, France/WIPO, US single records; UK and WIPO open in your browser) |
-| `fazan sources` | Look up the official command or URL for a body; fetch a public document |
+| `fazan sources` | Look up the official command or URL for a body, or a law of another country (`find COUNTRY --law WORDS`); fetch a public document |
 | `fazan coi` | Country-of-origin reports (ecoi.net) |
 | `fazan stats` | Eurostat, UNHCR, and INE datasets |
 | `fazan archive` | Historical web captures (Wayback Machine, Arquivo.pt) |

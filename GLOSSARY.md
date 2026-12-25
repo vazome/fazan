@@ -1,0 +1,16 @@
+# Glossary
+
+The words the code uses for what it handles.
+
+- **Act:** a law with a number Fazan recognises: whose law it is, the number as its source writes it, and which commands read it (`fazan/act.py`).
+- **Law facts:** what every saved law must state about itself: jurisdiction, official or not, in force or not. A file that leaves one out is not saved.
+- **Official:** whether a text comes from the official source: yes, no or not known. For law and judgments only yes passes `check`.
+- **Mark:** what the last brackets of a heading say about the wording below. A mark Fazan does not know blocks.
+- **Note:** a line written by the editors of a source. It is never quoted as the law.
+- **Changes missing:** amendments in force that a text does not hold yet. Not known also blocks.
+- **Comparison:** what a country found on one provision for the dates of a case (`fazan/applicable.py`).
+- **Decision:** `same`, `choose` or `incomplete`. Made in one place, for every country.
+- **Open point (gap):** something that could not be read, or that the reader has to judge. The answer has to deal with each one.
+- **Lead:** a law named by a source that is not official. It shows where to look and is never evidence.
+- **Regime:** the rules by which one legal system counts a period (`fazan/deadline.py`).
+- **Own fault:** an error in Fazan itself, exit code 6. It is never blamed on a site.

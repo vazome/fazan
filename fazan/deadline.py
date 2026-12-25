@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import argparse
 import calendar
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date, timedelta
 import hashlib
 from pathlib import Path
@@ -28,13 +30,74 @@ _ES_ADMIN_REFORM = date(2016, 10, 2)  # Law 39/2015 entry into force (Saturdays 
 _ES_COURT_SAT_REFORM = date(2004, 1, 15)  # Organic Law 19/2003 amending LOPJ art. 182.1 (Saturdays, 24 & 31 Dec excluded)
 _ES_COURT_XMAS_REFORM = date(2022, 12, 24)  # Organic Law 14/2022 (24 Dec-6 Jan court recess; 2004-2022 only 24 & 31 Dec)
 
-REGIMES: dict[str, tuple[str, str]] = {
-    "eu": ("EU acts (Regulation (EEC, Euratom) No 1182/71, art. 3; not art. 4 effective dates)", "calendar days (min. 2 working days for periods >= 2 days), rolling off weekends and holidays"),
-    "civil": ("Spanish private/civil law (Civil Code, art. 5)", "calendar days; does not roll off weekends or holidays"),
-    "es-admin": ("Spanish administrative procedure (Law 39/2015, art. 30; pre-2016-10-02 Law 30/1992, art. 48)", "working days (Mon-Fri from 2016-10-02; Mon-Sat earlier), or calendar days with --calendar-days; months/years roll off non-working end"),
-    "es-court": ("Spanish courts (LEC arts. 130, 133; LOPJ arts. 182, 183)", "working days skipping weekends, holidays, August, and Christmas recess (24 Dec-6 Jan from 2022-12-24; 24 & 31 Dec in 2004-2022; pre-2004 counted Saturdays and 24/31 Dec)"),
-    "ecthr": ("European Court of Human Rights (Sabri Gunes v. Turkey)", "calendar days/months; does not roll off weekends or holidays"),
+
+def _es_court_recess(d: date, include_august: bool, include_christmas: bool) -> str:
+    """The days that Spanish courts do not count besides weekends and holidays."""
+    if not include_august and d.month == 8:
+        return "August (court recess)"
+    if include_christmas:
+        return ""
+    if d >= _ES_COURT_XMAS_REFORM:
+        return "24 Dec-6 Jan (court recess)" if (d.month == 12 and d.day >= 24) or (d.month == 1 and d.day <= 6) else ""
+    # 2004-01-15 to 2022-12-23: LOPJ art. 182.1 / LEC art. 130.2 excluded 24 Dec and 31 Dec individually.
+    return "24/31 Dec (pre-LO 14/2022 court recess)" if d >= _ES_COURT_SAT_REFORM and d.month == 12 and d.day in (24, 31) else ""
+
+
+@dataclass(frozen=True)
+class Regime:
+    """The counting rules of one legal regime. A new regime is one more entry in REGIMES."""
+
+    label: str
+    rule: str
+    counts_working_days: bool = False  # what --days counts; --calendar-days and --working-days choose the other
+    min_working_days: int = 0  # a period of two calendar days or more holds at least so many working days
+    rolls: bool = False  # a last day that is not a working day moves to the next one
+    options: frozenset[str] = frozenset()  # the options of `compute` that only some regimes have
+    saturdays_off: tuple[date, str] = (date.min, "")  # the day from which Saturdays do not count, and the law that said so
+    recess: Callable[[date, bool, bool], str] | None = None  # why a day does not count besides weekends and holidays
+    grace: str = ""  # what may still be done on the working day after the last day
+    before: tuple[tuple[date, str], ...] = ()  # warnings for a start before these dates; the first that fits is given
+
+
+REGIMES: dict[str, Regime] = {
+    "eu": Regime(
+        "EU acts (Regulation (EEC, Euratom) No 1182/71, art. 3; not art. 4 effective dates)",
+        "calendar days (min. 2 working days for periods >= 2 days), rolling off weekends and holidays",
+        min_working_days=2,  # art. 3(5)
+        rolls=True,
+        options=frozenset({"working_days"}),
+    ),
+    "civil": Regime("Spanish private/civil law (Civil Code, art. 5)", "calendar days; does not roll off weekends or holidays"),
+    "es-admin": Regime(
+        "Spanish administrative procedure (Law 39/2015, art. 30; pre-2016-10-02 Law 30/1992, art. 48)",
+        "working days (Mon-Fri from 2016-10-02; Mon-Sat earlier), or calendar days with --calendar-days; months/years roll off non-working end",
+        counts_working_days=True,
+        rolls=True,  # art. 30.5: calendar days too
+        options=frozenset({"calendar_days"}),
+        saturdays_off=(_ES_ADMIN_REFORM, "Law 39/2015"),
+        before=((_ES_ADMIN_REFORM, "Start date is before 2016-10-02 (Law 39/2015): Saturdays were counted as working days under Law 30/1992 art. 48."),),
+    ),
+    "es-court": Regime(
+        "Spanish courts (LEC arts. 130, 133; LOPJ arts. 182, 183)",
+        "working days skipping weekends, holidays, August, and Christmas recess (24 Dec-6 Jan from 2022-12-24; 24 & 31 Dec in 2004-2022; pre-2004 counted Saturdays and 24/31 Dec)",
+        counts_working_days=True,
+        rolls=True,
+        options=frozenset({"include_august", "include_christmas", "pause_august_months"}),
+        saturdays_off=(_ES_COURT_SAT_REFORM, "LO 19/2003"),
+        recess=_es_court_recess,
+        grace="at 15:00 (conditional safety net under LEC art. 135.5 where applicable to written filings)",
+        before=(
+            (_ES_COURT_SAT_REFORM, "Start date is before 2004-01-15 (LO 19/2003): Saturdays, 24 Dec, and 31 Dec were working days in Spanish courts under earlier LOPJ art. 182."),
+            (_ES_COURT_XMAS_REFORM, "Start date is before 2022-12-24 (LO 14/2022): only 24 and 31 December were court-excluded days (not 24 Dec-6 Jan). Also check COVID-19 suspension if in March-June 2020."),
+        ),
+    ),
+    "ecthr": Regime("European Court of Human Rights (Sabri Gunes v. Turkey)", "calendar days/months; does not roll off weekends or holidays"),
 }
+
+
+def _having(option: str) -> str:
+    """The regimes that have an option, for the message to somebody who used it with another."""
+    return " or ".join(name for name, r in REGIMES.items() if option in r.options)
 
 
 def _parse_iso(value: str, label: str) -> date:
@@ -73,52 +136,29 @@ def _add_months_from(year: int, month: int, anchor_day: int, months: int) -> dat
     return date(y, m, min(anchor_day, last_day))
 
 
-def _is_christmas_recess(d: date) -> bool:
-    if d >= _ES_COURT_XMAS_REFORM:
-        return (d.month == 12 and d.day >= 24) or (d.month == 1 and d.day <= 6)
-    if d >= _ES_COURT_SAT_REFORM:
-        # 2004-01-15 to 2022-12-23: LOPJ art. 182.1 / LEC art. 130.2 excluded 24 Dec and 31 Dec individually.
-        return d.month == 12 and d.day in (24, 31)
-    return False
-
-
-def _is_non_working(
-    d: date,
-    *,
-    regime: str,
-    holidays: set[date],
-    include_august: bool,
-    include_christmas: bool,
-) -> str:
-    """Return reason why `d` is non-working for `regime`, or '' if working."""
-    if regime == "es-admin" and d < _ES_ADMIN_REFORM:
+def _is_non_working(d: date, *, rules: Regime, holidays: set[date], include_august: bool, include_christmas: bool) -> str:
+    """Return reason why `d` is non-working under `rules`, or '' if working."""
+    since, law = rules.saturdays_off
+    if d < since:
         if d.weekday() == 6:
-            return "Sunday (pre-Law 39/2015)"
-    elif regime == "es-court" and d < _ES_COURT_SAT_REFORM:
-        if d.weekday() == 6:
-            return "Sunday (pre-LO 19/2003)"
+            return f"Sunday (pre-{law})"
     elif d.weekday() >= 5:
         return "weekend"
     if d in holidays:
         return "holiday"
-    if regime == "es-court":
-        if not include_august and d.month == 8:
-            return "August (court recess)"
-        if not include_christmas and _is_christmas_recess(d):
-            return "24 Dec-6 Jan (court recess)" if d >= _ES_COURT_XMAS_REFORM else "24/31 Dec (pre-LO 14/2022 court recess)"
-    return ""
+    return rules.recess(d, include_august, include_christmas) if rules.recess else ""
 
 
 def _next_working(
     d: date,
     *,
-    regime: str,
+    rules: Regime,
     holidays: set[date],
     include_august: bool,
     include_christmas: bool,
     skipped: list[tuple[date, str]],
 ) -> date:
-    while why := _is_non_working(d, regime=regime, holidays=holidays, include_august=include_august, include_christmas=include_christmas):
+    while why := _is_non_working(d, rules=rules, holidays=holidays, include_august=include_august, include_christmas=include_christmas):
         skipped.append((d, why))
         d += timedelta(days=1)
     return d
@@ -141,6 +181,7 @@ def compute(
 ) -> dict[str, Any]:
     if regime not in REGIMES:
         die(f"unknown regime {regime!r}; choose from {', '.join(REGIMES)}", EXIT_USAGE, tool=TOOL)
+    rules = REGIMES[regime]
     given = [(name, val) for name, val in (("days", days), ("months", months), ("years", years)) if val is not None]
     if len(given) != 1:
         die("specify exactly one of --days, --months, or --years (positive integer)", EXIT_USAGE, tool=TOOL)
@@ -154,16 +195,16 @@ def compute(
     # Reject incompatible flag combinations rather than silently ignoring them.
     if start_inclusive and unit_name != "days":
         die("--start-inclusive applies only to --days (months and years run date-to-date)", EXIT_USAGE, tool=TOOL)
-    if (include_august or include_christmas or pause_august_months) and regime != "es-court":
-        die("--include-august, --include-christmas, and --pause-august-months apply only to --regime es-court", EXIT_USAGE, tool=TOOL)
+    if (include_august or include_christmas or pause_august_months) and "include_august" not in rules.options:
+        die(f"--include-august, --include-christmas, and --pause-august-months apply only to --regime {_having('include_august')}", EXIT_USAGE, tool=TOOL)
     if include_august and pause_august_months:
         die("cannot combine --include-august with --pause-august-months", EXIT_USAGE, tool=TOOL)
     if pause_august_months and unit_name != "months":
         die("--pause-august-months applies only to --months", EXIT_USAGE, tool=TOOL)
-    if calendar_days and (regime != "es-admin" or unit_name != "days"):
-        die("--calendar-days applies only to --regime es-admin with --days", EXIT_USAGE, tool=TOOL)
-    if working_days and (regime != "eu" or unit_name != "days"):
-        die("--working-days applies only to --regime eu with --days", EXIT_USAGE, tool=TOOL)
+    if calendar_days and ("calendar_days" not in rules.options or unit_name != "days"):
+        die(f"--calendar-days applies only to --regime {_having('calendar_days')} with --days", EXIT_USAGE, tool=TOOL)
+    if working_days and ("working_days" not in rules.options or unit_name != "days"):
+        die(f"--working-days applies only to --regime {_having('working_days')} with --days", EXIT_USAGE, tool=TOOL)
 
     hols = set(holidays or ())
     skipped: list[tuple[date, str]] = []
@@ -174,12 +215,11 @@ def compute(
     try:
         if unit_name == "days":
             n_days = unit_val
-            count_working = (regime == "es-admin" and not calendar_days) or regime == "es-court" or (regime == "eu" and working_days)
-            if count_working:
+            if working_days or (rules.counts_working_days and not calendar_days):
                 cur = start if start_inclusive else start + timedelta(days=1)
                 counted = 0
                 while True:
-                    why = _is_non_working(cur, regime=regime, holidays=hols, include_august=include_august, include_christmas=include_christmas)
+                    why = _is_non_working(cur, rules=rules, holidays=hols, include_august=include_august, include_christmas=include_christmas)
                     if why:
                         skipped.append((cur, why))
                     else:
@@ -189,36 +229,25 @@ def compute(
                             break
                     cur += timedelta(days=1)
             else:
-                # Calendar days (eu default, civil, ecthr, es-admin --calendar-days).
                 first_counted = start if start_inclusive else start + timedelta(days=1)
                 end = first_counted + timedelta(days=n_days - 1)
-                if regime == "eu":
-                    # Regulation 1182/71 art. 3(5): periods of >= 2 days must include at least 2 working days.
-                    if n_days >= 2:
-                        work_in_span = sum(
-                            1
-                            for i in range((end - first_counted).days + 1)
-                            if not _is_non_working(first_counted + timedelta(days=i), regime="eu", holidays=hols, include_august=True, include_christmas=True)
-                        )
-                        while work_in_span < 2:
-                            end += timedelta(days=1)
-                            why = _is_non_working(end, regime="eu", holidays=hols, include_august=True, include_christmas=True)
-                            if why:
-                                skipped.append((end, why))
-                            else:
-                                work_in_span += 1
-                                rolled = True
-                    moved = _next_working(end, regime="eu", holidays=hols, include_august=True, include_christmas=True, skipped=skipped)
-                    rolled = rolled or (moved != end)
-                    end = moved
-                elif regime == "es-admin":
-                    # Law 39/2015 art. 30.5: even calendar-day administrative deadlines roll off a non-working last day.
-                    moved = _next_working(end, regime="es-admin", holidays=hols, include_august=True, include_christmas=True, skipped=skipped)
-                    rolled = moved != end
-                    end = moved
+                if n_days >= 2 and rules.min_working_days:
+                    work_in_span = sum(
+                        1
+                        for i in range(n_days)
+                        if not _is_non_working(first_counted + timedelta(days=i), rules=rules, holidays=hols, include_august=include_august, include_christmas=include_christmas)
+                    )
+                    while work_in_span < rules.min_working_days:
+                        end += timedelta(days=1)
+                        why = _is_non_working(end, rules=rules, holidays=hols, include_august=include_august, include_christmas=include_christmas)
+                        if why:
+                            skipped.append((end, why))
+                        else:
+                            work_in_span += 1
+                            rolled = True
         else:
             total_months = unit_val if unit_name == "months" else unit_val * 12
-            if regime == "es-court" and pause_august_months:
+            if pause_august_months:
                 # LJCA art. 128.2: August pauses month counting; STS 1931/2022 starts August notifications on 1 September.
                 if start.month == 8:
                     skipped.append((date(start.year, 8, 1), "August pause (months; notified in August, starts 1 September)"))
@@ -238,30 +267,25 @@ def compute(
                 end = _add_months_from(anchor_y, anchor_m, anchor_d, m_idx - (anchor_y * 12 + (anchor_m - 1)))
             else:
                 end = _add_months_from(start.year, start.month, start.day, total_months)
-                if regime == "es-court" and not include_august:
+                if "pause_august_months" in rules.options and not include_august:
                     # Warn if the month/year span crosses August without --pause-august-months.
                     span_months = {(start.year * 12 + (start.month - 1) + i) % 12 + 1 for i in range(total_months + 1)}
                     if 8 in span_months:
                         warnings.append("This court period crosses August: for ordinary Spanish administrative-court appeals (LJCA art. 128.2), pass --pause-august-months.")
-            if regime in ("eu", "es-admin", "es-court"):
-                moved = _next_working(end, regime=regime, holidays=hols, include_august=include_august, include_christmas=include_christmas, skipped=skipped)
-                rolled = moved != end
-                end = moved
+        if rules.rolls:
+            moved = _next_working(end, rules=rules, holidays=hols, include_august=include_august, include_christmas=include_christmas, skipped=skipped)
+            rolled = rolled or moved != end
+            end = moved
 
-        if regime == "es-court":
+        if rules.grace:
             grace_skip: list[tuple[date, str]] = []
-            grace = _next_working(end + timedelta(days=1), regime=regime, holidays=hols, include_august=include_august, include_christmas=include_christmas, skipped=grace_skip)
+            grace = _next_working(end + timedelta(days=1), rules=rules, holidays=hols, include_august=include_august, include_christmas=include_christmas, skipped=grace_skip)
     except OverflowError:
         die("computed date is out of supported range", EXIT_USAGE, tool=TOOL)
 
-    if regime in ("eu", "es-admin", "es-court") and not hols:
+    if rules.rolls and not hols:
         warnings.append("No public holidays were supplied (--holidays): national, regional, or local holidays can move the last day.")
-    if regime == "es-admin" and start < _ES_ADMIN_REFORM:
-        warnings.append("Start date is before 2016-10-02 (Law 39/2015): Saturdays were counted as working days under Law 30/1992 art. 48.")
-    if regime == "es-court" and start < _ES_COURT_SAT_REFORM:
-        warnings.append("Start date is before 2004-01-15 (LO 19/2003): Saturdays, 24 Dec, and 31 Dec were working days in Spanish courts under earlier LOPJ art. 182.")
-    elif regime == "es-court" and start < _ES_COURT_XMAS_REFORM:
-        warnings.append("Start date is before 2022-12-24 (LO 14/2022): only 24 and 31 December were court-excluded days (not 24 Dec-6 Jan). Also check COVID-19 suspension if in March-June 2020.")
+    warnings.extend([text for reform, text in rules.before if start < reform][:1])
 
     unit_str = f"{unit_val} {unit_name}"
     active_flags = [
@@ -281,8 +305,8 @@ def compute(
         "start": start.isoformat(),
         "start_weekday": start.strftime("%A"),
         "regime": regime,
-        "regime_label": REGIMES[regime][0],
-        "regime_rule": REGIMES[regime][1],
+        "regime_label": rules.label,
+        "regime_rule": rules.rule,
         "period": unit_str,
         "days": days,
         "months": months,
@@ -300,7 +324,7 @@ def compute(
         "last_day": end.isoformat(),
         "last_day_human": f"{end.strftime('%A')} {end.day} {end.strftime('%B')} {end.year}",
         "grace_day": grace.isoformat() if grace else None,
-        "grace_day_human": f"{grace.strftime('%A')} {grace.day} {grace.strftime('%B')} {grace.year} at 15:00 (conditional safety net under LEC art. 135.5 where applicable to written filings)" if grace else None,
+        "grace_day_human": f"{grace.strftime('%A')} {grace.day} {grace.strftime('%B')} {grace.year} {rules.grace}" if grace else None,
         "warnings": warnings,
     }
 
