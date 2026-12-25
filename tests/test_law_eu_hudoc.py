@@ -13,8 +13,9 @@ from unittest import mock
 
 import httpx
 
-from fazan import _http, _law, eu, hudoc
+from fazan import _http, _law, eu, evidence, hudoc
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM
+from tests.test_saved_source import as_an_older_edition_wrote_it
 
 NO_FORMAT = b"cellar:x does not hold a content datastream of the requested type]"
 UNKNOWN = b"Resource [system 'celex' - id 'X'] not found."
@@ -34,7 +35,10 @@ class CliCase(unittest.TestCase):
     def run_cli(self, fn, ns: dict, serve) -> tuple[int, dict | None, str, str]:
         """(exit code, JSON record, stderr, saved text)"""
         out, err, code = io.StringIO(), io.StringIO(), 0
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": f"{tmp}/cache"}), \
+        held = tempfile.TemporaryDirectory()
+        self.addCleanup(held.cleanup)
+        tmp = held.name
+        with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": f"{tmp}/cache"}), \
              mock.patch.object(_http, "make_client", side_effect=lambda **_: httpx.Client(transport=httpx.MockTransport(serve))), \
              mock.patch.object(_http, "rate_limit", return_value=True), \
              contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -128,6 +132,19 @@ class EuIdentityTest(unittest.TestCase):
 
 class EuTextTest(CliCase):
     DIRECTIVE = page("DIRECTIVE 2011/83/EU protección")
+
+    def test_a_saved_text_can_be_quoted(self) -> None:
+        words = "The keeper of a lighthouse shall light the lamp before sunset."
+        with mock.patch.object(eu, "_eu_amended", return_value=False):
+            code, rec, err, _ = self.eu("32011L0083", {"32011L0083": page(f"DIRECTIVE 2011/83/EU</p><p>Article 1</p><p>{words}")}, langs={})
+        self.assertEqual((code, rec["jurisdiction"], rec["official"], rec["unmerged_changes"]), (0, "eu", True, []), err)
+        saved = Path(rec["path"])
+        answer = saved.parent / "answer.md"
+        told = lambda said: evidence.verify(answer, {}, general=True)["problems"] if answer.write_text(f'It says "{said}" [Art. 1]({saved.name}).') else None  # noqa: E731
+        for step in (lambda: None, lambda: as_an_older_edition_wrote_it(saved.parent)):
+            step()
+            self.assertEqual(told(words), [])
+            self.assertIn("not found", told(words.replace("sunset", "midnight"))[0]["problem"])
 
     def test_wrong_page_exits_4_and_is_not_cached(self) -> None:
         code, rec, err, _ = self.eu("32011L0083", {"32011L0083": page("Service unavailable")}, langs={})

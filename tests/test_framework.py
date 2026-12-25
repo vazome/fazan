@@ -16,6 +16,7 @@ import unittest
 from unittest import mock
 
 from fazan import _http, _law, applicable, boe, doubts, eu_articles, evidence, hudoc, kit, law, passages, quotes, recheck, sources, stored
+from tests.test_saved_source import as_an_older_edition_wrote_it
 
 OLD = "El plazo para resolver el recurso sera de seis meses desde su presentacion."
 NEW = "El plazo para resolver el recurso sera de tres meses desde su presentacion."
@@ -638,6 +639,35 @@ class TestEvidence(Case):
         self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", "6", "--event", "filed=2023-05-01")
         self.blocked(f'"{OLD}" [Art. 5]({self.old}#filed)', "but the quotation is from a5")
 
+    def test_what_the_commands_save_can_be_quoted(self) -> None:
+        journal = (
+            "<documento><metadatos><titulo>Instruccion de prueba</titulo><fecha_publicacion>20230101</fecha_publicacion><fecha_vigencia>20230102</fecha_vigencia></metadatos>"
+            f"<texto><p>Artículo 1.</p><p>{NEW}</p></texto><analisis><referencias><posteriores/></referencias></analisis></documento>"
+        ).encode()
+        consolidated = self.run_law("boe", "text", "BOE-A-2010-1", "--article", "5")
+        with mock.patch("fazan.boe._boe_json", return_value=(None, "u", NOW)), mock.patch("fazan.boe.cached_get", return_value=(200, journal, {_http.RETRIEVED_AT: NOW}, "https://www.boe.es/x")):
+            published = self.run_law("boe", "text", "BOE-A-2023-7")
+        compared = self.compare([], article="6")[0]
+        self.assertEqual([(r["kind"], r["jurisdiction"], r["official"]) for r in (consolidated, published, compared)], [("law", "es", True), ("law", "es", True), ("comparison", "es", True)])
+        for step in (lambda: None, lambda: as_an_older_edition_wrote_it(self.dir)):
+            step()
+            for name in (Path(r["path"]).name for r in (consolidated, published)):
+                self.assertEqual(self.verify(f'"{NEW}" [Art.]({name}).', general=True)["problems"], [], name)
+                self.blocked(f'"{NEW.replace("tres", "nueve")}" [Art.]({name}).', "not found", general=True)
+            answer = f'"Este articulo no ha cambiado nunca desde su publicacion." [Art. 6]({Path(compared["path"]).name}#filed,today).'
+            self.assertEqual(self.verify(answer)["problems"], [])
+            self.blocked(answer.replace("nunca", "mucho"), "not found")
+
+    def test_a_comparison_from_elsewhere_blocks_also_where_nobody_cites_it(self) -> None:
+        name = Path(self.compare([], article="6")[0]["path"]).name
+        text = Path(self.run_law("boe", "text", "BOE-A-2010-1", "--article", "6")["path"]).name
+        answer = f'"Este articulo no ha cambiado nunca desde su publicacion." [Art. 6]({text}#filed,today).'
+        self.assertEqual(self.verify(answer)["problems"], [])
+        manifest = self.dir / "manifest.jsonl"
+        rows = [json.loads(line) for line in manifest.read_text().splitlines()]
+        manifest.write_text("".join(json.dumps({**row, "official": None} if row["file"] == name else row) + "\n" for row in rows))
+        self.blocked(answer, f"{name} does not say that it comes from the official source")
+
     def test_title_of_a_provision_is_not_a_rule(self) -> None:
         self.assertTrue(evidence._only_a_title(["Disposición final cuarta. Entrada en vigor.", "Esta ley entra en vigor mañana."], 0, "Disposición final cuarta. Entrada en vigor."))
         self.assertFalse(evidence._only_a_title(["Disposición final cuarta. Entrada en vigor.", "Esta ley entra en vigor mañana."], 1, "Esta ley entra en vigor mañana."))
@@ -645,7 +675,7 @@ class TestEvidence(Case):
     def test_quoted_rule_does_not_excuse_a_wording_of_another_day(self) -> None:
         """A repealed act kept alive by a rule must still be quoted as it stood on the day."""
         body = "### a5 — Artículo 5 [ACT NOT IN FORCE since 20250520; vigente desde 20220816]\nTexto."
-        record = {"act_status": "not_in_force", "version_or_as_of": "20261222", "retrieved_at": NOW, "file": "x.md"}
+        record = {"act_status": "not_in_force", "version_or_as_of": "20261222", "retrieved_at": NOW, "file": "x.md", "id": "BOE-A-2010-1"}
         with self.assertRaisesRegex(evidence.Problem, "not for 20180101") as wrong:
             evidence.wording_covers(body, record, 1, "20180101")
         self.assertNotIsInstance(wrong.exception, evidence.NotInForce)
@@ -821,6 +851,9 @@ class TestEvidence(Case):
         self.assertEqual(compare(body, act_status="not_in_force")["state"], "changed")
         self.assertEqual(compare(body + "\nOtra frase.")["state"], "text_changed_elsewhere")
         self.assertEqual(compare(body, official=False)["state"], "changed")
+        told = {k: record.pop(k) for k in ("jurisdiction", "official")}  # an older record: the law did not change because the new one says more
+        self.assertEqual(compare(body, **told)["state"], "same")
+        record |= told
         # `check` refuses a text with these, so the recheck may not call it the same.
         self.assertIn("ukpga/2026/9", str(compare(body, unmerged_changes=["ukpga/2026/9"])["changes"]))
         self.assertIn("failed this time", str(compare(body, unmerged_changes=None)["changes"]))

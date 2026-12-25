@@ -1,0 +1,58 @@
+"""Which act a number names: whose law it is, how its source writes the number, which numbers mean the same act, and which
+commands read it. A new country adds its form to `_FORMS`. A number in no form is unknown, and nothing is assumed about it."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import re
+
+BOE = r"[A-Z]{2,8}-[A-Za-z]-\d{4}-\d{1,6}"  # with the regional acts BOE consolidates, such as DOGC-f-2017-90456
+_CELEX = r"\d{4}[A-Z]{1,2}\d{4}(?:\(\d+\))?"
+_UK = r"[a-z]{2,5}/(?:\d{4}|[A-Z][A-Za-z0-9]*/[\w-]+)/\d+"  # ukpga/1988/50, or by the year of a reign before 1963: ukpga/Geo5/15-16/20
+_READ, _ALL = ("search", "text"), ("search", "text", "applicable")
+# (whose law, the subcommand of `fazan law`, what it can do with the act, the form of the number)
+_FORMS = (
+    ("es", "boe", _ALL, re.compile(rf"(?P<id>{BOE})", re.I)),
+    ("eu", "eu", _ALL, re.compile(rf"(?P<id>[234]{_CELEX})", re.I)),  # an act as it was published
+    # consolidated texts, corrigenda, judgments, proposals
+    ("eu", "eu", _READ, re.compile(rf"(?P<id>0{_CELEX}(?:-\d{{8}})?|[1-9]\d{{4}}[A-Z]{{1,2}}\d{{3,4}}(?:\(\d+\))?(?:R\(\d+\))?)", re.I)),
+    ("uk", "uk", _ALL, re.compile(
+        rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
+        r"(?:/(?:\d{4}-\d\d-\d\d|enacted|made|adopted|contents|data\.\w+))*/?"
+    )),
+)
+
+
+@dataclass(frozen=True)
+class Act:
+    jurisdiction: str
+    source: str  # the subcommand: `fazan law boe`
+    commands: tuple[str, ...]
+    id: str
+    provision: str = ""  # what an address names inside the act: "/section/21"
+
+
+def recognise(text: str) -> Act | None:
+    """The act that a number, or an address of legislation.gov.uk, names. None: no form known here."""
+    for jurisdiction, source, commands, form in _FORMS:
+        if found := form.fullmatch(text.strip()):
+            return Act(jurisdiction, source, commands, _written(source, found["id"]), found.groupdict().get("provision") or "")
+    return None
+
+
+def _written(source: str, number: str) -> str:
+    if source == "uk":
+        return number
+    number = number.upper()
+    # BOE writes the letter of a regional act small.
+    return number if source == "eu" or number.startswith("BOE-") else re.sub(r"-[A-Z]-", lambda letter: letter[0].lower(), number)
+
+
+def numbers(number: str) -> set[str]:
+    """Every number an act goes by: 02019L0771-20220101 is a consolidated text of 32019L0771."""
+    consolidated = re.fullmatch(r"0(\d{4}[A-Z].*?)(?:-\d{8})?", number)
+    return {"0" + consolidated[1], "3" + consolidated[1]} if consolidated else {number}
+
+
+def corrected(celex: str) -> str:
+    """The act that an EU corrigendum corrects: 32019L0771 for 32019L0771R(01)."""
+    return re.sub(r"R\(\d+\)$", "", celex)

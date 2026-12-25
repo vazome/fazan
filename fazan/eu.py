@@ -618,6 +618,8 @@ def cmd_eu_text(a: argparse.Namespace) -> None:
     asof_s = f"_asof_{as_of}" if as_of else ""  # the header and act_status belong to that date
     common = {
         "celex": target_celex,
+        "jurisdiction": "eu",
+        "official": True,
         "lang": lang3,
         "requested_as_of": as_of,
         "act_status": act_status,
@@ -625,7 +627,7 @@ def cmd_eu_text(a: argparse.Namespace) -> None:
         "corrigenda": corrigenda,
         "language_fallback": fallback,
         "amended": amended,
-        **({} if unmerged == [] else {"unmerged_changes": unmerged}),
+        "unmerged_changes": unmerged,
     }
 
     if is_pdf:

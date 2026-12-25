@@ -34,6 +34,8 @@ import threading
 import tomllib
 from typing import Any
 
+from fazan.act import recognise
+
 EXIT_OK = 0
 EXIT_BLOCKED = 1
 EXIT_USAGE = 2
@@ -45,8 +47,6 @@ TOOL = "fazan"
 CASE = "case.toml"
 COMPARED = "compared.txt"
 MODULES = {"law": "law", "sources": "sources", "coi": "coi", "stats": "stats", "archive": "archive", "pdf-extract": "pdf_extract", "evidence": "evidence"}
-_UK_ACT = r"[a-z]{2,5}/(?:\d{4}|[A-Z][A-Za-z0-9]*/[\w-]+)/\d+"
-_ACT = re.compile(r"BOE-[A-Z]-\d{4}-\d+|[234]\d{4}[A-Z]{1,2}\d{4}(?:\(\d+\))?|(?:https?://(?:www\.)?legislation\.gov\.uk/(?:id/)?)?" + _UK_ACT + r"(?:/[\w./-]+)?")
 
 
 def die(msg: str, code: int = EXIT_USAGE, *, tool: str = TOOL) -> None:
@@ -214,8 +214,10 @@ def _requests(words: list[str]) -> list[tuple[str, str | None]]:
     """(act, article) for each comparison asked for: BOE-A-2007-20555 102 103 32019L0771 15."""
     asked: list[tuple[str, list[str]]] = []
     for word in words:
-        if _ACT.fullmatch(word):
-            asked.append((word, []))
+        if named := recognise(word):
+            if "applicable" not in named.commands:
+                die(f"{word} can be read with `fazan law {named.source} text`, but not compared: give the number of the act as it was published, such as 32019L0771", EXIT_USAGE, tool=TOOL)
+            asked.append((named.id + named.provision, []))
         elif not asked:
             die(f"{word!r} is not the number of a law, such as BOE-A-2007-20555 (Spain), 32019L0771 (EU) or ukpga/2015/15 (UK). Find it with `fazan search WORDS`, with --eu or --uk before the words for the others. Other countries cannot be compared: see `fazan sources find COUNTRY`", EXIT_USAGE, tool=TOOL)
         else:
@@ -407,8 +409,7 @@ def cmd_compare(a: argparse.Namespace) -> None:
 
     def one(request: tuple[str, str | None]) -> tuple[dict[str, Any] | None, str, int]:
         act, article = request
-        spanish = act.startswith("BOE")
-        kind = "boe" if spanish else "uk" if "/" in act else "eu"
+        kind = recognise(act).source
         run = _run("law", [kind, "applicable", act, *(["--article", article] if article else []), *dates, *(["--lang", a.lang] if kind == "eu" else [])], folder)
         rows = [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")]
         if run.returncode or not rows:

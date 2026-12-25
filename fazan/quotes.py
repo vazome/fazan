@@ -14,13 +14,14 @@ from urllib.parse import unquote
 
 from fazan import passages
 from fazan._law import ORDINAL
+from fazan.act import recognise
 from fazan.stored import Problem
 
 MIN_QUOTE = 20
 _QUOTES = str.maketrans({"’": "'", "‘": "'", "‚": "'", "“": '"', "”": '"', "„": '"', "«": '"', "»": '"', "–": "-", "—": "-", "\u00ad": None})
 _OUTER_QUOTES = str.maketrans({"“": '"', "”": '"', "„": '"'})
 _SINGLE_QUOTES = str.maketrans({"‘": "'", "’": "'", "‚": "'"})
-_ID_ONLY = re.compile(r"^(?:BOE-[A-Z]-\d{4}-\d+|[0-6]\d{4}[A-Z]{1,2}\d{3,4}(?:\(\d+\))?(?:R\(\d+\))?(?:-\d{8})?|ECLI:[A-Z0-9:.]+|00\d-\d+|C?ETS\s*\d+|gap-[0-9a-f]{6}|[a-z]{2,5}/\d{4}/\d+)$", re.I)
+_ID_ONLY = re.compile(r"ECLI:[A-Z0-9:.]+|00\d-\d+|C?ETS\s*\d+|gap-[0-9a-f]{6}", re.I)  # beside the numbers of acts
 DOGC_BIS = r" (?:bis|ter|qu[aà]ter|quinquies|sexies)\b"
 # With a capital letter: "disposició addicional." at the start of a line is the end of a sentence.
 DOGC_HEADING = re.compile(rf"(?-i:(?=[A-Z]))(?:(?:Article |Capítol (?=\d+-\d))(\d+(?:-\d+)*(?:{DOGC_BIS})?|únic)|(Disposició [\w-]+(?: [\w-]+)?(?:{DOGC_BIS})?)|Disposicions (\w{{5}})\w*)(?:\.|$)", re.I)
@@ -289,7 +290,7 @@ def _read_quotes(text: str) -> list[tuple[int, int, str, bool]]:
         words = flat(_PINS.sub("", span).replace("`", "").replace("**", "")).strip(" \"'.,;:")
         if len(words) >= MIN_QUOTE:
             out.append((at, end, words, False))
-        elif (re.search(r"\d", words) or len(words.split()) >= 2) and not _ID_ONLY.fullmatch(words):
+        elif (re.search(r"\d", words) or len(words.split()) >= 2) and not (_ID_ONLY.fullmatch(words) or recognise(words)):
             out.append((at, end, words, True))
 
     def blank(found: re.Match[str]) -> str:  # same length, so positions stay true

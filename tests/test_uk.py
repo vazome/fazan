@@ -12,6 +12,7 @@ from unittest import mock
 
 from fazan import evidence, kit, passages, uk
 from fazan._http import EXIT_NOT_FOUND, RETRIEVED_AT
+from tests.test_saved_source import as_an_older_edition_wrote_it
 
 XMLNS = (
     'xmlns="http://www.legislation.gov.uk/namespaces/legislation" xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata" '
@@ -168,7 +169,7 @@ class Uk(unittest.TestCase):
         record, _ = self.compare("2021-01-01")
         self.assertEqual(len(record["gaps"]), 1)
         self.assertIn("Ports Act 2022 (ukpga/2022/5), s. 8: s. 4 words substituted, in force 2022-04-01", record["gaps"][0])
-        self.assertNotIn("unmerged_changes", self.run_uk("text", ACT, "--article", "4", "--as-of", "2021-01-01")[0])
+        self.assertEqual(self.run_uk("text", ACT, "--article", "4", "--as-of", "2021-01-01")[0]["unmerged_changes"], [])
         (self.dir / "sources").rename(self.dir / "old")
         record, _ = self.run_uk("text", ACT, "--article", "4", "--as-of", "2023-01-01")
         self.assertIn("does not hold the changes", self.check(f'It says "{NEW}" [s. 4](sources/{Path(str(record["path"])).name}#day1).', "2023-01-01"))
@@ -238,6 +239,17 @@ class Uk(unittest.TestCase):
             row.pop("act_status", None)
         manifest.write_text("".join(json.dumps(r) + "\n" for r in rows))
         self.assertEqual(unchecked(), 1)
+
+    def test_what_the_commands_save_can_be_quoted(self) -> None:
+        text, _ = self.run_uk("text", ACT, "--article", "4")
+        compared, _ = self.compare("2022-01-01")
+        names = [f"sources/{Path(str(r['path'])).name}" for r in (text, compared)]
+        self.assertEqual({(r["jurisdiction"], r["official"]) for r in (text, compared)}, {("uk", True)})
+        for step in (lambda: None, lambda: as_an_older_edition_wrote_it(self.dir / "sources")):
+            step()
+            for name in names:
+                self.assertEqual(self.check(f'It says "{NEW}" [s. 4]({name}#day1,today).', "2022-01-01").strip(), "passed", name)
+                self.assertIn("blocked", self.check(f'It says "{NEW.replace("night", "week")}" [s. 4]({name}#day1,today).', "2022-01-01"))
 
     def test_a_provision_that_does_not_exist(self) -> None:
         for act, article in ((ACT, "99"), ("ukpga/2001/9999", "1")):

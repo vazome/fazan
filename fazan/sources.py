@@ -23,8 +23,9 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, eu, uk
+from fazan import _law, eu
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
+from fazan.act import BOE, recognise
 
 TOOL = "sources"
 REGISTRY = Path(__file__).resolve().parent / "registry"
@@ -38,11 +39,8 @@ BODY_TABLE = "http://publications.europa.eu/resource/authority/corporate-body"
 
 UN_SYMBOL = r"(?:E/C\.12|(?:CCPR|CAT|CEDAW|CERD|CRC|CRPD|CED|CMW)/C)/[\w./-]+"
 
-# (scheme, pattern, example, answer, command or address). The first match wins; the tests match every example.
+# Beside the numbers of acts, which `act` knows: (scheme, pattern, example, answer, command or address). The first match wins; the tests match every example.
 IDENTIFIERS = [
-    ("BOE", r"[A-Z]{2,8}-[A-Z]-\d{4}-\d{1,6}", "BOE-A-2007-20555", "TOOL", "fazan law boe text {id}"),
-    ("CELEX", r"0\d{4}[A-Z]{1,2}\d{4}(\(\d+\))?-\d{8}", "02012R1215-20130629", "TOOL", 'fazan law eu text "{id}"'),
-    ("CELEX", r"[1-9]\d{4}[A-Z]{1,2}\d{3,4}(\(\d+\))?(R\(\d+\))?", "32019L0771", "TOOL", 'fazan law eu text "{id}"'),
     ("ECLI", r"ECLI:EU:[CTF]:\d{4}:\d+", "ECLI:EU:C:2018:586", "TOOL", "fazan law eu text {id}"),
     ("ECLI", r"ECLI:CE:ECHR:\d{4}:[A-Z0-9]+", "ECLI:CE:ECHR:2019:0702JUD000409706", "TOOL", "fazan law hudoc text {id}"),
     ("HUDOC", r"00\d-\d+", "001-210077", "TOOL", "fazan law hudoc text {id}"),
@@ -183,13 +181,16 @@ def _by_title(query: str) -> dict[str, Any] | None:
 
 def find(query: str) -> list[dict[str, Any]]:
     query = query.strip()
+    if named := recognise(query):
+        # A number of a UK act can name a section and a day too, and the command reads both.
+        number = query.rpartition("legislation.gov.uk/")[2].removeprefix("id/") if named.source == "uk" else f'"{named.id}"' if named.source == "eu" else named.id
+        return [{"answer": "TOOL", "scheme": {"boe": "BOE", "eu": "CELEX", "uk": "legislation.gov.uk"}[named.source], "use": f"fazan law {named.source} text {number}"}]
     for scheme, pattern, _, answer, use in IDENTIFIERS:
         if re.fullmatch(pattern, query, re.I):
             return [{"answer": answer, "scheme": scheme, "use": use.format(id=query.upper())}]
     if re.match(r"https?://", query):
         for pattern, use in (
-            (r"boe\.es/.*\b(BOE-[A-Z]-\d{4}-\d+)", "fazan law boe text {}"),
-            (rf"legislation\.gov\.uk/(?:id/)?({uk.ACT}(?:/(?:section|article|regulation|rule|schedule)/[\w/-]+|/\d{{4}}-\d\d-\d\d)?)/?$", "fazan law uk text {}"),
+            (rf"boe\.es/.*\b({BOE})", "fazan law boe text {}"),
             (r"eur-lex\.europa\.eu/.*CELEX:([0-9A-Z()-]+)", 'fazan law eu text "{}"'),
             (r"hudoc\.echr\.coe\.int/.*\b(00\d-\d+)", "fazan law hudoc text {}"),
             (rf"//(?:docs\.un|undocs)\.org/(?:[a-z]{{2}}/)?({UN_SYMBOL})", 'fazan law un text "{}"'),

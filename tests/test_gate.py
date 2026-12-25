@@ -23,7 +23,7 @@ class Answers(Case):
     events = {"filed": "20230501"}
 
     def diario(self, day: str, *article: str) -> str:
-        with mock.patch("fazan.boe._boe_json", return_value=(None, "u", NOW)), mock.patch("fazan.applicable.cached_get", return_value=(200, DIARIO, {}, "u")):
+        with mock.patch("fazan.boe._boe_json", return_value=(None, "u", NOW)), mock.patch("fazan.applicable.cached_get", return_value=(200, DIARIO, {}, "https://www.boe.es/x")):
             return Path(self.run_law("boe", "applicable", "BOE-A-2010-1", *article, "--event", f"filed={day}")["path"]).name
 
     def test_an_act_that_had_not_started_needs_more_than_an_open_point(self) -> None:

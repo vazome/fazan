@@ -194,7 +194,7 @@ def cmd_tc_text(a: argparse.Namespace) -> None:
         source_bytes=body,
         citation_url=url,
         version_or_as_of=decided,
-        extra={"id": name, "ecli": ecli, "title": title, "boe_id": boe[0] if boe else None, "identity": "confirmed" if ecli else "unconfirmed", "format": "markdown_from_html"},
+        extra={"id": name, "jurisdiction": "es", "official": True, "ecli": ecli, "title": title, "boe_id": boe[0] if boe else None, "identity": "confirmed" if ecli else "unconfirmed", "format": "markdown_from_html"},
     )
 
 
@@ -296,6 +296,8 @@ def cmd_dogc_text(a: argparse.Namespace) -> None:
         named = bool(lead) and lead in " ".join(text[:3000].split()).casefold()
         return {
             "id": control,
+            "jurisdiction": "es",
+            "official": True,
             "lang": a.lang,
             "dogc": r.get("n_mero_de_diari"),
             "fecha_publicacion": (r.get("data_de_publicaci_del_diari") or "")[:10].replace("-", ""),

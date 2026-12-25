@@ -7,14 +7,18 @@ import json
 from pathlib import Path
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 from fazan._http import KINDS, MANIFEST, manifest_lock
+from fazan.act import numbers, recognise
 
 _JUDICIAL_TITLE = re.compile(
     r"^(?:#\s*)?(?:(?:Pleno|Sala)\b[^.\n]{0,60}\.\s*)?"
     r"(?:Sentencia|Auto|Providencia|Declaraci[oó]n (?:del Pleno )?del Tribunal|Cuesti[oó]n de inconstitucionalidad|Recurso de inconstitucionalidad|Conflicto)\b",
     re.I,
 )
+# Where law and judgments were fetched from before a record said whether its source is the official one.
+_OFFICIAL_HOSTS = (".boe.es", ".europa.eu", ".legislation.gov.uk", ".gencat.cat", ".coe.int", ".tribunalconstitucional.es")
 
 
 class Problem(Exception):
@@ -48,6 +52,9 @@ def court_kind(celex: str) -> str:
 def _wrong_kind(record: dict[str, Any]) -> str:
     """Why the kind a record states cannot be true, or ""."""
     kind, celex = record["kind"], str(record.get("celex") or "")
+    named = recognise(celex or str(record.get("id")))
+    if named and record.get("jurisdiction", named.jurisdiction) != named.jurisdiction:
+        return f"it says that this is law of {record['jurisdiction']!r}, but {named.id} is a number of {named.jurisdiction!r}"
     if kind not in KINDS:
         return f"{kind!r} is not a kind of file"
     if (kind == "comparison") != (record.get("version_or_as_of") == "applicable"):
@@ -79,6 +86,29 @@ def kind_of(record: dict[str, Any], text: str) -> str:
     return "page"
 
 
+def jurisdiction(record: dict[str, Any]) -> str:
+    """Whose law a file holds: es, eu, uk. "" when nothing says so. Older records tell it by the number of the act."""
+    if "jurisdiction" in record:
+        return record["jurisdiction"] or ""
+    named = recognise(str(record.get("celex") or record.get("id")))
+    return named.jurisdiction if named else "eu" if record.get("celex") else "es" if record.get("dogc") else ""
+
+
+def official(record: dict[str, Any]) -> bool | None:
+    """Whether a file comes from the official source. None: nothing says so. Older records tell it by their address."""
+    if "official" in record:
+        return record["official"]
+    host = urlsplit(str(record.get("source_url"))).hostname or ""
+    return True if f".{host}".endswith(_OFFICIAL_HOSTS) else None
+
+
+def changes_missing(record: dict[str, Any]) -> list[str] | None:
+    """The changes that a text is known not to hold. None: nothing says whether it lacks any. BOE says it with the state of its
+    text, which `evidence` tells, and older records left out an empty list."""
+    says_nothing = "jurisdiction" in record and "estado_consolidacion" not in record
+    return record.get("unmerged_changes", None if says_nothing else [])
+
+
 def read_source(path: Path) -> tuple[str, dict[str, Any]]:
     """The text below the header we wrote, and the record of its download."""
     if not path.is_file():
@@ -100,10 +130,7 @@ def read_source(path: Path) -> tuple[str, dict[str, Any]]:
 
 def acts(record: dict[str, Any]) -> set[str]:
     """The act a stored text belongs to, by base number."""
-    if record.get("celex"):
-        rest = re.sub(r"-\d{8}$", "", record["celex"])
-        return {rest, "3" + rest[1:]}
-    return {str(record.get("id"))}
+    return numbers(str(record.get("celex") or record.get("id")))
 
 
 def local_day(stamp: str) -> str:

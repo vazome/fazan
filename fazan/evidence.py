@@ -25,12 +25,13 @@ from typing import Any, Iterable
 
 from fazan import _law, doubts, passages
 from fazan._http import EXIT_BLOCKED, EXIT_OK, EXIT_USAGE, die, now_iso
+from fazan.act import corrected
 from fazan.applicable import NO_RULE, _told_later, doc_key, gap_id, parse_events
 from fazan.eu_articles import INSERTED, LANGS, article_lines, article_name
 from fazan.quotes import DOGC_BIS, DOGC_HEADING, LINK, MIN_QUOTE, Superseded, Unit, beside, corrected_pairs, cut, flat, in_note, locate_all, named_files, not_corrected, parse_units, unread_links
 from fazan.recheck import cmd_recheck, standing
 from fazan.sources import is_national_law
-from fazan.stored import Problem, acts, day_of, kind_of, load_manifest, read_source
+from fazan.stored import Problem, acts, changes_missing, day_of, jurisdiction, kind_of, load_manifest, official, read_source
 
 TOOL = "evidence"
 MAX_AGE = 30  # days after which a download is no longer taken for today's law
@@ -61,16 +62,22 @@ def wording_covers(body: str, record: dict[str, Any], line: int | None, day: str
     here = passages.at(parts, line) if line is not None else None
     if kind_of(record, body) == "comparison":
         return _comparison_covers(parts, record, here, day)
-    if record.get("consolidated") is False and "celex" not in record:
+    if record.get("dogc"):
+        raise Problem("DOGC gives programs no dates for this wording: use BOE when it holds the act. For a general question, `fazan law es dogc text --lang cat` can give the consolidated PDF: quote the `Vigència DD/MM/YYYY` it prints")
+    law_of = jurisdiction(record)
+    if record.get("consolidated") is False and law_of != "eu":
         return _publication_covers(record, day, compared)
-    if record.get("unmerged_changes", []) != [] and not compared:
-        raise Problem(f"{record.get('celex') or record.get('id')} was amended, and this text does not hold the changes: quote the act that made them ({'; '.join(record['unmerged_changes'] or ['the search for them failed, fetch it again'])})")
-    if "celex" in record:
+    if (missing := changes_missing(record)) != [] and not compared:
+        name = record.get("celex") or record.get("id")
+        if missing is None:
+            raise Problem(f"nothing shows whether {name} was amended after this text: the search for changes failed, or the file does not say. Fetch it again")
+        raise Problem(f"{name} was amended, and this text does not hold the changes: quote the act that made them ({'; '.join(missing)})")
+    if law_of == "eu":
         if record.get("act_status") == "not_applicable" and "R(" in record["celex"]:
             return
         begins, until = _eu_span(record, day)
-    elif "act_status" in record:
-        begins, until = _boe_span(parts, record, here)
+    elif law_of and "act_status" in record:
+        begins, until = _span_of_headings(parts, record, here)
     else:
         raise Problem("a dated-law citation needs a text from `fazan law boe`, `fazan law eu`, `fazan law uk` or their `applicable` output")
     if not begins <= day <= until:
@@ -105,12 +112,14 @@ def _comparison_covers(parts: tuple[passages.Passage, ...], record: dict[str, An
 def _unmarked(parts: list[passages.Passage] | tuple[passages.Passage, ...]) -> None:
     for p in parts:
         if p.marked:
-            raise Problem(f"the wording is marked: {p.heading[:200]}")
+            unknown = f" with words this program does not know ({'; '.join(p.unknown_marks)})" if p.unknown_marks else ""
+            raise Problem(f"the wording is marked{unknown}: {p.heading[:200]}")
 
 
 def _publication_covers(record: dict[str, Any], day: str, compared: bool) -> None:
     """An act as BOE published it, which BOE does not consolidate."""
-    if record.get("amended", False) is not False and not compared:  # None: BOE gave no analysis
+    # None: BOE gave no analysis. Only a record that does not state the jurisdiction is old enough to leave it out.
+    if record.get("amended", None if "jurisdiction" in record else False) is not False and not compared:
         raise Problem("this non-consolidated BOE publication has later modifications or repeals: run `fazan law boe applicable` and disclose its gaps")
     until = day_of(record)
     begins = str(record.get("fecha_vigencia") or record.get("fecha_publicacion") or until)
@@ -141,10 +150,8 @@ def _eu_span(record: dict[str, Any], day: str) -> tuple[str, str]:
     return dated[1] if dated else until, until
 
 
-def _boe_span(parts: tuple[passages.Passage, ...], record: dict[str, Any], here: passages.Passage | None) -> tuple[str, str]:
-    """(first, last day) for which this consolidated BOE text is known to be the wording."""
-    if record.get("dogc"):
-        raise Problem("DOGC gives programs no dates for this wording: use BOE when it holds the act. For a general question, `fazan law es dogc text --lang cat` can give the consolidated PDF: quote the `Vigència DD/MM/YYYY` it prints")
+def _span_of_headings(parts: tuple[passages.Passage, ...], record: dict[str, Any], here: passages.Passage | None) -> tuple[str, str]:
+    """(first, last day) for which a text that dates each provision in its heading is known to be the wording."""
     if "_all-versions" in record["file"]:
         raise Problem("this file holds every wording; fetch the one of the date with --as-of")
     shown = [here] if here else parts
@@ -166,15 +173,15 @@ def same_provision(comparison: tuple[str, dict[str, Any]], body: str, record: di
         return ""
     if compared.get("consolidated") is False or record.get("consolidated") is False:
         return ""
-    is_boe = not str(compared["id"])[:1].isdigit()  # BOE and legislation.gov.uk: every provision has a heading of ours
-    wanted = {p.provision for p in passages.read(compared_body) if p.provision and not p.rule} if is_boe else {article_name(str(compared["article"]))}
+    headed = jurisdiction(compared) != "eu"  # every provision has a heading of ours
+    wanted = {p.provision for p in passages.read(compared_body) if p.provision and not p.rule} if headed else {article_name(str(compared["article"]))}
     if line is None:
         cited = {p.provision for p in passages.read(body) if p.provision and not p.rule}
-        if is_boe and cited and wanted and not cited & wanted:
+        if headed and cited and wanted and not cited & wanted:
             return f"compares {', '.join(sorted(wanted))}, but {record.get('file', 'file')} holds {', '.join(sorted(cited))}"
         return ""
     quoted = passages.at(passages.read(body), line).provision
-    if not quoted and not is_boe:
+    if not quoted and not headed:
         quoted = next((num for num, (a, b) in article_lines(body).items() if a <= line < b), "")
     return "" if quoted in wanted else f"compares {', '.join(sorted(wanted))}, but the quotation is from {quoted or 'outside the articles'}"
 
@@ -443,14 +450,16 @@ class _Check:
             self.judgments |= {doc_key(str(known[k])) for k in ("id", "boe_id") if known.get(k)}
             # For a note that gives no id: the number of the decision, from its title or its ECLI.
             self.judgments |= {*passages.rulings(known["title_line"])[:1], *(f"{number}/{year}" for year, number in re.findall(r"ECLI:ES:TC:(\d{4}):(\d+)", body[:300]))}
-        if known.get("lang", "ENG") not in LANGS and (source.kind in ("law", "corrigendum") and "celex" in known or source.is_comparison):
+        if is_legislation(known) and not jurisdiction(known):
+            self.problem(rel, f"{rel} does not say whose law it holds, so its dates and status cannot be checked: fetch it again")
+        if known.get("lang", "ENG") not in LANGS and (source.kind in ("law", "corrigendum") and jurisdiction(known) == "eu" or source.is_comparison):
             self.problem(rel, f"{rel} is in {known['lang']}: articles, dates and corrections of EU law are only recognised in {', '.join(LANGS)}, so nothing in it can be checked. Fetch it with `--lang` and one of these")
         elif source.kind == "corrigendum":
             pairs = corrected_pairs(body)
             if not pairs:
                 self.warnings.append(f"{rel}: no wrong and corrected words could be read in this corrigendum; compare them by hand")
             self.corrigenda.setdefault(known["celex"], set()).add(str(known.get("lang")))
-            self.corrections.setdefault(re.sub(r"R\(\d+\)$", "", known["celex"]), []).extend(pairs)
+            self.corrections.setdefault(corrected(known["celex"]), []).extend(pairs)
 
     def _with_origin(self, rel: str, path: Path, record: dict[str, Any]) -> dict[str, Any]:
         """The record of a text, with what is known about the download it was made from."""
@@ -493,8 +502,7 @@ class _Check:
 
     def disclose(self, c: Citation, words: str) -> None:
         record = c.source.record
-        if record.get("official") is False:
-            self.problem(c.rel, f"{c.rel} is not from an official source in the registry: use it as a lead and cite the official text")
+        self.check_origin(c.rel, c.source)
         if not self.general and "act_status" not in record and is_national_law(str(record.get("citation_url") or "")):
             self.undated.append(c.rel)
         copy = _copied_through(record)
@@ -504,6 +512,14 @@ class _Check:
             self.warnings.append(f"{c.rel}: the document does not clearly name itself; check its title")
         if "corrigendum" in c.roles and c.source.kind != "corrigendum":
             self.problem(c.rel, f"`#corrigendum` may only be used on an official corrigendum file (`R(...)`), not {c.rel}")
+
+    def check_origin(self, name: str, source: Source) -> None:
+        """Law and judgments have to say that they come from the official source, not from somebody who publishes them again."""
+        told = official(source.record)
+        if told is False:
+            self.problem(name, f"{name} is not from an official source in the registry: use it as a lead and cite the official text")
+        elif told is not True and source.kind in ("law", "comparison", "corrigendum", "judgment"):
+            self.problem(name, f"{name} does not say that it comes from the official source: use it as a lead and cite the official text")
 
     def bind(self, where: str, unit: Unit, links: list[Citation | None]) -> None:
         """Tie each quotation to the links it stands beside, and check it for everything they claim."""
@@ -586,7 +602,7 @@ class _Check:
         return None
 
     def _claim(self, where: str, c: Citation, quote: str, places: list[int] | Superseded, together: list[Citation]) -> None:
-        if c.source.kind == "corrigendum" and {re.sub(r"R\(\d+\)$", "", c.source.record["celex"])} & {a for other in together for a in _dated_acts(other)}:
+        if c.source.kind == "corrigendum" and {corrected(c.source.record["celex"])} & {a for other in together for a in _dated_acts(other)}:
             try:  # beside the act and its correction, the words are given as those of the act
                 not_corrected(quote, corrected_pairs(c.source.body), c.source.body)
             except Superseded as exc:
@@ -887,7 +903,7 @@ class _Check:
         for file, p in ((file, p) for file in (source, comparison) if file for p in passages.read(file.body)):
             if not p.annulled or _provision(file, p) not in wanted:
                 continue
-            for ref, note in (p.court_notes or {"": "BOE marks it without a note"}).items():
+            for ref, note in (p.court_notes or {"": "the source marks it without a note"}).items():
                 if doc_key(ref) not in self.judgments and (key := (*_provision(file, p), doc_key(ref))) not in asked:
                     asked.add(key)
                     at = max(note.find(ref), 0)
@@ -901,6 +917,7 @@ class _Check:
 
     def check_comparison(self, comparison: Source, needs_rule: bool) -> None:
         name, record = self.shown(comparison), comparison.record
+        self.check_origin(name, comparison)
         if record.get("edition") != passages.EDITION:
             self.problem(name, f"{name} was made by an older version of `applicable`, which could miss rules and judgments: run it again")
         if record.get("decision") == "incomplete":

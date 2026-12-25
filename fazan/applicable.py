@@ -17,6 +17,7 @@ from lxml import etree
 from fazan import _law, boe, eu, eu_articles
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, cached_get, die, info, now_iso, run_memo, safe_filename, with_ctx, write_artifact
 from fazan.passages import ANNULLED, BOE_NOTE, COURTS, EDITION, FULL_TEXT, NO_RULES, RULES, SECTION, is_note, judgments, read, rulings
+from fazan.stored import jurisdiction, official
 
 _DEFERRED_DELAY = re.compile(
     r"(?:efectos|aplicable|de aplicación|exigible)[^.]{0,160}\b(?:a los|al|tras|expiraci[oó]n|transcurrid\w+|cabo de)\b[^.]{0,40}\b(?:mes|meses|años?)\b"
@@ -129,7 +130,7 @@ def _save(a: argparse.Namespace, act: str, title: str, days: dict[str, str], bod
         retrieved_at=now_iso(),
         citation_url=citation_url,
         version_or_as_of="applicable",
-        extra={"id": act, "article": a.article, "today": days["today"], "edition": EDITION, **extra},
+        extra={"id": act, "jurisdiction": jurisdiction({"id": act}), "official": official({"source_url": source_url}), "article": a.article, "today": days["today"], "edition": EDITION, **extra},
     )
 
 

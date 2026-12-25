@@ -16,12 +16,11 @@ from lxml import etree
 
 from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, safe_filename, write_artifact
-from fazan.passages import RULES, SECTION, UK_NOTE
+from fazan.act import recognise
+from fazan.passages import RULES, SECTION, UK_NOTE, heading
 
 TOOL = "law"
 SITE = "https://www.legislation.gov.uk/"
-# ukpga/1988/50, or by the year of a reign before 1963: ukpga/Geo5/15-16/20
-ACT = r"[a-z]{2,5}/(?:\d{4}|[A-Z][A-Za-z0-9]*/[\w-]+)/\d+"
 _KINDS = {"s": "section", "ss": "section", "sec": "section", "art": "article", "reg": "regulation", "r": "rule", "sch": "schedule", "para": "paragraph", "pt": "part"}
 _SECONDARY = ("uksi", "ssi", "wsi", "nisr", "nisi", "nisro", "uksro", "ukmo", "ukci")
 _NATIONS = {"E": "England", "W": "Wales", "S": "Scotland", "N.I.": "Northern Ireland"}
@@ -39,8 +38,10 @@ MAX_RULES = 12  # provisions fetched for the rules of one comparison
 
 def split_reference(text: str) -> tuple[str, str] | None:
     """(act, provision path or "") of an address or a number such as ukpga/1988/50/section/21/2026-04-30."""
-    found = re.fullmatch(rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?({ACT})((?:/[\w.-]+)*?)(?:/(?:\d{{4}}-\d\d-\d\d|enacted|made|adopted|contents|data\.\w+))*/?", text.strip())
-    return (found[1], _provision_path(found[2].strip("/").split("/")) if found[2] else "") if found else None
+    found = recognise(text)
+    if found is None or found.source != "uk":
+        return None
+    return found.id, _provision_path(found.provision.strip("/").split("/")) if found.provision else ""
 
 
 def _provision_path(parts: Iterable[str]) -> str:
@@ -300,7 +301,7 @@ def _read(page: Page, node: Any, day: str) -> Wording:
         lines = ["[no words on this date]"]
     elif whole:  # the mark must be in the text: the words are the same as before the repeal
         lines = [SOME_CASES, *lines]
-    head = f"### {pid} — {label}{f': {title}' if title else ''} [{'; '.join(filter(None, [marks, f'applies in {nations} only' if nations else '', 'as first made, without later changes' if page.unrevised else '']))}]"
+    head = heading(f"{pid} — {label}{f': {title}' if title else ''}", filter(None, [marks, f"applies in {nations} only" if nations else "", "as first made, without later changes" if page.unrevised else ""]))
     told = [f"{UK_NOTE}{n.kind}: {n.text}" for n in notes]
     plain = "\n".join([state, nations, *lines])
     return Wording(state, begins, "\n".join([head, *lines, "", *told]).rstrip(), plain, notes, tuple(partial), page, nations)
@@ -332,7 +333,7 @@ def wording(act: str, path: str, day: str, known: Iterable[Page] = ()) -> list[W
             mark = "NOT IN FORCE" if state == "not_in_force" else "NOT YET IN FORCE"
             pid = path.replace("/", "-")
             why = "the act was not passed yet" if state == "not_published" else "legislation.gov.uk has no such provision in force on it"
-            return [Wording(state, "", f"### {pid} — {_label(path)} [{mark} on this date: {why}]\n[no words on this date]", state, page=page)]
+            return [Wording(state, "", heading(f"{pid} — {_label(path)}", [f"{mark} on this date: {why}"]) + "\n[no words on this date]", state, page=page)]
     nodes = _nodes(page.root, path)
     if not nodes:
         die(f"legislation.gov.uk sent a page for {act} without {_label(path)}; open {page.url}", EXIT_UPSTREAM, tool=TOOL)
@@ -444,7 +445,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         source_bytes=page.body,
         citation_url=page.url,
         version_or_as_of=day,
-        extra={"id": page.act, "article": _label(path) if path else None, "act_status": "not_yet_in_force" if state == "not_published" else state, "gaps": gaps, **({"unmerged_changes": missing} if missing else {})},
+        extra={"id": page.act, "jurisdiction": "uk", "official": True, "article": _label(path) if path else None, "act_status": "not_yet_in_force" if state == "not_published" else state, "gaps": gaps, "unmerged_changes": missing},
     )
 
 

@@ -17,7 +17,7 @@ from fazan import _law, passages
 from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, NO_CACHE, bind_parser_err, capture_call, die, run_cache, with_ctx
 from fazan.eu_articles import article_lines
 from fazan.quotes import MIN_QUOTE, flat, in_note, locate, locate_all
-from fazan.stored import Problem, acts, load_manifest, local_day, read_source
+from fazan.stored import Problem, acts, load_manifest, local_day, official, read_source
 
 TOOL = "evidence"
 _MODULES = {"law": "fazan.law", "coi": "fazan.coi", "sources": "fazan.sources", "archive": "fazan.archive", "stats": "fazan.stats"}
@@ -185,9 +185,11 @@ def _compare(record: dict[str, Any], quotes: list[str], old_body: str, folder: s
     said = lambda value: None if value == [] else value  # noqa: E731 - older records leave out what is empty
     changes = [
         f"{k}: {record.get(k)} -> {new.get(k)}"
-        for k in ("act_status", "status_in_open_data", "estado_consolidacion", "decision", "doubts", "changing_acts", "gaps", "celex", "amended", "official", "identity", "language_fallback", "adopted_date", "published_date", "version_or_as_of")
+        for k in ("act_status", "status_in_open_data", "estado_consolidacion", "decision", "doubts", "changing_acts", "gaps", "celex", "amended", "identity", "language_fallback", "adopted_date", "published_date", "version_or_as_of")
         if said(record.get(k)) != said(new.get(k))
     ]
+    if official(record) != official(new):
+        changes.append(f"official: {official(record)} -> {official(new)}")
     if record.get("kind", new.get("kind")) != new.get("kind") and not (record.get("kind_inferred") and record["kind"] == "page"):
         changes.append(f"kind: {record['kind']} -> {new.get('kind')}")
     if body.count(passages.ANNULLED) > old_body.count(passages.ANNULLED):

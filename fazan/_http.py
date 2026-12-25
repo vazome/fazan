@@ -643,6 +643,8 @@ KINDS = (
     "data",  # figures, lists, metadata
     "page",  # an address saved as it came: nobody checked what it holds
 )
+# What a law file has to say about itself: whose law, whether from the official source (None: not known), whether in force.
+LAW_FACTS = ("jurisdiction", "official", "act_status")
 
 
 def write_artifact(
@@ -664,6 +666,8 @@ def write_artifact(
     """
     if kind not in KINDS or "kind" in (extra or {}):
         raise ValueError(f"unknown kind of file: {kind!r}")
+    if kind in ("law", "comparison", "corrigendum") and (missing := [fact for fact in LAW_FACTS if fact not in (extra or {})]):
+        raise ValueError(f"the record of {filename} does not say: {', '.join(missing)}")
     dest_dir = Path(out_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / filename

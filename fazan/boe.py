@@ -15,7 +15,8 @@ from lxml import etree
 from fazan import _law
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, manifest_lock, safe_filename, write_artifact
 from fazan._law import FRESH_S, TOOL, _TRANSITION, _check_date8
-from fazan.passages import ANNULLED, BOE_NOTE, WHOLE, judgments
+from fazan.act import BOE
+from fazan.passages import ANNULLED, BOE_NOTE, WHOLE, heading, judgments
 
 BOE_API = "https://www.boe.es/datosabiertos/api"
 BOE_DIARIO_XML = "https://www.boe.es/diario_boe/xml.php"
@@ -339,8 +340,7 @@ def _extract_boe_xml(
             if norma:
                 meta_bits.append(f"norma {norma}")
             if label or meta_bits:
-                meta_s = f" [{'; '.join(meta_bits)}]" if meta_bits else ""
-                lines.append(f"### {label}{meta_s}")
+                lines.append(heading(label, meta_bits))
             for el in v.iter():
                 if not isinstance(el.tag, str):
                     continue
@@ -707,6 +707,8 @@ def _write_boe_consolidated_artifact(
         version_or_as_of=as_of or actualizada or "latest",
         extra={
             "id": a.id,
+            "jurisdiction": "es",
+            "official": True,
             "consolidated": True,
             "act_status": act_status,
             "estado_consolidacion": estado or None,
@@ -726,7 +728,7 @@ def cmd_boe_text(a: argparse.Namespace) -> None:
     as_of = _check_date8(a.as_of, "--as-of")
     if as_of and a.all_versions:
         die("--all-versions prints every wording and cannot be combined with --as-of", EXIT_USAGE, tool=TOOL)
-    if not re.fullmatch(r"[A-Z]{2,8}-[A-Za-z]-\d{4}-\d{1,6}", a.id):
+    if not re.fullmatch(BOE, a.id):
         die(f"{a.id!r} is not a BOE identifier such as BOE-A-2000-323", EXIT_USAGE, tool=TOOL)
     meta_j, _, _ = _boe_json(f"/legislacion-consolidada/id/{a.id}/metadatos", ttl_s=0, allow_404=True)
 
@@ -800,6 +802,8 @@ def cmd_boe_text(a: argparse.Namespace) -> None:
             version_or_as_of="diario_original",
             extra={
                 "id": a.id,
+                "jurisdiction": "es",
+                "official": True,
                 "consolidated": False,
                 "amended": None if later_refs is None else bool(later_changes),
                 "act_status": act_status,

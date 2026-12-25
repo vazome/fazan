@@ -1,15 +1,23 @@
-"""How a saved law file is laid out: the headings and marks that `boe` and `applicable` write, and what they tell about
-the lines below them. Dates, annulments, notes and rules are read back through `read`, and what a note says about a court
-through `judgments`. Three things are found elsewhere: `quotes` ends a quotation at any heading, `eu_articles.article_lines`
-finds the articles of an EU text, which has none, and `evidence` looks for the heading of a corrigendum printed in a text."""
+"""How a saved law file is laid out: the headings, marks and editors' notes that every source writes, and what they tell
+about the lines below them. A source writes them with `heading` and `note`; a mark that is not known here blocks the answer.
+Dates, annulments, notes and rules are read back through `read`, and what a note says about a court through `judgments`.
+Three things are found elsewhere: `quotes` ends a quotation at any heading, `eu_articles.article_lines` finds the articles of
+an EU text, which has none, and `evidence` looks for the heading of a corrigendum printed in a text."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from functools import lru_cache
 import re
+from typing import Iterable
 
-BOE_NOTE = "> [BOE note, not law] "  # a note by BOE's editors, which often quotes the previous wording
-UK_NOTE = "> [legislation.gov.uk note, not law] "
+
+def note(source: str) -> str:
+    """What stands before each line that the editors of a source wrote: nobody may quote it as the law."""
+    return f"> [{source} note, not law] "
+
+
+BOE_NOTE = note("BOE")  # often quotes the previous wording
+UK_NOTE = note("legislation.gov.uk")
 ANNULLED = "ANNULLED IN PART"  # in the heading of a provision with a note about a judgment
 SECTION = "## In force on "  # + YYYYMMDD (event): the date the wording below was printed for
 FOOTNOTES = "### Footnotes"  # after them the articles of an EU act are over
@@ -37,10 +45,23 @@ _ANNULS = re.compile(r"\s*(?:\d+\.\s*\(?)?(?:atenci[oó]n|t[eé]ngase en cuenta|
 _EFFECT = re.compile(r"declara|anula|nul[oa]s?\b|nulidad|inconstitucional|interpret|suspen|sentido|inaplicable", re.I)
 # Marks a writer puts in a heading. Such a wording is not, or not certainly, the one in force on the date asked.
 _MARKED = re.compile(r"(?<!ACT )NOT IN FORCE|NOT YET IN FORCE|CHECK:")
+_SINCE = re.compile(r"(?:vigente desde|in force since)(?: (?P<day>\d{8})| unknown)?")
+# The other marks. They say nothing against the wording, or `act_over` and `annulled` read them.
+_KNOWN = re.compile(
+    rf"{_SINCE.pattern}|norma \S+|new wording from \d{{8}}|act as a whole starts .+|ACT NOT IN FORCE.*|ACT NOT YET PUBLISHED.*|{ANNULLED}.*|no effective date in BOE data.*"
+    r"|applies in .+ only|as first made, without later changes|as first published|consolidated \d{8}|original diario publication|publicada \S+"
+)
+
+
+def heading(name: str, marks: Iterable[str]) -> str:
+    """The heading of a provision, with what has to be known about the wording below it. The marks a reader acts on: "in force
+    since 20200101", "NOT IN FORCE ...", "NOT YET IN FORCE ...", "CHECK: ..." for a doubt, and ANNULLED for a limit set by a court."""
+    told = "; ".join(marks)
+    return f"### {name} [{told}]" if told else f"### {name}"
 
 
 def is_note(line: str) -> bool:
-    return line.startswith((BOE_NOTE.strip(), UK_NOTE.strip()))
+    return bool(re.match(r"> \[[^\]]+ note, not law\]", line))
 
 
 def _more(text: str, at: int) -> list[str]:
@@ -119,13 +140,28 @@ class Passage:
         return found[1] if found else ""
 
     @property
+    def marks(self) -> list[str]:
+        """What the last brackets of the heading say, but not a title in brackets: `### pr — [preambulo]`."""
+        if not self.heading.endswith("]"):
+            return []
+        depth = 0
+        for at in reversed(range(len(self.heading))):
+            depth += (self.heading[at] == "]") - (self.heading[at] == "[")
+            if not depth:
+                return [] if self.heading[:at].endswith("— ") else [part.strip() for part in self.heading[at + 1 : -1].split(";")]
+        return [self.heading]  # brackets that do not close: nothing in them can be told apart
+
+    @property
     def begins(self) -> str:
-        found = re.search(r"(?:vigente desde|in force since) (\d{8})", self.heading)
-        return found[1] if found else ""
+        return next((since["day"] for mark in self.marks if (since := _SINCE.fullmatch(mark)) and since["day"]), "")
+
+    @property
+    def unknown_marks(self) -> list[str]:
+        return [] if _MARKED.search(self.heading) else [mark for mark in self.marks if not _KNOWN.fullmatch(mark)]
 
     @property
     def marked(self) -> bool:
-        return bool(_MARKED.search(self.heading))
+        return bool(_MARKED.search(self.heading) or self.unknown_marks)
 
     @property
     def act_over(self) -> bool:
@@ -176,7 +212,7 @@ def read(body: str) -> tuple[Passage, ...]:
         rule = rule or first.startswith((RULES, COURTS))
         heading = first if first.startswith("### ") else ""
         if rule and first.startswith("## "):
-            act = named[1] if (named := re.match(r"## (BOE-[A-Z]-\d{4}-\d+|\d{5}[A-Z]{1,2}\d{4}[^\s:]*|[a-z]{2,5}/[\w/-]+)(?::|$)", first)) else ""
+            act = named[1] if (named := re.match(r"## ([^\s:]+)(?::|$)", first)) else ""
         out.append(Passage(heading, start, end, rule, act, tuple(days) if heading else (), _whole_notes(lines[start:end])))
         if first.startswith(SECTION) and not any(x.strip() for x in lines[start + 1 : end]):
             days.append(first.removeprefix(SECTION)[:8])  # several dates can share the wording that follows
