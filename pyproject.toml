@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "fazan"
-version = "0.1.4"
+version = "0.1.5"
 description = "Find official law, see what it said on the dates of a case, and check that an answer quotes it correctly. Spain, EU, UK, European Court of Human Rights, UN."
 readme = "README.md"
 license = "MIT"
