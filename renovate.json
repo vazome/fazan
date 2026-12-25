@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:best-practices"],
+  "extends": ["config:best-practices", ":disableDependencyDashboard"],
   "osvVulnerabilityAlerts": true,
   "minimumReleaseAge": "3 days",
   "lockFileMaintenance": {
