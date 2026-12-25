@@ -9,7 +9,7 @@ description = "Find official law, see what it said on the dates of a case, and c
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.14,<3.15"
+requires-python = ">=3.15,<3.16"
 dependencies = [
     "certifi>=2024.7.4",
     "httpx>=0.28",
