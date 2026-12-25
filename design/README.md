@@ -6,6 +6,7 @@
 |---|---|
 | `build.py` | The shapes of the bird, colours, icon, logo and social image |
 | `sheet.py` | The overview page |
+| `readme.py` | The three pictures of the main README: `questions`, `dates` and `quote`, light and dark |
 | `shot.sh` | Turns an SVG or a page into a PNG |
 | `font/` | Besley, with its licence (SIL Open Font License 1.1) |
 | `rejected/` | Six earlier ideas |

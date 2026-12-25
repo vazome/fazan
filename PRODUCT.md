@@ -6,9 +6,7 @@ web
 
 ## Users
 
-Mainly people with a legal problem of their own, such as a flat, a purchase or a deadline. They use an AI agent (Claude Code, Codex or another) or a terminal. They need to know what the law said on the dates of their case, and that the words they quote are right.
-
-Secondly, people who help someone else with such a problem, as private persons. Organisations are not the audience.
+Anyone who needs to know what official law said on dated facts and check that every quotation matches its source, using an AI agent or a terminal.
 
 ## Product Purpose
 
@@ -24,13 +22,13 @@ It compares the wording of an article on the dates of the case, from the officia
 
 - A command-line tool, `fazan`, used by hand or through an AI agent that reads the skills in this repository.
 - A case is a folder in `studies/` with dated facts, saved sources and an `answer.md`.
-- Usual order: `new`, `search`, `compare`, write the answer, `check`. Later `recheck`, before sending anything.
+- Usual order: `new`, `search`, `compare`, `deadline` (if needed), write the answer, `check`, `review` + fresh-session audit + `check --require-review` (for high-stakes cases). Later `recheck`, before sending anything.
 - People meet Fazan on GitHub: the README, the icon beside the repository name and the social image. No website, documentation site or app is planned for now.
 
 ## Capabilities and Constraints
 
 - Covers Spain, Catalonia, the EU, the UK (acts and regulations, not court rulings), the European Court of Human Rights and the UN human rights committees. For other countries it only shows where the official law is.
-- Compares words and dates. It cannot judge an argument, say who is right or count a deadline.
+- Compares words and dates, and computes deadlines under a chosen regime (`fazan deadline`). It cannot judge an argument, say who is right, or pick the legal regime or local holidays for you.
 - Needs Python 3.14, uv and `pdftotext`. On Windows it runs in WSL.
 - Cases stay on the user's computer and git ignores them. Official sites see law numbers, dates and search words. An AI agent's company sees what the user types and what the agent reads.
 - Fixed words in the output include `SAME WORDING`, `DOUBT`, `DEPENDS ON THE DATE`, `NOT KNOWN`, `OPEN POINT`, `QUOTATIONS MATCH` and `BLOCKED`. The guide explains each.
@@ -50,7 +48,7 @@ It compares the wording of an article on the dates of the case, from the officia
 
 ## Evidence on Hand
 
-- Example cases already published: the Madrid flat of January 2019 in `README.md`, and the headphones case in `README.md` and `docs/guide.md`.
+- Example cases already published: the Madrid flat of February 2019 in `README.md`, and the headphones case in `README.md` and `docs/guide.md`.
 - Measurements, weak results included: `docs/research/measurements.md`. Test questions: `evals/`.
 - Brand files in use now: `assets/`. Sources, proposals and rejected ideas: `design/`.
 - There are no testimonials, user numbers, press or customers. Do not invent any.

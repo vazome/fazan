@@ -79,6 +79,19 @@ Closest in the list of features: dated retrieval, in-force check, version compar
 
 Law as git history for many countries. Useful for "what changed between two dates". A commit date is not the same as the rule that applied to a person's facts. Its tracker lists [open defects in the Spanish text](https://github.com/legalize-dev/legalize-pipeline/issues/106) (checked in [legal tools and sources](legal-tools-and-sources.md)).
 
+## Five projects, read again
+
+Read on 25 December 2026: their READMEs, and the code or skills of some. None was run. "Not found" means not found in what I read.
+
+- **[World Wide Law](https://github.com/worldwidelaw/legal-sources).** In part: citations, because its [skills](https://github.com/legaldatahunter/skills) turn a citation into a document, with no comparison of the quoted words found; and local use, because the collectors run on your computer and the search is hosted. 110+ countries is its own count for this repository, and 1,320 of its 3,518 entries were blocked in September. No text for a past date (see above).
+- **[legalize](https://github.com/legalize-dev/legalize-pipeline).** Yes: runs on your computer. In part: past dates, because the history is one of commits; start dates and annulled laws, which its Spanish code reads for a law as a whole; and changes, because each reform is a commit that you can compare, with no link to an answer you wrote. About 35 countries.
+- **[boe-insights-mcp](https://github.com/davidbejar/boe-insights-mcp).** Yes, for Spanish law: `read_article` takes `as_of`; `verify_citation` compares up to ten quotations with the current and older wording; annulled laws, corrections and Constitutional Court rulings are reported; it runs on your computer. In part: it says that an article is not yet in force, and no treatment of transitional rules was found; a saved search lists new changes to a law, with no link to an answer you wrote.
+- **[eur-lex-mcp-server](https://github.com/cyanheads/eur-lex-mcp-server).** Yes, for EU law: it lists the rulings that annulled an act and its corrigenda; it runs on your computer, and a hosted copy exists. In part: past dates, because you must name the dated version; start dates, listed by provision, with no treatment of transitional rules found; citations, which it looks up without comparing quoted words.
+- **[claude-for-legal](https://github.com/anthropics/claude-for-legal).** In part: citations, checked through research connectors such as CourtListener; deadlines, because its skills work out trademark, patent and company filing dates, while its `legal-clinic` plugin refuses to compute court deadlines; changes, because an agent watches regulators' feeds; local use, because the files are local and the research connectors are hosted. Mostly US.
+- **Fazan.** `compare` covers Spain, the EU and the UK by date, and prints the transitional rules it finds or an open point. `check` blocks an answer until those are cited or told. Annulments come from the notes in Spanish and Catalan consolidated law, and corrigenda from the EU. `deadline` has five sets of rules, and you choose one. `recheck` runs when you ask. With an AI agent, its provider sees what the agent reads.
+
+These points were chosen by Fazan's makers and follow what it does. Points on search, court rulings or number of documents would favour the others.
+
 ## Reuse, join, build
 
 **Reuse (read, do not install blindly)**
@@ -120,7 +133,7 @@ Law as git history for many countries. Useful for "what changed between two date
 
 - No product was tested or had a demo. Commercial features come from vendors and press.
 - Not opened: Libra, Moonlit, Lexiel, Aranzadi K+, Tirant Sof-IA, CoCounsel, Lexis+. Libra's page in search results claimed linking of sources, nothing on dates.
-- Dacrel's server. Most of World Wide Law's 960+ scripts. Ansvar, cyanheads, openlawmcp, metaneutrons, cn-law-hub, claude-for-legal and Jurisprudenciator were not analysed again.
+- Dacrel's server. Most of World Wide Law's 960+ scripts. Ansvar, openlawmcp, metaneutrons, cn-law-hub and Jurisprudenciator were not analysed again (cyanheads/eur-lex-mcp-server and anthropics/claude-for-legal were revisited on 25 December 2026 for the README table above).
 - CORDIS was not searched project by project. Non-English and non-Spanish searches were not done. Code search inside GitHub was not used.
 
 ## Searches

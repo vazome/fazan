@@ -1,13 +1,28 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
-  <img src="assets/logo.svg" alt="Fazan" width="420">
-</picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/questions-dark.svg"><img src="assets/questions.svg" alt="Fazan. Which law applied on that day? When is the last day to appeal? Is this quotation right? What has Strasbourg decided? Is this name a trademark? Has the law changed since?" width="840"></picture>
 
-If you signed a private residential lease in Madrid on 10 January 2019, the minimum term was five years. Two weeks later it dropped to three. In March it went back to five.
+Fazan finds official law, shows what it said on the dates of your case, and checks that your answer quotes it correctly. It works from a terminal or through an AI agent.
 
-Most legal sites only show today's text. Fazan pulls the wording that was in force on each date of your case from the official gazette, and saves a local copy with its link. It also checks that every quote in your answer matches the source word for word.
+**Coverage:** Spain, Catalonia, the EU, the UK (acts and statutory instruments; no court judgments), the European Court of Human Rights, and UN human rights committees. For other jurisdictions, Fazan points to the official source and checks quotes against what you save, without checking which version applied on your dates.
 
-Here it catches a misquoted deadline — fifteen days written where the statute says fourteen:
+It also searches trademark registers, reports on countries of origin, official statistics and old copies of web pages.
+
+## The right day
+
+Take a home rented from a private owner in Madrid on 10 February 2019. The minimum term is three years. Look the law up today and it says five.
+
+<a href="https://www.boe.es/buscar/act.php?id=BOE-A-1994-26003#a9"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dates-dark.svg"><img src="assets/dates.svg" alt="The minimum term was 3 years, 5 from 19 December 2018, 3 from 24 January 2019, and 5 from 6 March 2019 until today. The lease was signed on 10 February 2019." width="840"></picture></a>
+
+Source: [Article 9 of the Spanish tenancy act, BOE](https://www.boe.es/buscar/act.php?id=BOE-A-1994-26003#a9)
+
+Fazan pulls the wording in force on each date of your case from the official source, and saves a copy with its link.
+
+## The right words
+
+Fazan also compares every quotation in your answer with the source. Here somebody wrote *quince*, fifteen days to return a purchase. The law says *catorce*, fourteen.
+
+<a href="https://www.boe.es/buscar/act.php?id=BOE-A-2007-20555#a102"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/quote-dark.svg"><img src="assets/quote.svg" alt="“durante un periodo de quince días naturales sin indicar el motivo”. The law says catorce." width="840"></picture></a>
+
+Source: [Article 102 of the Spanish consumer act, BOE](https://www.boe.es/buscar/act.php?id=BOE-A-2007-20555#a102)
 
 ```console
 $ fazan check
@@ -15,8 +30,6 @@ BLOCKED: 1 to correct in answer.md
 ...
 1. paragraph 1: not found word for word: 'durante un periodo de quince días naturales sin indicar el motivo'
 ```
-
-**Coverage:** Spain, Catalonia, the EU, the UK (acts and statutory instruments; no court judgments), the European Court of Human Rights, and UN human rights committees. For other jurisdictions, Fazan points to the official source and checks quotes against what you save, without checking which version applied on your dates.
 
 ## Install
 
@@ -40,8 +53,8 @@ Then describe the situation with every date you know:
 
 You get an answer with a source link beside every quote. Two follow-ups worth knowing:
 
-- **"Have a second reader check this."** A fresh session re-reads the law and audits the answer line by line. Worth doing whenever money or a deadline is at stake.
-- **"Recheck this case."** Re-downloads every cited source and flags anything that changed before you send or file.
+- **"Have a second reader check this."** Prints a review brief tied to the current answer (`fazan review`), runs a fresh session to audit the answer line by line into `review.md`, and checks it with `fazan check --require-review`. Worth doing whenever money, housing, or a deadline is at stake.
+- **"Recheck this case."** Re-downloads every online source, recomputes saved deadline calculations, and flags anything that changed before you send or file.
 
 ## Using the CLI directly
 
@@ -54,11 +67,15 @@ fazan compare BOE-A-2007-20555 102
 
 Write your answer in `answer.md`, put the `Cite:` link from `compare` right after each quote, and run `fazan check`. The [guide](docs/guide.md) walks through this case step by step and explains every status label.
 
+## When to use something else
+
+For law from 110+ countries, use [World Wide Law](https://github.com/worldwidelaw/legal-sources). For whole countries as git history, use [legalize](https://github.com/legalize-dev/legalize-pipeline). For quick questions about Spanish law inside an AI agent, [boe-insights-mcp](https://github.com/davidbejar/boe-insights-mcp) also reads past dates and compares quotations. We read these projects and did not run them: [notes on each](docs/research/alternatives.md#five-projects-read-again), [more tools and sources](docs/research/legal-tools-and-sources.md).
+
 ## Limits
 
 - **It does not judge your argument.** Fazan checks wording and dates; a true quote can still sit beside a bad conclusion. In a test of five answers written with Fazan, all five got the main conclusion right, and four still had an error elsewhere. In a follow-up test of two answers with longer quotes, 135 of 148 deciding sentences matched their quotation, yet one still mistook a question put to a court for its ruling ([full measurements](docs/research/measurements.md)).
 - **Overkill for quick lookups.** On 30 straightforward test questions, plain web search got 28 right.
-- **It does not count deadlines.** Fazan shows the statutory rule; counting days and checking local public holidays stays with you.
+- **You still pick the legal regime and local holidays.** `fazan deadline` counts days and months under the regime you give it (EU, Spanish civil, Spanish administrative, Spanish courts, ECtHR), while choosing the right regime and supplying local public holidays stays with you.
 
 Fazan gives legal information, not legal advice. Quotations and dates are checked by program. If the stakes are high, consult a lawyer.
 

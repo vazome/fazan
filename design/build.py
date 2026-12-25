@@ -26,14 +26,14 @@ def U(*ps):
 sub=lambda a,b:op(a,b,PathOp.DIFFERENCE); both=lambda a,b:op(a,b,PathOp.INTERSECTION)
 def d(p,k=1,dx=0,dy=0):
     pen=SVGPathPen(None,ntos=n); p.draw(TransformPen(pen,(k,0,0,k,dx,dy))); return pen.getCommands()
-def mark(y0=6,y1=506):
-    """ink, red line, face, eye; the red line runs from y0 to y1"""
+def mark(y0=6,y1=506,text=True):
+    """ink, red line, face, eye; the red line runs from y0 to y1; text: draw the lines of the pad"""
     w,h,b,s=270,347,15,.95; top=256-h/2; E=6+w; I=E-b
     x,y=E-224*s,top+h*.47-160*s; t=(s,0,0,s,x,y)
     photo=rect(6+b,top+b,I,top+h-b); head=path(HEAD,t)
     halo=path(HEAD,t); halo.stroke(28*s,LineCap.BUTT_CAP,LineJoin.MITER_JOIN,4); right=rect(I-1,top,600,top+h); halo=both(U(halo,head),right)
     lines=U(*(rect(x+271*s+22,top+i*63,(512 if i<5 else 440),top+i*63+32) for i in range(6)))
-    ink=U(sub(rect(6,top,E,top+h),photo),both(U(head,path(BUST,t)),rect(6+b-1,top+b-1,I+1,top+h-b+1)),lines)
+    ink=U(sub(rect(6,top,E,top+h),photo),both(U(head,path(BUST,t)),rect(6+b-1,top+b-1,I+1,top+h-b+1)),*([lines] if text else []))
     ink=U(sub(ink,halo),both(head,right)); eye=dot(x+135*s,y+119*s,16*s)
     return sub(ink,eye),sub(rect(E+12,y0,E+30,y1),halo),sub(path(FACE,t),eye),eye
 def word(txt,wght,cap,x0,base,track):

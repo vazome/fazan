@@ -1,6 +1,7 @@
 # Icon, logo, colours
 
 `icon.svg` is the repository icon, `logo.svg` and `logo-dark.svg` go on light and dark pages, `social.png` is for GitHub's social preview.
+`questions`, `dates` and `quote` are the pictures of the main README, for light and dark pages. Their second text on light is `#48665E`, and the folds of the ribbon are `#A11B1E` on light and `#A92A29` on dark.
 The letters are Besley Bold (SIL Open Font License 1.1), converted to outlines.
 
 | Name | Hex | Used for |
