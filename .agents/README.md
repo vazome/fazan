@@ -10,7 +10,7 @@ You ask about a real case, such as a home in Madrid rented in February 2019. Cla
 
 ## Before you start
 
-The plugin holds instructions only. Use it where Claude can run commands on your computer, such as Claude Code. The work is done by the free `fazan` command, which you install yourself: see [its install instructions](https://github.com/vazome/fazan#install).
+The plugin holds instructions only. Use it where Claude can run commands on your computer, such as Claude Code. The work is done by the free `fazan` command, which you install yourself: see [its install instructions](https://github.com/vazome/fazan#install). Leave out `fazan setup`: it adds the same three skills, and the plugin already has them.
 
 ## What it runs, sends and saves
 

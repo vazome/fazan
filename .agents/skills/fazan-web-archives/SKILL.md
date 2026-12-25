@@ -9,7 +9,7 @@ compatibility: Requires the fazan command (https://github.com/vazome/fazan#insta
 
 # Web Archives & Internet-History Research
 
-This skill is part of [Fazan](https://github.com/vazome/fazan). `fazan` not found? Follow its [install instructions](https://github.com/vazome/fazan#install), with the user's consent. It cannot write or reach a site? Run `fazan doctor` **yourself**, because your sandbox can be stricter than the user's terminal, and show the user what it says.
+This skill is part of [Fazan](https://github.com/vazome/fazan). `fazan` not found? Follow its [install instructions](https://github.com/vazome/fazan#install), with the user's consent; leave out `fazan setup` if this skill came with a plugin, or every skill is there twice. It cannot write or reach a site? Run `fazan doctor` **yourself**, because your sandbox can be stricter than the user's terminal, and show the user what it says.
 
 Run archive commands via `fazan archive --help` from the active study folder (`studies/<topic>/`) so captures land in `./sources`, or pass `--out studies/<topic>/sources`.
 
