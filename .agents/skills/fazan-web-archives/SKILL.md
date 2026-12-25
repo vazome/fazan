@@ -1,11 +1,11 @@
 ---
-name: web-archives
+name: fazan-web-archives
 description: Internet-history and web-archive research using Wayback Machine CDX, raw id_ capture replay, Arquivo.pt, and citation preservation. Load when verifying what a webpage, policy, or document said on a past date, recovering deleted pages, or archiving live evidence URLs.
 ---
 
 # Web Archives & Internet-History Research
 
-`fazan` not found? Inside the repository write `uv run --frozen fazan ...`; elsewhere install it first (README).
+`fazan` not found? Inside the repository write `uv run --frozen fazan ...`; elsewhere `uv tool install git+https://github.com/vazome/fazan`, with the user's consent. It cannot write or reach a site? Run `fazan doctor` **yourself**, because your sandbox can be stricter than the user's terminal, and show the user what it says.
 
 Run archive commands via `fazan archive --help` from the active study folder (`studies/<topic>/`) so captures land in `./sources`, or pass `--out studies/<topic>/sources`.
 
@@ -32,4 +32,4 @@ Run archive commands via `fazan archive --help` from the active study folder (`s
 ## 3. Verification & Citation Standards
 - Record **both** the original URL and the exact timestamped Wayback/Arquivo.pt citation URL (`citation_url`) plus SHA-256 hash from the CLI JSON output.
 - Verify capture timestamps against claimed publication dates (an archive timestamp proves the content existed *no later than* that date, not when it was first posted).
-- For JavaScript-rendered archived pages where raw `id_` HTML is an empty shell, open `https://web.archive.org/web/<ts>if_/<url>` with `agent-browser` first (if it cannot reach or capture the page, follow `references/blocked-pages.md` of the `legal-sources` skill).
+- For JavaScript-rendered archived pages where raw `id_` HTML is an empty shell, open `https://web.archive.org/web/<ts>if_/<url>` with `agent-browser` first (if it cannot reach or capture the page, follow `references/blocked-pages.md` of the `fazan-legal-sources` skill).

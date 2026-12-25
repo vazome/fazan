@@ -8,6 +8,8 @@
   6. fazan check                              blocks wrong words, wrong dates and untold gaps
   7. fazan recheck                            later: has anything changed?
 
+Once after installing: `fazan setup` links the skills for your coding agents, `fazan doctor` checks dependencies, network access, and optional keys.
+
 The single tools work here too: `fazan law --help`, and so on for sources, coi, stats, archive, pdf-extract, evidence.
 """
 from __future__ import annotations
@@ -17,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from difflib import SequenceMatcher
 import importlib
+from importlib.metadata import version
 import json
 import os
 from pathlib import Path
@@ -26,7 +29,7 @@ import sys
 import tomllib
 from typing import Any
 
-from fazan import evidence, passages, uk
+from fazan import doctor, evidence, passages, uk
 from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_USAGE, die
 from fazan._law import LIMIT, _iso_date, _today8, dates_in
 from fazan.applicable import REPORTING, gap_id, parse_events
@@ -102,6 +105,11 @@ def cmd_new(a: argparse.Namespace) -> None:
     ]
     (folder / CASE).write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Made {folder}/ with {CASE}.")
+    # A case is private wherever it lies. A folder that is itself a repository, or has its own rules, is left as it is.
+    if (folder / ".git").exists() or (folder / ".gitignore").exists():
+        print("LOOK AT THIS: this folder has its own git settings. Make sure that git does not publish your case")
+    else:
+        (folder / ".gitignore").write_text("*\n", encoding="utf-8")
     print("Next: " + (f"cd {folder}, " if folder != Path(".") else "") + "find your law with `fazan search WORDS`, then " + ("`fazan law boe text ID --article N`" if a.general else "`fazan compare ID ARTICLE`"))
 
 
@@ -147,7 +155,9 @@ def cmd_search(a: argparse.Namespace) -> None:
         rows = sorted(rows, key=lambda r: (r.get("vigencia_agotada") == "S", bool(re.search(r"\b(?:modifica|reforma|correcci[oó]n|deroga|convalida)", r["titulo"], re.I)), len(r["titulo"])))
     for r in rows[:20]:
         print(f"{r.get('id') or r['celex']}  {r.get('titulo') or r['title']}" + ("  [NO LONGER IN FORCE]" if r.get("vigencia_agotada") == "S" else ""))
-    if not rows:
+    if run.returncode not in (EXIT_OK, EXIT_NOT_FOUND):
+        print((run.stderr.strip().splitlines() or [f"exit {run.returncode}"])[-1] + "\nThe search did not work, so this does not say whether such a law exists.", file=sys.stderr)
+    elif not rows:
         print((run.stderr.strip().splitlines() or ["nothing found"])[-1] + "\nTry fewer words, or words of the official title" + ("." if a.eu or a.uk else " in Spanish. This searches the law of Spain only: `fazan search --eu WORDS` for EU law, `fazan search --uk WORDS` for UK law, `fazan sources find COUNTRY` for another country."), file=sys.stderr)
     raise SystemExit(run.returncode or (EXIT_OK if rows else EXIT_NOT_FOUND))
 
@@ -386,7 +396,8 @@ def main() -> None:
         sys.argv = sys.argv[1:]  # the record of a saved file names the tool that made it
         return importlib.import_module(f"fazan.{MODULES[sys.argv[0]]}").main()
     ap = argparse.ArgumentParser(prog=TOOL, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = ap.add_subparsers(dest="cmd", required=True, metavar="{new,search,compare,check,recheck}")
+    sub = ap.add_subparsers(dest="cmd", required=True, metavar="{new,search,compare,check,recheck,setup,doctor}")
+    ap.add_argument("--version", action="version", version=f"fazan {version('fazan')}")
     p = sub.add_parser("new", help="Make the folder of a case, with its dates")
     p.add_argument("folder")
     p.add_argument("dates", nargs="*", metavar="name=YYYY-MM-DD", help="every dated fact, such as delivered=2026-08-24; asked for when left out")
@@ -409,6 +420,12 @@ def main() -> None:
     p = sub.add_parser("recheck", help="Download the sources of a checked answer again and say what changed")
     p.add_argument("answer", nargs="?", default="answer.md")
     p.set_defaults(fn=cmd_recheck)
+    p = sub.add_parser("setup", help="Link Fazan's skills for your coding agents (~/.agents/skills and ~/.claude/skills)")
+    p.add_argument("--remove", action="store_true", help="remove the skill symlinks")
+    p.set_defaults(fn=doctor.cmd_setup)
+    p = sub.add_parser("doctor", help="Check dependencies, network access, skills, and optional keys; exit 1 if anything required is missing")
+    p.add_argument("--json", action="store_true", help="print checks as JSON")
+    p.set_defaults(fn=doctor.cmd_doctor)
     a = ap.parse_args()
     a.fn(a)
 

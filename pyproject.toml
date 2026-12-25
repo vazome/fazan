@@ -7,6 +7,8 @@ name = "fazan"
 version = "0.1.0"
 description = "Find official law, see what it said on the dates of a case, and check that an answer quotes it correctly. Spain, EU, UK, European Court of Human Rights, UN."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "certifi>=2024.7.4",
@@ -21,7 +23,11 @@ fazan = "fazan.kit:main"
 
 # Explicit list: by default the source archive packs every file git does not ignore, case files included.
 [tool.hatch.build.targets.sdist]
-only-include = ["fazan", "tests", "README.md"]
+only-include = ["fazan", "tests", ".agents/skills", "README.md", "LICENSE"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["fazan"]
+
+# The method for AI agents travels with the command; `fazan setup` links it to where agents look.
+[tool.hatch.build.targets.wheel.force-include]
+".agents/skills" = "fazan/skills"

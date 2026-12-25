@@ -217,6 +217,11 @@ names = ["Nemzeti Jogszabálytár", "Hungary", "Hungarian", "Magyarország"]
 homepage = "https://njt.hu"
 
 [[body]]
+id = "inpi"
+names = ["INPI", "Institut national de la propriété industrielle", "French trademark register", "Marque française"]
+homepage = "https://www.inpi.fr"
+
+[[body]]
 id = "euipo"
 names = ["EUIPO", "EU trademark register", "European Union Intellectual Property Office trademarks", "Marca de la Unión Europea"]
 homepage = "https://www.euipo.europa.eu"
@@ -304,7 +309,7 @@ url = "https://www.consilium.europa.eu/en/documents/public-register/"
 holds = "public register of Council documents"
 automation = "person_only"
 reason = "answers programs with a browser check"
-routes = ["firecrawl", "t3-browser", "user"]
+routes = ["firecrawl", "shared-browser", "user"]
 checked = 2026-12-23
 
 [[source]]
@@ -401,8 +406,8 @@ bodies = ["es-ts", "es-an", "es-cgpj"]
 url = "https://www.poderjudicial.es/search/indexAN.jsp"
 holds = "judgments of the Supreme Court, Audiencia Nacional and regional courts"
 automation = "person_only"
-reason = "curl and headless browser get HTTP 403; Wayback holds only the legal notice. Use the T3 browser (preview_*) one judgment at a time (Aviso legal bans bulk harvesting / descarga masiva), copy the downloaded PDF before closing the tab, then ingest with `fazan sources add FILE URL --via t3-browser --expect <ECLI>` + `pdf-extract`"
-routes = ["t3-browser", "user"]
+reason = "curl and headless browser get HTTP 403; Wayback holds only the legal notice. Use a browser you share with the user one judgment at a time (Aviso legal bans bulk harvesting / descarga masiva), copy the downloaded PDF before closing the tab, then ingest with `fazan sources add FILE URL --via shared-browser --expect <ECLI>` + `pdf-extract`"
+routes = ["shared-browser", "user"]
 checked = 2026-12-23
 
 [[source]]
@@ -545,7 +550,7 @@ holds = "UN treaty body decisions on individual complaints. `fazan law un text <
 command = "fazan law un search \"<words>\""
 automation = "person_only"
 reason = "robots.txt keeps crawlers out (Disallow: /), also on docstore.ohchr.org and tbinternet.ohchr.org: use `fazan law un text \"<symbol or case address>\"`, one decision at a time"
-routes = ["t3-browser", "user"]
+routes = ["shared-browser", "user"]
 checked = 2026-12-23
 
 [[source]]
@@ -555,7 +560,7 @@ url = "https://docs.un.org/"
 holds = "one UN document by its symbol: https://docs.un.org/en/<SYMBOL> (en, es, fr, ru, ar, zh). For treaty bodies: `fazan law un text \"CEDAW/C/75/D/138/2018\"`"
 automation = "person_only"
 reason = "the page only frames a PDF from documents.un.org; for a treaty body symbol use `fazan law un text \"<symbol>\"`"
-routes = ["t3-browser", "user"]
+routes = ["shared-browser", "user"]
 checked = 2026-12-23
 
 # ---------------- tax, markets, medicines, patents, law of other countries ----------------
@@ -614,6 +619,16 @@ reason = "robots.txt closes the search page to programs. The command uses EUIPO'
 checked = 2026-12-25
 
 [[source]]
+id = "fr/trademarks"
+bodies = ["inpi"]
+url = "https://data.inpi.fr/marques/"
+holds = "French trademarks, and copies of the EU and WIPO international trademarks in force"
+command = "fazan law trademark search \"<name>\" --office inpi"
+automation = "person_only"
+reason = "The command uses INPI's service for programs, which needs a free account"
+checked = 2026-12-25
+
+[[source]]
 id = "es/trademarks"
 bodies = ["es-oepm"]
 url = "https://consultas2.oepm.es/LocalizadorWeb/"
@@ -647,7 +662,7 @@ checked = 2026-12-25
 id = "un/wipo-brands"
 bodies = ["WIPO"]
 url = "https://branddb.wipo.int/"
-holds = "trademarks of many offices and international registrations (Global Brand Database)"
+holds = "trademarks of many offices and international registrations (Global Brand Database). The international ones in force: `fazan law trademark search \"<name>\" --office inpi`"
 automation = "person_only"
 reason = "the terms of use forbid automated queries and web scraping, and the page shows a human check"
 checked = 2026-12-25
@@ -791,7 +806,7 @@ holds = "French law with earlier wordings"
 law = true
 automation = "person_only"
 reason = "answers programs with an empty page"
-routes = ["t3-browser", "user"]
+routes = ["shared-browser", "user"]
 checked = 2026-12-25
 
 [[source]]
@@ -802,7 +817,7 @@ holds = "Hungarian law with earlier wordings"
 law = true
 automation = "person_only"
 reason = "ends the connection of programs"
-routes = ["web-archive", "t3-browser", "user"]
+routes = ["web-archive", "shared-browser", "user"]
 checked = 2026-12-25
 
 [[source]]

@@ -221,8 +221,7 @@ def cmd_arquivo(a: argparse.Namespace) -> None:
 
 
 def cmd_save(a: argparse.Namespace) -> None:
-    access = os.environ.get("IA_S3_ACCESS_KEY", "").strip()
-    secret = os.environ.get("IA_S3_SECRET_KEY", "").strip()
+    access, secret = os.environ.get("IA_S3_ACCESS_KEY", "").strip(), os.environ.get("IA_S3_SECRET_KEY", "").strip()
     if not access or not secret:
         die(
             "Wayback Save Page Now requires Internet Archive S3 keys (IA_S3_ACCESS_KEY and IA_S3_SECRET_KEY) "

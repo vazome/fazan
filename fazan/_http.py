@@ -42,7 +42,14 @@ def repo_root() -> Path:
 def cache_dir() -> Path:
     # Per user, not per checkout: git worktrees must share the per-host rate-limit locks.
     d = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "fazan"
-    d.mkdir(parents=True, exist_ok=True)
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        (d / ".writable").touch()
+    except OSError as exc:
+        die(
+            f"cannot write to {d} ({exc.strerror}), so nothing was looked up. If an AI agent runs this, its sandbox has to allow this folder and the network: see `fazan doctor`",
+            EXIT_UPSTREAM, tool="fazan",
+        )
     return d
 
 

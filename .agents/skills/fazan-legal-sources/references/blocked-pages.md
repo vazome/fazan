@@ -6,7 +6,7 @@ Do not give up and do not answer from a summary. Try in this order, stopping at 
 
 1. `fazan sources get URL --expect "words only the document has"` (plain download, then headless browser). Not for laws and BOE judgments: `fazan evidence verify` refuses a BOE, EUR-Lex or DOGC act saved this way, because it has no dates; use `law`.
 2. `fazan archive fetch URL` (or `fazan archive cdx`). A copy shows the page on the copy date, not today.
-3. The T3 browser (`preview_*`), one document at a time. For a PDF, copy the download **before** closing the tab (closing deletes it). CENDOJ works this way: search by appeal number or ECLI, open the judgment, save its PDF.
+3. A browser you share with the user, one document at a time: the built-in browser or browser extension of your agent app. Look at the tools you have. For a PDF, copy the download **before** closing the tab (closing deletes it). CENDOJ works this way: search by appeal number or ECLI, open the judgment, save its PDF.
 4. Firecrawl, ordinary connection only (`proxy: basic`): paid and may be days old; note its `cachedAt`.
 5. Ask the user, naming the page and what you need.
 
@@ -21,7 +21,7 @@ Store routes 3–5 with `fazan sources add FILE URL --via ROUTE --expect "ECLI..
   4. **Blocked page → ask which browser to use** (see below).
   5. **Last resort only (`firecrawl` / `parallel-cli`):** Use only when steps 1–4 actually fail to reach or download a needed resource (or when the user explicitly asks to use them).
 - **Blocked-page fallback (ask the user):** When headless `agent-browser` fails on a page you need (403, "Just a moment", "verify you are human", login wall, empty shell after a retry), stop retrying and ask the user to choose, with the question tool if there is one. Name the site and what you need from it, and offer only options that exist in this session:
-  - **T3 browser** — the `preview_*` tools, when running in T3 Code. Shared with the user, who can click a check or sign in. Choosing it is the user's request for browser work in T3.
+  - **Shared browser** — the built-in browser or browser tools of your app. The user sees it and can click a check or sign in. Choosing it is the user's request for browser work.
   - **Visible `agent-browser` window** — `agent-browser --headed --session <name> open <url>`. Needs a desktop display; close the session when done.
   - **User downloads it** — they save the file into `inbox/`.
   - **Skip it** — continue without it and record the gap in the report.
@@ -34,7 +34,7 @@ Store routes 3–5 with `fazan sources add FILE URL --via ROUTE --expect "ECLI..
 ## Sites known to block
 
 - **Known blocks & backlog (tested 2026-12-23):**
-  - **CENDOJ** (`poderjudicial.es/search/indexAN.jsp`): `403` to `curl`/headless; Wayback holds only the legal notice; **works directly via T3 browser (`preview_*`)** for individual judgment PDFs (copy download before closing tab, then `fazan sources add` + `pdf-extract`). Do not bulk-scrape (*Aviso legal* bans *descarga masiva*).
+  - **CENDOJ** (`poderjudicial.es/search/indexAN.jsp`): `403` to `curl`/headless; Wayback holds only the legal notice; **works directly in a shared browser** for individual judgment PDFs (copy download before closing tab, then `fazan sources add` + `pdf-extract`). Do not bulk-scrape (*Aviso legal* bans *descarga masiva*).
   - **EUAA Case Law (`caselaw.euaa.europa.eu`) & COI (`coi.euaa.europa.eu`)**: in backlog — TCP `ConnectTimeout` (`185.179.102.71/.72`) across direct, headless, and Firecrawl (portals may be down or firewalled). Use `https://euaa.europa.eu/publications` and `fazan law eu search --author EUAA` instead; `fazan coi ecoi search` finds country reports from many publishers.
   - **Refworld** (`refworld.org`): Cloudflare human check in all browsers; user must complete it (or check `fazan archive cdx` for older pages).
   - **Trademark registers of the UK and WIPO:** for people only, see [trademarks.md](trademarks.md).

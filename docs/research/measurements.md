@@ -14,7 +14,9 @@ All of it on 23 to 25 December 2026, with invented cases. Runs were few and most
 | Second reader | Found 20 of 20 planted errors, questioned at most 3 of 20 correct sentences | One run; planted errors are cleaner than real ones |
 | `fazan check` alone | Stopped 8 of 27 planted errors | Before the present warnings were added |
 
-**Not measured yet:** most of the questions in [evals](../../evals/). Also, the instructions now ask for a part "The words of the law", outside the length limit, and for six checks of what the five answers got wrong. Whether this helps is not known.
+**Not measured yet:** most of the questions in [evals](../../evals/). Also the present limit of 10 to 25 quoted lines in the part "The words of the law": it came after the small test below.
+
+**A small second test:** the instructions now ask for that part, outside the length limit, and for six checks of what the five answers got wrong. Two of the five answers were written again this way. 135 of 148 deciding sentences (91%) were then proved by their quotation; the same two answers had 27 of 79 (34%) before. No wrong rule or date was found, but one quotation gave the question put to a court as its ruling. The gain has a price: more than 4,000 words an answer instead of about 870. Two answers, one grader, and questions the writer already knew: this shows that the form can work, not how good new answers are.
 
 **Lessons**
 

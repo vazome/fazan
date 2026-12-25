@@ -3,11 +3,11 @@
   <img src="assets/logo.svg" alt="Fazan" width="420">
 </picture>
 
-If you rented a flat in Madrid from a private landlord on 10 January 2019, the law let you stay five years. Two weeks later it was three. In March it went back to five.
+If you signed a private residential lease in Madrid on 10 January 2019, the minimum term was five years. Two weeks later it dropped to three. In March it went back to five.
 
-Look it up now and you get today's text. Fazan gets the one that was in force on your day, from the official gazette, and saves a copy with the link.
+Most legal sites only show today's text. Fazan pulls the wording that was in force on each date of your case from the official gazette, and saves a local copy with its link. It also checks that every quote in your answer matches the source word for word.
 
-It also catches wrong quotes. Here someone (or their AI) wrote fifteen days where the law says fourteen:
+Here it catches a misquoted deadline — fifteen days written where the statute says fourteen:
 
 ```console
 $ fazan check
@@ -16,32 +16,34 @@ BLOCKED: 1 to correct in answer.md
 1. paragraph 1: not found word for word: 'durante un periodo de quince días naturales sin indicar el motivo'
 ```
 
-It covers Spain, Catalonia, the EU, the UK (acts and regulations, not court rulings), the European Court of Human Rights and the UN human rights committees. For other countries it only shows where the official law is, and does not check which version applied on your dates.
-
-It can also look up a name in the trademark registers of the EU and Spain, and save one US record by its number. You first need a free key from each office, and the EU one asks for a copy of your ID. This part has not been tried with real keys yet. If it finds nothing, the name may still be taken: similar names and other registers are not checked.
+**Coverage:** Spain, Catalonia, the EU, the UK (acts and statutory instruments; no court judgments), the European Court of Human Rights, and UN human rights committees. For other jurisdictions, Fazan points to the official source and checks quotes against what you save, without checking which version applied on your dates.
 
 ## Install
 
-You need [uv](https://docs.astral.sh/uv/) and `pdftotext` (`sudo apt install poppler-utils`, or `brew install poppler`). On Windows, use WSL.
+Requires [uv](https://docs.astral.sh/uv/) and `pdftotext` (`sudo apt install poppler-utils` or `brew install poppler`). On Windows, run it in WSL.
 
 ```bash
-git clone https://github.com/vazome/fazan
-cd fazan
-uv tool install .
+uv tool install git+https://github.com/vazome/fazan
+fazan setup     # link agent skills into ~/.agents/skills (and ~/.claude/skills)
+fazan doctor    # check dependencies, network access, and optional keys
 ```
 
-## Ask your AI agent
+`fazan setup --remove` removes the skill links. `uv tool upgrade fazan` updates the tool.
 
-Open the folder in Claude Code, Codex or another agent and tell it what happened. Give every date you know:
+## Using an AI agent
 
-> New case in studies/headphones. I bought headphones online in Spain on 20 August 2026 and they arrived on 24 August. Until when could I send them back without a reason? Check the answer with fazan.
+Open any folder in Claude Code, Codex, or another coding agent. On first use, have it run `fazan doctor` inside its own environment — some sandboxes (including Codex) block network access by default, and `doctor` prints the exact config lines to allow it.
 
-You get an answer with a link next to each quote. Two more things to say:
+Then describe the situation with every date you know:
 
-- "Have a second reader check this." A new session looks up the law again and goes through the answer line by line. Do this when a home, money or a deadline is at stake.
-- "Recheck this case." It downloads everything again and tells you what changed. Do this before you send anything.
+> New case in studies/headphones. I bought headphones online in Spain on 20 August 2026 and they arrived on 24 August. Until when could I return them without giving a reason? Check the answer with fazan.
 
-## Or do it yourself
+You get an answer with a source link beside every quote. Two follow-ups worth knowing:
+
+- **"Have a second reader check this."** A fresh session re-reads the law and audits the answer line by line. Worth doing whenever money or a deadline is at stake.
+- **"Recheck this case."** Re-downloads every cited source and flags anything that changed before you send or file.
+
+## Using the CLI directly
 
 ```bash
 fazan new studies/headphones purchase=2026-08-20 delivery=2026-08-24
@@ -50,26 +52,28 @@ fazan search Defensa de los Consumidores
 fazan compare BOE-A-2007-20555 102
 ```
 
-Write your answer in `answer.md`, paste the link `compare` gave you after each quote, and run `fazan check`. The [guide](docs/guide.md) does this case step by step and explains what each message means.
+Write your answer in `answer.md`, put the `Cite:` link from `compare` right after each quote, and run `fazan check`. The [guide](docs/guide.md) walks through this case step by step and explains every status label.
 
-## When not to use it
+## Limits
 
-- **You want to know if you're right.** Fazan compares words and dates. It can't tell a good argument from a bad one. In my last test, five AI answers all got the main point right, and four still had a mistake somewhere else.
-- **You have one quick question.** Just search the web. An AI with plain web search got 28 of 30 of my test questions right.
-- **You need a deadline counted.** It shows you the rule. You count the days, and you check the local holidays.
+- **It does not judge your argument.** Fazan checks wording and dates; a true quote can still sit beside a bad conclusion. In a test of five answers written with Fazan, all five got the main conclusion right, and four still had an error elsewhere. In a follow-up test of two answers with longer quotes, 135 of 148 deciding sentences matched their quotation, yet one still mistook a question put to a court for its ruling ([full measurements](docs/research/measurements.md)).
+- **Overkill for quick lookups.** On 30 straightforward test questions, plain web search got 28 right.
+- **It does not count deadlines.** Fazan shows the statutory rule; counting days and checking local public holidays stays with you.
 
-If losing would really hurt, see a lawyer.
+Fazan gives legal information, not legal advice. Quotations and dates are checked by program. If the stakes are high, consult a lawyer.
 
-## Who sees your case
+## Privacy
 
-Your cases stay in `studies/` on your computer, and git ignores that folder. Official sites see law numbers, dates and search words, and trademark offices see the names you look up. `fazan archive` and `fazan sources get` send the whole address you type, so never give them a private link.
+Cases stay on your machine, and `fazan new` adds a `.gitignore` so a case folder is not committed by mistake. Official legal sites see only law IDs, dates, and search words. `fazan archive` and `fazan sources get` send the full URL you pass, so never give them a private link.
 
-An AI agent is another story. Its company gets everything you type and every file the agent reads. Turn off training, and leave out names and file numbers. If that's still too much, do it by hand.
+Using an AI agent is different: its provider receives everything you type and every file the agent reads. Disable model training and leave out real names and file numbers, or run Fazan directly from your terminal.
 
-## Why I made it
+## Why Fazan
 
-Laws change all the time, and most sites show you only today's text. I wanted the text that counted on a given day, and a way to catch a wrong quote before somebody relies on it.
+Statutes change quietly, and most sites only show today's version. Fazan pulls the wording that applied on the dates of your case and catches misquotes before anyone relies on them.
 
-## The name
+*Fazan* is the word for pheasant in several languages.
 
-*Fazan* means pheasant in several languages. That is the bird in the icon.
+## Licence
+
+[MIT](LICENSE). The EU corporate-body table in `fazan/registry/bodies.jsonl` comes from the Publications Office of the EU ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Downloaded laws and records keep the terms of their official publishers.

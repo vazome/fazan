@@ -1,0 +1,152 @@
+"""`fazan setup` links agent skills; `fazan doctor` checks dependencies, network access, and optional keys."""
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import contextlib
+from importlib.metadata import version
+import io
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+from typing import Iterator
+
+import httpx
+
+from fazan import trademark
+from fazan._http import EXIT_BLOCKED, EXIT_OK, cache_dir, make_client, repo_root
+
+SITES = {"Spain": "https://www.boe.es/robots.txt", "EU": "https://publications.europa.eu/robots.txt", "UK": "https://www.legislation.gov.uk/robots.txt", "Human rights court": "https://hudoc.echr.coe.int/robots.txt"}
+ARCHIVE_KEYS = ("IA_S3_ACCESS_KEY", "IA_S3_SECRET_KEY")
+NETWORK_FIX = "check your connection. In Codex, add to ~/.codex/config.toml under [sandbox_workspace_write]: network_access = true"
+Finding = tuple[str, str, str, str]  # group, state, what was found, how to fix it. Only MISSING makes the exit code 1
+
+
+def _skills() -> list[Path]:
+    """The instructions packed with the command, or those of the repository when it runs from there."""
+    packed = Path(__file__).resolve().parent / "skills"
+    return sorted((packed if packed.is_dir() else repo_root() / ".agents" / "skills").glob("fazan-*"))
+
+
+def _places() -> list[Path]:
+    """Where agents look for skills: Codex and others in ~/.agents, Claude Code in its own folder."""
+    home = Path.home()
+    return [home / ".agents" / "skills", *([home / ".claude" / "skills"] if (home / ".claude").is_dir() else [])]
+
+
+def cmd_setup(a: argparse.Namespace) -> None:
+    code = EXIT_OK
+    for place in _places():
+        for skill in _skills():
+            link = place / skill.name
+            if link.exists() and not link.is_symlink():
+                print(f"LEFT ALONE: {link} is your own directory, not a Fazan symlink. Rename or move it, then run fazan setup again.")
+                code = EXIT_BLOCKED
+                continue
+            if a.remove:
+                if link.is_symlink():
+                    link.unlink()
+                    print(f"Removed {link}")
+                else:
+                    print(f"Not linked {link}")
+                continue
+            if link.is_symlink() and link.resolve() == skill.resolve():
+                print(f"Unchanged {link}")
+                continue
+            link.unlink(missing_ok=True)  # an old symlink may point to an earlier Python install
+            place.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(skill, target_is_directory=True)
+            print(f"Linked {link}")
+    if not a.remove:
+        print("\nRestart your agent session to pick up the skills, then run `fazan doctor` (in your terminal and inside your agent).")
+    raise SystemExit(code)
+
+
+def _cache() -> Finding:
+    said = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(said):
+            return "Environment", "OK", f"cache folder {cache_dir()}", ""
+    except SystemExit:
+        folder = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "fazan"
+        return "Environment", "MISSING", f"cache folder {folder} is not writable", f'make it writable. In Codex, add to ~/.codex/config.toml under [sandbox_workspace_write]: writable_roots = ["{folder}"]'
+
+
+def _site(name: str) -> Finding:
+    host = httpx.URL(SITES[name]).host
+    try:
+        with make_client(timeout=20.0) as client:
+            client.get(SITES[name])  # any answer shows that the site can be reached
+        return "Official sources", "OK", f"{name} ({host})", ""
+    except httpx.HTTPError as exc:
+        return "Official sources", "MISSING", f"{name} ({host}) unreachable ({type(exc).__name__})", NETWORK_FIX
+
+
+def _pdf() -> Finding:
+    if shutil.which("pdftotext"):
+        return "Environment", "OK", "pdftotext (PDF text extraction)", ""
+    return "Environment", "MISSING", "pdftotext not found (needed to read PDFs)", "sudo apt install poppler-utils, or brew install poppler"
+
+
+def _browser() -> Finding:
+    what, install = "agent-browser (for JS-heavy pages)", "npm install -g agent-browser, then agent-browser install"
+    if not shutil.which("agent-browser"):
+        return "Agent integration", "OPTIONAL", f"{what}: not installed", install
+    session = ["agent-browser", "--session", f"fazan-doctor-{os.getpid()}"]
+    try:
+        run = subprocess.run([*session, "open", "about:blank"], stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+        subprocess.run([*session, "close"], stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        run = None
+    if run is None or run.returncode:
+        return "Agent integration", "OPTIONAL", f"{what}: installed, but cannot launch a browser", "agent-browser install"
+    return "Agent integration", "OK", what, ""
+
+
+def _instructions() -> Iterator[Finding]:
+    for place in _places():
+        lost = [s.name for s in _skills() if (place / s.name).resolve() != s.resolve()]
+        yield ("Agent integration", "OPTIONAL", f"agent skills in {place}: {', '.join(lost)} missing or outdated", "fazan setup") if lost else ("Agent integration", "OK", f"agent skills in {place}", "")
+
+
+def _keys() -> Iterator[Finding]:
+    """Which optional keys are set, never what their values are."""
+    wanted = [(o.register, o.keys, o.get_key) for o in trademark.OFFICES.values() if o.keys]
+    wanted.append(("Wayback Machine Save Page Now", ARCHIVE_KEYS, "https://archive.org/account/s3.php"))
+    for use, names, how in wanted:
+        unset = [n for n in names if not os.environ.get(n, "").strip()]
+        yield ("Optional API keys", "OPTIONAL", f"{use}: {' and '.join(unset)} not set", how) if unset else ("Optional API keys", "OK", f"{use}: {' and '.join(names)} set", "")
+
+
+def cmd_doctor(a: argparse.Namespace) -> None:
+    with ThreadPoolExecutor() as pool:
+        sites, browser = list(pool.map(_site, SITES)), pool.submit(_browser)
+        found = [_cache(), _pdf(), *sites, *_instructions(), browser.result(), *_keys()]
+    missing = sum(state == "MISSING" for _, state, *_ in found)
+    if getattr(a, "json", False):
+        print(json.dumps({
+            "version": version("fazan"),
+            "python": platform.python_version(),
+            "os": platform.system(),
+            "ok": missing == 0,
+            "missing": missing,
+            "checks": [{"group": g, "status": s, "detail": w, **({"fix": h} if h else {})} for g, s, w, h in found],
+        }, ensure_ascii=False, indent=2))
+        raise SystemExit(EXIT_BLOCKED if missing else EXIT_OK)
+    print(f"fazan {version('fazan')} (Python {platform.python_version()}, {platform.system()})")
+    current, shown_fixes = None, set()
+    for group, state, what, how in found:
+        if group != current:
+            print(f"\n{group}")
+            current = group
+        print(f"  {state:<9}{what}")
+        if how and (group, how) not in shown_fixes:
+            print(f"           -> {how}")
+            if group == "Official sources":
+                shown_fixes.add((group, how))  # avoid repeating the same network hint for every unreachable site
+    summary = f"{missing} required check(s) failed." if missing else "Ready: all required checks passed."
+    print(f"\n{summary} An agent sandbox can be stricter than your terminal; run `fazan doctor` inside your agent too.")
+    raise SystemExit(EXIT_BLOCKED if missing else EXIT_OK)

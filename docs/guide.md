@@ -1,83 +1,158 @@
-# Guide: one case by hand
+# User Guide
 
-**1. Make a folder for the case.** Headphones bought online on 20 August 2026, delivered on 24 August: can they go back without a reason? Give every dated fact a one-word name. Leave the dates out and it asks you.
+This guide walks through one complete case by hand, followed by how-to recipes for common tasks and a quick reference for status labels, exit codes, and commands.
+
+## Tutorial: one case from start to finish
+
+Suppose you bought headphones online in Spain on 20 August 2026 and they arrived on 24 August. Until when could you return them without giving a reason?
+
+### 1. Create the case folder
+
+Give every dated fact a short one-word label. If you omit the dates, `fazan new` prompts for them.
 
 ```bash
 fazan new studies/headphones purchase=2026-08-20 delivery=2026-08-24
 cd studies/headphones
 ```
 
-**2. Find the law.** This searches the titles of Spanish laws; add `--eu` for EU law. The right one is rarely the first: pick it by its title. Here it is `BOE-A-2007-20555`, the general consumer law ("Ley General para la Defensa de los Consumidores y Usuarios").
+`fazan new` creates `case.toml`, `sources/`, and a `.gitignore` so private case files are not committed by mistake.
+
+### 2. Find the statute
+
+`fazan search` searches Spanish legislation titles (add `--eu` for EU law or `--uk` for UK law). The right act is rarely the first result — pick it by title. Here it is `BOE-A-2007-20555`, the Spanish Consumer Protection Act (*Ley General para la Defensa de los Consumidores y Usuarios*).
 
 ```bash
 fazan search Defensa de los Consumidores
 ```
 
-**3. Compare an article on two dates.** You can ask for several at once: `fazan compare BOE-A-2007-20555 102 103 104 BOE-A-1889-4763 5`.
+### 3. Compare an article across your dates
+
+Fetch the wording of Article 102 on both dates and today. You can pass several acts and articles in one command (`fazan compare BOE-A-2007-20555 102 103 BOE-A-1889-4763 5`).
 
 ```bash
 fazan compare BOE-A-2007-20555 102
 ```
 
-| It prints | It means |
-|---|---|
-| `SAME WORDING` | The article has the same words on every date. This does not say that it applied to you: read the notes under it |
-| `DOUBT` | The printed words may not be the law: BOE's text is out of date, or a court suspended or annulled part of it |
-| `DEPENDS ON THE DATE` | Two versions or a later start. Read the rules it lists and quote the one that decides, with the link ending in `#rule` |
-| `NOT KNOWN` | Something could not be read. Do not treat this as "the same" |
-| `[3 lines as on ...]` | That part did not change since the date named; its words are printed there |
-| `NOT SHOWN` | Too much for one screen. The rest is saved in `compared.txt`, at the line given in the table at the top |
-| `Cite:` | The link to put beside a quotation |
-| `OPEN POINT` | Something a program cannot decide. Look into it, or say in your answer that it is open, with the link it prints |
-| `COURT RULING` | A court annulled or limited part of the article. Quote that note, with the link ending in `#annulment`, or cite the judgment |
+Fazan saves the downloaded source under `sources/`, prints the wording for each date, and gives you a `Cite:` link to copy into your answer.
 
-**4. Write `answer.md`** in a plain text editor (Notepad, not Word). Put each quotation in double quotes, copied word for word, with its link right after it. Copy the link from the `Cite:` line; your file name may differ from this one:
+### 4. Write `answer.md`
+
+Create `answer.md` in a plain text editor (Markdown, not Word). Place each exact quotation inside double quotes with its `Cite:` link immediately after it (the hash in your generated filename may differ):
 
 ```markdown
 The buyer can withdraw "durante un periodo de catorce días naturales sin indicar el motivo" [Article 102](sources/BOE-A-2007-20555_applicable_9bf632da.md#purchase).
 ```
 
-**5. Check it.**
+### 5. Check the answer
 
 ```bash
 fazan check
 ```
 
-`QUOTATIONS MATCH` means that the quoted words are in the sources and belong to the dates of the case. It says nothing about your conclusion: a wrong deadline beside a true quotation gets through. When there is something to see, it also prints:
-
-- `LOOK AT THIS`: something that is often wrong, such as an exception that stands right after the words you quoted.
-- **Every sentence of two words or more without a quotation.** No program checked those. Read them yourself. A single word in quotes is not checked either.
-
-`BLOCKED` lists what to correct. Try it: change `catorce` to `quince`, check again, then change it back.
-
-If your case had an open point or two versions of the law, the answer would also need lines like these:
-
-```markdown
-The law says which version applies: "words of the rule" [rule](sources/FILE.md#rule).
-I did not look into the court case on this law [open point](sources/FILE.md#gap-1a2b3c).
+```console
+QUOTATIONS MATCH: 1 in answer.md, through 1 links
+Law checked for: purchase 2026-08-20, delivery 2026-08-24
+Support for the conclusions: NOT CHECKED. Read each quotation against the sentence it stands in.
 ```
 
-Weeks later, or before you send it: `fazan recheck` downloads the sources again and says what changed.
+To see the checker block an error, change `catorce` to `quince`, run `fazan check` again, and then change it back:
 
-## Later
+```console
+BLOCKED: 1 to correct in answer.md
+...
+1. paragraph 1: not found word for word: 'durante un periodo de quince días naturales sin indicar el motivo'
+```
 
-- **A wrong or new date:** correct it in `case.toml`, then run `fazan compare` again.
-- **No dates, just a question:** `fazan new topic --general`, `cd topic`, then `fazan law boe text BOE-A-2007-20555 --article 102`.
-- **EU or UK law:** `fazan search --eu WORDS` or `fazan search --uk WORDS`; the rest works the same way.
-- **Old files:** fetch the law again for each new piece of work. It may have changed since.
+## How-to guides
 
-## All commands
+### Change or add a date later
 
-| Command | For |
+Edit `case.toml`, then run `fazan compare` again for each statute before running `fazan check`.
+
+### Ask a general question without case dates
+
+```bash
+fazan new studies/consumer-rule --general
+cd studies/consumer-rule
+fazan law boe text BOE-A-2007-20555 --article 102
+```
+
+### Search EU or UK law
+
+Use `fazan search --eu <words>` or `fazan search --uk <words>`. Then pass the CELEX number (such as `32019L0771`) or UK act path (`ukpga/2015/15`) to `fazan compare` the same way as a BOE ID.
+
+### Cite transitional rules or open points
+
+When `fazan compare` prints `DEPENDS ON THE DATE` or `OPEN POINT`, cite the deciding rule or disclose the open point using the anchor link `compare` prints:
+
+```markdown
+The transitional rule determines which version applies: "words of the rule" [rule](sources/FILE.md#rule).
+I did not review the pending court ruling on this provision [open point](sources/FILE.md#gap-1a2b3c).
+```
+
+### Recheck a case before sending or filing
+
+```bash
+fazan recheck
+```
+
+`fazan recheck` re-downloads every source cited in `answer.md` and reports whether the wording, status, or notes changed. For a brand-new question, always start a fresh case folder rather than reusing old files.
+
+### Configure optional API keys
+
+Statutes and court judgments need no keys. Optional sources — such as trademark registers and Wayback Machine Save Page Now — require free accounts with their providers.
+
+1. Run `fazan doctor` to see which environment variables are already set and where to request any missing ones.
+2. Supply the environment variables however you already manage secrets (1Password, Bitwarden, a system keychain, or your shell). Fazan never writes keys to disk or prints them.
+3. If you use an AI agent, it checks `fazan doctor` and guides you through setting up a key or opening the official web page in your browser (`--open`).
+
+## Reference
+
+### `fazan compare` labels
+
+| Label | Meaning |
 |---|---|
-| `fazan new`, `search`, `compare`, `check`, `recheck` | A case, from start to finish |
-| `fazan law` | Search and download laws and judgments |
-| `fazan law trademark` | Find a name in the trademark registers of the EU and Spain, or save one record (also US); needs a free key from the office |
-| `fazan sources` | Which command or address to use for a body; download one public document |
-| `fazan coi` | Reports on the situation in a country (ecoi.net) |
-| `fazan stats` | Eurostat, UNHCR, INE |
-| `fazan archive` | Old versions of web pages |
-| `fazan pdf-extract` | Text and tables of a PDF |
-| `fazan evidence` | The checker without a case folder |
+| `SAME WORDING` | Identical text on every date. Still read the notes beneath it to confirm the provision applied to your case |
+| `DOUBT` | Printed text may not reflect current law: BOE's consolidation is outdated, or a court suspended or annulled part of it |
+| `DEPENDS ON THE DATE` | Multiple versions or a deferred start date. Read the listed transitional rules and quote the deciding sentence with `#rule` |
+| `NOT KNOWN` | Part of the history could not be read. Never treat this as `SAME WORDING` |
+| `[3 lines as on ...]` | Unchanged since the named earlier date, where the full lines are printed |
+| `NOT SHOWN` | Output exceeded terminal height; read the complete text in `compared.txt` at the line number shown in the top table |
+| `Cite:` | Markdown link to place next to a quotation |
+| `OPEN POINT` | Issue a program cannot resolve. Investigate it, or note in `answer.md` that it remains open beside its `#gap-...` link |
+| `COURT RULING` | A court annulled or narrowed part of the article. Quote that note with `#annulment`, or cite the judgment directly |
 
-Add `--help` to any of them. The details for each source are in [.agents/skills/legal-sources](../.agents/skills/legal-sources/SKILL.md).
+### `fazan check` outputs
+
+- `QUOTATIONS MATCH`: every quoted passage matches the saved source word for word for the case dates. It does not check whether your legal conclusion follows from the quote.
+- `BLOCKED`: one or more quotes, anchors, dates, or open points need correction.
+- `LOOK AT THIS`: common pitfalls, such as an exception immediately following the text you quoted.
+- **Unquoted sentences (2+ words):** no program checked these; read them yourself. Single-word quotes are not checked either.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Success (`QUOTATIONS MATCH`, or `fazan doctor` passed all required checks) |
+| `1` | Blocked, changed on recheck, or required item missing in `fazan doctor` |
+| `2` | Invalid arguments or usage |
+| `3` | Official source answered, no matching record or translation found |
+| `4` | Network failure, rate limit, upstream error, or manual-only source |
+| `5` | Missing or rejected credentials for an optional API |
+
+### Commands
+
+| Command | Purpose |
+|---|---|
+| `fazan new`, `search`, `compare`, `check`, `recheck` | Run a case from start to finish |
+| `fazan setup`, `fazan doctor` | Link agent skills; check dependencies, network access, and optional keys (`--json` supported) |
+| `fazan law` | Search and download legislation and judgments |
+| `fazan law trademark` | Check trademark registers (EU, Spain, France/WIPO, US single records; UK and WIPO open in your browser) |
+| `fazan sources` | Look up the official command or URL for a body; fetch a public document |
+| `fazan coi` | Country-of-origin reports (ecoi.net) |
+| `fazan stats` | Eurostat, UNHCR, and INE datasets |
+| `fazan archive` | Historical web captures (Wayback Machine, Arquivo.pt) |
+| `fazan pdf-extract` | Extract text and tables from PDFs |
+| `fazan evidence` | Run the quote checker outside a case folder |
+
+Pass `--help` to any command for options. Source-specific caveats live in [.agents/skills/fazan-legal-sources](../.agents/skills/fazan-legal-sources/SKILL.md).

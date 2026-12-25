@@ -1,5 +1,5 @@
 ---
-name: legal-research
+name: fazan-legal-research
 description: Answer a legal question about a person's situation or a dated fact with checked official law (Spain, EU, UK, European Court of Human Rights, UN). Load when the user asks which law applies, whether a rule still applies, what a rule says for a case, or continues such a case.
 ---
 
@@ -7,7 +7,7 @@ description: Answer a legal question about a person's situation or a dated fact 
 
 You find and argue; the programs decide what programs can decide. The result is **one** `answer.md` whose quotations link to files in `./sources/`.
 
-`fazan` not found? Inside the repository write `uv run --frozen fazan ...`; elsewhere install it first (README).
+`fazan` not found? Inside the repository write `uv run --frozen fazan ...`; elsewhere `uv tool install git+https://github.com/vazome/fazan`, with the user's consent. It cannot write or reach a site? Run `fazan doctor` **yourself**, because your sandbox can be stricter than the user's terminal, and show the user what it says.
 
 ```bash
 fazan new studies/my-case purchase=2025-03-04 delivery=2025-03-11    # it makes exactly this folder
@@ -24,10 +24,10 @@ fazan check                                                  # after writing ans
 
 ## 2. Find the law
 
-- `fazan search <words in the title>`, `fazan search --eu 2019/771`, `fazan law hudoc search "<words>" --lang ALL`, `fazan sources find "<body, number, URL or act>"`. The skill `legal-sources` has the rest.
+- `fazan search <words in the title>`, `fazan search --eu 2019/771`, `fazan law hudoc search "<words>" --lang ALL`, `fazan sources find "<body, number, URL or act>"`. The skill `fazan-legal-sources` has the rest.
 - Never answer from memory or an old file: law changes. Search also for **new** acts and official instructions around the dates of the case (`fazan law boe search "<words>" --from YYYYMMDD`). An instruction may stand only in the gazette: look at `fazan law boe sumario YYYYMMDD` for the few days around a start date and search the web for its title. After ten days of gazettes in one case the command stops (`--more` goes on).
 - **Look at each level:** EU law with direct effect can displace the Spanish article you found. The Constitution and the Convention bind Spain; the EU Charter binds the EU, and Spain where it carries out EU law.
-- A page that cannot be read: `references/blocked-pages.md` of `legal-sources`. Never answer from a summary.
+- A page that cannot be read: `references/blocked-pages.md` of `fazan-legal-sources`. Never answer from a summary.
 
 ## 3. Compare the dates
 

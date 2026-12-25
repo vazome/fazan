@@ -16,7 +16,7 @@ from fazan import evidence, recheck, sources, trademark
 from fazan._http import EXIT_CREDS, EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE
 
 SECRET = "s3cret-Value/42"
-KEYS = {"EUIPO_CLIENT_ID": "id-778899", "EUIPO_CLIENT_SECRET": SECRET, "OEPM_USER": "user-778899", "OEPM_PASSWORD": f"{SECRET}<&ñ", "USPTO_API_KEY": SECRET}
+KEYS = {"EUIPO_CLIENT_ID": "id-778899", "EUIPO_CLIENT_SECRET": SECRET, "OEPM_USER": "user-778899", "OEPM_PASSWORD": f"{SECRET}<&ñ", "USPTO_API_KEY": SECRET, "INPI_USERNAME": "user-778899", "INPI_PASSWORD": SECRET}
 FOUND = {
     "applicationNumber": "099000001", "markFeature": "WORD", "markBasis": "EU_TRADEMARK", "niceClasses": [9, 42], "wordMarkSpecification": {"verbalElement": "BLIMPORA"},
     "applicants": [{"office": "EM", "name": "Quellmoor Testing GmbH"}], "applicationDate": "2020-01-02", "registrationDate": "2020-06-03", "expiryDate": "2030-01-02", "status": "REGISTERED",
@@ -144,18 +144,112 @@ class TestSearch(MarkCase):
             code, rows, err = self.ask("search", "blimpora", "--office", office)
             self.assertEqual((code, rows, self.requests), (EXIT_UPSTREAM, [], []))
             self.assertIn(trademark.OFFICES[office].page, err)
-            self.assertIn("fazan sources add inbox/FILE.pdf", err)
+            self.assertIn("fazan sources add FILE.pdf", err)
         self.assertEqual(self.ask("text", "1", "--office", "uk")[0], EXIT_UPSTREAM)
         for argv in (("search", "*", "--office", "eu"), ("search", "a*b", "--office", "eu"), ("search", "a", "--office", "eu", "--limit", "101"), ("text", "12", "--office", "us"), ("text", "x", "--office", "eu"), ("text", "123", "--office", "es")):
             self.assertEqual((self.ask(*argv)[0], self.requests), (EXIT_USAGE, []), argv)
 
+    def test_open_shows_only_the_offices_own_page_and_sends_nothing(self) -> None:
+        for windows, screen, starts, said in ((True, "", None, "asked your browser"), (True, "", OSError("Exec format error"), "yourself"), (False, ":0", None, "asked your browser"), (False, "", None, "no browser could be started")):
+            opener = mock.Mock(**{"exists.return_value": windows, "__str__": lambda _: "explorer.exe"})
+            with (
+                self.subTest(windows=windows, screen=screen, starts=starts),
+                mock.patch.object(trademark, "WINDOWS_OPENER", opener), mock.patch.object(trademark.sys, "platform", "linux"),
+                mock.patch.dict(os.environ, {"DISPLAY": screen, "WAYLAND_DISPLAY": ""}),
+                mock.patch.object(trademark.subprocess, "Popen", side_effect=starts) as popen, mock.patch.object(trademark.webbrowser, "open", return_value=True) as browser,
+            ):
+                for argv in (("search", "blimpora"), ("text", "UK00009999999")):
+                    code, rows, err = self.ask(*argv, "--office", "uk", "--open")
+                    self.assertEqual((code, rows, self.requests), (EXIT_UPSTREAM, [], []))
+                    self.assertIn(said, err)
+                page = trademark.OFFICES["uk"].page
+                self.assertEqual([c.args[0] for c in popen.call_args_list], [["explorer.exe", page]] * 2 if windows else [])
+                self.assertEqual([c.args[0] for c in browser.call_args_list], [page] * 2 if screen else [])
+
     def test_the_registry_names_the_command(self) -> None:
-        for query in ("EUIPO", "OEPM", "USPTO"):
+        for query in ("EUIPO", "OEPM", "USPTO", "INPI"):
             self.assertIn("fazan law trademark", " ".join(r["use"] for r in sources.find(query)), query)
         for query, page in (("WIPO", "https://branddb.wipo.int/"), ("UK IPO", "https://trademarks.ipo.gov.uk/")):
             self.assertIn(("PERSON", page), [(r["answer"], r["use"]) for r in sources.find(query)])
         self.assertEqual(sources._source_for_url("https://euipo.europa.eu/eSearch/#details/trademarks/099000001")["id"], "eu/trademarks")
         self.assertIsNone(sources._source_for_url("https://euipo.europa.eu/ohimportal/en/guidelines"))  # EUIPO's other pages stay readable
+
+
+def french(*marks: dict[str, object], count: int | None = None) -> httpx.Response:
+    """INPI's list, as people with real accounts described it."""
+    results = [{"documentId": str(n), "fields": [{"name": k, "value": None if isinstance(v, list) else v, "values": v if isinstance(v, list) else None} for k, v in m.items() if k != "href"], **({"xml": {"href": m["href"]}} if "href" in m else {})} for n, m in enumerate(marks)]
+    return httpx.Response(200, json={"metadata": {"count": len(marks) if count is None else count, "position": 0}, "results": results})
+
+
+WORLD = {"ApplicationNumber": "9000001", "Mark": "Blim&apos;Pora SUN", "DEPOSANT": "Quellmoor Testing GmbH", "ukey": "TMINT|9000001", "ExpiryDate": "20310203", "ClassNumber": ["9", "42"], "DesignatedCountryCode": ["GB", "EM"], "href": "/services/apidiffusion/api/marques/notice/WO9000001"}
+NOTICE = """<?xml version="1.0" encoding="UTF-8"?><TradeMark xmlns="http://www.wipo.int/standards/trademarks" operationCode="Update"><RegistrationOfficeCode>WO</RegistrationOfficeCode><ApplicationNumber>9000001</ApplicationNumber>
+<RegistrationDate>2021-02-03</RegistrationDate><ExpiryDate>2031-02-03</ExpiryDate><MarkFeature>Word</MarkFeature><DesignatedCountryDetails><DesignatedCountry><DesignatedCountryCode>GB</DesignatedCountryCode></DesignatedCountry></DesignatedCountryDetails>
+<WordMarkSpecification><MarkVerbalElementText>BLIMPORA</MarkVerbalElementText></WordMarkSpecification>
+<ClassDescription><ClassNumber>9</ClassNumber><GoodsServicesDescription languageCode="en">Computer software; tape recorders</GoodsServicesDescription></ClassDescription>
+<Applicant><FormattedName><OrganizationName>Quellmoor Testing GmbH</OrganizationName></FormattedName></Applicant></TradeMark>"""
+
+
+class TestInpi(MarkCase):
+    def inpi(self, *argv: str, answer: httpx.Response, login: int = 200):
+        def serve(request: httpx.Request) -> httpx.Response:
+            step = len(self.requests)
+            if step == 1:
+                return httpx.Response(401, headers=[("set-cookie", "XSRF-TOKEN=x1; Path=/"), ("set-cookie", "__cf_bm=q; Expires=Fri, 25 Dec 2026 06:43:26 GMT")])
+            if step == 2:
+                return httpx.Response(login, headers=[("set-cookie", "access_token=tok-556677; HttpOnly"), ("set-cookie", "refresh_token=ref; HttpOnly"), ("set-cookie", "XSRF-TOKEN=x2; Path=/")] if login == 200 else [])
+            return answer
+
+        with mock.patch.dict(os.environ, KEYS):
+            code, rows, err = self.run_cli(["trademark", *argv, "--office", "inpi"], serve)
+        for told in (json.dumps(rows), err):
+            for secret in ("user-778899", SECRET, "tok-556677"):
+                self.assertNotIn(secret, told)
+        return code, rows, err
+
+    def test_one_search_reads_france_and_the_eu_and_wipo_copies(self) -> None:
+        noise = {"ApplicationNumber": "7", "Mark": "BLIMP SORA", "ukey": "FMARK|7"}
+        france = {"ApplicationNumber": "4000001", "Mark": "Blimpora", "MarkCurrentStatusCode": "Marque expir&#233;e", "DEPOSANT": ["A", "B"], "ukey": "FMARK|4000001"}
+        code, rows, err = self.inpi("search", "blimpora", answer=french(WORLD, noise, france))
+        self.assertEqual((code, [r["number"] for r in rows]), (0, ["WO9000001", "FR4000001"]), err)
+        world, paris = rows
+        self.assertEqual([world[k] for k in ("mark", "status", "expiry_date", "territory", "citation_url")], ["Blim'Pora SUN", None, "2031-02-03", "GB, EM", "https://data.inpi.fr/marques/WO9000001"])
+        self.assertIn("WIPO", world["register"])
+        self.assertIn("status", world["not_given"])
+        self.assertEqual((paris["status"], paris["owner"], paris["territory"]), ("Marque expirée", "A; B", "France"))
+        first, login, asked = self.requests
+        self.assertEqual(json.loads(login.content), {"username": "user-778899", "password": SECRET, "rememberMe": True})
+        self.assertEqual((login.headers["x-xsrf-token"], asked.headers["x-xsrf-token"]), ("x1", "x2"))
+        for part in ("XSRF-TOKEN=x2", "access_token=tok-556677", "session_token=ref"):
+            self.assertIn(part, asked.headers["cookie"])
+        said = json.loads(asked.content)
+        self.assertEqual((said["collections"], said["size"]), (["FR", "EU", "WO"], 200))
+        self.assertIn('[Mark_Exp="blimpora"]', said["query"])
+        self.assertIn("[NGram_Mark=blimpora]", said["query"])
+        self.assertEqual([r["number"] for r in self.inpi("search", "BLIMPORA", "--match", "exact", answer=french(WORLD, france))[1]], ["FR4000001"])
+
+    def test_a_list_cut_short_is_never_shown_as_complete_or_empty(self) -> None:
+        code, rows, err = self.inpi("search", "blimpora", answer=french(WORLD, count=500))
+        self.assertEqual((code, len(rows)), (0, 1))
+        self.assertIn("THE LIST IS NOT COMPLETE", err)
+        other = {"ApplicationNumber": "7", "Mark": "OTHER", "ukey": "FMARK|7"}
+        self.assertEqual(self.inpi("search", "blimpora", answer=french(other, count=500))[0], EXIT_UPSTREAM)
+        self.assertEqual(self.inpi("search", "blimpora", answer=french(other))[0], EXIT_NOT_FOUND)
+
+    def test_failures_say_nothing_about_the_name(self) -> None:
+        unknown = {"ApplicationNumber": "7", "Mark": "BLIMPORA", "ukey": "NEWKIND|7"}
+        for answer, login, wanted in ((french(), 401, EXIT_CREDS), (french(), 500, EXIT_UPSTREAM), (httpx.Response(403), 200, EXIT_CREDS), (httpx.Response(405), 200, EXIT_UPSTREAM), (httpx.Response(404), 200, EXIT_UPSTREAM), (httpx.Response(200, json={}), 200, EXIT_UPSTREAM), (french(unknown), 200, EXIT_UPSTREAM)):
+            with self.subTest(status=answer.status_code, login=login):
+                code, rows, _ = self.inpi("search", "blimpora", answer=answer, login=login)
+                self.assertEqual((code, rows), (wanted, []))
+
+    def test_a_record_is_saved_only_when_it_is_the_one_asked_for(self) -> None:
+        code, rows, err = self.inpi("text", "wo 9000001", answer=httpx.Response(200, content=NOTICE.encode()))
+        self.assertEqual((code, [Path(r["path"]).name for r in rows]), (0, ["TM_inpi_WO9000001.xml", "TM_inpi_WO9000001.md"]), err)
+        self.assertEqual([rows[1][k] for k in ("mark", "owner", "territory", "registration_date", "expiry_date", "classes")], ["BLIMPORA", "Quellmoor Testing GmbH", "GB", "2021-02-03", "2031-02-03", [9]])
+        self.assertIn("Class 9: Computer software; tape recorders", (self.out / "TM_inpi_WO9000001.md").read_text())
+        for number, answer, wanted in (("WO9000002", httpx.Response(200, content=NOTICE.encode()), EXIT_UPSTREAM), ("WO9000001", httpx.Response(404), EXIT_NOT_FOUND), ("WO9000001", httpx.Response(200, text="<html>sorry"), EXIT_UPSTREAM), ("9000001", httpx.Response(200), EXIT_USAGE)):
+            code, rows, _ = self.inpi("text", number, answer=answer)
+            self.assertEqual((code, rows, self.out.exists()), (wanted, [], False))
 
 
 class TestText(MarkCase):

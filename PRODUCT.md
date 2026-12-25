@@ -1,7 +1,5 @@
 # Product
 
-<!-- impeccable:product-schema 1 -->
-
 ## Platform
 
 web
@@ -59,7 +57,7 @@ It compares the wording of an article on the dates of the case, from the officia
 
 ## Product Principles
 
-1. Show the law of the day that counts, not today's.
+1. Show the law that applied on the case dates, never silently substitute today's text.
 2. Say plainly what a program checked and what it did not.
 3. When something cannot be read or decided, say so. Never let it pass as "the same".
 4. A false pass is worse than a false block.

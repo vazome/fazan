@@ -1,7 +1,7 @@
 """sources - Which official source and command fits an identifier, a web address or a public body, and a checked download.
 
 `find` answers TOOL, GENERIC, PERSON, NO_TOOL, AMBIGUOUS, AGENT or UNKNOWN and gives the command to run. It never guesses.
-`get` tries a plain download, then a headless browser. `add` stores a file that came another way (T3 browser, web
+`get` tries a plain download, then a headless browser. `add` stores a file that came another way (a browser shared with the user, web
 archive, Firecrawl, the user) after checking that it really holds the document.
 """
 from __future__ import annotations
@@ -30,7 +30,7 @@ TOOL = "sources"
 REGISTRY = Path(__file__).resolve().parent / "registry"
 # What an agent tries when `get` fails, cheapest first. The user is asked last.
 NEXT_ROUTES = (
-    "Next: `fazan archive fetch {url}`, then the T3 browser, then Firecrawl (paid), then ask the user; "
+    "Next: `fazan archive fetch {url}`, then a browser you share with the user, then Firecrawl (paid), then ask the user; "
     "store what you get with `fazan sources add FILE {url} --via ROUTE --expect WORDS`"
 )
 _CHALLENGE = re.compile(r"checking your browser|verify(?:ing)? (?:that )?you are (?:a )?human|just a moment|captcha|are you a robot|security service to protect itself|cloudflare ray id|you have been blocked|you (?:don't|do not) have permission to access.{1,800}on this server", re.I | re.S)
@@ -361,7 +361,12 @@ def _store(
     sample = body[:3000].decode("utf-8", "replace") if ext == ".txt" else text[:3000]
     if _CHALLENGE.search(sample):
         die(f"{final_url} shows a check for people instead of the document. {NEXT_ROUTES.format(url=url)}", EXIT_UPSTREAM, tool=TOOL)
-    if a.expect and not _holds(a.expect, text or (_law.pdf_text(body) if is_pdf else body.decode("utf-8", "replace"))):
+    if is_pdf and a.expect and not shutil.which("pdftotext"):
+        die("pdftotext is not installed, so this PDF cannot be read and nothing was saved: sudo apt install poppler-utils, or brew install poppler", EXIT_UPSTREAM, tool=TOOL)
+    words = "" if not a.expect else _law.pdf_text(body) if is_pdf else text or body.decode("utf-8", "replace")
+    if is_pdf and a.expect and not words:
+        die("no text can be read in this PDF (a scan, or a damaged file), so nothing shows that it is the document: nothing was saved. Save the page as HTML, or read the PDF with OCR first", EXIT_UPSTREAM, tool=TOOL)
+    if a.expect and not _holds(a.expect, words):
         die(f"the page opened but does not contain {a.expect!r}: it is not the document, nothing was saved. {NEXT_ROUTES.format(url=url)}", EXIT_UPSTREAM, tool=TOOL)
     common = {"source_url": final_url, "retrieved_at": retrieved_at, "citation_url": url}
     extra = {"official": official, "source": s["id"] if s else None, **how}
@@ -486,7 +491,7 @@ def main() -> None:
     p = sub.add_parser("add", help="Store a file obtained another way, after checking that it is the document")
     p.add_argument("file")
     p.add_argument("url", help="The official address of the document")
-    p.add_argument("--via", required=True, choices=["t3-browser", "agent-browser", "web-archive", "firecrawl", "user"])
+    p.add_argument("--via", required=True, choices=["shared-browser", "t3-browser", "agent-browser", "web-archive", "firecrawl", "user"])
     p.add_argument("--expect", required=True, help="Words that only the real document has, such as its ECLI")
     p.add_argument("--copied-at", help="web-archive and firecrawl: the day of the copy")
     p.add_argument("--out", default="./sources")
