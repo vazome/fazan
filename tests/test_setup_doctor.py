@@ -187,7 +187,7 @@ class TestHonestMessages(Home):
         self.assertEqual((run.returncode, "WSL" in run.stderr, "Traceback" in run.stderr), (1, True, False))
 
     def test_the_claude_plugin_holds_no_code_and_has_the_version_of_the_tool(self) -> None:
-        """Claude's directory takes the folder .agents and refuses code, symbolic links and install commands in it."""
+        """Claude's directory takes the folder .agents and refuses code, symbolic links and steps that install a program in it."""
         root = Path(__file__).resolve().parent.parent
         plugin = json.loads((root / ".agents/.claude-plugin/plugin.json").read_text())
         self.assertEqual(plugin["version"], tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"])
@@ -196,7 +196,7 @@ class TestHonestMessages(Home):
                 self.assertFalse(path.is_symlink())
                 if path.is_file() and path.name != "icon.png":
                     self.assertIn(path.suffix, {".md", ".json"})
-                    self.assertNotRegex(path.read_text(), r"uv tool install|uv run|pip install|curl -")
+                    self.assertNotRegex(path.read_text(), r"uv tool install|uv run|pip install|curl -|fazan setup|install instructions")
 
 
 if __name__ == "__main__":

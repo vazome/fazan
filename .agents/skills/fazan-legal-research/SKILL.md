@@ -11,7 +11,7 @@ compatibility: Requires the fazan command (https://github.com/vazome/fazan#insta
 
 You find and argue; the programs decide what programs can decide. The result is **one** `answer.md` whose quotations link to files in `./sources/`.
 
-This skill is part of [Fazan](https://github.com/vazome/fazan). `fazan` not found? Follow its [install instructions](https://github.com/vazome/fazan#install), with the user's consent; leave out `fazan setup` if this skill came with a plugin, or every skill is there twice. It cannot write or reach a site? Run `fazan doctor` **yourself**, because your sandbox can be stricter than the user's terminal, and show the user what it says.
+This skill is part of [Fazan](https://github.com/vazome/fazan). `fazan` not found? Stop and tell the user that this skill needs it, and that [its page](https://github.com/vazome/fazan#install) says how to get it. Never install it, or another missing program, yourself: that is the user's step. It cannot write or reach a site? Run `fazan doctor` **yourself**, because your sandbox can be stricter than the user's terminal, and show the user what it says.
 
 ```bash
 fazan new studies/my-case purchase=2025-03-04 delivery=2025-03-11    # it makes exactly this folder
