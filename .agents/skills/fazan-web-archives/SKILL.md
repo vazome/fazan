@@ -4,12 +4,12 @@ description: Internet-history and web-archive research using Wayback Machine CDX
 license: MIT
 metadata:
   source: https://github.com/vazome/fazan
-compatibility: Requires the fazan command (`uv tool install fazan`; Python 3.12 or newer) and internet access to the official sites. Saving a page to the Internet Archive needs its free key. On Windows, run it in WSL.
+compatibility: Requires the fazan command (https://github.com/vazome/fazan#install) and internet access to the official sites. Saving a page to the Internet Archive needs its free key. On Windows, run it in WSL.
 ---
 
 # Web Archives & Internet-History Research
 
-This skill is part of [Fazan](https://github.com/vazome/fazan). `fazan` not found? Inside the repository write `uv run --frozen fazan ...`; elsewhere `uv tool install fazan`, with the user's consent. It cannot write or reach a site? Run `fazan doctor` **yourself**, because your sandbox can be stricter than the user's terminal, and show the user what it says.
+This skill is part of [Fazan](https://github.com/vazome/fazan). `fazan` not found? Follow its [install instructions](https://github.com/vazome/fazan#install), with the user's consent. It cannot write or reach a site? Run `fazan doctor` **yourself**, because your sandbox can be stricter than the user's terminal, and show the user what it says.
 
 Run archive commands via `fazan archive --help` from the active study folder (`studies/<topic>/`) so captures land in `./sources`, or pass `--out studies/<topic>/sources`.
 

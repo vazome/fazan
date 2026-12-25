@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest import mock
 
@@ -166,6 +167,18 @@ class TestHonestMessages(Home):
         code = "import sys; sys.platform = 'win32'; import fazan.kit"
         run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=Path(__file__).resolve().parent.parent)
         self.assertEqual((run.returncode, "WSL" in run.stderr, "Traceback" in run.stderr), (1, True, False))
+
+    def test_the_claude_plugin_holds_no_code_and_has_the_version_of_the_tool(self) -> None:
+        """Claude's directory takes the folder .agents and refuses code, symbolic links and install commands in it."""
+        root = Path(__file__).resolve().parent.parent
+        plugin = json.loads((root / ".agents/.claude-plugin/plugin.json").read_text())
+        self.assertEqual(plugin["version"], tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"])
+        for path in (root / ".agents").rglob("*"):
+            with self.subTest(path=path.name):
+                self.assertFalse(path.is_symlink())
+                if path.is_file() and path.name != "icon.png":
+                    self.assertIn(path.suffix, {".md", ".json"})
+                    self.assertNotRegex(path.read_text(), r"uv tool install|uv run|pip install|curl -")
 
 
 if __name__ == "__main__":
