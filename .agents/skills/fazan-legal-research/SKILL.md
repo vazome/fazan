@@ -2,6 +2,8 @@
 name: fazan-legal-research
 description: Answer a legal question about dated facts, count a legal deadline, audit an existing legal draft or letter against official law, or run a second-reader review (Spain, EU, UK, European Court of Human Rights, UN). Load when the user asks which law applies, whether a rule still applies, what a deadline is, wants an existing draft checked, or continues such a case. It compares words and dates and does not judge the argument. Not for drafting contracts or giving legal advice; to fetch one law or judgment without a case, use fazan-legal-sources.
 license: MIT
+metadata:
+  source: https://github.com/vazome/fazan
 compatibility: Requires the fazan command (`uv tool install fazan`; Python 3.12 or newer) and internet access to the official sites. PDFs need pdftotext (poppler). On Windows, run it in WSL.
 ---
 
@@ -9,7 +11,7 @@ compatibility: Requires the fazan command (`uv tool install fazan`; Python 3.12 
 
 You find and argue; the programs decide what programs can decide. The result is **one** `answer.md` whose quotations link to files in `./sources/`.
 
-`fazan` not found? Inside the repository write `uv run --frozen fazan ...`; elsewhere `uv tool install fazan`, with the user's consent. It cannot write or reach a site? Run `fazan doctor` **yourself**, because your sandbox can be stricter than the user's terminal, and show the user what it says.
+This skill is part of [Fazan](https://github.com/vazome/fazan). `fazan` not found? Inside the repository write `uv run --frozen fazan ...`; elsewhere `uv tool install fazan`, with the user's consent. It cannot write or reach a site? Run `fazan doctor` **yourself**, because your sandbox can be stricter than the user's terminal, and show the user what it says.
 
 ```bash
 fazan new studies/my-case purchase=2025-03-04 delivery=2025-03-11    # it makes exactly this folder
