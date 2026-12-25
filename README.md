@@ -1,5 +1,11 @@
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/questions-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/questions.svg" alt="Fazan. Which law applied back then? When is the last day to appeal? Has the law changed since?" width="840"></picture>
 
+[![PyPI version](https://img.shields.io/pypi/v/fazan?label=PyPI)](https://pypi.org/project/fazan/)
+[![Tests](https://img.shields.io/github/actions/workflow/status/vazome/fazan/ci.yml?branch=main&label=tests)](https://github.com/vazome/fazan/actions/workflows/ci.yml)
+[![Python 3.12 or newer](https://img.shields.io/badge/Python-3.12%2B-blue)](https://pypi.org/project/fazan/)
+[![MIT licence](https://img.shields.io/github/license/vazome/fazan?label=licence)](https://github.com/vazome/fazan/blob/main/LICENSE)
+[![3 agent skills](https://img.shields.io/badge/agent_skills-3-blue)](#skills)
+
 **Fazan is a command-line law checker, with three [skills](#skills) that let your AI agent work a whole case with it.** It finds official law, shows what it said on the dates of your case, and blocks an answer that misquotes it.
 
 ```bash
