@@ -31,15 +31,15 @@ def polygon(color, *points):
 
 
 def questions(c):
-    """The logo opened up: the lines on the pad are questions that people bring."""
-    k = .86
-    x, y = -5, 205 - 245 * k
+    """The logo opened up: the lines on the pad are questions that people bring. The name and the last line end level with the photo."""
+    k, top, bottom, left = .64, 12, 234, 256
+    x, y = -4, top - 82.5 * k
     ink, line, face, _ = mark(-200, 712, text=False)
     out = fill(c["ink"], d(ink, k, x, y)) + fill(c["red"], d(line, k, x, y) + d(face, k, x, y))
-    out += f'<g transform="translate({366 - 600 * .291:.1f} {84 - 372 * .291:.1f}) scale(.291)">{fill(c["ink"], WORDMARK)}</g>'
-    lines = ["Which law applied on that day?", "When is the last day to appeal?", "Is this quotation right?",
-             "What has Strasbourg decided?", "Is this name a trademark?", "Has the law changed since?"]
-    return 400, "Fazan. " + " ".join(lines), out + "".join(text(370, 144 + 44 * i, q, 29, c["ink"]) for i, q in enumerate(lines))
+    scale = 64 / 232  # the capital is 232 high in WORDMARK, and starts at (600, 140)
+    out += f'<g transform="translate({left - 2 - 600 * scale:.1f} {top - 140 * scale:.1f}) scale({scale:.4f})">{fill(c["ink"], WORDMARK)}</g>'
+    lines = ["Which law applied back then?", "When is the last day to appeal?", "Has the law changed since?"]
+    return 246, "Fazan. " + " ".join(lines), out + "".join(text(left, bottom - 48 * (2 - i), q, 34, c["ink"]) for i, q in enumerate(lines))
 
 
 def dates(c):
