@@ -1,42 +1,28 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended",
-    "helpers:pinGitHubActionDigests"
-  ],
-  "dependencyDashboard": true,
-  "schedule": [
-    "before 08:00 on monday"
-  ],
+  "extends": ["config:best-practices"],
+  "osvVulnerabilityAlerts": true,
+  "minimumReleaseAge": "3 days",
+  "schedule": ["* * * * 1"],
   "lockFileMaintenance": {
-    "enabled": true,
-    "schedule": [
-      "before 08:00 on monday"
-    ]
+    "schedule": ["* * * * 1"]
   },
   "packageRules": [
     {
-      "description": "Group non-major Python dependency updates weekly",
-      "matchManagers": [
-        "pep621"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
+      "description": "One weekly pull request for small Python updates",
+      "matchManagers": ["pep621"],
+      "matchUpdateTypes": ["minor", "patch"],
       "groupName": "python non-major dependencies"
     },
     {
-      "description": "Group non-major GitHub Actions updates weekly",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "digest"
-      ],
-      "groupName": "github-actions non-major"
+      "description": "One pull request for all GitHub Actions: upload-artifact and download-artifact must move together",
+      "matchManagers": ["github-actions"],
+      "groupName": "github-actions"
+    },
+    {
+      "description": "A new Python needs .python-version and requires-python changed together: wait for a tick in the dashboard",
+      "matchDepNames": ["python"],
+      "dependencyDashboardApproval": true
     }
   ]
 }

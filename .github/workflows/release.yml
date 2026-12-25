@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Install poppler-utils (pdftotext)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
@@ -20,7 +22,7 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
         with:
-          enable-cache: true
+          enable-cache: false # a cache written by another run must not reach the published files
 
       - name: Verify tag matches pyproject.toml version
         run: |
@@ -31,7 +33,7 @@ jobs:
       - name: Run unit tests and lint
         run: |
           uv run --frozen python -m unittest discover -s tests
-          uvx pyflakes fazan/*.py tests/*.py
+          uv run --frozen pyflakes fazan/*.py tests/*.py
 
       - name: Build wheel and sdist
         run: uv build
@@ -49,6 +51,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Download build artifacts
         uses: actions/download-artifact@v4
