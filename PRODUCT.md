@@ -36,7 +36,7 @@ It compares the wording of an article on the dates of the case, from the officia
 ## Brand Commitments
 
 - The name is Fazan, "pheasant" in several languages. There is no tagline: only the name and the bird.
-- No hunting words or images: the bird is not prey.
+- No hunting words or images: the bird is not prey. One exception: the Russian rainbow saying in the README, which tells where the name comes from.
 - Never say "verified". Say that quotations and dates were checked by program. Fazan gives legal information, not legal advice.
 - The pheasant is the mark. It is in `assets/`, drawn by `design/build.sh`:
   - A bird's head in an outlined photo, the shape of a passport photo, on a legal pad. The beak leaves the photo, crosses the red margin line and points at the text.
