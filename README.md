@@ -51,9 +51,9 @@ A skill is a set of instructions that teaches an AI agent how to carry out a tas
 
 Run `fazan setup` to install all three, then restart your agent session so it loads them.
 
-- **`fazan-legal-research`**: start here. It runs a case from the question to a checked answer: collects the dates, finds the law in force on each, counts deadlines, writes the answer with a source link beside each quotation, and has `fazan check` compare the quotations and dates. It also audits a draft or letter you already have, and calls on the other two skills when needed. Example: *"Audit this draft letter against the law in force on 14 March 2024."*
-- **`fazan-legal-sources`**: knows which official source and command to use, and the traps of each: Spanish, EU and UK law, Strasbourg and UN decisions, trademark registers, country reports and official statistics. Example: *"Find the UK Consumer Rights Act 2015 and save section 20."*
-- **`fazan-web-archives`**: finds what a web page or document said on a past date, and recovers deleted pages (Wayback Machine, Arquivo.pt). With a free Internet Archive key it also archives a public page. Example: *"Find what `example.com/returns` said on 10 October 2023."*
+- **[`fazan-legal-research`](https://github.com/vazome/fazan/blob/main/.agents/skills/fazan-legal-research/SKILL.md)**: start here. It runs a case from the question to a checked answer: collects the dates, finds the law in force on each, counts deadlines, writes the answer with a source link beside each quotation, and has `fazan check` compare the quotations and dates. It also audits a draft or letter you already have, and calls on the other two skills when needed. Example: *"Audit this draft letter against the law in force on 14 March 2024."*
+- **[`fazan-legal-sources`](https://github.com/vazome/fazan/blob/main/.agents/skills/fazan-legal-sources/SKILL.md)**: knows which official source and command to use, and the traps of each: Spanish, EU and UK law, Strasbourg and UN decisions, trademark registers, country reports and official statistics. Example: *"Find the UK Consumer Rights Act 2015 and save section 20."*
+- **[`fazan-web-archives`](https://github.com/vazome/fazan/blob/main/.agents/skills/fazan-web-archives/SKILL.md)**: finds what a web page or document said on a past date, and recovers deleted pages (Wayback Machine, Arquivo.pt). With a free Internet Archive key it also archives a public page. Example: *"Find what `example.com/returns` said on 10 October 2023."*
 
 ### Start a case
 
