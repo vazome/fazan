@@ -44,7 +44,7 @@ A rule in the act itself comes first, unless a higher rule forbids it (Constitut
 
 ## The last section of every answer
 
-Short, and only the lines that apply:
+Short, and only the lines that apply. The closing sentence always stays, in the language of the answer:
 
 ```markdown
 ## What is not settled
@@ -54,6 +54,8 @@ Short, and only the lines that apply:
 - This would change the answer: ...
 - Whether the judgments cited still stand was not checked: no free source shows it.
 - Read this yourself, it decides the case: [Article 104](sources/...)
+
+Written with AI. Have a lawyer or another qualified person review it before you rely on it, sign it or file it.
 ```
 
 Stop searching when each level (constitution and treaties, EU, state, region) was looked at, the words were varied, and the last two searches brought nothing new.

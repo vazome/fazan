@@ -83,7 +83,7 @@ Search for exceptions, contrary judgments and later amendments, Strasbourg in En
 
 **Never count deadlines or weekdays in your head.** For any time limit, choose the legal regime from [references/deadlines.md](references/deadlines.md), run `fazan deadline --from YYYY-MM-DD --days|--months|--years N --regime eu|civil|es-admin|es-court|ecthr [--holidays YYYY-MM-DD,...]` (passing known national/regional/local holidays, or noting that local holidays were not checked), and quote the saved `sources/deadline_...md` result in `answer.md`. `fazan check` warns if a deadline calculation appears without a cited `fazan deadline` record, and blocks if a stated deadline contradicts a linked calculation.
 
-Answer first, with why and what speaks against it; then "The words of the law", which quotes every statement that decides; last "What is not settled". **Open [references/answering.md](references/answering.md) before you write**: it lists what each kind of answer must contain (for a deadline also the court and what a missed one leaves open).
+Answer first, with why and what speaks against it; then "The words of the law", which quotes every statement that decides; last "What is not settled", which ends by saying that the answer was written with AI and that a qualified person should review it. **Open [references/answering.md](references/answering.md) before you write**: it lists what each kind of answer must contain (for a deadline also the court and what a missed one leaves open).
 
 ```markdown
 "exact statutory wording here" [Article 15](sources/<file named by compare>.md#delivery).
