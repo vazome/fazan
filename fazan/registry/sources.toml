@@ -201,6 +201,11 @@ names = ["Federal Register of Legislation", "Australia", "Office of Parliamentar
 homepage = "https://www.legislation.gov.au"
 
 [[body]]
+id = "hk-elegislation"
+names = ["Hong Kong e-Legislation", "Hong Kong", "HKeL", "Department of Justice (Hong Kong)", "Hong Kong SAR", "Laws of Hong Kong"]
+homepage = "https://www.elegislation.gov.hk"
+
+[[body]]
 id = "us-regulations"
 names = ["eCFR", "Code of Federal Regulations", "CFR", "Federal Register", "US federal regulations"]
 homepage = "https://www.ecfr.gov"
@@ -913,6 +918,17 @@ command = "fazan search --in au <words>, then fazan compare <number> <section>"
 holds = "Australian federal acts and instruments with every version since they were made. Many versions before about 1997 have no text, and some later ones too: the register says so. Only the PDF is the authorised version. No state or territory law, and no judgments"
 law = true
 automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "hk/e-legislation"
+bodies = ["hk-elegislation"]
+url = "https://www.elegislation.gov.hk/"
+command = "fazan search --in hk <words>, then fazan compare <number> <section>"
+holds = "Ordinances of Hong Kong and the laws made under them, in English, with every version since 30 June 1997. The ordinances that amend others are not in the data, so their transitional provisions stay an open point. Only the PDF on the site is the verified copy. No Basic Law or other instruments, and no judgments"
+law = true
+automation = "person_only"
+reason = "the site sends programs to a browser check; the command reads the open data that the Department of Justice puts on DATA.GOV.HK instead"
 checked = 2026-12-26
 
 [[source]]

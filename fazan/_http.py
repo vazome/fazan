@@ -455,6 +455,38 @@ def _cache_key(
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+_WHOLE_OR_PART = (200, 206)  # 206 comes only when `span` asked for a part
+
+
+def _most(span: tuple[int | None, int]) -> int:
+    return span[1] if span[0] is None else span[1] - span[0] + 1
+
+
+def _part(client: httpx.Client, url: str, most: int, **how: Any) -> httpx.Response:
+    """The answer to a request for some bytes of a file. The body is read only when it is that part: a server that sends the whole
+    file instead is left before its body, and one that sends more than was asked for is cut off."""
+    with client.stream("GET", url, **how) as r:
+        body = bytearray()
+        for piece in r.iter_raw() if r.status_code == 206 else ():
+            body += piece
+            if len(body) > most:
+                break
+        kept = [(k, v) for k, v in r.headers.multi_items() if k.lower() not in ("content-length", "content-encoding", "transfer-encoding")]
+        return httpx.Response(r.status_code, headers=kept, content=bytes(body), request=r.request)
+
+
+def _wrong_part(span: tuple[int | None, int], r: httpx.Response) -> str | None:
+    """Why the answer is not the part of the file that was asked for."""
+    if r.status_code == 200:
+        return "the whole file instead of the part asked for, so nothing was downloaded"
+    told = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", r.headers.get("content-range", ""))
+    if not told:
+        return "a part without its place in the file"
+    first, last, size = map(int, told.groups())
+    wanted = (max(size - span[1], 0), size - 1) if span[0] is None else (span[0], min(span[1], size - 1))
+    return None if (first, last) == wanted and len(r.content) == last - first + 1 else "another part of the file than was asked for"
+
+
 def cached_get(
     url: str,
     *,
@@ -472,6 +504,7 @@ def cached_get(
     check: Check | None = None,
     on_redirect: Callable[[str], None] | None = None,
     fixed: bool = False,
+    span: tuple[int | None, int] | None = None,
     tool: str = "tool",
 ) -> tuple[int, bytes, dict[str, str], str]:
     """HTTP GET with optional disk cache, shared per-host rate limit, and 429 backoff.
@@ -481,7 +514,11 @@ def cached_get(
     on_redirect is told each address the site sends us on to, before it is opened, and may end the run.
     An HTTP 200 body that check gives a reason against ends the run (exit 4) and is never cached.
     body is POSTed as it is. It may hold a password, so its answer is never cached; use it only for read-only questions.
+    span asks for some bytes of a large file: (first, last), or (None, n) for the last n. The answer has status 206 and is kept like
+    a 200. A server that ignores the wish ends the run (exit 4) before it can send the whole file.
     """
+    if span:
+        headers = {**(headers or {}), "Range": f"bytes=-{span[1]}" if span[0] is None else f"bytes={span[0]}-{span[1]}", "Accept-Encoding": "identity"}
     accept = next((v for k, v in (headers or {}).items() if k.lower() == "accept"), "")
     sensitive = body is not None or _has_sensitive_headers(headers)
     no_cache = bool(os.environ.get(NO_CACHE) or _CTX.call and _CTX.call.no_cache)
@@ -543,7 +580,7 @@ def cached_get(
             entry.parent.mkdir(parents=True, exist_ok=True)
             hit = None if require_live else _read_cache(entry, ttl_s, accept, check)
             if hit:
-                if run_owner and run_slot is not None and hit[0] == 200:
+                if run_owner and run_slot is not None and hit[0] in _WHOLE_OR_PART:
                     run_slot.append((hit, True))
                 return hit
 
@@ -558,13 +595,17 @@ def cached_get(
             try:
                 if use_pool:
                     client = _pool_client()
-                    if json_body is None:
+                    if span:
+                        r = _part(client, url, _most(span), params=params, headers=headers, timeout=req_timeout, follow_redirects=follow_redirects)
+                    elif json_body is None:
                         r = client.get(url, params=params, headers=headers, timeout=req_timeout, follow_redirects=follow_redirects)
                     else:
                         r = client.post(url, params=params, headers=headers, json=json_body, timeout=req_timeout, follow_redirects=follow_redirects)
                 else:
                     with make_client(timeout=timeout, follow_redirects=follow_redirects, on_redirect=on_redirect) as client:
-                        if body is not None:
+                        if span:
+                            r = _part(client, url, _most(span), params=params, headers=headers)
+                        elif body is not None:
                             r = client.post(url, params=params, headers=headers, content=body)
                         elif json_body is None:
                             r = client.get(url, params=params, headers=headers)
@@ -594,12 +635,14 @@ def cached_get(
             final_url = str(r.url)
             retrieved_at = now_iso()
             problem = None
-            if r.status_code == 200:
+            if span and r.status_code in _WHOLE_OR_PART:
+                problem = _wrong_part(span, r)
+            if not problem and r.status_code in _WHOLE_OR_PART:
                 problem = _wrong_content(accept, r.content) or (check(r.content, resp_headers) if check else None)
             if problem:
-                die(f"{host} answered HTTP 200 with {problem}: {final_url}", EXIT_UPSTREAM, tool=tool)
+                die(f"{host} answered HTTP {r.status_code} with {problem}: {final_url}", EXIT_UPSTREAM, tool=tool)
             result = (r.status_code, r.content, {**resp_headers, RETRIEVED_AT: retrieved_at}, final_url)
-            if entry is not None and r.status_code == 200 and r.content.strip():
+            if entry is not None and r.status_code in _WHOLE_OR_PART and r.content.strip():
                 meta = {
                     "status": r.status_code,
                     "headers": resp_headers,
@@ -610,7 +653,7 @@ def cached_get(
                 tmp = entry.with_name(f".{entry.name}.{os.getpid()}.{threading.get_ident()}.{uuid.uuid4().hex[:8]}.tmp")
                 tmp.write_bytes(json.dumps(meta).encode("utf-8") + b"\n" + r.content)
                 os.replace(tmp, entry)
-            if run_owner and run_slot is not None and r.status_code == 200 and r.content.strip():
+            if run_owner and run_slot is not None and r.status_code in _WHOLE_OR_PART and r.content.strip():
                 run_slot.append((result, False))
             return result
 

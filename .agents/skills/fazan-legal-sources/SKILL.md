@@ -39,6 +39,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Czech acts, decrees and government orders | `fazan search --in cz <words>`, `fazan law cz text cz/2012/89 --article 2235 --as-of YYYYMMDD` | [cz.md](references/cz.md) |
 | Slovak acts, decrees and government orders | `fazan search --in sk <words>`, `fazan law sk text sk/2001/311 --article 13 --as-of YYYYMMDD` | [sk.md](references/sk.md) |
 | Estonian laws and national regulations | `fazan search --in ee <words>`, `fazan law ee text ee/13198023 --article 29 --as-of YYYYMMDD` | [ee.md](references/ee.md) |
+| Hong Kong ordinances and the laws made under them (no Basic Law, no rulings) | `fazan search --in hk <words>`, `fazan law hk text hk/486 --article 64 --as-of YYYYMMDD` | [hk.md](references/hk.md) |
 | Japanese laws, cabinet orders, ordinances and rules | `fazan search --in jp <words>`, `fazan law jp text jp/129AC0000000089 --article 4 --as-of YYYYMMDD` | [jp.md](references/jp.md) |
 | Latvian laws and government regulations | `fazan search --in lv <words>`, `fazan law lv text lv/26019 --article 155 --as-of YYYYMMDD` | [lv.md](references/lv.md) |
 | Portuguese acts with a consolidated text | `fazan search --in pt <words>`, `fazan law pt text pt/lei/7/2009 --article 366 --as-of YYYYMMDD` | [pt.md](references/pt.md) |

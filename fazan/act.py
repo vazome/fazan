@@ -97,6 +97,10 @@ COUNTRIES = {
             "au", "Australia", "au/C2009A00028", "333E", (".legislation.gov.au",),
             "Based on content from the Federal Register of Legislation, CC BY 4.0. For the latest information on Australian Government law please go to https://www.legislation.gov.au. Only the PDF there is the authorised version. Federal law only.", "English",
         ),
+        Country(
+            "hk", "Hong Kong", "hk/486", "64", (".resource.data.one.gov.hk", ".elegislation.gov.hk"),
+            "Hong Kong e-Legislation, Department of Justice, Government of the Hong Kong Special Administrative Region, which owns the data, through DATA.GOV.HK (https://data.gov.hk). Laid out again here. This is not the verified copy: that one is the PDF on https://www.elegislation.gov.hk. The Chinese text is equally authentic.", "English",
+        ),
     )
 }
 # (whose law, the subcommand of `fazan law`, what it can do with the act, the form of the number)
@@ -174,6 +178,13 @@ _FORMS = (
     ("au", "au", _ALL, re.compile(
         r"(?:au/|https?://(?:www\.)?legislation\.gov\.au/(?:(?:Details|Series|Latest)/)?)(?P<id>[CF]\d{4}[A-Z]\d{5})(?:/[^?#\s]*)?(?:[?#].*)?", re.I
     )),
+    # The chapter number of an ordinance (hk/486) or of a law made under one (hk/485N), or its address. "Cap. 486" alone is not
+    # enough: Malta and others number their laws by chapter too. An instrument (hk/A101) and an ordinance by year and number
+    # (hk/2021/32) are known, so that the module can say why it does not have them.
+    ("hk", "hk", _ALL, re.compile(
+        r"(?:hk/(?P<id>\d{4}/(?:ln|er)?\d+|A?\d+[A-Z]*)"
+        r"|https?://(?:www\.)?elegislation\.gov\.hk/hk/(?:cap)?(?P<address>\d{4}/(?:ln|er)?\d+|A?\d+[A-Z]*))(?P<provision>/(?:sch|s)\w+)?(?:[!@?#].*)?", re.I
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -205,6 +216,8 @@ def _written(source: str, number: str) -> str:
         return f"ch/{number}"
     if source == "au":
         return f"au/{number.upper()}"
+    if source == "hk":
+        return f"hk/{number.lower() if '/' in number else number.upper()}"
     if source in ("at", "ee", "fi", "lu", "lv"):
         return f"{source}/{number}"
     if source == "cz":

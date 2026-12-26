@@ -45,7 +45,7 @@ A `robots.txt` alone does not close a source. It is written for crawlers, and Fa
 | 14 | Slovakia (Slov-Lex) | per act, every version since publication | not found for these pages | HTML, JSON search | Slovak | compare by date | medium | built: compare by date, also Czechoslovak acts from 1945 |
 | 15 | Latvia (Likumi.lv) | per act | silent | HTML | Latvian | compare by date | medium | built: compare by date, with the versions the site keeps |
 | 16 | Japan (e-Gov) | per act, every version from April 2017 | PDL 1.0, also commercial | API | Japanese | compare by date | medium | built: compare by date from April 2017 |
-| 17 | Hong Kong | per section, from 1997 | commercial use allowed; indemnity clause | parts of large zip files; the site itself sends programs to a browser check | English, Chinese | compare by date | medium | planned |
+| 17 | Hong Kong | per section, from 1997 | commercial use allowed; indemnity clause | parts of large zip files; the site itself sends programs to a browser check | English, Chinese | compare by date | medium | built: compare by date; the rules of amending ordinances stay an open point |
 | 18 | Lithuania (e-Seimas) | the site lists the editions of an act; texts not tested | CC BY 4.0 for the open data | HTML | Lithuanian | to be shown | large | later |
 | 19 | Ireland (Revised Acts) | dated PDFs of whole acts | CC BY 4.0 | HTML, PDF | English | find and read; compare later | large | later |
 | 20 | Germany | none: the new federal portal plans earlier versions for 2028 | licence not settled | API | German | find and read | small | later |
