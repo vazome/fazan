@@ -34,6 +34,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | South Dakota | `us-sd/43` + `43-32-24`: the title | today's text and the acts in its history, back to the last change only |
 | West Virginia | `us-wv/21` + `21-5C-2`: the chapter | today's text, found again in the bill that made it, from the first day of this bill only |
 | Oklahoma | `us-ok/41` + `115`: the title | today's text and its dated history, back to the last change only |
+| Maine | `us-me/26` + `664`: the title | today's text and the acts in its history, back to the last change only |
 
 ## What stops you, and why
 
@@ -214,3 +215,13 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - The first question on a title fetches its whole file, up to 10 MB, and keeps it.
 - The search looks through one title. Name it first: `fazan search --in us-ok 41 security deposit`.
 - The constitution, the rules of the courts in the appendixes and the Administrative Code are not read.
+
+## Maine
+
+- The history names each act by the first year of its legislature: "PL 2023, c. 640" was made in 2024. The act says when it starts. Without a day of its own it starts on the general day of its session, which the Revisor lists for the sessions since 2019. An emergency act starts when it is approved.
+- An act of 2009 to 2018 without a day of its own leaves the three years after it open. The printed Laws of Maine have the general day on the title page.
+- A paragraph marked "(TEXT EFFECTIVE UNTIL 1/01/27)" stands beside the one that follows it. Each is shown only for its own days, without the mark. "TEXT EFFECTIVE ON CONTINGENCY" and "CONFLICT" leave the section open.
+- Some paragraphs repealed themselves on a day in their own words. The site drops them and does not say when. Fazan reads the act for the day; if it cannot, the days within ten years are not proven, and later ones have an open point.
+- The site says up to which day it is current. A later date has an open point.
+- The text is not certified: Maine Revised Statutes Annotated has the certified one.
+- The Constitution, the private and special laws and the agency rules are not read.

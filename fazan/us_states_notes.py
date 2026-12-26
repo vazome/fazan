@@ -1,4 +1,4 @@
-"""What states share whose site has only today's text, with the acts that changed a section: Virginia, Louisiana, South Carolina, Delaware, Kansas, South Dakota, Oklahoma.
+"""What states share whose site has only today's text, with the acts that changed a section: Virginia, Louisiana, South Carolina, Delaware, Kansas, South Dakota, Oklahoma, Maine.
 West Virginia proves its words in another way, from the bills themselves, and takes only the constants from here.
 
 Today's words are proven for a day when every act that changed them had started by then. So each act needs a day of its start: from
@@ -45,6 +45,21 @@ def to_date(changes: list[Change], day: str) -> list[Change]:
     """The acts to read for their start: those that a day needs, or else the last change before it, to say since when its words hold."""
     last = max((c for c in changes if earliest(c) <= day), key=lambda c: c.about, default=None)
     return undated(changes, day) or ([last] if last and not last.starts else [])
+
+
+def to_read(changes: list[Change], days: list[str], most: int) -> list[Change]:
+    """Of acts whose `made` is the first year of two: those that can have started in the three years before a day, or the last before it."""
+    out: dict[str, Change] = {}
+    for day in days:
+        before = [c for c in reversed(changes) if f"{c.made}0101" <= day]
+        young = [c for c in before if int(f"{int(c.made) + 1}1231") + OLD > int(day)]
+        out |= {c.key: c for c in young or before[:1]}
+    return sorted(out.values(), key=lambda c: -int(c.made))[:most]
+
+
+def in_second_year(c: Change, day: str) -> Change:
+    """Such an act that was not read: of the second year, unless it is so old that the year does not matter."""
+    return c if int(f"{int(c.made) + 1}1231") + OLD <= int(day) or f"{c.made}0101" > day else replace(c, made=str(int(c.made) + 1))
 
 
 def dated(changes: list[Change], starts: dict[str, str]) -> list[Change]:

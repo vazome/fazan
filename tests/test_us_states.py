@@ -82,6 +82,7 @@ class Numbers(unittest.TestCase):
             ("Md. Code Ann., Real Prop. § 8-203(b)", "us-md/GRP", "/8-203"), ("Md. Code, Lab. & Empl. § 3-413", "us-md/GLE", "/3-413"), ("Maryland Code, Health - General § 19-2A-01", "us-md/GHG", "/19-2A-01"),
             ("La. R.S. 14:19(A)", "us-la/RS", "/14:19"), ("La. Rev. Stat. Ann. § 9:3251", "us-la/RS", "/9:3251"), ("La. Civ. Code Ann. art. 2315.4", "us-la/CC", "/2315.4"), ("La. Code Civ. Proc. art. 1702", "us-la/CCP", "/1702"), ("La. C.Cr.P. art. 701", "us-la/CCRP", "/701"),
             ("S.C. Code Ann. § 27-40-210(1)", "us-sc/27", "/27-40-210"), ("us-sc/36-2A-101", "us-sc/36", "/36-2A-101"),
+            ("26 M.R.S. § 664(1)", "us-me/26", "/664"), ("17-A M.R.S.A. § 207-A", "us-me/17-A", "/207-A"), ("Me. Rev. Stat. tit. 14, § 6033", "us-me/14", "/6033"), ("us-me/18-c/5-101", "us-me/18-C", "/5-101"),
             ("25 Del. C. § 5514(a)", "us-de/25", "/5514"), ("Del. Code Ann. tit. 11, § 1447A", "us-de/11", "/1447A"),
             ("K.S.A. 58-2550(b)", "us-ks/58", "/58-2550"), ("K.S.A. 2025 Supp. 79-32,110", "us-ks/79", "/79-32,110"), ("Kan. Stat. Ann. § 16a-1-101", "us-ks/16a", "/16a-1-101"), ("us-ks/74-99B01", "us-ks/74", "/74-99b01"), ("us-ks/16A", "us-ks/16a", ""),
             ("SDCL 43-32-24", "us-sd/43", "/43-32-24"), ("S.D. Codified Laws § 57A-2A-101(1)", "us-sd/57A", "/57A-2A-101"), ("SDCL § 60-11-3.1", "us-sd/60", "/60-11-3.1"), ("us-sd/57a", "us-sd/57A", ""),
@@ -2521,6 +2522,190 @@ class Oklahoma(StateCase):
         self.assertEqual(self.search("animals warm")[0]["id"], "us-ok/4/77.1a")
         self.stops(EXIT_NOT_FOUND, self.search, "4 zebra")
         self.stops(EXIT_USAGE, self.search, "zebra")
+
+
+# ---------------- Maine ----------------
+
+
+MAINE = "https://legislature.maine.gov"
+MAINE_LAWS = f"{MAINE}/ros/LawsOfMaine/breeze/Law"
+MAINE_TURNIP = "A stable shall give a horse a turnip on Sunday."
+
+
+class Maine(StateCase):
+    state = "us-me"
+    act = "us-me/7"
+    article = "977"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.site[f"{MAINE}/statutes/"] = b"<html><p>This version of the Maine Revised Statutes reflects changes made through the Second Regular Session of the 132nd Maine Legislature, is current through October 1, 2026, and is subject to change without notice.</p></html>"
+        for term, days in ((131, (("1st</sup> Regular", "June 29, 2023"), ("1st</sup>  Special", "October 25, 2023"), ("2nd</sup> Regular", "August 9, 2024"))), (132, (("1st</sup> Regular", "June 20, 2025"), ("2nd</sup> Regular", "July 29, 2026")))):
+            listed = "".join(f"<li>{name.replace('st<', '<sup>st<').replace('nd<', '<sup>nd<')} Session: {day}</li>" for name, day in days)
+            self.site[f"{MAINE}/ros/LOM/LOM{term}{'st' if term == 131 else 'nd'}/otherDocuments.html"] = f"<div><!-- 1st Regular Session: May 1, 1999 --><p>Revisor's Rpt {2023 + 2 * (term - 131)} Ch. 1 - <a href=\"{MAINE}/doc/77\">PDF</a></p><ul>{listed}</ul></div>".encode()
+        self.site[f"{MAINE_LAWS}/getSessions?LegislatureTerm=117"] = b"[]"  # it has no text of the acts of 1995
+        patch = mock.patch("fazan._law.pdf_text", lambda body: body.decode().partition("\n")[2])
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def part(self, label: str, words: str, last: str = "", mark: str = "") -> str:
+        return f'<div class="MRSSubSection"><div class="mrs-text indpara"><span class="headnote">{label}. \n {mark} Feed. \n </span>{words}\n </div><span class="bhistory">{f"[{last}]" if last else ""}</span></div>'
+
+    def html(self, history: str, *parts: str, marks: tuple[str, ...] = (), varies: bool = False, number: str = "977") -> bytes:
+        blips = "".join(f'<div class="headnote_blip">({m})</div>' for m in marks)
+        note = '<div class="note">(CONTAINS TEXT WITH VARYING EFFECTIVE DATES)</div>' if varies else ""
+        return f'<html><body><div class="row section-content"><div class="col-sm-12 MRSSection status_current"><h3 class="heading_section">\n §{number}. Turnips</h3>{note}{blips}{"".join(parts)}<div class="qhistory">SECTION HISTORY <div class="qhistory_list"><span class="hist_chapter">{history} </span></div></div></div></div></body></html>'.encode()
+
+    def page(self, history: str, *parts: str, end: str = "", **how: object) -> None:
+        self.site[f"{MAINE}/statutes/7/title7sec977{end}.html"] = self.html(history, *(parts or (self.part("1", MAINE_TURNIP),)), **how)
+
+    def law(self, year: int, session: str, chapter: int, approved: str, *sections: str, emergency: str = "") -> None:
+        """An act of the public laws, and the lists by which it is found."""
+        term = 131 + (year - 2023) // 2
+        ranges = {"R1": (1, 20), "S1": (21, 499), "R2": (500, 900)}
+        self.site[f"{MAINE_LAWS}/getSessions?LegislatureTerm={term}"] = json.dumps([{"SessionId": s} for s in ranges]).encode()
+        for s, (low, high) in ranges.items():
+            self.site[f"{MAINE_LAWS}/getLawTypes?LegislatureTerm={term}&SessionId={s}"] = json.dumps([{"LawType": "ACTPS", "StartingChapter": 1, "EndingChapter": 900}, {"LawType": "ACTPUB", "StartingChapter": low, "EndingChapter": high}]).encode()
+        row = {"LegislatureNum": term, "ChapterNumber": chapter, "DocumentId": 1000 + chapter}
+        self.site[f"{MAINE_LAWS}/getLawGroup?legislatureTerm={term}&sessionId={session}&lawType=ACTPUB&startingChapter={chapter}&endingChapter={chapter}"] = json.dumps([row]).encode()
+        body = [f"APPROVED\n\nCHAPTER\n\n{approved.upper()}\n\n{chapter}\n\nBY GOVERNOR\n\nPUBLIC LAW\n\nSTATE OF MAINE", *(["Emergency preamble. Whereas, acts do not become effective until 90 days after adjournment;"] if emergency else []), *sections, *([f"Emergency clause. In view of the emergency cited in the preamble, this legislation takes effect {emergency}."] if emergency else []), "Page 2 - 131LR1094(03)"]
+        self.site[f"{MAINE_LAWS}/getDocById/?docId={1000 + chapter}"] = ("%PDF\n" + "\n".join(body)).encode()
+
+    CHANGED = "PL 1995, c. 5, §1 (NEW). PL 2023, c. 179, §1 (AMD)."
+    REWRITES = "Sec. 1. 7 MRSA §977, sub-§1, as enacted by PL 1995, c. 5, §1, is amended to read:\n1. Feed. This applies on Sunday."
+
+    def test_the_general_day_of_a_session(self) -> None:
+        self.page(self.CHANGED)
+        self.law(2023, "S1", 179, "June 15, 2023", self.REWRITES, "Sec. 2. Application. This Act applies only to a horse born after 2020.")
+        record, text = self.compare("1990-01-01", "2023-10-24", "2023-10-25")
+        self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "unknown", "day3": "in_force", "today": "in_force"})
+        self.assertIn(f"### 977 — § 977: Turnips [in force since 20231025]\n1. Feed. {MAINE_TURNIP}\n\n> [Maine note, not law] SECTION HISTORY PL 1995", text)
+        self.assertIn("Application. This Act applies only to a horse born after 2020.\n", text.partition(RULES)[2])
+        record, _ = self.compare("2023-10-25")
+        file = self.file(record)
+        rest = self.told(record) + f' "This Act applies only to a horse born after 2020" [rule]({file}#rule)'
+        self.assertEqual(self.check(f'"{MAINE_TURNIP}" [§ 977]({file}#day1). {rest}', "2023-10-25"), "passed ")
+        self.assertTrue(self.check(f'"{MAINE_TURNIP.replace("Sunday", "Monday")}" [§ 977]({file}#day1). {rest}', "2023-10-25").startswith("blocked"))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-me/7/977", "--as-of", "20231024")
+
+    def test_the_day_that_an_act_names(self) -> None:
+        self.page(self.CHANGED)
+        for sections, emergency, before, first in (
+            ((), "when approved", "2023-06-14", "2023-06-15"),
+            (("Sec. 2. Effective date. This Act takes effect January 1, 2024.",), "", "2023-12-31", "2024-01-01"),
+            (("Sec. 2. Effective date. This Act takes effect January 1, 2024.",), "when approved, except as otherwise indicated", "2023-12-31", "2024-01-01"),
+            (("Sec. 2. Retroactivity. This Act applies retroactively to April 1, 2016.",), "when approved", "2023-06-14", "2023-06-15"),
+        ):
+            self.law(2023, "S1", 179, "June 15, 2023", self.REWRITES, *sections, emergency=emergency)
+            self.assertEqual(self.compare(before, first)[0]["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"}, (sections, emergency))
+        for said, emergency in (("Sec. 2. Effective date. Section 1 takes effect 90 days after the rules are adopted.", ""), ("Sec. 2. Contingent effective date. This Act takes effect only if funds are given.", ""), ("Sec. 2. 5 MRSA §1 is repealed.", "when approved, except as otherwise indicated")):
+            self.law(2023, "S1", 179, "June 15, 2023", self.REWRITES, said, emergency=emergency)
+            self.assertEqual(self.compare("2024-02-02")[0]["act_status"]["day1"], "in_force" if "§1 is" in said else "unknown", said)
+
+    def test_the_part_of_an_act_that_counts(self) -> None:
+        self.page("PL 1995, c. 5, §1 (NEW). PL 2023, c. 179, Pt. B, §1 (AMD).")
+        self.law(2023, "S1", 179, "June 15, 2023", "PART A\nSec. A-1. 5 MRSA §1 is repealed.\nSec. A-2. Effective date. This Part takes effect July 1, 2025.\nPART B", self.REWRITES.replace("Sec. 1.", "Sec. B-1."), "Sec. B-2. Effective date. This Part takes effect January 1, 2024.\nPART C", "Sec. C-1. Effective date. This Part takes effect July 1, 2026.")
+        record, text = self.compare("2023-12-31", "2024-01-01")
+        self.assertEqual(record["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"})
+        self.assertIn("Section B-2 of Public Law 2023, c. 179", text)
+        self.assertNotIn("July 1, 2025", text)
+
+    def test_an_act_that_moves_the_start_of_another(self) -> None:
+        self.page("PL 1995, c. 5, §1 (NEW). PL 2023, c. 179, §1 (AMD). PL 2023, c. 600, §2 (AFF).")
+        self.law(2023, "S1", 179, "June 15, 2023", self.REWRITES)
+        self.law(2023, "R2", 600, "April 2, 2024", "Sec. 2. PL 2023, c. 179, §3 is enacted to read:\nSec. 3. Effective date. This Act takes effect January 1, 2026.")
+        self.assertEqual(self.compare("2025-05-05")[0]["act_status"], {"day1": "unknown", "today": "in_force"})
+
+    def test_a_paragraph_with_two_texts(self) -> None:
+        later = MAINE_TURNIP.replace("a turnip", "two turnips")
+        parts = (self.part("1", MAINE_TURNIP, mark="(TEXT EFFECTIVE UNTIL 1/01/27)"), self.part("1", later, "PL 2025, c. 734, Pt. B, §10 (AMD); PL 2025, c. 734, Pt. B, §15 (AFF).", "(TEXT EFFECTIVE 1/01/27)"), self.part("2", "Water."))
+        self.page("PL 1995, c. 5, §1 (NEW). PL 2025, c. 734, Pt. B, §10 (AMD). PL 2025, c. 734, Pt. B, §15 (AFF).", *parts, varies=True)
+        self.law(2025, "R2", 734, "April 13, 2026", self.REWRITES.replace("Sec. 1.", "Sec. B-10."), "Sec. B-15. Effective date. This Part takes effect January 1, 2027.")
+        record, text = self.compare("2026-10-02")
+        self.assertEqual(record["act_status"], {"day1": "in_force", "today": "in_force"})
+        self.assertIn(f"\n1. Feed. {MAINE_TURNIP}\n2. Feed. Water.\n", text)
+        self.assertNotIn("two turnips", text)
+        with mock.patch("fazan._law._today8", lambda: "20270201"):
+            text = self.run_law("text", "us-me/7/977")[1]
+            self.assertIn(later, text)
+            self.assertNotIn(MAINE_TURNIP, text)
+        self.page(self.CHANGED, self.part("1", MAINE_TURNIP, mark="(TEXT EFFECTIVE UNTIL CONTINGENCY: See PL 1999, c. 586, §4)"), varies=True)
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-me/7/977")
+        for part in (self.part("1", MAINE_TURNIP, mark="(CONFLICT: Text as amended by PL 2023, c. 179, §1)"), self.part("1", f"{MAINE_TURNIP} (TEXT EFFECTIVE 1/01/27) Two."), self.part("1", MAINE_TURNIP)):
+            self.page(self.CHANGED, part, varies=True)
+            self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-me/7/977")
+        self.page(self.CHANGED, self.part("1", f"(CONFLICT: Text as amended by PL 2023, c. 179, §1) {MAINE_TURNIP}"))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-me/7/977")
+
+    def test_a_section_that_starts_or_ends_later(self) -> None:
+        self.page("PL 2025, c. 690, §1 (NEW). PL 2025, c. 690, §3 (AFF).", marks=("WHOLE SECTION TEXT EFFECTIVE 1/01/27",), varies=True)
+        self.law(2025, "R2", 690, "April 13, 2026", self.REWRITES, "Sec. 3. Effective date. This Act takes effect January 1, 2027.")
+        record, text = self.run_law("text", "us-me/7/977")
+        self.assertEqual(record["act_status"], "not_yet_in_force")
+        self.assertNotIn(MAINE_TURNIP, text)
+        self.page("PL 1995, c. 5, §1 (NEW).", marks=("WHOLE SECTION TEXT EFFECTIVE UNTIL 12/31/27", "WHOLE SECTION TEXT REPEALED 12/31/27"), varies=True)
+        self.assertEqual(self.run_law("text", "us-me/7/977")[0]["act_status"], "in_force")
+        with mock.patch("fazan._law._today8", lambda: "20280101"):
+            self.assertEqual(self.run_law("text", "us-me/7/977")[0]["act_status"], "not_in_force")
+
+    def test_a_part_that_repealed_itself(self) -> None:
+        gone = self.part("2", "", "PL 2023, c. 179, §2 (NEW); MRSA T. 7 §977, sub-§2 (RP).")
+        self.page(self.CHANGED, self.part("1", MAINE_TURNIP), gone)
+        self.law(2023, "S1", 179, "June 15, 2023", self.REWRITES, "Sec. 2. 7 MRSA §977, sub-§2 is enacted to read:\n2. Hay. This subsection is repealed July 1, 2025.")
+        record, text = self.compare("2025-06-30", "2025-07-01")
+        self.assertEqual(record["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"})
+        self.law(2023, "S1", 179, "June 15, 2023", self.REWRITES)
+        self.assertEqual(self.compare("2025-07-01")[0]["act_status"], {"day1": "unknown", "today": "in_force"})
+        self.page("PL 1995, c. 5, §1 (NEW).", self.part("1", MAINE_TURNIP), gone.replace("PL 2023, c. 179", "PL 1995, c. 5"))
+        record, _ = self.compare("2025-07-01")
+        self.assertEqual(record["act_status"]["day1"], "in_force")
+        self.assertIn("repealed itself on a day that is not told", self.gaps(record))
+
+    def test_corrections_of_the_revisor(self) -> None:
+        self.page("PL 1995, c. 5, §1 (NEW). RR 2023, c. 1, Pt. A, §4 (COR).")
+        report = "%PDF\nREVISOR'S REPORT 2023\nChapter 1\nPART A\nSec. A-4. 7 MRSA §977 is corrected to read:\n1. Feed.\nSec. B-2. Effective date. This Part takes effect October 25, 2023."
+        self.site[f"{MAINE}/doc/77"] = report.encode()
+        self.assertEqual(self.compare("2023-09-30", "2023-10-01")[0]["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"})
+        self.site[f"{MAINE}/doc/77"] = report.replace("Sec. B-2.", "Sec. A-9.").encode()
+        self.assertEqual(self.compare("2023-10-01")[0]["act_status"]["day1"], "unknown")
+
+    def test_how_far_the_statutes_go(self) -> None:
+        self.page(self.CHANGED)  # the act cannot be read: the text is proven from the day of the site on
+        for term in (131,):
+            self.site[f"{MAINE_LAWS}/getSessions?LegislatureTerm={term}"] = b"[]"
+        self.assertEqual(self.compare("2026-09-30", "2026-10-01")[0]["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"})
+        self.assertIsNone(self.run_law("text", "us-me/7/977")[0]["unmerged_changes"])
+        self.assertEqual(self.run_law("text", "us-me/7/977", "--as-of", "20261001")[0]["unmerged_changes"], [])
+
+    def test_a_number_with_two_pages(self) -> None:
+        self.page("PL 1985, c. 1 (NEW). PL 1987, c. 2 (RP).", " ", end="-1", marks=("REPEALED",))
+        self.page("PL 1985, c. 3 (NEW).", end="-2")
+        self.assertIn(MAINE_TURNIP, self.compare("2020-01-01")[1])
+        self.page("PL 1985, c. 1 (NEW).", end="-1")
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-me/7/977")
+
+    def test_repealed_missing_and_broken(self) -> None:
+        self.page("PL 1995, c. 5, §1 (NEW). PL 2023, c. 179, §1 (RP).", " ", marks=("REPEALED",))
+        self.law(2023, "S1", 179, "June 15, 2023", self.REWRITES)
+        self.assertEqual(self.compare("2023-10-24", "2023-10-25")[0]["act_status"], {"day1": "unknown", "day2": "not_in_force", "today": "not_in_force"})
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-me/7/978")
+        self.site[f"{MAINE}/statutes/7/title7sec978.html"] = self.html(self.CHANGED, self.part("1", "Other."), number="9781")
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-me/7/978")
+        self.page(self.CHANGED)
+        self.site[f"{MAINE_LAWS}/getSessions?LegislatureTerm=131"] = b"<html>Error</html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-me/7/977")
+        self.site[f"{MAINE}/statutes/"] = b"<html>Maintenance</html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-me/7/977")
+
+    def test_search(self) -> None:
+        hit = '<li><a class="result_title" href="/legis/statutes/7/title7sec{0}.html"> Title 7, \u00a7{1}:\u00a0{2}</a><div>{2}...</div></li>'
+        body = "<p>Searching Maine Revised Statutes in Title 7 for</p>" + hit.format("977-2", "977", "Turnips") + '<li><a class="result_title" href="/legis/statutes/7/title7ch9sec0.html">Title 7, Chapter 9: HORSES</a></li>'
+        self.site[f"{MAINE}/statutes/search.asp"] = body.encode("cp1252")
+        self.assertEqual(self.search("7 turnip"), [{"id": "us-me/7/977", "title": "7 M.R.S. § 977: Turnips", "citation_url": f"{MAINE}/statutes/7/title7sec977-2.html"}])
+        self.site[f"{MAINE}/statutes/search.asp"] = b"<p>Searching Maine Revised Statutes for</p>"
+        self.stops(EXIT_NOT_FOUND, self.search, "zebra")
+        self.site[f"{MAINE}/statutes/search.asp"] = b"<p>Error</p>"
+        self.stops(EXIT_UPSTREAM, self.search, "zebra")
 
 
 class Rules(unittest.TestCase):

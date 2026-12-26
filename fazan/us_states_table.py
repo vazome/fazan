@@ -228,6 +228,15 @@ STATES = {
                 rf"Okla(?:\.|homa) Stat(?:\.|utes)(?: Ann\.)?,? (?:tit\.|[Tt]itle) (?P<act>\d{{1,2}}[A-Z]?),? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
             ),
         ),
+        State(
+            "us-me", "Maine", "notes", "", r"\d{1,2}(?:-[A-C])?", r"\d+(?:-\d+)?(?:-[A-Z]{1,4})?", "{act} M.R.S. § {section}", "us-me/26", "664", (".legislature.maine.gov",),
+            "Maine Revised Statutes, Office of the Revisor of Statutes (https://legislature.maine.gov/statutes/). All copyrights and other rights to statutory text are reserved by the State of Maine. The text on the site is not certified by the Secretary of State.", 2.0,
+            (
+                rf"(?P<act>\d{{1,2}}(?:-[A-C])?) M\. ?R\. ?S\.(?: ?A\.)?,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
+                rf"(?P<act>\d{{1,2}}(?:-[A-C])?) MRSA?,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
+                rf"Me\. (?:Rev\. )?Stat\.(?: Ann\.)?,? tit\. (?P<act>\d{{1,2}}(?:-[A-C])?),? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
+            ),
+        ),
     )
 }
 

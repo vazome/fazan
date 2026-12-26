@@ -16,7 +16,7 @@ from fazan import _law
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, die
 from fazan.us import us_dates
 from fazan.us_states import TOOL, Change, Page, Reader, Wording, absent, fetch, flat, unknown
-from fazan.us_states_notes import KEPT_S, OLD, Text, fits, prove
+from fazan.us_states_notes import KEPT_S, Text, fits, in_second_year, prove, to_read
 from fazan.us_states_table import State
 
 SITE = "https://delcode.delaware.gov/"
@@ -149,26 +149,11 @@ class Section(Reader):
         found = [self._version(part, page) for part in root.xpath("//div[@class='Section']") if (part.xpath("./div[@class='SectionHead']/@id") or [""])[0].upper() == self.section]
         read: dict[str, Change] = {}
         for *_, acts, _ in found:
-            for c in self._to_read(acts, days):
+            for c in to_read(acts, days, MAX_DATED):
                 if c.key not in read:
                     signed, starts = start_of(self.act_text(c) or "")
                     read[c.key] = replace(c, made=signed or str(int(c.made) + 1), starts=starts)
-        return {d: self._on(d, [(first, end, odd, text, [read.get(c.key) or self._late(c, d) for c in acts], begins and (acts[0].key in read or d < f"{acts[0].made}0101")) for first, end, odd, text, acts, begins in found]) for d in days}
-
-    @staticmethod
-    def _to_read(acts: list[Change], days: list[str]) -> list[Change]:
-        """The acts that can have started in the three years before a day, or the last one before it."""
-        out: dict[str, Change] = {}
-        for day in days:
-            before = [c for c in reversed(acts) if f"{c.made}0101" <= day]
-            young = [c for c in before if int(f"{int(c.made) + 1}1231") + OLD > int(day)]
-            out |= {c.key: c for c in young or before[:1]}
-        return sorted(out.values(), key=lambda c: -int(c.made))[:MAX_DATED]
-
-    @staticmethod
-    def _late(c: Change, day: str) -> Change:
-        """An act that was not read: of the second year of its volume, unless it is so old that the year does not matter."""
-        return c if int(f"{int(c.made) + 1}1231") + OLD <= int(day) or f"{c.made}0101" > day else replace(c, made=str(int(c.made) + 1))
+        return {d: self._on(d, [(first, end, odd, text, [read.get(c.key) or in_second_year(c, d) for c in acts], begins and (acts[0].key in read or d < f"{acts[0].made}0101")) for first, end, odd, text, acts, begins in found]) for d in days}
 
     def _on(self, day: str, found: list[tuple[str, str, str, Text, list[Change], bool]]) -> list[Wording]:
         about = f"{self.label}, {_law._iso_date(day)}"
