@@ -97,10 +97,24 @@ fazan compare BOE-A-2007-20555 102
 
 Write your answer in `answer.md`, put the `Cite:` link from `compare` right after each quote, and run `fazan check`. The [guide](https://github.com/vazome/fazan/blob/main/docs/guide.md) walks through this case step by step and explains every status label.
 
+## Benchmarks
+
+We ran **68 fresh sessions** on 25–26 December 2026 across Claude Sonnet (`claude-sonnet-5-6`) and Claude Haiku (`claude-haiku-5-5`) at $11.00 total list-price API cost, scoring both benchmark suites automatically against official texts.
+
+**Finding official documents (12 questions, no IDs given):** Haiku with Fazan matched plain Sonnet at 11 of 12 document IDs for $0.06 instead of $1.45 (24× lower cost). Sonnet with Fazan reached 12 of 12 in 146 seconds ($0.73) against plain Sonnet’s 417 seconds ($1.45) and 5.6× more output tokens. Only the Fazan arms found the Council of Europe filing `DH-DD(2025)313E`.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-frontier-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-frontier.svg" alt="Haiku went from 9 correct IDs at $0.45 to 11 at $0.06. Sonnet went from 11 at $1.45 to 12 at $0.73." width="840"></picture>
+
+**Applying the law on a given date (31 questions):** Plain Sonnet passed 28 of 31 at $1.71 while Sonnet with Fazan passed 27 of 31 at $2.21—showing where a frontier model with web search already suffices on well-known statutes. Haiku gained two passes with Fazan (25/31 vs 23/31, 31/31 rule acts) at $0.23 vs $0.64.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-dated-barcode-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-dated-barcode.svg" alt="One mark per dated-law question across all four arms. Q19 and Q29 scoring issues remain in the totals." width="840"></picture>
+
+All six end-to-end research runs with Fazan passed `fazan check` (`problems: []`); the French Consumer Code prompt missed the sources skill in 0/2 runs. See [**Benchmarks and boundaries**](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md) for all four figures, per-question failures, timing and token shifts, and reproduction commands.
+
 ## Limits
 
 - **It does not judge your argument.** Fazan checks wording and dates; a true quote can still sit beside a bad conclusion. In a test of five answers written with Fazan, all five got the main conclusion right, and four still had an error elsewhere. In a follow-up test of two answers with longer quotes, 135 of 148 deciding sentences matched their quotation, yet one still mistook a question put to a court for its ruling ([full measurements](https://github.com/vazome/fazan/blob/main/docs/research/measurements.md)).
-- **Overkill for quick lookups.** On 30 straightforward test questions, plain web search got 28 right. In our 68-run benchmark ([full results and boundaries](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md)), plain Sonnet also answered the 14-day return question in 7–8 seconds ($0.04 vs $0.14–$0.15 with Fazan) and edged Sonnet + Fazan 28/31 to 27/31 on 31 dated-law questions, while Fazan moved the frontier on unindexed primary-source discovery (12/12 in 146s vs 11/12 in 417s, and Haiku + Fazan matching plain Sonnet's 11/12 recall at 24× lower cost).
+- **Overkill for quick lookups.** On 30 straightforward test questions, plain web search got 28 right. On Spain’s 14-day return question, plain Sonnet answered in 7–8 seconds ($0.04) while Sonnet with Fazan took 31–37 seconds ($0.14–$0.15) to save and check the statute ([benchmarks](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md)).
 - **You still pick the legal regime and local holidays.** `fazan deadline` counts days and months under the regime you give it (EU, Spanish civil, Spanish administrative, Spanish courts, ECtHR), while choosing the right regime and supplying local public holidays stays with you.
 
 Fazan gives legal information, not legal advice. Quotations and dates are checked by program. If the stakes are high, consult a lawyer.
