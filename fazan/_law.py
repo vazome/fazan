@@ -11,6 +11,7 @@ import warnings
 from lxml import etree, html as lxml_html
 
 from fazan._http import EXIT_USAGE, die, info, write_artifact
+from fazan import japanese
 from fazan.act import COUNTRIES
 
 TOOL = "law"
@@ -80,9 +81,9 @@ _ESTONIAN = re.compile(rf"\b(?:(\d{{4}})\. a(?:asta)?\.? )?(\d{{1,2}})\. ({'|'.j
 
 
 def dates_in(text: str) -> list[str]:
-    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Finnish or Estonian, as YYYYMMDD."""
+    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Finnish, Estonian or Japanese, as YYYYMMDD."""
     estonian = {f"{before or after}{_ESTONIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for before, d, m, after in _ESTONIAN.findall(text) if before or after}
-    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)} | estonian)
+    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)} | estonian | japanese.dates(text))
 
 
 def _check_date8(val: str | None, flag: str) -> str | None:

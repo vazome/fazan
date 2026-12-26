@@ -5,10 +5,10 @@ from datetime import date, timedelta
 import re
 from typing import Any
 
-from fazan import passages
+from fazan import japanese, passages
 from fazan._law import DAY, MONTHS, _iso_date, dates_in
 from fazan.deadline import REGIMES
-from fazan.quotes import LINK, around, cut
+from fazan.quotes import LINK, around, cut, flat
 
 _NO_BEFORE = re.compile(r"\b(?:no(?! obstante)|not|never|nor|neither|cannot|ni|nunca|tampoco|salvo|excepto|unless|except|ne)(?:,? \w+){0,3}\W*$", re.I)
 # "salvo que", "o en que", "unless": what the sentence goes on with can turn it round, or give another way.
@@ -64,6 +64,9 @@ _PERIOD_CUE = re.compile(
 def of_quotation(body: str, quote: str, line: int, told: str) -> str:
     """Whether the sentence quoted says "no" just before the quotation, or goes on with an exception after it. `told`: all quotations of the answer."""
     before, skipped, after = around(body, quote, line)
+    if japanese.WRITTEN.search(quote):
+        left = japanese.left_out(quote, skipped, after)
+        return f"the sentence says more than this quotation, with \"{left}\". Say it if it touches the case: {cut(quote)}" if left and flat(left[:12]) not in told else ""
     if no := _NO_BEFORE.search(re.split(rf"{_SHORT}[.;:] ", before, flags=re.I)[-1]):
         return f"the words just before this quotation are \"{no[0].strip()}\", and the answer leaves them out: {cut(quote)}"
     rest = re.split(rf"{_SHORT}[.;:](?: |$)", after, maxsplit=1, flags=re.I)[0]
@@ -76,11 +79,11 @@ def of_quotation(body: str, quote: str, line: int, told: str) -> str:
 
 def of_label(label: str, body: str, line: int, quote: str) -> str:
     """Whether a link names another article than the one its words stand in."""
-    here = re.match(r"### \S+ — (?:Art(?:[ií]culo|icle|ikel|icolo|igo)|§|Section) ?(\d+)|### \S+ Article (\d+)", passages.at(passages.read(body), line).heading)
+    here = re.match(r"### \S+ — (?:Art(?:[ií]culo|icle|ikel|icolo|igo)|§|Section) ?(\d+)|### \S+ Article (\d+)|### art(\d+)\S* — 第", passages.at(passages.read(body), line).heading)
     named = re.findall(r"\d+", " ".join(_ARTICLES.findall(label)))
     if re.search(r"\d\s*(?:to|a|-|–)\s*\d", label):
         return ""  # a range
-    if here and named and (number := here[1] or here[2]) not in named:
+    if here and named and (number := here[1] or here[2] or here[3]) not in named:
         return f"the link says \"{label}\", but these words stand in Article {number}: {cut(quote)}"
     return ""
 

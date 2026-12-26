@@ -12,7 +12,7 @@ from typing import Any, Iterator
 import unicodedata
 from urllib.parse import unquote
 
-from fazan import passages
+from fazan import japanese, passages
 from fazan._law import ORDINAL
 from fazan.act import recognise
 from fazan.stored import Problem
@@ -51,6 +51,15 @@ def _non_note_runs(body: str) -> list[tuple[int, list[str]]]:
     return runs
 
 
+def _may_stop(text: str, at: int) -> bool:
+    """Whether words begin or end here. Japanese has no spaces: there a quotation may stop where it cuts nothing that counts."""
+    if not 0 < at < len(text):
+        return True
+    if japanese.WRITTEN.search(text, max(0, at - 2), at + 1):
+        return not japanese.splits(text, at)
+    return not (text[at - 1].isalnum() and text[at].isalnum())
+
+
 def find_bounded(haystack: str, needle: str, start: int = 0) -> int:
     """Find `needle` in `haystack` starting at `start`, enforcing alphanumeric word boundaries at both ends."""
     if not needle:
@@ -61,9 +70,7 @@ def find_bounded(haystack: str, needle: str, start: int = 0) -> int:
         if at < 0:
             return -1
         end = at + len(needle)
-        left_ok = not needle[0].isalnum() or at == 0 or not haystack[at - 1].isalnum()
-        right_ok = not needle[-1].isalnum() or end == len(haystack) or not haystack[end].isalnum()
-        if left_ok and right_ok:
+        if _may_stop(haystack, at) and _may_stop(haystack, end):
             return at
         pos = at + 1
 
@@ -111,8 +118,8 @@ def locate_all(body: str, quote: str, *, allow_short: bool = False) -> list[int]
     parts = _parts(quote)
     if not parts or any(not p for p in parts):
         raise Problem(f"empty quotation piece: {cut(quote, 60)}")
-    if not allow_short and min(len(p) for p in parts) < MIN_QUOTE:
-        raise Problem(f"quote at least {MIN_QUOTE} characters in one piece: {cut(quote, 60)}")
+    if not allow_short and min(japanese.size(p) for p in parts) < MIN_QUOTE:
+        raise Problem(f"quote at least {MIN_QUOTE} characters{f' ({MIN_QUOTE // 2} in Japanese)' if japanese.WRITTEN.search(quote) else ''} in one piece: {cut(quote, 60)}")
     lines = body.splitlines()
     provisions = [n for n, line in enumerate(lines) if _PROVISION.match(line.strip()) or DOGC_HEADING.match(line.strip())] if len(parts) > 1 else []
     found: list[int] = []
@@ -125,6 +132,8 @@ def locate_all(body: str, quote: str, *, allow_short: bool = False) -> list[int]
         raise Problem(f"these words are in a note by the editors, not in the law: {cut(quote, 60)}")
     if any(parts[0] in flat(words) for words in passages.HIDDEN.findall(body)):
         raise Problem(f"these words are hidden in the PDF, so a reader of it cannot see them; do not rely on them: {cut(quote, 60)}")
+    if japanese.WRITTEN.search(quote) and any(parts[0] in flat("\n".join(run)) for _, run in _non_note_runs(body)):
+        raise Problem(f"this quotation begins or stops inside a word or a number, or just before the \"not\" of its verb: quote on to the next comma or full stop: {cut(quote)}")
     raise Problem(f"not found word for word: {cut(quote)}")
 
 
@@ -248,6 +257,7 @@ _A_LINK = "[\U000f0000-\U000ffffc][^\U000ffffd]*\U000ffffd"
 _LINKS = rf"[*_(]*{_A_LINK}(?:{_AND.pattern}{_A_LINK})*+[*_)]*"
 _SENTENCE_END = re.compile(
     rf"[.!?][)\]*_]*\s+(?=[*_(]*(?:[^\W\d_a-zà-öø-ÿ]|\")|{_LINKS}(?:\s*:|(?P<unsure>\s+[a-zà-öø-ÿ]|\s*(?:[,—–]|\(\s*\"))))"
+    rf"|。[)\]*_）]*\s*(?=[*_(（]*(?:[^\W_]|[\"「『])|{_LINKS}\s*(?:[:：「\"]|{japanese.CHARACTER}))"  # Japanese puts no space between sentences
     r"|\n\s*(?:[-*+]|\d+[.)])\s|\n[ \t]*(?=\|)"  # an item of a list, a row of a table
 )
 # Where a new sentence begins for the list of those without a quotation: after the link of the one before, with a date, or in a new paragraph.
@@ -258,6 +268,10 @@ _HEADING = re.compile(r"\s*#{1,6}\s")
 # A straight or curly single quote is an apostrophe too. One that opens stands before a word and not after one. The
 # quotation runs to the last closing one before the next opening, because "applicants' rights" can stand inside it.
 _SINGLE = re.compile(r"(?<!\w)'(?=[^\s'])((?:(?!(?<!\w)'(?=\w)).)+)'(?!\w)", re.S)
+
+
+# Japanese quotation marks. A law has them in its own words too: 「事業者」 inside a quotation belongs to it.
+_CORNERS = re.compile(r"「((?:[^「」]|「(?:[^「」]|「[^「」]*」)*」)+)」|『([^『』]+)』")
 
 
 def _distance(between: str) -> int:
@@ -288,9 +302,9 @@ def _read_quotes(text: str) -> list[tuple[int, int, str, bool]]:
     def collect(at: int, end: int, span: str) -> None:
         # Inline code inside a quotation keeps its words.
         words = flat(_PINS.sub("", span).replace("`", "").replace("**", "")).strip(" \"'.,;:")
-        if len(words) >= MIN_QUOTE:
+        if japanese.size(words) >= MIN_QUOTE:
             out.append((at, end, words, False))
-        elif (re.search(r"\d", words) or len(words.split()) >= 2) and not (_ID_ONLY.fullmatch(words) or recognise(words)):
+        elif (re.search(rf"\d|{japanese.DIGITS}|{japanese.CHARACTER}{{4}}", words) or len(words.split()) >= 2) and not (_ID_ONLY.fullmatch(words) or recognise(words)):
             out.append((at, end, words, True))
 
     def blank(found: re.Match[str]) -> str:  # same length, so positions stay true
@@ -300,11 +314,11 @@ def _read_quotes(text: str) -> list[tuple[int, int, str, bool]]:
         collect(block.start(), block.end(), "\n".join(line.lstrip("> \t") for line in block[0].splitlines()))
     prose = re.sub(r"(?:^[ \t]*>.*(?:\n|$))+", blank, text, flags=re.M).translate(_OUTER_QUOTES)
     # Double quotes first, with any «...» inside them, then «...», then single quotes outside both.
-    for pattern in (re.compile(r'"([^"]+)"'), re.compile(r"«([^»]+)»"), re.compile(r"»([^«]+)«"), _SINGLE):
+    for pattern in (re.compile(r'"([^"]+)"'), re.compile(r"«([^»]+)»"), re.compile(r"»([^«]+)«"), _CORNERS, _SINGLE):
         if pattern is _SINGLE:
             prose = prose.translate(_SINGLE_QUOTES)
         for found in pattern.finditer(prose):
-            collect(found.start(), found.end(), found[1])
+            collect(found.start(), found.end(), next(filter(None, found.groups()), ""))
         prose = pattern.sub(blank, prose)
     return sorted(out)
 
@@ -356,7 +370,7 @@ class Unit:
             sentences.append((start, end))
         for start, end in sentences:
             words = " ".join(_PINS.sub("", pinned[start:end]).replace("**", "").split()).strip("|-*> ")
-            if (len(words.split()) > 3 or len(words.split()) > 1 and words[-1] in ".!?" or re.search(r"\d", words)) and re.search(r"[^\W\d_]", words) and not any(at < end and start < ended for at, ended, *_ in quoted):
+            if (len(words.split()) > 3 or len(japanese.WRITTEN.findall(words)) > 7 or len(words.split()) > 1 and words[-1] in ".!?" or re.search(r"\d", words)) and re.search(r"[^\W\d_]", words) and not any(at < end and start < ended for at, ended, *_ in quoted):
                 self.unquoted.append(words + (" [link without a quotation]" if any(start <= at < end and what == "l" for at, what, _ in placed) else ""))
         self.links += links
         self.zones.append([(what, index) for _, what, index in sorted(placed)])

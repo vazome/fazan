@@ -36,6 +36,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Canadian federal acts and regulations (no provincial law or rulings) | `fazan search --in ca <words>`, `fazan law ca text ca/C-46 --article 737 --as-of YYYYMMDD` | [ca.md](references/ca.md) |
 | Luxembourg codes, and acts with a consolidated text | `fazan search --in lu <words>`, `fazan law lu text lu/code/travail --article "L. 121-6" --as-of YYYYMMDD` | [lu.md](references/lu.md) |
 | Estonian laws and national regulations | `fazan search --in ee <words>`, `fazan law ee text ee/13198023 --article 29 --as-of YYYYMMDD` | [ee.md](references/ee.md) |
+| Japanese laws, cabinet orders, ordinances and rules | `fazan search --in jp <words>`, `fazan law jp text jp/129AC0000000089 --article 4 --as-of YYYYMMDD` | [jp.md](references/jp.md) |
 | Portuguese acts with a consolidated text | `fazan search --in pt <words>`, `fazan law pt text pt/lei/7/2009 --article 366 --as-of YYYYMMDD` | [pt.md](references/pt.md) |
 | Finnish acts and decrees | `fazan search --in fi <words>`, `fazan law fi text fi/2001/55 --article 7:2 --as-of YYYYMMDD` | [fi.md](references/fi.md) |
 | German federal courts (BGH, BVerfG, BVerwG, BFH, BAG, BSG, BPatG) | `fazan law de-courts search "<German words>" [--court BGH]`, `fazan law de-courts text "VIII ZR 220/10"` | [de.md](references/de.md) |

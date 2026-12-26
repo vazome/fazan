@@ -77,6 +77,10 @@ COUNTRIES = {
             "ee", "Estonia", "ee/13198023", "29", (".riigiteataja.ee",),
             "Riigi Teataja, Ministry of Justice and Digital Affairs of Estonia (https://www.riigiteataja.ee), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).", "Estonian",
         ),
+        Country(
+            "jp", "Japan", "jp/129AC0000000089", "4", (".laws.e-gov.go.jp",),
+            "e-Gov法令検索, Digital Agency of Japan (https://laws.e-gov.go.jp), Public Data License 1.0 (https://www.digital.go.jp/resources/open_data/public_data_license_v1.0). A consolidated text, laid out again here: where it differs from the official gazette (官報), the gazette counts.", "Japanese",
+        ),
     )
 }
 # (whose law, the subcommand of `fazan law`, what it can do with the act, the form of the number)
@@ -128,6 +132,10 @@ _FORMS = (
     ("ee", "ee", _ALL, re.compile(
         r"(?:ee/|(?:https?://)?(?:www\.)?riigiteataja\.ee/(?:et/)?akt/)(?P<id>\d{4,12})(?:\.xml)?(?:[?&]leiaKehtiv)?(?P<provision>#para\d+(?:b\d+)?(?:lg[\db]+)?(?:p[\db]+)?)?", re.I
     )),
+    # The number that e-Gov gives a law: the year of the era, the kind and the number of the act, always 15 characters.
+    ("jp", "jp", _ALL, re.compile(
+        r"(?:jp/|https?://laws\.e-gov\.go\.jp/law/)(?P<id>\d{3}[A-Z][A-Z0-9]{11})(?:/\d{8}_[A-Z0-9]{15})?/?(?:\?[^#\s]*)?(?P<provision>#[\w:-]+)?", re.I
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -159,6 +167,8 @@ def _written(source: str, number: str) -> str:
         return f"ch/{number}"
     if source in ("at", "ee", "fi", "lu"):
         return f"{source}/{number}"
+    if source == "jp":
+        return f"jp/{number.upper()}"
     if source == "us":
         return "us/" + "/".join(re.fullmatch(rf"\D*(\d{{1,2}})\b.*?({_CFR_PART})", number, re.I).groups())
     if source == "be":

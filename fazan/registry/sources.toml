@@ -301,6 +301,11 @@ names = ["Riigi Teataja", "Estonia", "Estonian", "Eesti"]
 homepage = "https://www.riigiteataja.ee"
 
 [[body]]
+id = "jp-law"
+names = ["e-Gov", "e-Gov法令検索", "Japan", "Japanese", "日本"]
+homepage = "https://laws.e-gov.go.jp"
+
+[[body]]
 id = "lv-law"
 names = ["Likumi.lv", "Latvia", "Latvian", "Latvija"]
 homepage = "https://likumi.lv"
@@ -1042,6 +1047,16 @@ bodies = ["ee-law"]
 url = "https://www.riigiteataja.ee/"
 command = "fazan search --in ee <words>, then fazan compare <number> <article>"
 holds = "Estonian laws and national regulations in Estonian, with every version from 1 June 2002 on. The official gazette publishes these texts itself. Annexes are often files that are not read. No judgments, and not the English translations, which are not the law"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "jp/laws"
+bodies = ["jp-law"]
+url = "https://laws.e-gov.go.jp/"
+command = "fazan search --in jp <words>, then fazan compare <number> <article>"
+holds = "Japanese acts, cabinet orders, ordinances and rules in Japanese, with every version from 1 April 2017 on and the supplementary provisions of the acts that changed them. A consolidated text: where it differs from the official gazette, the gazette counts. No acts that only change others, no notices (告示), no treaties, no judgments"
 law = true
 automation = "allowed"
 checked = 2026-12-26
