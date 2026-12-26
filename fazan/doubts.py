@@ -5,10 +5,10 @@ from datetime import date, timedelta
 import re
 from typing import Any
 
-from fazan import passages
+from fazan import japanese, passages, us_reports
 from fazan._law import DAY, MONTHS, _iso_date, dates_in
 from fazan.deadline import REGIMES
-from fazan.quotes import LINK, around, cut
+from fazan.quotes import LINK, around, cut, flat
 
 _NO_BEFORE = re.compile(r"\b(?:no(?! obstante)|not|never|nor|neither|cannot|ni|nunca|tampoco|salvo|excepto|unless|except|ne)(?:,? \w+){0,3}\W*$", re.I)
 # "salvo que", "o en que", "unless": what the sentence goes on with can turn it round, or give another way.
@@ -16,13 +16,109 @@ _GOES_ON = re.compile(
     r"\b(?:salvo|excepto|a menos que|o en que|sin perjuicio|siempre que|unless|except|provided that|without prejudice"
     r"|sauf|à moins que|à condition que|sans préjudice)\b", re.I
 )
-_ARTICLES = re.compile(r"(?:\bart(?:[ií]culos?|icles?|s?\.?)|§+)\s*(\d+(?:[^\W\d_]*\s*(?:,|and|y|et|to|a|-|–)\s*\d+)*)", re.I)
+_ARTICLES = re.compile(r"(?:\bart(?:[ií]culos?|icles?|ikel[ns]?|icol[oi]|igos?|s?\.?)|\bsections?|\bss?\.|§+)\s*(\d+(?:[^\W\d_]*\s*(?:,|and|y|et|to|a|-|–)\s*\d+)*)", re.I)
 _SHORT = r"(?<!\bart)(?<!\barts)(?<!\bn[uú]m)(?<!\bno)(?<!\bnos)(?<!\bpara)"  # "art. 30" does not end a sentence
 # The number before a heading can be read in one way only: a downloaded line of 100 numerals must not stall the check.
 _NUMBER = r"(?:[IVXLC]+\s+|(?:[IVXLC]{3,}|[A-Z0-9]{1,2})\.\s*)*"
 _PARTY = re.compile(rf"^\W*{_NUMBER}(?:antecedentes|alegaciones|(?:the )?(?:applicants?|government|parties)['’]?s?['’]? (?:submissions|arguments)|submissions of|arguments of|(?:dissenting|concurring|separate) opinion|(?:joint )?(?:partly )?(?:dissenting|concurring)|votos? particular)", re.I)
 _COURT = re.compile(rf"^\W*{_NUMBER}(?:fundamentos|fallo|the law|(?:the )?(?:grand chamber|chamber|court)['’]s |findings of|for these reasons|parte dispositiva|on those grounds)", re.I)
-_SAID_BY = re.compile(r"\b(?:argu|claim(?:s|ed) |submi|contend|alleg|aleg|dissent|minority|voto|opinion|antecedente|recurrente|demandante|according to the (?!court))", re.I)
+# Tribunals of the UK name the parties by their role, and open with a summary. These headings take their whole line, since a text from a PDF has broken lines that begin like them.
+_ROLE = r"(?:appellant|claimant|respondent|applicant|employer|employee|landlord|tenant|commissioner|council|authority|hmrc|secretary of state|part(?:y|ie))(?:s['’]|['’]s|['’])?"
+_PARTY_LINE = re.compile(
+    rf"^\W*{_NUMBER}(?:(?:the )?(?:{_ROLE} )?(?:submissions|arguments|contentions)|(?:the )?{_ROLE} (?:case|grounds(?: of appeal)?)|(?:the )?grounds of appeal(?: and the {_ROLE} submissions)?|(?-i:SUMMARY(?: OF DECISION)?)|tatbestand|abweichende meinung)\W*$", re.I
+)
+_COURT_LINE = re.compile(
+    rf"^\W*{_NUMBER}(?:(?:the |my |our |(?:the )?(?:upper )?tribunal['’]s )?(?:discussion|analysis|reasoning|conclusions?|findings(?: of fact)?|decision|disposal|introduction|reasons(?: for (?:the )?decision)?)(?: and (?:conclusions?|analysis|decision))?|(?-i:[^a-z]*\b(?:JUDGE|JUSTICE)\b[^a-z]*)|tenor|(?:entscheidungs)?gründe)\W*$", re.I
+)
+_SAID_BY = re.compile(r"\b(?:argu|claim(?:s|ed) |submi|contend|alleg|aleg|dissent|minority|voto|opinion|antecedente|recurrente|demandante|according to the (?!court)|tatbestand|sondervotum|abweichende|vorgetragen|geltend|vorbring|vorgebracht|br(?:ingt|achte) vor\b)", re.I)
+# German judgments report the parties and the court below among their own reasons, without a heading, often in the subjunctive of reported speech.
+_GERMAN = re.compile(r"^## (?:Entscheidungsgründe|Gründe)$", re.M)
+_OTHERS = r"(?:(?:Berufungs|Beschwerde|Land|Oberland|Amts|Arbeits|Landesarbeits|Finanz|Sozial|Landessozial|Verwaltungs|Oberverwaltungs|Vorder)(?:es)?gerichts?|Verwaltungsgerichtshofs?|LSG|LAG|FG|OVG|VGH|Vorinstanz|Revision|Kläger(?:in(?:nen)?|n|s)?|Beklagten?|Antragstell\w+|Antragsgegner\w*|Beschwerdeführ\w+|Beteiligten?|Finanzamts?|Anmelder\w*)"
+_VIEW = r"(?:mein(?:t|en)|rüg(?:t|en)|(?:mach(?:t|en)|gemacht)\b.{0,200}?\bgeltend|geltend gemacht|tr(?:ägt|agen)\b.{0,200}?\bvor|vorgetragen|ausgeführt|der (?:Ansicht|Auffassung|Meinung))"
+_REPORTED = re.compile(rf"\b{_OTHERS}\b.{{0,250}}?\b{_VIEW}\b|\b{_VIEW}\b.{{0,60}}?\b{_OTHERS}\b|\b[Nn]ach (?:Ansicht|Auffassung|Meinung) (?:de[rs] )?{_OTHERS}\b")
+_SUBJUNCTIVE = re.compile(r"\b(?:(?<!\bes )sei(?! es\b)|seien|habe|könne|dürfe|müsse|werde|solle|wolle|gelte|liege|bestehe|stehe|komme|ergebe)\b")
+_NAMED = re.compile(rf"\b{_OTHERS}\b|\b(?:lower courts?|courts? below|appeals? court|court of appeal|regional court|applicant|claimant|defendant|appellant)", re.I)
+# Austrian decisions. The names of the parts come from RIS, or from the court with a number before them. "Begründung" opens the claims as well as the court's reasons, so it tells nothing.
+_NUMBERED = r"^\W*(?:[IVXLC]+\.|[A-Z]\)?\.?|\d{1,2}(?:\.\d{1,2})*\.?)?\W*"
+_PARTY_DE = re.compile(rf"{_NUMBERED}(?:Text \(before the court's own assessment\)|(?:\w+(?:, | und ))*\w*vorbringen\b[^.]*|(?:bisheriger )?verfahrens(?:gang|ablauf)\b[^.]*|antrag)\W*$", re.I)
+_COURT_DE = re.compile(
+    rf"{_NUMBERED}(?:spruch|\w*feststellungen\b[^.]*|beweiswürdigung\b[^.]*|(?:rechtliche |in )?(?:beurteilung|erwägungen|würdigung)|rechtslage|ergebnis|(?:zur )?zulässigkeit\b[^.]*"
+    r"|(?:zu|in) der sache|kosten\w*|in rechtlicher hinsicht\b[^.]*|(?:der|das|die) [\w ]{3,80} hat [\w ,/§]{0,60}erwogen)\W*$", re.I
+)
+# French administrative decisions first tell the procedure and what each side says, and give the court's own reasons from one line on. "Considérant que" opens the reasons in the older form.
+_REASONS_FR = re.compile(r"^\W*(?:considérant ce qui suit\W*$|considérant (?:que |qu'))", re.I)
+_CLAIM_FR = re.compile(
+    r"(?<!ce que )(?<!ce qu')(?<!que le )(?<!que la )(?<!que l')(?<!comme le )(?<!\bque )(?<!\bayant )\b(?:f(?:ait|ont|aisait|aisaient) (?:\w+ )?valoir\b|(?:soutien(?:t|nent)|soutenai(?:t|ent)|allègu(?:e|ent)|prétend(?:ent)?"
+    r"|(?:a|ont) (?:soutenu|fait valoir)|rapporteure? publi(?:c|que) (?:a |conclu)\w*)\b[^.;]{0,80}?(?:\bqu(?:e\b|')|:))", re.I
+)
+_REJECTED_FR = re.compile(r"\bn(?:e |')(?:est|sont|était|étaient|serait)\b[^.;]{0,60}?\bfondée?s? à (?:soutenir|prétendre)\b|\bmoyens?\b[^.;]{0,60}?\btirée?s? de ce qu", re.I)
+_BELOW_FR = re.compile(r"\b(?:tribunal administratif|premiers? juges?|juge des référés du tribunal|cour administrative d'appel|cour nationale du droit d'asile|la cour)\b[^.;]{0,200}?\b(?:a|ont|avait|avaient) (?:\w+ )?(?:jugé|estimé|considéré|relevé|retenu|déduit)\b", re.I)
+_CASSATION_FR = re.compile(r"\ben (?:jugeant|estimant|considérant|retenant|déduisant)\b[^.;]*$", re.I)
+_AGREES_FR = re.compile(r"\b(?:à bon droit|à juste titre|n'(?:a|ont) (?:pas|ni)|sans (?:commettre|entacher|dénaturer|erreur))\b", re.I)
+_JUDGED_FR = re.compile(r"\bà tort\b|\berreur\b|\bdénatur|\bentaché", re.I)
+# Here the court takes the word again, inside the sentence that began with the claim.
+_TURN_FR = re.compile(r"\b(?:il (?:ne )?(?:ressort|résulte)|(?:il|elle)s? n(?:e |')(?:établi|appor|assorti|produi|justifi)\w*|toutefois|cependant|(?:cette|ces|la seule) (?:circonstances?|allégations?)|(?:ce|ces|un tel|de tels) moyens?|doi(?:t|vent) être écarté)", re.I)
+_NAMED_FR = re.compile(r"\b(?:lower courts?|courts? below|first instance|applicant|claimant|appellant|defendant|requérant|premiers? juges|soutien|soutenu|fai(?:t|sait) valoir|font valoir|rapporteure? publi)", re.I)
+# Dutch decisions. `nl_courts` writes the court above the text, which tells whose view "de rechtbank heeft overwogen" is. "Het geschil" and "Het standpunt van ..."
+# hold what the parties say. The reasons repeat their claims ("eiser betoogt dat ...") and those of the court below, often as a long quotation after a colon.
+_DUTCH = re.compile(r"^## (?P<court>[^\n]+), ECLI:NL:\w+:\d{4}:\w+ \((?P<kind>[^\n]+)\)$", re.M)
+_NUMBER_NL = r"^\W*(?:(?:[IVX]+|[A-Z]|\d{1,3}(?:\.\d{1,3})*[a-z]?)[.)]?\s+)?(?:(?:de|het|een|zijn|haar|eerste|tweede|derde|nadere|inhoudelijke|juridische)\s+)*"
+_PARTY_NL = re.compile(
+    rf"{_NUMBER_NL}(?:standpunt(?:en)?\b|(?:beroeps|cassatie|hoger[- ]?beroeps)?gronden\b|grie(?:f|ven)\b|(?:bewijs)?verwe(?:er|ren)\b|vordering(?:en)?\b(?! (?:van de |tot schadevergoeding|\[?)?benadeelde)|verzoek(?:en|schrift)?\b|klacht(?:en)?\b"
+    r"|betoog\b|stellingen\b|argumenten\b|(?:cassatie)?middel(?:en)?\b|geschil\b|ten ?laste ?legging\b|requisitoir\b|pleidooi\b|eis\b|procesverloop\b|(?:verloop van )?(?:de )?procedure\b|(?:verloop van )?(?:het )?geding\b|conclusies? van (?:de )?(?:partijen|advoca))", re.I
+)
+_COURT_NL = re.compile(
+    rf"{_NUMBER_NL}(?:(?:rechts)?overweging(?:en)?\b|be(?:oordeling|spreking)\b|oordeel\b|beslissing\b|feiten\b|vaststaande feiten\b|slotsom\b|conclusie\b|motivering\b|waardering\b|bewezen ?verklaring\b|bewijs\w*|strafbaarheid\b|(?:proces)?kosten\b|inleiding\b|gronden van de beslissing\b"
+    r"|toepasselijke\b|wat (?:vindt|oordeelt)\b|ontvankelijkheid\b|beslag\b|vordering(?:en)? (?:van de |tot schadevergoeding )?(?:\[?)?benadeelde)", re.I
+)
+_AND_ASSESSED_NL = re.compile(r"\ben (?:de |het )?(?:beoordeling|overwegingen|oordeel|bespreking|beslissing|motivering)\b", re.I)
+_LOWER_NL = r"rechtbank|kantonrechter|voorzieningenrechter|rechter in eerste aanleg|eerste rechter|gerecht in eerste aanleg"
+_SIDES_NL = (
+    r"eiser(?:es|s|essen)?|verzoek(?:er|ster)s?|gedaagden?|verwe(?:erders?|erster)|appellant(?:en|e|es)?|geïntimeerden?|verdachten?|raads(?:man|vrouw|lieden)|verdediging|officier van justitie|openbaar ministerie|advocaat-generaal|belanghebbenden?"
+)
+_WHO_NL = (
+    rf"(?:{_SIDES_NL}|(?:belasting)?inspecteur|staatssecretaris|minister|college|burgemeester|uwv|svb|vreemdeling(?:en)?|partijen|de staat|klagers?|klaagster|curator|werkne(?:mer|emster)|werkgever|(?:ver)?huurders?|(?:cassatie)?middel(?:onderdeel)?"
+    r"|\[[\w ./-]+\]|hem|haar|hen)"
+)
+_SAYS_NL = (
+    r"(?:betoog(?:t|den?)|betogen|betoogd|stel(?:t|de|den)(?![^.;]{0,50}?\b(?:vast|voorop|de vraag)\b)|(?<!te )(?<!\bstaat )stellen|(?<!niet )(?<!niet is )gesteld(?! (?:of|noch) gebleken)|voer(?:t|en|de|den)\b[^.;]{0,60}?\baan|(?:aan|naar voren )(?:ge)?(?:voerd|bracht)|klaag(?:t|de)|klagen|meen(?:t|de)|menen"
+    r"|bestrijdt|verwij(?:t|ten)|bepleit(?:en|te)?|zich\b[^.;]{0,60}?\bop het standpunt(?: gesteld)?|van mening|beweer(?:t|de)|leg(?:t|gen|de)\b[^.;]{0,80}?\bten grondslag|ten grondslag gelegd)"
+)
+_CLAIM_NL = re.compile(rf"\b{_SAYS_NL}\b[^.;]{{0,80}}?(?:\bdat\b|:)|\bvolgens (?:de |het |een )?{_WHO_NL}(?!\w)", re.I)
+_REJECTED_NL = re.compile(r"\b(?:betoog|stelling|standpunt|klacht|verweer|grief|argument|(?:cassatie)?middel|onderdeel [\w.]+)\b[^.;]{0,80}?\bdat\b", re.I)
+_AFTER_NL = re.compile(rf"^[^.;]{{0,200}}?\b(?:aldus|zo (?:stelt|betoogt)|volgens) (?:de |het )?{_WHO_NL}(?!\w)", re.I)
+_TERMS_NL = re.compile(r"\b(?:terecht|met juistheid|op goede gronden|met recht)\b", re.I)
+_WRONG_NL = re.compile(r"\bten onrechte|\b(?:niet|zonder) (?:terecht|goede gronden)|\bmiskend|\bonjuist|\bonbegrijpelijk|\bblijk van een onjuiste", re.I)
+# Here the court answers, inside the sentence that began with the claim.
+_TURN_NL = re.compile(r", (?:maar|doch) (?:dit|deze?|die|daar\w+|(?:hij|zij) miskent|het betoog|de (?:afdeling|rechtbank|raad)|het hof)\b|\b(?:voor )?onjuist\b|\b(?:faalt|falen|slaagt|slagen|tref(?:t|fen) geen doel|geen doel tref(?:t|fen)|niet opgaa(?:t|n)|wordt verworpen|worden verworpen|kan niet worden gevolgd|leidt niet tot|baat (?:hem|haar|hen) niet|volgt (?:de rechtbank|het hof|de afdeling))\b|, (?:oordeelt|overweegt) ", re.I)
+# "Als een huurder stelt dat ..." is a rule of the court, and after "anders dan eiser betoogt" it gives its own view.
+_IF_NL = re.compile(r"\b(?:(?:als|indien|wanneer|zodra|tenzij) (?:een|iemand|\w+en)|anders dan|zoals|evenals|naar)\b[^.;,]*$", re.I)
+_VIEW_NL = r"(?:oordeelt|overweegt|is van oordeel|stelt (?:vast|voorop)|acht|verwerpt|volgt|concludeert|komt tot)"
+_NAMED_NL = re.compile(rf"\b(?:applicant|claimant|plaintiff|defendant|appellant|respondent|prosecut\w*|defence|{_SIDES_NL}|betoog\w*|voer(?:t|de) aan|standpunt)\b", re.I)
+_BELOW_TOLD = re.compile(r"\b(?:lower courts?|courts? below|first instance|district court|rechtbank|kantonrechter)\b", re.I)
+_APPEAL_TOLD = re.compile(r"\b(?:courts? of appeal|appeals? courts?|gerechtshof|het hof)\b", re.I)
+_ADVICE_TOLD = re.compile(r"\b(?:advocates?[- ]general|advoca(?:at|ten)[- ]generaal|procureur[- ]generaal|procurator general|A-?G|conclusie|advice|advised?|opinion)\b", re.I)
+# US cases. `us_cases` writes above each part whose words it holds. A paragraph that says "opinion" or "argued" does not tell that the words are a dissent, so only the
+# name of the part does, and not beside "the court held".
+_US_PART = re.compile(r"^## (?P<part>Opinion of the court|Plurality opinion|Concurrence in part and dissent in part|Concurrence|Dissent|Other part \([^)\n]*\))(?P<who>: [^\n]*)? \[part marked by Caselaw Access Project\]$")
+_US_TOLD = {"Plurality opinion": r"\bplurality\b", "Concurrence": r"\bconcur", "Dissent": r"\bdissent", "Concurrence in part and dissent in part": r"\b(?:dissent|concur)"}
+_US_HELD = re.compile(r"\b(?:court|majority|judges|justices)\b(?: \w+){0,2}? (?:held|holds?|said|says?|ruled|rules?|found|finds?|decided|decides?|concluded|concludes?|stated|states?|explained|explains?|wrote|writes?|reasoned)\b", re.I)
+# Decisions of US courts, laid out by `us_reports`: each opinion under a heading of its own, and what an answer has to call it.
+_US_COURT_PART = re.compile(rf"^## (?P<who>{'|'.join(re.escape(x) for x in us_reports.SPEAKERS.values())})(?= —|:|$)", re.M)
+_US_SAID = {
+    "syllabus": re.compile(r"\bsyllabus|\bheadnote|\bcounsel\b|\breporter of decisions", re.I),
+    "front": re.compile(r"\bsummary\b|\bsyllabus\b|\bcounsel\b|\bcaption\b", re.I),
+    "argument": re.compile(r"\bargu(?:ed|es|ment)|\bcounsel\b|\bstatement of (?:the case|facts)", re.I),
+    "plurality": re.compile(r"\bplurality|\bjoint opinion", re.I),
+    "concurrence": re.compile(r"\bconcurr", re.I),
+    "judgment": re.compile(r"\bconcurr", re.I),
+    "partly": re.compile(r"\bconcurr|\bdissent", re.I),
+    "dissent": re.compile(r"\bdissent", re.I),
+    "statement": re.compile(r"\bstatement\b|\bstatement of justice", re.I),
+    "separate": re.compile(r"\bseparate(?:ly)?\b|\bconcurr|\bdissent|\bplurality", re.I),
+    "chambers": re.compile(r"\bin chambers\b|\bcircuit justice\b|\bsingle justice\b", re.I),
+}
+_US_COURT_SAID = re.compile(r"\b(?:court|majority|justices|judges|panel)\b(?: \w+){0,3}? (?:held|holds|ruled|rules|said|says|found|finds|concluded|concludes|decided|decides|explained|explains|wrote|writes|stated|states|reasoned|recognized|recognised)\b", re.I)
 _WEEKDAYS = {name: n % 7 for n, name in enumerate("monday tuesday wednesday thursday friday saturday sunday lunes martes miércoles jueves viernes sábado domingo lunes martes miercoles jueves viernes sabado domingo lundi mardi mercredi jeudi vendredi samedi dimanche".split())}
 _DAY = re.compile(rf"\b(?:({'|'.join(_WEEKDAYS)}),?\s+)?(?:the |el |le )?(\d{{1,2}})(?:st|nd|rd|th|er|º)?\s+(?:de\s+)?({'|'.join(MONTHS)})\b(?:,?\s+(?:del?\s+)?(\d{{4}}))?", re.I)
 _DEADLINE_CUE = re.compile(
@@ -42,6 +138,9 @@ _PERIOD_CUE = re.compile(
 def of_quotation(body: str, quote: str, line: int, told: str) -> str:
     """Whether the sentence quoted says "no" just before the quotation, or goes on with an exception after it. `told`: all quotations of the answer."""
     before, skipped, after = around(body, quote, line)
+    if japanese.WRITTEN.search(quote):
+        left = japanese.left_out(quote, skipped, after)
+        return f"the sentence says more than this quotation, with \"{left}\". Say it if it touches the case: {cut(quote)}" if left and flat(left[:12]) not in told else ""
     if no := _NO_BEFORE.search(re.split(rf"{_SHORT}[.;:] ", before, flags=re.I)[-1]):
         return f"the words just before this quotation are \"{no[0].strip()}\", and the answer leaves them out: {cut(quote)}"
     rest = re.split(rf"{_SHORT}[.;:](?: |$)", after, maxsplit=1, flags=re.I)[0]
@@ -54,23 +153,221 @@ def of_quotation(body: str, quote: str, line: int, told: str) -> str:
 
 def of_label(label: str, body: str, line: int, quote: str) -> str:
     """Whether a link names another article than the one its words stand in."""
-    here = re.match(r"### \S+ — Art[ií]culo (\d+)|### \S+ Article (\d+)", passages.at(passages.read(body), line).heading)
+    here = re.match(r"### \S+ — (?:Art(?:[ií]culo|icle|ikel|icolo|igo)|§|Section) ?(\d+)|### \S+ Article (\d+)|### art(\d+)\S* — 第", passages.at(passages.read(body), line).heading)
     named = re.findall(r"\d+", " ".join(_ARTICLES.findall(label)))
     if re.search(r"\d\s*(?:to|a|-|–)\s*\d", label):
         return ""  # a range
-    if here and named and (number := here[1] or here[2]) not in named:
+    if here and named and (number := here[1] or here[2] or here[3]) not in named:
         return f"the link says \"{label}\", but these words stand in Article {number}: {cut(quote)}"
     return ""
 
 
-def of_speaker(body: str, places: list[int], quote: str, paragraph: str) -> str:
-    """Whether words from a judgment are only those of a party or of a dissent, and the answer does not say so."""
-    lines, under = [line if len(line) < 120 and not re.search(r"[a-z]{3}\.$", line) else "" for line in body.splitlines()], ""  # headings only
+def _by_party(line: str) -> bool:
+    return bool(_PARTY.match(line) or _PARTY_LINE.match(line) or _PARTY_DE.match(line))
+
+
+def _by_court(line: str) -> bool:
+    return bool(_COURT.match(line) or _COURT_LINE.match(line) or _COURT_DE.match(line))
+
+
+def _reported(lines: list[str], line: int, quote: str) -> bool:
+    """Whether a paragraph of German reasons gives here what a party or the court below said."""
+    text = lines[line]
+    before = re.split(r"(?<=[a-zäöüß]{3})[.;] (?=[A-ZÄÖÜ])", text.partition(quote[:40])[0] + quote[:1])[-1][:-1] if quote[:40] in text else ""
+    if _REPORTED.search(f"{before}{quote}"):
+        return True
+    if not _SUBJUNCTIVE.search(text):
+        return False
+    # The paragraphs above, up to the letter or numeral that opens this section ("A.", "II.").
+    above = next((n for n in range(line, -1, -1) if lines[n].startswith("#") or re.fullmatch(r"[A-Z]{1,4}\.", lines[n])), 0)
+    return bool(_SUBJUNCTIVE.search(quote)) or any(_REPORTED.search(p) and p.endswith(":") for p in lines[above:line])
+
+
+def _reported_fr(lines: list[str], line: int, quote: str) -> bool:
+    """Whether a paragraph of French reasons gives here what a party or the court below said, or a claim that the court rejects."""
+    text, quote = flat(lines[line]), flat(quote)
+    head, found, rest = text.partition(quote[:40])
+    before = re.split(r"(?<=[^\W\d_]{3})[.;] (?=[A-ZÀ-Ý])", head + quote[:1])[-1][:-1] if found else ""
+    after = re.split(r"[.;] ", rest)[0]
+    if claims := list(_CLAIM_FR.finditer(before + quote)):
+        return not _TURN_FR.search(before + quote, claims[-1].end())
+    if (rejected := list(_REJECTED_FR.finditer(before))) and not _TURN_FR.search(before + quote, rejected[-1].end()):
+        return True
+    if _BELOW_FR.search(before + quote):
+        return not (_AGREES_FR.search(before + quote) or _JUDGED_FR.search(quote))
+    if _CASSATION_FR.search(before) and not _JUDGED_FR.search(quote):
+        return not _AGREES_FR.search(quote + after)
+    # An entry of a list belongs to the line that opens the list.
+    opening = next((flat(above) for above in reversed(lines[:line]) if above.strip() and not re.match(r"\W*[-–•]", above)), "") if re.match(r"\W*[-–•]", text) else ""
+    return opening.endswith(":") and bool(_CLAIM_FR.search(opening))
+
+
+def _of_french(lines: list[str], reasons: int, places: list[int], quote: str, told: str) -> str:
+    """`of_speaker` for a French administrative decision, whose own reasons begin at the line `reasons`."""
+    if _SAID_BY.search(told) or _NAMED_FR.search(told) or any(n >= reasons and not _reported_fr(lines, n, quote) for n in places):
+        return ""
+    if min(places) < reasons:
+        return f"these words stand before \"{lines[reasons].strip()[:60]}\", where the decision tells the procedure and what the parties say, so they may not be the court's own: {cut(quote)}"
+    return f"the judgment seems to report here what a party or the court below said, and not its own view: {cut(quote)}"
+
+
+def _heading_nl(line: str, below: str, supreme: bool) -> str:
+    """Whose words stand under this heading of a Dutch decision: "party", "below", "court", or "" when it tells nothing."""
+    words = line.removeprefix("## ").strip()
+    if len(words) > 120 or words.endswith((";", ",", ":")) or re.search(r"[a-z]{3}\.$", words):
+        return ""
+    if below and re.match(rf"{_NUMBER_NL}(?:(?:bestreden|aangevallen) (?:uitspraak|arrest|vonnis|beschikking)\b|(?:oordeel|uitspraak|overwegingen|vonnis|arrest|beslissing) (?:van )?(?:de |het )?{below}\b)", words, re.I):
+        return "below"
+    if supreme and re.match(rf"{_NUMBER_NL}conclusie\b", words, re.I):  # of the advocate general; before 2013 it could be printed with the judgment
+        return "party"
+    if _COURT_NL.match(words):
+        return "court"
+    if _PARTY_NL.match(words):
+        return "court" if _AND_ASSESSED_NL.search(words) and not re.match(rf"{_NUMBER_NL}standpunt", words, re.I) else "party"
+    return ""
+
+
+def _reported_nl(lines: list[str], line: int, quote: str, below: str) -> bool:
+    """Whether a paragraph of Dutch reasons gives here what a party or the court below said, or a claim that the court rejects."""
+    text, quote = flat(lines[line]), flat(quote)
+    head, found, rest = text.partition(quote if quote in text else quote[:40])
+    before = re.split(r"(?<=[^\W\d_]{3})[.;] (?=[A-ZÀ-Ý\[])", head + quote[:1])[-1][:-1] if found else ""
+    after = re.split(r"[.;](?: |$)", rest)[0]
+    said = before + quote
+    judged = re.compile(
+        rf"\b{below}\b[^.;]{{0,200}}?\b(?:geoordeeld|overwogen|vastgesteld|aangenomen|beslist|geconcludeerd|oordeelde|overwoog|oordeelt|overweegt)\b[^.;]{{0,60}}?(?:\bdat\b|:)|\boordeel van (?:de |het )?{below}\b[^.;]{{0,40}}?\bdat\b", re.I
+    ) if below else None
+    for pattern in filter(None, (_CLAIM_NL, _REJECTED_NL, judged)):
+        for told in list(pattern.finditer(said))[-1:]:
+            if _TURN_NL.search(said, told.end()) or pattern is _REJECTED_NL and re.search(r"\bmiskent\b", told[0]) or pattern is _CLAIM_NL and _IF_NL.search(said[: told.start()]):
+                return False
+            if pattern is judged:
+                return not (_TERMS_NL.search(told[0]) and not _WRONG_NL.search(told[0])) and not _WRONG_NL.search(quote)
+            return not (_TERMS_NL.search(told[0]) and not _WRONG_NL.search(told[0]))
+    if _AFTER_NL.search(after):
+        return True
+    # A long quotation, or a list, belongs to the line that opens it with a colon.
+    starts = lambda x: x[:1] == '"' or x[:1] == "'" and not re.search(r"'(?!\w)", x[1:])  # noqa: E731
+    open_ended = lambda x: starts(x) and (x[0] == "'" or x.count('"') % 2 == 1)  # noqa: E731
+    above = [flat(x) for x in lines[:line] if x.strip()][-20:]
+    entry = re.compile(r"(?:[-–•]|[a-z]{1,4}[.)]|\([a-z]+\)) ")
+    if entry.match(text):
+        opening = next((x for x in reversed(above) if not entry.match(x)), "")
+    elif re.match(r"\d{1,2}\. ", text):  # an entry of a list that begins with 1, or a paragraph of the reasons: "49. "
+        rows = [*above, text]
+        first = next((n for n in reversed(range(len(rows))) if not re.match(r"(?!1\. )\d{1,2}\. ", rows[n])), 0)
+        opening = rows[first - 1] if first and rows[first].startswith("1. ") else ""
+    elif text[:1] in ("'", '"'):
+        opening = above[-1] if above else ""
+    else:
+        opening = ""
+        for n in reversed(range(len(above))):
+            if above[n].startswith("#") or re.search(r"[\"']\W*$", above[n]):
+                break
+            if open_ended(above[n]):
+                opening = above[n - 1] if n else ""
+                break
+    last = re.split(r"(?<=[^\W\d_]{3})[.;] ", opening)[-1]
+    if not opening.endswith(":"):
+        return False
+    return bool(_CLAIM_NL.search(last) or _REJECTED_NL.search(last) or below and re.search(rf"\b{below}\b", last, re.I) and not re.search(r"\bniet onderkend\b", last))
+
+
+def _of_dutch(lines: list[str], named: re.Match[str], places: list[int], quote: str, told: str) -> str:
+    """`of_speaker` for a text that `nl_courts` saved."""
+    if named["kind"].startswith("Conclusie"):
+        return "" if _ADVICE_TOLD.search(told) else f"these words are the advice of an advocate general (conclusie), not of the court: say so in the answer: {cut(quote)}"
+    court = named["court"]
+    supreme = court == "Hoge Raad"
+    first, appeal = court.startswith(("Rechtbank", "Kantongerecht", "Gerecht in")), "hof" in court.lower()
+    below = "" if first else f"(?:{_LOWER_NL})" if appeal else f"(?:{_LOWER_NL}|(?:gerechts)?hof)"
+    if _SAID_BY.search(told) or _NAMED_NL.search(told) or supreme and _ADVICE_TOLD.search(told) or below and (_BELOW_TOLD.search(told) or not appeal and _APPEAL_TOLD.search(told)):
+        return ""
+    own = r"rechtbank|kantonrechter|voorzieningenrechter|politierechter" if first else "hof" if appeal else "hoge raad" if supreme else "afdeling|raad|college"
+    speaks = re.compile(rf"\b(?:{own})\b(?: \w+){{0,3}}? {_VIEW_NL}\b|\b{_VIEW_NL} (?:de|het) (?:{own})\b|\boordeel van (?:de|het) (?:{own})\b", re.I)
+    under = ""
     for line in places:
-        under = next((above for above in reversed(lines[: line + 1]) if _COURT.match(above) or _PARTY.match(above)), "")
-        if not _PARTY.match(under):
+        if _reported_nl(lines, line, quote, below):
+            under = under or "reported"
+            continue
+        by, heading = next(((who, x) for x in reversed(lines[: line + 1]) if (who := _heading_nl(x, below, supreme))), ("", ""))
+        if by not in ("party", "below") or speaks.search(quote):
             return ""
-    return f"these words stand under \"{under.strip()[:60]}\", so they may not be the court's own: {cut(quote)}" if under and not _SAID_BY.search(paragraph) else ""
+        under = heading
+    if under == "reported":
+        return f"the judgment seems to report here what a party or the court below said, and not its own view: {cut(quote)}"
+    return f"these words stand under \"{under.removeprefix('## ').strip()[:60]}\", so they may not be the court's own: {cut(quote)}" if under else ""
+
+
+def _of_us(parts: dict[int, re.Match[str]], places: list[int], quote: str, told: str) -> str:
+    """`of_speaker` for a text that `us_cases` saved."""
+    under = [next((parts[n] for n in sorted(parts, reverse=True) if n <= line), None) for line in places]
+    if any(part is None or part["part"] not in _US_TOLD for part in under):
+        return ""
+    named = under[0]
+    if any(re.search(_US_TOLD[part["part"]], told, re.I) for part in under) and not _US_HELD.search(told):
+        return ""
+    return f"these words stand under \"{named['part']}{named['who'] or ''}\", so they are not the court's own: say in the answer whose they are: {cut(quote)}"
+def _of_us_court(lines: list[str], places: list[int], quote: str, paragraph: str) -> str:
+    """`of_speaker` for a decision that `us_reports` or `us_courts` laid out: a heading before each opinion says whose it is, and the answer has to say it too."""
+    told, found = flat(paragraph), ""
+    before = told.partition(flat(quote)[:40])[0] if flat(quote)[:40] in told else told
+    for line in places:
+        named = next((m for x in reversed(lines[: line + 1]) if (m := _US_COURT_PART.match(x))), None)
+        kind = next((k for k, name in us_reports.SPEAKERS.items() if named and name == named["who"]), "")
+        if kind in us_reports.THE_COURT:
+            return ""
+        speaker = list(_US_SAID[kind].finditer(told.replace(flat(quote), " "))) if kind in _US_SAID else []
+        # "The dissent warns of kites. The Court held: ..." names the dissent, and gives its words to the Court.
+        court = list(_US_COURT_SAID.finditer(before))
+        near = [m for m in _US_SAID[kind].finditer(before)] if kind in _US_SAID else []
+        if speaker and not (court and (not near or near[-1].start() < court[-1].start()) and not _US_SAID[kind].search(told[len(before) + len(flat(quote)) :][:120])):
+            return ""
+        found = found or (named.string.strip().removeprefix("## ").removesuffix(": footnotes") if named else "no heading that names a speaker")
+    return f"these words stand under \"{found[:110]}\", so they are not, or not certainly, those of the Court: say in the answer whose they are: {cut(quote)}" if found else ""
+
+
+def of_speaker(body: str, places: list[int], quote: str, paragraph: str) -> str:
+    """Whether words from a judgment are only those of a party, of a court below or of a dissent, and the answer does not say so."""
+    whole, told = body.splitlines(), paragraph.replace(quote, " ")  # a speaker named inside the quotation is not named by the answer
+    if places and (parts := {n: part for n, line in enumerate(whole) if (part := _US_PART.match(line))}):
+        return _of_us(parts, places, quote, told)
+    if places and _US_COURT_PART.search(body):
+        return _of_us_court(whole, places, quote, paragraph)
+    if places and (named := _DUTCH.search(body)):
+        return _of_dutch(whole, named, places, quote, told)
+    if places and (reasons := next((n for n, line in enumerate(whole) if _REASONS_FR.match(line)), None)) is not None:
+        return _of_french(whole, reasons, places, quote, told)
+    lines, under = [line if len(line) < 120 and not re.search(r"[a-z]{3}\.$", line) else "" for line in whole], ""  # headings only
+    for line in places:
+        under = next((above for above in reversed(lines[: line + 1]) if _by_court(above) or _by_party(above)), "")
+        if not _by_party(under):
+            if _GERMAN.search(body) and all(_reported(whole, n, quote) for n in places) and not _SAID_BY.search(told) and not _NAMED.search(told):
+                return f"the judgment seems to report here what a party or the court below said, and not its own view: {cut(quote)}"
+            return ""
+    return f"these words stand under \"{under.strip()[:60]}\", so they may not be the court's own: {cut(quote)}" if under and not _SAID_BY.search(told) else ""
+
+
+# What a US document is, and the words of an answer that say so (`us_docs`).
+_NOT_THE_RULE = {"summary", "preamble", "contact", "appendix"}
+_PREAMBLE_TOLD = re.compile(r"\b(?:preamble|supplementary information|summary|explan\w+|explain\w*|commentary)\b", re.I)
+_PUBLISHED = {
+    "proposed rule": (re.compile(r"\bpropos\w+", re.I), "from a proposed rule, which is not law"),
+    "notice": (re.compile(r"\b(?:notices?|guidance|statement|announce\w*)\b", re.I), "from a notice, which is not a rule"),
+}
+
+
+def of_publication(record: dict[str, Any], body: str, places: list[int], quote: str, paragraph: str) -> str:
+    """Whether words from a document of the Federal Register are no rule, or no longer count, and the answer does not say so."""
+    told, kind = paragraph.replace(quote, " "), record["publication"]
+    if (revoked := record.get("revoked")) and not re.search(r"\b(?:revo[kc]\w+|rescind\w*|supersed\w+|no longer|repeal\w*)\b", told, re.I):
+        return f"this order was ended since ({revoked[:200]}), and the answer does not say so: {cut(quote)}"
+    if kind in _PUBLISHED and not _PUBLISHED[kind][0].search(told):
+        return f"these words are {_PUBLISHED[kind][1]}: say so in the answer: {cut(quote)}"
+    parts = passages.read(body)
+    if places and all(passages.at(parts, line).provision in _NOT_THE_RULE for line in places) and not _PREAMBLE_TOLD.search(told):
+        return f"these words stand in the part where the agency explains its document (summary or preamble), not in the text of the rule: say so, or quote the rule: {cut(quote)}"
+    return ""
 
 
 def of_dates(answer: str, events: dict[str, str]) -> list[str]:

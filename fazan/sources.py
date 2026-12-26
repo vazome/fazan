@@ -25,7 +25,7 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, eu, legalize, run_cli
+from fazan import _law, at_courts, de_courts, eu, fr_courts, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.act import BOE, recognise
 
@@ -48,10 +48,31 @@ IDENTIFIERS = [
     ("HUDOC", r"00\d-\d+", "001-210077", "TOOL", "fazan law hudoc text {id}"),
     ("INFR", r"INFR\(\d{4}\)\d+", "INFR(2020)2221", "TOOL", 'fazan law eu infringements text "{id}"'),
     ("UN symbol", UN_SYMBOL, "CEDAW/C/75/D/138/2018", "TOOL", 'fazan law un text "{id}"'),
-    ("ECLI", r"ECLI:NL:[A-Z]+:\d{4}:\w+", "ECLI:NL:RVS:2022:93", "GENERIC", "fazan sources get https://data.rechtspraak.nl/uitspraken/content?id={id}"),
+    ("UK tribunal", r"\[\d{4}\] (?:UKUT \d+(?: \((?:AAC|TCC)\))?|EAT \d+)", "[2023] UKUT 104 (AAC)", "TOOL", 'fazan law uk-tribunals text "{id}"'),
+    # cases of the employment, employment appeal, administrative appeals, asylum support and residential property tribunals
+    ("UK tribunal", r"(?:S/)?\d{7}/20\d\d|UKEAT(?:PA)?S?/\d{4}/\d\d(?:/\w{2,4})?|UA-\d{4}-(?:[A-Z]{2,3}-)?\d{6}-[A-Z]{1,5}|AS/\d\d/\d\d/\d{4,6}|[A-Z]{3}/\d\d[A-Z]{2}/[A-Z0-9]{3}/\d{4}/\d{4}", "2401491/2024", "TOOL", "fazan law uk-tribunals text {id}"),
+    ("UK judgment", r"\[\d{4}\] (?:UKSC|UKPC|UKFTT|UKUT|EWCA|EWHC|EWCOP|EWFC)\b[\w ()]*", "[2019] UKSC 5", "PERSON", "https://caselaw.nationalarchives.gov.uk/"),
+    # a page of the United States Reports, the only report whose cases an official source finds by citation
+    ("US Supreme Court", rf"{us_scotus.CITATION}(?: \(\d{{4}}\))?", "576 U.S. 644", "TOOL", 'fazan law us-courts text "{id}"'),
+    ("US federal court", r"USCOURTS-[A-Z]+\d*-[\w-]+|(?:ca\d{1,2}|cadc|\d{1,2}(?:st|nd|rd|th) Cir\.|(?:D\.C\.|Fed\.) Cir\.),? (?:No\. ?)?\d\d-\d{1,5}|(?:[NSEWMC]\. ?)?D\. ?[A-Z][A-Z.' ]*\d{1,2}:\d\d-[A-Z]{2}-\d{1,6}", "N.D. CAL. 5:22-CV-08861", "TOOL", 'fazan law us-courts text "{id}"'),
+    ("ECLI", nl_courts.ECLI, "ECLI:NL:RVS:2022:93", "TOOL", "fazan law nl-courts text {id}"),
+    # series that only US reports have. The United States Reports have an official source of their own; "10 F. 5" or "3 Wash. 7" could be something else.
+    ("US case", r"\d{1,4} (?:(?:P|A|N\. ?E|N\. ?W|S\. ?E|S\. ?W|F|N\. ?Y)\. ?[23]d|(?:So|Cal|Ill|Wis|Wash|F\. ?Supp|Cal\. ?App|Ill\. ?App|Ohio St)\. ?[23]d|Cal\. ?(?:App\. ?)?4th|N\. ?Y\.|Cal\.) \d{1,5}", "443 P.2d 131", "TOOL", 'fazan law us-cases text "{id}"'),
     ("ECLI", r"ECLI:ES:TC:\d{4}:\w+", "ECLI:ES:TC:2013:17", "TOOL", "fazan law es tc text {id}"),
     ("ECLI", r"ECLI:ES:[A-Z]+:\d{4}:\w+", "ECLI:ES:TS:2013:1916", "AGENT", "https://www.poderjudicial.es/search/"),
-    ("ECLI", r"ECLI:[A-Z]{2}:[A-Z0-9.]+:\d{4}:[A-Z0-9.]+", "ECLI:DE:BVERWG:2020:200220", "PERSON", "https://e-justice.europa.eu/ecli/{id}"),
+    ("ECLI", de_courts.ECLI, "ECLI:DE:BFH:2020:U.120220.IR5.18.0", "TOOL", "fazan law de-courts text {id}"),
+    # file numbers that only the German federal courts have; those of the Federal Administrative Court look like any administrative court's
+    ("German federal court", r"(?:[IVX]+[A-Z]? Z[RBA]|[1-6] StR|[12] Bv[A-Z]|[1-9]\d? A(?:ZR|ZB|BR|ZN)|B \d+ [A-Z]{1,3}|\d+ (?:W|Ni) \((?:pat|EP)\)) \d+/\d\d(?: \(EP\)| [A-Z]{1,2})?", "VIII ZR 220/10", "TOOL", 'fazan law de-courts text "{id}"'),
+    ("ECLI", r"ECLI:AT:[A-Z0-9]+:\d{4}:[A-Z0-9.]+", "ECLI:AT:OGH0002:2022:0100OB00023.21M.0329.000", "TOOL", "fazan law at-courts text {id}"),
+    # the supreme courts and the federal administrative court of Austria
+    ("Austrian court", r"\d{1,2} ?O[BS](?:A|S)? ?\d{1,5}/\d\d ?[a-z]?|R[ao] ?\d{4}/\d\d/\d{4}|[GILW]\d{3} \d{7}-\d+(?:/\d+[EZ])?", "W101 2345895-1", "TOOL", 'fazan law at-courts text "{id}"'),
+    ("ECLI", fr_courts.ECLI, "ECLI:FR:CECHR:2025:467982.20251024", "TOOL", "fazan law fr-courts text {id}"),
+    ("French appeal court", fr_courts.APPEAL_NUMBER, "22PA01234", "TOOL", "fazan law fr-courts text {id}"),
+    ("US public law", rf"{us_docs.LAW}|1\d\d-\d{{1,4}}", "P.L. 116-283", "TOOL", 'fazan law us-docs text "{id}"'),
+    ("US Statutes at Large", us_docs.STATUTE, "78 STAT. 241", "TOOL", 'fazan law us-docs text "{id}"'),
+    ("Federal Register", rf"{us_docs.CITATION}|{us_docs.ORDER}", "89 FR 32842", "TOOL", 'fazan law us-docs text "{id}"'),
+    ("Federal Register", r"(?:[A-Z]\d{0,2}-)?20\d\d-\d{5}", "2024-08038", "TOOL", "fazan law us-docs text {id}"),
+    ("ECLI", r"ECLI:[A-Z]{2}:[A-Z0-9.]+:\d{4}:[A-Z0-9.]+", "ECLI:CZ:NS:2020:21.CDO.1.2020.1", "PERSON", "https://e-justice.europa.eu/ecli/{id}"),
 ]
 
 
@@ -100,11 +121,16 @@ def _is_official(url: str) -> bool:
     host = _host(url)
     bodies, sources = registry()
     homes = {_host(s["url"]) for s in sources} | {_host(b["homepage"]) for b in bodies.values() if b.get("homepage")}
+    for s in sources:
+        if s.get("official") is False:  # a library's copy that a command of ours reads
+            homes -= {_host(s["url"]), *(_host(bodies[b].get("homepage") or "") for b in s["bodies"])}
     return host in homes or host.endswith(".europa.eu") or host.endswith(".gob.es")
 
 
 def is_national_law(url: str) -> bool:
     """Whether this address belongs to a collection of a country's laws that no command reads with its dates."""
+    if re.match(at_courts.ADDRESS, url) or re.search(r"//www\.govinfo\.gov/\S*\b(?:USREPORTS|USCOURTS|usreports|uscourts)\b", url):  # RIS and GovInfo keep decisions of courts beside the laws
+        return False
     return bool((_source_for_url(url) or {}).get("law"))
 
 
@@ -186,11 +212,11 @@ def find(query: str) -> list[dict[str, Any]]:
     query = query.strip()
     if named := recognise(query):
         # A number of a UK act can name a section and a day too, and the command reads both.
-        number = query.rpartition("legislation.gov.uk/")[2].removeprefix("id/") if named.source == "uk" else f'"{named.id}"' if named.source == "eu" else named.id
-        return [{"answer": "TOOL", "scheme": {"boe": "BOE", "eu": "CELEX", "uk": "legislation.gov.uk"}[named.source], "use": f"fazan law {named.source} text {number}"}]
+        number = query.rpartition("legislation.gov.uk/")[2].removeprefix("id/") if named.source == "uk" else f'"{named.id}"' if named.source == "eu" else shlex.quote(query if named.provision else named.id)
+        return [{"answer": "TOOL", "scheme": {"boe": "BOE", "eu": "CELEX", "uk": "legislation.gov.uk"}.get(named.source, named.jurisdiction), "use": f"fazan law {named.source} text {number}"}]
     for scheme, pattern, _, answer, use in IDENTIFIERS:
         if re.fullmatch(pattern, query, re.I):
-            return [{"answer": answer, "scheme": scheme, "use": use.format(id=query.upper())}]
+            return [{"answer": answer, "scheme": scheme, "use": use.format(id=query if scheme == "US case" else query.upper())}]  # "P.2D" is no abbreviation
     if re.match(r"https?://", query):
         for pattern, use in (
             (rf"boe\.es/.*\b({BOE})", "fazan law boe text {}"),
@@ -199,6 +225,16 @@ def find(query: str) -> list[dict[str, Any]]:
             (rf"//(?:docs\.un|undocs)\.org/(?:[a-z]{{2}}/)?({UN_SYMBOL})", 'fazan law un text "{}"'),
             (r"//juris\.ohchr\.org/(?:\w+/)?casedetails/(\d+)", "fazan law un text {}"),
             (r"^(https://www\.aepd\.es/\S+\.pdf)$", 'fazan law es aepd text "{}"'),
+            (rf"^https?://(?:www\.)?gov\.uk({uk_tribunals.ADDRESS})", "fazan law uk-tribunals text {}"),
+            (de_courts.ADDRESS, "fazan law de-courts text {}"),
+            (rf"^{at_courts.ADDRESS}", "fazan law at-courts text {}"),
+            (fr_courts.ADDRESS, "fazan law fr-courts text {}"),
+            (nl_courts.ADDRESS, "fazan law nl-courts text {}"),
+            (rf"^({us_docs.ADDRESS})$", 'fazan law us-docs text "{}"'),
+            (us_cases.ADDRESS, "fazan law us-cases text {}"),
+            (r"//www\.govinfo\.gov/(link/usreports/\d+/\d+|\S*?\bUSREPORTS-\d+-\d+(?:-\d+)?\b)", "fazan law us-courts text {}"),
+            (r"//www\.govinfo\.gov/\S*\b(USCOURTS-[A-Za-z]+\d*-[\w-]+)", "fazan law us-courts text {}"),
+            (rf"^{us_scotus.FILE}$", "fazan law us-courts text {}"),
             (r"//(?:www\.)?ecoi\.net/(?:.*/)?(?:document|dokument|doc|local)/(\d+)\b", "fazan coi ecoi text {}"),
         ):
             m = re.search(pattern, unquote(query), re.I)

@@ -716,6 +716,16 @@ class TestEvidence(Case):
         self.assertEqual(self.verify(f"> {OLD}\n\n[Art. 5]({self.old}#filed)\n\n> {RULE}\n\n[Rule]({self.rule_file}#rule)\n")["problems"], [])
         self.blocked(f"> {OLD.replace('seis', 'nueve')}\n\n[Art. 5]({self.old}#filed)\n\n> {RULE}\n\n[Rule]({self.rule_file}#rule)\n", "not found word for word")
 
+    def test_a_quotation_that_holds_a_quoted_word_is_still_checked(self) -> None:
+        def words(text: str) -> list[str]:
+            return [q[2] for q in quotes._read_quotes(text)]
+
+        for said in ('"“Berth” means a place for a boat."', '“"Berth" means a place for a boat.”', '““Berth” means a place for a boat.”', '""Berth" means a place for a boat."'):
+            with self.subTest(said):
+                self.assertEqual(words(f"The law says: {said} [§ 5]"), ['Berth" means a place for a boat'])
+        two = '"The first one is this rule." is “not the same” as "the second one is that rule."'
+        self.assertEqual(words(two), ["The first one is this rule", "not the same", "the second one is that rule"])
+
     def test_no_sources_is_not_a_pass(self) -> None:
         self.blocked("All fine.", "no stored source is cited", general=True)
 
@@ -936,7 +946,7 @@ class TestSources(unittest.TestCase):
         self.assertNotIn("TOOL", [r["answer"] for r in sources.find("EDPB")])
 
     def test_the_law_of_a_country_is_found_by_its_name(self) -> None:
-        for query, wanted in (("Poland", "pl/laws"), ("Germany Mietrecht", "de/laws"), ("tenancy law in England", "uk/legislation"), ("Czechia", "eu/n-lex")):
+        for query, wanted in (("Poland", "pl/laws"), ("Germany Mietrecht", "de/laws"), ("tenancy law in England", "uk/legislation"), ("Croatia", "eu/n-lex"), ("Czechia", "cz/laws"), ("Slovakia", "sk/laws")):
             self.assertEqual(sources.find(query)[0]["source"], wanted, query)
         self.assertTrue(sources.is_national_law("https://www.legislation.gov.uk/ukpga/2015/15/section/9"))
         for url in ("https://www.boe.es/x", "https://example.org/x", ""):

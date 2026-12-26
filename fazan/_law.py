@@ -11,6 +11,8 @@ import warnings
 from lxml import etree, html as lxml_html
 
 from fazan._http import EXIT_USAGE, die, info, write_artifact
+from fazan import japanese
+from fazan.act import PLACES
 
 TOOL = "law"
 # Inserted articles: "5 bis" in Spanish and French is 5a in English, "369 septvicies" 369z and "369 septvicies bis" 369za.
@@ -32,7 +34,7 @@ _BOE = "Basado en datos de la Agencia Estatal Boletín Oficial del Estado (https
 CREDITS = {
     "es": _BOE,
     "es_consolidated": f"{_BOE} Texto consolidado de carácter meramente informativo.",
-    "uk": "Contains public sector information licensed under the Open Government Licence v3.0 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)",
+    **{c.code: c.credit for c in PLACES.values()},
     "echr": "© ECHR-CEDH",
 }
 
@@ -44,7 +46,13 @@ MONTHS = {
         (
             "january february march april may june july august september october november december "
             "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre "
-            "janvier février mars avril mai juin juillet août septembre octobre novembre décembre"
+            "janvier février mars avril mai juin juillet août septembre octobre novembre décembre "
+            "januar februar märz april mai juni juli august september oktober november dezember "
+            "jänner feber märz april mai juni juli august september oktober november dezember "
+            "januari februari maart april mei juni juli augustus september oktober november december "
+            "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre "
+            "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro "
+            "tammikuuta helmikuuta maaliskuuta huhtikuuta toukokuuta kesäkuuta heinäkuuta elokuuta syyskuuta lokakuuta marraskuuta joulukuuta"
         ).split()
     )
 }
@@ -58,17 +66,39 @@ LANG_3_TO_2 = {
 
 
 # "1er janvier 2022" is set with a raised "er", which lands on a line of its own.
-DATE = rf"\b(\d{{1,2}})\s?(?:er|st|nd|rd|th|\.?[ºo°])?\s+(?:de\s+)?({'|'.join(MONTHS)})\s+(?:del?\s+)?(\d{{4}})\b"
+DATE = rf"\b(\d{{1,2}})\s?(?:er|st|nd|rd|th|\.?[ºo°]|\.(?= ?[JFMASOND]))?\s+(?:de\s+|päivä(?:nä|n|ä|stä|än)\s+)?({'|'.join(MONTHS)})\s+(?:del?\s+)?(\d{{4}})\b"
 DAY = f"(?:{re.sub(r'\((?!\?)', '(?:', DATE)})"
 # A date given as a limit, not as part of the name of an act ("Regulation ... of 30 June 2021").
 LIMIT = re.compile(
-    rf"\b(?:before|prior to|until|after|as of|from|on|by|between|antes del?|hasta|a partir del?|después del?|desde|entre|avant|jusqu'au|après|à compter du|à partir du|dès|depuis)\s+(?:el |le |la |du )?(?:día )?{DAY}", re.I
+    rf"\b(?:before|prior to|until|after|as of|from|on|by|between|antes del?|hasta|a partir del?|después del?|desde|entre|avant|jusqu'au|après|à compter du|à partir du|dès|depuis"
+    rf"|vor|nach|ab|seit|bis|zum|am|mit|vóór|voor|na|vanaf|tot|met ingang van|sinds|op|dal|dall'|entro|prima del|dopo il|fino al|até|até ao?|após|depois de|em|ennen|viimeistään)\s+(?:el |le |la |du |dem |den |zum |il |l')?(?:día )?{DAY}", re.I
 )
 
 
+# Estonian puts the year first or last and gives the month an ending: "2022. aasta 1. augustil", "1. juulist 2002".
+_ESTONIAN_MONTHS = "jaanuar veebruar märts aprill mai juuni juuli august septemb oktoob novemb detsemb".split()
+_ESTONIAN = re.compile(rf"\b(?:(\d{{4}})\. a(?:asta)?\.? )?(\d{{1,2}})\. ({'|'.join(_ESTONIAN_MONTHS)})\w*(?: (\d{{4}})\b)?", re.I)
+
+
+_CZECH_MONTHS = "ledna února března dubna května června července srpna září října listopadu prosince".split()
+_CZECH = re.compile(rf"\b(\d{{1,2}})\.\s*({'|'.join(_CZECH_MONTHS)})\s+(\d{{4}})\b", re.I)
+
+
+# Latvian: "2022. gada 31. jūlijam".
+_LATVIAN_MONTHS = "janvār februār mart aprīl maij jūnij jūlij august septembr oktobr novembr decembr".split()
+_LATVIAN = re.compile(rf"\b(\d{{4}})\. ?gada (\d{{1,2}})\. ?({'|'.join(_LATVIAN_MONTHS)})", re.I)
+# "1. novembra 2022", "pred 1. novembrom 2022"
+_SLOVAK_MONTHS = "január február marc apríl máj jún júl august septemb októb novemb decemb".split()
+_SLOVAK = re.compile(rf"\b(\d{{1,2}})\.\s*({'|'.join(_SLOVAK_MONTHS)})(?:r?(?:a|om|u|i))\s+(\d{{4}})\b", re.I)
+
+
 def dates_in(text: str) -> list[str]:
-    """Dates written out in English, Spanish or French, as YYYYMMDD."""
-    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)})
+    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Finnish, Estonian, Czech, Slovak, Latvian or Japanese, as YYYYMMDD."""
+    estonian = {f"{before or after}{_ESTONIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for before, d, m, after in _ESTONIAN.findall(text) if before or after}
+    czech = {f"{y}{_CZECH_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _CZECH.findall(text)}
+    slovak = {f"{y}{_SLOVAK_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _SLOVAK.findall(text)}
+    latvian = {f"{y}{_LATVIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for y, d, m in _LATVIAN.findall(text)}
+    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)} | estonian | czech | slovak | latvian | japanese.dates(text))
 
 
 def _check_date8(val: str | None, flag: str) -> str | None:
@@ -194,19 +224,22 @@ def told_scans(body: bytes, name: str) -> dict[str, list[int]]:
 
 def save_document(
     out: str, base: str, ext: str, body: bytes, text: str, *, kind: str, title: str, fields: dict[str, Any], source_url: str, retrieved_at: str, citation_url: str,
-    min_text: int = MIN_TEXT,
+    min_text: int = MIN_TEXT, scans: bool = True,
 ) -> None:
-    """Save an official file as it came, and its text as Markdown. fields are recorded, `version_or_as_of` among them.
+    """Save a file as it came, and its text as Markdown. fields are recorded, `version_or_as_of` among them; with `official` False the text does not call itself official.
 
-    min_text: fewer characters mean a scan; 0 for text that was made from data."""
+    min_text: fewer characters mean a scan; 0 for text that was made from data. scans: False when the text is only a part of the file, so that
+    its other pages say nothing."""
     fmt = ext[1:]
     common = {"kind": kind, "source_url": source_url, "retrieved_at": retrieved_at, "citation_url": citation_url, "version_or_as_of": fields.pop("version_or_as_of", None)}
     write_artifact(out, base + ext, body, **common, extra={**fields, "format": fmt})
     if len(text) < min_text:
         info(f"WARNING: {base}{ext} has almost no readable text (a scan?): read it with OCR", tool=TOOL)
         return
-    if fmt == "pdf":
+    if fmt == "pdf" and scans:
         fields = {**fields, **told_scans(body, base + ext)}
-    head = "".join(f"- **{k}:** {v}\n" for k, v in fields.items() if v)
-    md = f"# {title}\n\n- **Citation URL:** {citation_url}\n- **Format:** text of the official {fmt.upper()} (`{base}{ext}`)\n{head}\n---\n\n{text}\n"
+    told = {**fields, "official": "NO"} if fields.get("official") is False else fields
+    head = "".join(f"- **{k}:** {'; '.join(map(str, v)) if isinstance(v, list) else v}\n" for k, v in told.items() if v)
+    origin = "" if fields.get("official") is False else "official "
+    md = f"# {title}\n\n- **Citation URL:** {citation_url}\n- **Format:** text of the {origin}{fmt.upper()} (`{base}{ext}`)\n{head}\n---\n\n{text}\n"
     write_artifact(out, base + ".md", md, **common, source_bytes=body, extra={**fields, "format": f"markdown_from_{fmt}", "derived_from": base + ext})

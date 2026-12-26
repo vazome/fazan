@@ -1,20 +1,204 @@
 """Which act a number names: whose law it is, how its source writes the number, which numbers mean the same act, and which
-commands read it. A new country adds its form to `_FORMS`. A number in no form is unknown, and nothing is assumed about it."""
+commands read it. A new country adds its form to `_FORMS` and a row to `COUNTRIES`. A number in no form is unknown, and nothing
+is assumed about it."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 import re
 
+from fazan.us_states_table import STATES, State, named as named_in_a_state
+
 BOE = r"[A-Z]{2,8}-[A-Za-z]-\d{4}-\d{1,6}"  # with the regional acts BOE consolidates, such as DOGC-f-2017-90456
 _CELEX = r"\d{4}[A-Z]{1,2}\d{4}(?:\(\d+\))?"
 _UK = r"[a-z]{2,5}/(?:\d{4}|[A-Z][A-Za-z0-9]*/[\w-]+)/\d+"  # ukpga/1988/50, or by the year of a reign before 1963: ukpga/Geo5/15-16/20
+_CFR_PART = r"\d+[a-z]?(?:-\d+[a-z]?)*"  # 541, 5b, 60-1
+_CA_REGULATION = r"(?:SOR|DORS|SI|TR)[-/]\d+-\d+[a-z]?|(?:CRC-|C\.R\.C\.,?[ _]*ch?\._? ?)\d+"
+# The kinds of Portuguese act that go by number and year, and what their lasting addresses on data.dre.pt call them.
+PT_ELI = {"lei": "lei", "decreto-lei": "dec-lei", "lei-organica": "leiorg", "decreto-regulamentar": "decregul", "decreto": "dec", "portaria": "port"}
 _READ, _ALL = ("search", "text"), ("search", "text", "applicable")
+
+
+@dataclass(frozen=True)
+class Country:
+    """A country whose law one module of the same name as its code reads: `fazan law <code> search|text|applicable`."""
+
+    code: str
+    name: str
+    example: str  # the number of a law, as `fazan compare` takes it
+    article: str  # and one of its provisions, as people write it
+    hosts: tuple[str, ...]  # where its official texts come from, each with a dot before it
+    credit: str  # what the publisher asks for in a copy: docs/source-terms.md
+    language: str  # of the titles that `fazan search --in` looks through
+
+
+# Spain and the EU are older than this list and have modules of their own shape.
+COUNTRIES = {
+    c.code: c
+    for c in (
+        Country(
+            "be", "Belgium", "be/2013A11134", "VI.47", (".ejustice.just.fgov.be",),
+            "Justel, Service public fédéral Justice of Belgium (https://www.ejustice.just.fgov.be). Consolidated text for information: only the Moniteur belge is authentic.", "French or Dutch",
+        ),
+        Country(
+            "ch", "Switzerland", "ch/220", "329g", (".fedlex.admin.ch", ".fedlex.data.admin.ch"),
+            "Fedlex, Federal Chancellery of Switzerland (https://www.fedlex.admin.ch). Dies ist keine amtliche Veröffentlichung. Massgebend ist allein die Veröffentlichung durch die Bundeskanzlei.", "German, French or Italian",
+        ),
+        Country(
+            "at", "Austria", "at/10002531", "16", (".ris.bka.gv.at", ".data.bka.gv.at"),
+            "Rechtsinformationssystem des Bundes (RIS), Bundeskanzleramt der Republik Österreich (https://www.ris.bka.gv.at), CC BY 4.0. The consolidated text is informative: only the gazette is authentic.", "German",
+        ),
+        Country(
+            "uk", "United Kingdom", "ukpga/2015/15", "9", (".legislation.gov.uk",),
+            "Contains public sector information licensed under the Open Government Licence v3.0 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)", "English",
+        ),
+        Country(
+            "nl", "Netherlands", "BWBR0005290", "7:668a", (".repository.officiele-overheidspublicaties.nl", ".wetten.overheid.nl"),
+            "Basiswettenbestand (https://wetten.overheid.nl), CC0 1.0. A consolidated text: the Staatsblad is the official publication.", "Dutch",
+        ),
+        Country(
+            "us", "United States", "us/29/541", "541.600", (".ecfr.gov", ".federalregister.gov", ".uscode.house.gov", ".govinfo.gov"),
+            "Statutes: United States Code, Office of the Law Revision Counsel of the U.S. House of Representatives (https://uscode.house.gov) and U.S. Government Publishing Office (https://www.govinfo.gov). "
+            "Regulations: eCFR (https://www.ecfr.gov), Office of the Federal Register and U.S. Government Publishing Office, authoritative but unofficial. Federal law only.", "English",
+        ),
+        Country(
+            "ca", "Canada", "ca/C-46", "347", (".laws-lois.justice.gc.ca",),
+            "Department of Justice Canada (https://github.com/justicecanada/laws-lois-xml). Contains information licensed under the Open Government Licence – Canada (https://open.canada.ca/en/open-government-licence-canada). This is not an official version of the law. Federal law only.", "English",
+        ),
+        Country(
+            "lu", "Luxembourg", "lu/code/travail", "L. 121-6", (".legilux.public.lu",),
+            "Legilux, Ministère d'État, Service central de législation du Grand-Duché de Luxembourg (https://legilux.public.lu), CC BY 4.0. A consolidated text: the act itself is the one in the Journal officiel (Mémorial).", "French",
+        ),
+        Country(
+            "pt", "Portugal", "pt/lei/7/2009", "366", (".diariodarepublica.pt",),
+            "Diário da República, Imprensa Nacional-Casa da Moeda (https://diariodarepublica.pt). A consolidated text without legal value: only the act in the gazette counts.", "Portuguese",
+        ),
+        Country(
+            "fi", "Finland", "fi/2001/55", "7:2", (".finlex.fi",),
+            "Finlex, Ministry of Justice of Finland (https://www.finlex.fi), CC BY 4.0. The consolidated text is informative: the statute book has the authentic one.", "Finnish",
+        ),
+        Country(
+            "ee", "Estonia", "ee/13198023", "29", (".riigiteataja.ee",),
+            "Riigi Teataja, Ministry of Justice and Digital Affairs of Estonia (https://www.riigiteataja.ee), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).", "Estonian",
+        ),
+        Country(
+            "cz", "Czechia", "cz/2012/89", "2235", (".opendata.eselpoint.gov.cz", ".e-sbirka.gov.cz"),
+            "e-Sbírka, Ministerstvo vnitra ČR (https://e-sbirka.gov.cz): free of copyright, by its record in the Czech catalogue of open data. The text for a day is informative (informativní znění): only the published act is binding.", "Czech",
+        ),
+        Country(
+            "lv", "Latvia", "lv/26019", "155", (".likumi.lv",),
+            "Likumi.lv, official publisher Latvijas Vēstnesis (https://likumi.lv). Sistematizēti tiesību akti ir informatīvi. Pretrunu gadījumā vadās pēc oficiālās publikācijas: the text is for information, the published act counts.", "Latvian",
+        ),
+        Country(
+            "sk", "Slovakia", "sk/2001/311", "13", (".slov-lex.sk",),
+            "Slov-Lex, Ministerstvo spravodlivosti Slovenskej republiky (https://www.slov-lex.sk). Obsah zobrazeného právneho predpisu má informatívny charakter, právne záväzný obsah sa nachádza v pdf verzii právneho predpisu. (The text shown is informative: only the PDF version is binding.)", "Slovak",
+        ),
+        Country(
+            "jp", "Japan", "jp/129AC0000000089", "4", (".laws.e-gov.go.jp",),
+            "e-Gov法令検索, Digital Agency of Japan (https://laws.e-gov.go.jp), Public Data License 1.0 (https://www.digital.go.jp/resources/open_data/public_data_license_v1.0). A consolidated text, laid out again here: where it differs from the official gazette (官報), the gazette counts.", "Japanese",
+        ),
+        Country(
+            "au", "Australia", "au/C2009A00028", "333E", (".legislation.gov.au",),
+            "Based on content from the Federal Register of Legislation, CC BY 4.0. For the latest information on Australian Government law please go to https://www.legislation.gov.au. Only the PDF there is the authorised version. Federal law only.", "English",
+        ),
+        Country(
+            "hk", "Hong Kong", "hk/486", "64", (".resource.data.one.gov.hk", ".elegislation.gov.hk"),
+            "Hong Kong e-Legislation, Department of Justice, Government of the Hong Kong Special Administrative Region, which owns the data, through DATA.GOV.HK (https://data.gov.hk). Laid out again here. This is not the verified copy: that one is the PDF on https://www.elegislation.gov.hk. The Chinese text is equally authentic.", "English",
+        ),
+    )
+}
+PLACES: dict[str, Country | State] = {**COUNTRIES, **STATES}  # with the US states, which share the module `us_states`
 # (whose law, the subcommand of `fazan law`, what it can do with the act, the form of the number)
 _FORMS = (
     ("es", "boe", _ALL, re.compile(rf"(?P<id>{BOE})", re.I)),
     ("eu", "eu", _ALL, re.compile(rf"(?P<id>[234]{_CELEX})", re.I)),  # an act as it was published
     # consolidated texts, corrigenda, judgments, proposals
     ("eu", "eu", _READ, re.compile(rf"(?P<id>0{_CELEX}(?:-\d{{8}})?|[1-9]\d{{4}}[A-Z]{{1,2}}\d{{3,4}}(?:\(\d+\))?(?:R\(\d+\))?)", re.I)),
+    # Its numac (2013A11134), or the number of its file with its signs (2013-02-28/19): without them the two cannot be told apart.
+    ("be", "be", _ALL, re.compile(
+        r"(?:be/(?P<id>\d{4}[\dA-Z]\d{5}|\d{4}-\d\d-\d\d/\d\d)"
+        r"|(?:https?://)?(?:www\.)?ejustice\.just\.fgov\.be/(?:eli/[\w-]+/\d{4}/\d\d/\d\d/|cgi_loi/article\.pl\?(?:[^#\s]*&)?numac_search=)(?P<address>\d{4}[\dA-Z]\d{5})(?:/(?:justel|moniteur|staatsblad))?(?:&[^#\s]*)?)(?P<provision>#[\w./:-]+)?", re.I
+    )),
+    ("ch", "ch", _ALL, re.compile(
+        r"(?:ch/(?P<id>\d+(?:\.\d+)*|cc/\d+/[\w-]+)"
+        r"|(?:https?://)?(?:www\.fedlex|fedlex\.data)\.admin\.ch/eli/(?P<address>cc/\d+/[\w-]+)(?:/\d{8})?(?:/(?:de|fr|it|rm|en))?/?)(?P<provision>#[\w/-]+)?"
+    )),
+    ("at", "at", _ALL, re.compile(r"(?:at/|https?://(?:www\.|ogd\.)?ris\.bka\.gv\.at/GeltendeFassung\.wxe\?(?:[^&#]*&)*Gesetzesnummer=)(?P<id>\d{8})(?:&[^#]*)?", re.I)),
+    ("nl", "nl", _ALL, re.compile(r"(?:https?://wetten\.overheid\.nl/)?(?P<id>BWBR\d{7})(?:/\d{4}-\d\d-\d\d(?:/\d+)?)?/?(?:\?[^#\s]*)?(?P<provision>#[\w.:-]+)?")),
+    # A title of the United States Code, and a section behind it: us/usc/29/207, 29 U.S.C. 207, or its address on one of two sites.
+    *(("us", "us", _ALL, re.compile(form, re.I)) for form in (
+        r"(?P<id>us/usc/\d{1,2})(?P<provision>/\d[\w().–-]*)?",
+        r"(?P<id>\d{1,2} U\.? ?S\.? ?C\.?(?: ?A\.)?) ?(?:§+ ?|sections? |sec\. )?(?P<provision>\d[\w().–-]*)",
+        r"https?://uscode\.house\.gov/(?P<id>us/usc/t\d{1,2})/s(?P<provision>\d[\w–-]*)/?(?:[?#].*)?",
+        r"https?://uscode\.house\.gov/view\.xhtml\?(?:[^#\s]*&)?req=(?:\(?title:|granuleid:USC-(?:prelim|\d{4})-title)(?P<id>\d{1,2})(?:-section|(?: |%20|\+)section:)(?P<provision>\d[\w–-]*)[^\s]*",
+        r"https?://(?:www\.)?govinfo\.gov/link/(?P<id>uscode/\d{1,2})/(?P<provision>\d[\w–-]*)/?(?:[?#].*)?",
+        r"https?://(?:www\.)?govinfo\.gov/content/pkg/(?P<id>USCODE-\d{4}-title\d{1,2})/html/USCODE-[\w-]*?-sec(?P<provision>\d[\w–-]*)\.html?",
+    )),
+    # A part of the US Code of Federal Regulations, and a section behind it: us/29/541, 29 CFR 541.600, or an address of ecfr.gov.
+    *(("us", "us", _ALL, re.compile(form, re.I)) for form in (
+        rf"(?P<id>us/\d{{1,2}}/{_CFR_PART}|\d{{1,2}} C\.?F\.?R\.? (?:part |§+ ?)?{_CFR_PART})(?P<provision>\.[^\s/?#]+|(?:/[^/?#]+)*)",
+        rf"https?://(?:www\.)?ecfr\.gov/(?:current|on/\d{{4}}-\d\d-\d\d)/(?P<id>title-\d{{1,2}}/(?:[^/?#]+/)*?(?:part|section)-{_CFR_PART})(?P<provision>\.[^\s/?#]+|(?:/[^/?#]+)*)/?(?:[?#].*)?",
+    )),
+    # An act of the consolidated statutes of Canada, a regulation (SOR, SI, or a chapter of the C.R.C. of 1978), or the address of one.
+    *(("ca", "ca", _ALL, re.compile(form, re.I)) for form in (
+        rf"ca/(?P<id>[A-Z]-\d+(?:\.\d+)?|{_CA_REGULATION})(?P<provision>)",
+        r"(?P<id>(?:SOR|DORS)/\d+-\d+[a-z]?|C\.R\.C\.,? ?ch?\. ?\d+)(?P<provision>)",
+        rf"https?://(?:www\.)?laws(?:-lois)?\.justice\.gc\.ca/(?:eng/(?:acts|regulations)|fra/(?:lois|reglements))/(?P<id>[A-Z]-\d+(?:\.\d+)?|{_CA_REGULATION})(?P<provision>/(?:section|article)-[\w.]+(?:-\d{{8}})?(?=\.html))?(?:\.html|/[\w-]+\.html|/)?(?:[?#].*)?",
+    )),
+    # By kind, number and year, or by the key in the address of its page, which acts without a usual number have too.
+    ("pt", "pt", _ALL, re.compile(
+        r"pt/(?P<id>(?:lei|lei-organica|decreto-lei|decreto-regulamentar|decreto|portaria)/\d+(?:-[A-Z]+\d*)?/(?:\d{4}|\d\d)|[a-z]+(?:-[a-z]+)*/\d{4}-\d{5,})"
+        r"|https?://(?:www\.)?diariodarepublica\.pt/dr/legislacao-consolidada/(?P<address>[a-z]+(?:-[a-z]+)*/\d{4}-\d{5,})(?:-\d+)?/?(?:[?#].*)?"
+        rf"|https?://data\.dre\.pt/eli/(?P<eli>(?:{'|'.join(PT_ELI.values())})/\d+(?:-[A-Z]+\d*)?/\d{{4}})(?:/.*)?", re.I
+    )),
+    # The end of its address after eli/etat/leg/. A code goes by its name.
+    ("lu", "lu", _ALL, re.compile(
+        r"(?:lu/|(?:https?://)?(?:www\.|data\.)?legilux\.public\.lu/eli/etat/leg/)(?P<id>code/[a-z_]+|[a-z_]+/\d{4}/\d\d/\d\d/[a-z]+\d+)"
+        r"(?:/jo|/consolide(?=/\d))?(?:/\d{8})?(?:/fr)?(?:/(?=$|#))?(?P<provision>[#/]art_[\w.-]+)?(?:/\d{8})?"
+    )),
+    # A Finnish act by year and number, in old years with one more number: fi/2001/55, fi/1889/39-001, or an address of Finlex.
+    ("fi", "fi", _ALL, re.compile(
+        r"(?:fi/(?P<id>\d{4}/\d+(?:-\d{3})?)"
+        r"|https?://(?:www\.)?finlex\.fi/(?:fi/lainsaadanto|sv/lagstiftning|en/legislation)/(?P<address>\d{4}/\d+(?:-\d{3})?)/?(?:\?[^#\s]*)?"
+        r"|https?://data\.finlex\.fi/eli/sd/(?P<eli>\d{4}/\d+(?:-\d{3})?)(?:/[\w/-]*)?)(?P<provision>#[\w-]+)?", re.I
+    )),
+    # The number of any version of an act. The pages in English have numbers of their own and are translations, not the law.
+    ("ee", "ee", _ALL, re.compile(
+        r"(?:ee/|(?:https?://)?(?:www\.)?riigiteataja\.ee/(?:et/)?akt/)(?P<id>\d{4,12})(?:\.xml)?(?:[?&]leiaKehtiv)?(?P<provision>#para\d+(?:b\d+)?(?:lg[\db]+)?(?:p[\db]+)?)?", re.I
+    )),
+    # A Czech act by year and number, cz/2012/89, as people cite it, "89/2012 Sb.", or its address. Without a collection it is one of the laws (sb).
+    ("cz", "cz", _ALL, re.compile(
+        r"(?:cz/(?P<id>(?:(?:sb|sm|ul0|ul1)/)?\d{4}/n?\d+)"
+        r"|(?:č\. ?)?(?P<cited>n?\d+/\d{4} Sb\.(?: ?m\. ?s\.)?)"
+        r"|https?://(?:(?:www\.)?e-sbirka\.gov\.cz/(?:eli/cz/)?|opendata\.eselpoint\.gov\.cz/esel-esb/eli/cz/)(?P<address>(?:sb|sm|ul0|ul1)/\d{4}/n?\d+)(?:/\d{4}-\d\d-\d\d)?/?(?:\?[^#\s]*)?)"
+        r"(?P<provision>(?:#|/dokument/)[\w/().-]+)?", re.I
+    )),
+    # The number of an act on likumi.lv, which all its versions share, or its address there. The pages in English are translations.
+    ("lv", "lv", _ALL, re.compile(
+        r"(?:lv/|https?://(?:www\.|m\.)?likumi\.lv/(?:ta/id/|(?:doc|ta)\.php\?(?:[^#\s]*&)?id=))(?P<id>\d{1,8})(?:-[^/?#\s]*)?(?:/redakcijas-datums/\d{4}/\d\d/\d\d)?/?(?:[?&][^#\s]*)?(?P<provision>#[\w.-]+)?", re.I
+    )),
+    # A Slovak act by year and number, sk/2001/311, as people cite it, "311/2001 Z. z." or before 1993 "40/1964 Zb." (Czech: Sb.), or its address.
+    ("sk", "sk", _ALL, re.compile(
+        r"(?:sk/(?P<id>\d{4}/\d+)"
+        r"|(?:č\.\s?)?(?P<cited>\d+/\d{4}\s?(?:Z\.\s?z\.|Zb\.))"
+        r"|https?://(?:static\.slov-lex\.sk/static|(?:www\.)?slov-lex\.sk/(?:staticky-obsah-fe/)?(?:ezbierky/)?pravne-predpisy)/SK/ZZ/(?P<address>\d{4}/\d+)(?:/(?:\d{8}|vyhlasene_znenie)(?:\.html)?)?/?(?:\?[^#\s]*)?)"
+        r"(?P<provision>#[\w.-]+)?", re.I
+    )),
+    # The number that e-Gov gives a law: the year of the era, the kind and the number of the act, always 15 characters.
+    ("jp", "jp", _ALL, re.compile(
+        r"(?:jp/|https?://laws\.e-gov\.go\.jp/law/)(?P<id>\d{3}[A-Z][A-Z0-9]{11})(?:/\d{8}_[A-Z0-9]{15})?/?(?:\?[^#\s]*)?(?P<provision>#[\w:-]+)?", re.I
+    )),
+    # The id of a law on the federal register, which its later versions share, or its address there. au/C2022C00321 is one version.
+    ("au", "au", _ALL, re.compile(
+        r"(?:au/|https?://(?:www\.)?legislation\.gov\.au/(?:(?:Details|Series|Latest)/)?)(?P<id>[CF]\d{4}[A-Z]\d{5})(?:/[^?#\s]*)?(?:[?#].*)?", re.I
+    )),
+    # The chapter number of an ordinance (hk/486) or of a law made under one (hk/485N), or its address. "Cap. 486" alone is not
+    # enough: Malta and others number their laws by chapter too. An instrument (hk/A101) and an ordinance by year and number
+    # (hk/2021/32) are known, so that the module can say why it does not have them.
+    ("hk", "hk", _ALL, re.compile(
+        r"(?:hk/(?P<id>\d{4}/(?:ln|er)?\d+|A?\d+[A-Z]*)"
+        r"|https?://(?:www\.)?elegislation\.gov\.hk/hk/(?:cap)?(?P<address>\d{4}/(?:ln|er)?\d+|A?\d+[A-Z]*))(?P<provision>/(?:sch|s)\w+)?(?:[!@?#].*)?", re.I
+    )),
+    # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
         r"(?:/(?:\d{4}-\d\d-\d\d|enacted|made|adopted|contents|data\.\w+))*/?"
@@ -32,16 +216,54 @@ class Act:
 
 
 def recognise(text: str) -> Act | None:
-    """The act that a number, or an address of legislation.gov.uk, names. None: no form known here."""
+    """The act that a number, or an address on the site of its source, names. None: no form known here."""
+    if state := named_in_a_state(text):
+        code, act, section = state
+        return Act(code, code, _ALL, f"{code}/{act}", f"/{section}" if section else "")
     for jurisdiction, source, commands, form in _FORMS:
         if found := form.fullmatch(text.strip()):
-            return Act(jurisdiction, source, commands, _written(source, found["id"]), found.groupdict().get("provision") or "")
+            named = found.groupdict()
+            number = _written(source, named["id"] or named.get("address") or named.get("eli") or named.get("cited") or "")
+            provision = named.get("provision") or ""
+            return Act(jurisdiction, source, commands, number, "/" + provision.lstrip("/") if provision and number.startswith("us/usc/") else provision)
     return None
 
 
 def _written(source: str, number: str) -> str:
-    if source == "uk":
-        return number
+    if source == "ch":  # by its number in the Swiss collection, or by its address when another act has taken the number over
+        return f"ch/{number}"
+    if source == "au":
+        return f"au/{number.upper()}"
+    if source == "hk":
+        return f"hk/{number.lower() if '/' in number else number.upper()}"
+    if source in ("at", "ee", "fi", "lu", "lv"):
+        return f"{source}/{number}"
+    if source == "cz":
+        if cited := re.match(r"(n?\d+)/(\d{4}) Sb\.(.*)", number, re.I):
+            number = f"{'sm/' if cited[3] else ''}{cited[2]}/{cited[1]}"
+        return "cz/" + number.lower().removeprefix("sb/")
+    if source == "sk":
+        cited = re.match(r"(\d+)/(\d{4})\s?Z", number, re.I)
+        return f"sk/{cited[2]}/{cited[1]}" if cited else f"sk/{number}"
+    if source == "jp":
+        return f"jp/{number.upper()}"
+    if source == "us":
+        if re.search(r"/usc|uscode|U\.? ?S\.? ?C|^\d+$", number, re.I):  # a title of the statutes, which never reads like one of the regulations
+            return "us/usc/" + str(int(re.search(r"(?:^|/t?|title)(\d{1,2})(?:$| )", number, re.I)[1]))
+        return "us/" + "/".join(re.fullmatch(rf"\D*(\d{{1,2}})\b.*?({_CFR_PART})", number, re.I).groups())
+    if source == "be":
+        return f"be/{number.upper()}"
+    if source == "ca":  # SOR and DORS, SI and TR are one collection in the two languages
+        kind, rest = re.fullmatch(r"(C\.R\.C|[A-Z]+)(.*)", number, re.I).groups()
+        kind = {"DORS": "SOR", "TR": "SI", "C.R.C": "CRC"}.get(kind.upper(), kind.upper())
+        return f"ca/{kind}-" + (re.search(r"\d+$", rest)[0] if kind == "CRC" else rest[1:].lower())
+    if source == "pt":
+        kind, _, rest = number.partition("/")
+        rest = re.sub(r"/(\d\d)$", r"/19\1", rest.upper())  # acts were numbered with two digits of the year until 1999
+        kind = kind.lower()
+        return f"pt/{next((name for name, code in PT_ELI.items() if code == kind), kind)}/{rest}"
+    if source not in ("boe", "eu"):
+        return number  # a form that knows several ways to write a number gives the usual one in the module of the country
     number = number.upper()
     # BOE writes the letter of a regional act small.
     return number if source == "eu" or number.startswith("BOE-") else re.sub(r"-[A-Z]-", lambda letter: letter[0].lower(), number)

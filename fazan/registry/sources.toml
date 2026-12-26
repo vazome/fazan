@@ -151,9 +151,24 @@ names = ["Gesetze im Internet", "German federal law", "Germany", "German", "Deut
 homepage = "https://www.gesetze-im-internet.de"
 
 [[body]]
+id = "de-courts"
+names = ["German federal courts", "Bundesgerichtshof", "BGH", "Bundesverfassungsgericht", "BVerfG", "German Federal Constitutional Court", "German Federal Court of Justice", "Bundesverwaltungsgericht", "BVerwG", "Bundesfinanzhof", "BFH", "Bundesarbeitsgericht", "BAG", "Bundessozialgericht", "BSG", "Bundespatentgericht", "BPatG", "Rechtsinformationen des Bundes", "Rechtsprechung im Internet"]
+homepage = "https://testphase.rechtsinformationen.bund.de"
+
+[[body]]
 id = "uk-law"
 names = ["legislation.gov.uk", "UK legislation", "United Kingdom", "UK", "England", "Scotland", "Wales", "British"]
 homepage = "https://www.legislation.gov.uk"
+
+[[body]]
+id = "ch-law"
+names = ["Fedlex", "Switzerland", "Swiss", "Swiss law", "Schweiz", "Suisse", "Svizzera", "Swiss Federal Chancellery", "Bundeskanzlei"]
+homepage = "https://www.fedlex.admin.ch"
+
+[[body]]
+id = "lu-law"
+names = ["Legilux", "Luxembourg", "Luxemburg", "Luxembourgish", "Grand Duchy of Luxembourg", "Grand-Duché de Luxembourg", "Journal officiel du Grand-Duché de Luxembourg", "Mémorial"]
+homepage = "https://legilux.public.lu"
 
 [[body]]
 id = "uk-courts"
@@ -161,9 +176,254 @@ names = ["Find Case Law", "UK Supreme Court", "UK case law", "High Court of Engl
 homepage = "https://caselaw.nationalarchives.gov.uk"
 
 [[body]]
+id = "uk-tribunals"
+names = ["UK tribunals", "Employment Tribunal", "Employment Appeal Tribunal", "Upper Tribunal (Administrative Appeals Chamber)", "Upper Tribunal (Tax and Chancery Chamber)", "Asylum Support Tribunal", "Residential Property Tribunal", "First-tier Tribunal (Property Chamber)"]
+homepage = "https://www.gov.uk/employment-tribunal-decisions"
+
+[[body]]
+id = "uk-cma"
+names = ["CMA", "Competition and Markets Authority"]
+homepage = "https://www.gov.uk/cma-cases"
+
+[[body]]
 id = "us-gpo"
 names = ["GovInfo", "US Government Publishing Office", "United States", "USA"]
 homepage = "https://www.govinfo.gov"
+
+[[body]]
+id = "us-scotus"
+names = ["US Supreme Court", "Supreme Court of the United States", "United States Supreme Court", "SCOTUS", "United States Reports"]
+homepage = "https://www.supremecourt.gov"
+
+[[body]]
+id = "us-courts"
+names = ["US federal courts", "United States Courts of Appeals", "US Court of Appeals", "US District Courts", "US Court of Federal Claims", "US Court of International Trade", "Ninth Circuit", "D.C. Circuit", "Federal Circuit"]
+homepage = "https://www.uscourts.gov"
+
+[[body]]
+id = "us-cases"
+names = ["Caselaw Access Project", "US case law", "US state courts", "US state cases", "Harvard Law School Library"]
+homepage = "https://case.law"
+
+[[body]]
+id = "ca-justice"
+names = ["Department of Justice Canada", "Justice Laws Website", "Canada", "Ministère de la Justice du Canada"]
+homepage = "https://laws-lois.justice.gc.ca"
+
+[[body]]
+id = "au-register"
+names = ["Federal Register of Legislation", "Australia", "Office of Parliamentary Counsel (Australia)", "Commonwealth of Australia"]
+homepage = "https://www.legislation.gov.au"
+
+[[body]]
+id = "hk-elegislation"
+names = ["Hong Kong e-Legislation", "Hong Kong", "HKeL", "Department of Justice (Hong Kong)", "Hong Kong SAR", "Laws of Hong Kong"]
+homepage = "https://www.elegislation.gov.hk"
+
+[[body]]
+id = "us-regulations"
+names = ["eCFR", "Code of Federal Regulations", "CFR", "US federal regulations"]
+homepage = "https://www.ecfr.gov"
+
+[[body]]
+id = "us-tx-legislature"
+names = ["Texas Legislature", "Texas", "Texas Legislative Council", "Texas Statutes", "Texas Property Code"]
+homepage = "https://statutes.capitol.texas.gov"
+
+[[body]]
+id = "us-fl-legislature"
+names = ["Florida Legislature", "Florida", "Florida Senate", "Florida Statutes"]
+homepage = "https://www.flsenate.gov"
+
+[[body]]
+id = "us-pa-legislature"
+names = ["Pennsylvania General Assembly", "Pennsylvania", "Pennsylvania Consolidated Statutes"]
+homepage = "https://www.palegis.us"
+
+[[body]]
+id = "us-ca-legislature"
+names = ["California State Legislature", "California", "Legislative Counsel of California", "California Codes"]
+homepage = "https://leginfo.legislature.ca.gov"
+
+[[body]]
+id = "us-va-legislature"
+names = ["Virginia General Assembly", "Virginia", "Code of Virginia", "Virginia Code Commission"]
+homepage = "https://virginiageneralassembly.gov"
+
+[[body]]
+id = "us-md-legislature"
+names = ["Maryland General Assembly", "Maryland", "Code of Maryland", "Maryland Department of Legislative Services"]
+homepage = "https://mgaleg.maryland.gov"
+
+[[body]]
+id = "us-la-legislature"
+names = ["Louisiana State Legislature", "Louisiana", "Louisiana Revised Statutes", "Louisiana Civil Code"]
+homepage = "https://legis.la.gov"
+
+[[body]]
+id = "us-sc-legislature"
+names = ["South Carolina General Assembly", "South Carolina", "South Carolina Code of Laws", "South Carolina Legislative Council"]
+homepage = "https://www.scstatehouse.gov"
+
+[[body]]
+id = "us-de-legislature"
+names = ["Delaware General Assembly", "Delaware", "Delaware Code", "Laws of Delaware"]
+homepage = "https://legis.delaware.gov"
+
+[[body]]
+id = "us-me-legislature"
+names = ["Maine State Legislature", "Maine", "Maine Revised Statutes", "Maine Office of the Revisor of Statutes"]
+homepage = "https://legislature.maine.gov"
+
+[[body]]
+id = "us-mt-legislature"
+names = ["Montana Legislature", "Montana", "Montana Code Annotated", "Montana Legislative Services Division"]
+homepage = "https://www.legmt.gov"
+
+[[body]]
+id = "us-vt-legislature"
+names = ["Vermont General Assembly", "Vermont Legislature", "Vermont", "Vermont Statutes Online", "Vermont Statutes Annotated"]
+homepage = "https://legislature.vermont.gov"
+
+[[body]]
+id = "us-wv-legislature"
+names = ["West Virginia Legislature", "West Virginia", "West Virginia Code", "W. Va. Code"]
+homepage = "https://www.wvlegislature.gov"
+
+[[body]]
+id = "us-ok-legislature"
+names = ["Oklahoma Legislature", "Oklahoma", "Oklahoma Statutes", "Okla. Stat."]
+homepage = "https://www.oklegislature.gov"
+
+[[body]]
+id = "us-ks-revisor"
+names = ["Kansas Office of Revisor of Statutes", "Kansas", "Kansas Statutes Annotated", "Kansas Legislature"]
+homepage = "https://ksrevisor.gov"
+
+[[body]]
+id = "us-sd-legislature"
+names = ["South Dakota Legislature", "South Dakota", "South Dakota Codified Laws", "South Dakota Legislative Research Council"]
+homepage = "https://sdlegislature.gov"
+
+[[body]]
+id = "us-dc-council"
+names = ["Council of the District of Columbia", "District of Columbia", "Washington DC", "Washington, D.C.", "D.C. Code"]
+homepage = "https://dccouncil.gov"
+
+[[body]]
+id = "us-mn-revisor"
+names = ["Minnesota Office of the Revisor of Statutes", "Minnesota", "Minnesota Statutes", "Minnesota Legislature"]
+homepage = "https://www.revisor.mn.gov"
+
+[[body]]
+id = "us-ia-legislature"
+names = ["Iowa Legislature", "Iowa", "Iowa General Assembly", "Iowa Code"]
+homepage = "https://www.legis.iowa.gov"
+
+[[body]]
+id = "us-in-legislature"
+names = ["Indiana General Assembly", "Indiana", "Indiana Code"]
+homepage = "https://iga.in.gov"
+
+[[body]]
+id = "us-ct-legislature"
+names = ["Connecticut General Assembly", "Connecticut", "General Statutes of Connecticut", "Legislative Commissioners' Office"]
+homepage = "https://www.cga.ct.gov"
+
+[[body]]
+id = "us-mo-revisor"
+names = ["Missouri Revisor of Statutes", "Missouri", "Missouri General Assembly", "Revised Statutes of Missouri", "RSMo"]
+homepage = "https://revisor.mo.gov"
+
+[[body]]
+id = "us-ut-legislature"
+names = ["Utah State Legislature", "Utah", "Utah Code"]
+homepage = "https://le.utah.gov"
+
+[[body]]
+id = "us-federal-register"
+names = ["Federal Register", "Office of the Federal Register", "US executive orders", "Executive Order"]
+homepage = "https://www.federalregister.gov"
+
+[[body]]
+id = "us-congress"
+names = ["US Congress", "Congress of the United States", "Public Laws", "US public laws", "Statutes at Large", "Congress.gov"]
+homepage = "https://www.congress.gov"
+
+[[body]]
+id = "us-irs"
+names = ["IRS", "Internal Revenue Service", "Internal Revenue Bulletin"]
+homepage = "https://www.irs.gov"
+
+[[body]]
+id = "us-eeoc"
+names = ["EEOC", "Equal Employment Opportunity Commission"]
+homepage = "https://www.eeoc.gov"
+
+[[body]]
+id = "us-hud"
+names = ["HUD", "US Department of Housing and Urban Development", "HUDClips"]
+homepage = "https://www.hud.gov"
+
+[[body]]
+id = "us-uscis"
+names = ["USCIS", "US Citizenship and Immigration Services", "USCIS Policy Manual"]
+homepage = "https://www.uscis.gov"
+
+[[body]]
+id = "us-nyc"
+names = ["New York City", "NYC Rules", "Rules of the City of New York"]
+homepage = "https://rules.cityofnewyork.us"
+
+[[body]]
+id = "us-regulations-gov"
+names = ["Regulations.gov", "US rulemaking dockets"]
+homepage = "https://www.regulations.gov"
+
+[[body]]
+id = "us-dol"
+names = ["DOL", "US Department of Labor", "Wage and Hour Division"]
+homepage = "https://www.dol.gov"
+
+[[body]]
+id = "us-sec"
+names = ["SEC", "US Securities and Exchange Commission", "Securities and Exchange Commission"]
+homepage = "https://www.sec.gov"
+
+[[body]]
+id = "us-ftc"
+names = ["FTC", "Federal Trade Commission"]
+homepage = "https://www.ftc.gov"
+
+[[body]]
+id = "us-cfpb"
+names = ["CFPB", "Consumer Financial Protection Bureau"]
+homepage = "https://www.consumerfinance.gov"
+
+[[body]]
+id = "us-state"
+names = ["US State Department", "US Department of State", "Country Reports on Human Rights Practices"]
+homepage = "https://www.state.gov"
+
+[[body]]
+id = "us-city-codes"
+names = ["US city codes", "US county codes", "Municode", "American Legal Publishing", "eCode360"]
+homepage = "https://library.municode.com"
+
+[[body]]
+id = "us-open-data"
+names = ["data.gov", "US open data"]
+homepage = "https://data.gov"
+
+[[body]]
+id = "us-city-state-data"
+names = ["NYC Open Data", "New York City open data", "Open NY", "Texas Open Data Portal", "Chicago Data Portal", "Socrata", "US city and state open data"]
+homepage = "https://opendata.cityofnewyork.us"
+
+[[body]]
+id = "us-code"
+names = ["United States Code", "US Code", "U.S.C.", "USC", "Office of the Law Revision Counsel", "US federal statutes"]
+homepage = "https://uscode.house.gov"
 
 [[body]]
 id = "es-migraciones"
@@ -196,9 +456,24 @@ names = ["Diário da República", "Portugal", "Portuguese"]
 homepage = "https://diariodarepublica.pt"
 
 [[body]]
+id = "nl-courts"
+names = ["Dutch courts", "Rechtspraak", "de Rechtspraak", "Hoge Raad", "Hoge Raad der Nederlanden", "Dutch Supreme Court", "Supreme Court of the Netherlands", "Parket bij de Hoge Raad", "Centrale Raad van Beroep", "College van Beroep voor het bedrijfsleven", "Gerechtshoven", "Rechtbanken"]
+homepage = "https://uitspraken.rechtspraak.nl"
+
+[[body]]
 id = "nl-law"
-names = ["Wettenbank", "Netherlands", "Dutch", "Nederland"]
+names = ["Basiswettenbestand", "Wettenbank", "Netherlands", "Dutch", "Nederland"]
 homepage = "https://wetten.overheid.nl"
+
+[[body]]
+id = "at-courts"
+names = ["Austrian courts", "OGH", "VfGH", "VwGH", "Oberster Gerichtshof", "Austrian Supreme Court", "Verfassungsgerichtshof Österreich", "Austrian Constitutional Court", "Verwaltungsgerichtshof Österreich", "Austrian Supreme Administrative Court", "Österreichisches Bundesverwaltungsgericht", "Austrian Federal Administrative Court", "Landesverwaltungsgerichte"]
+homepage = "https://www.ris.bka.gv.at/Judikatur/"
+
+[[body]]
+id = "at-dsb"
+names = ["Datenschutzbehörde", "Austrian Data Protection Authority", "Österreichische Datenschutzbehörde", "Datenschutzkommission"]
+homepage = "https://www.dsb.gv.at"
 
 [[body]]
 id = "at-law"
@@ -214,6 +489,11 @@ homepage = "https://www.irishstatutebook.ie"
 id = "fr-law"
 names = ["Légifrance", "France", "French"]
 homepage = "https://www.legifrance.gouv.fr"
+
+[[body]]
+id = "fr-courts"
+names = ["French administrative courts", "Conseil d'État", "French Council of State", "Cour administrative d'appel", "Cours administratives d'appel", "Tribunaux administratifs", "Justice administrative", "ArianeWeb"]
+homepage = "https://opendata.justice-administrative.fr"
 
 [[body]]
 id = "hu-law"
@@ -251,9 +531,24 @@ names = ["Finlex", "Finland", "Finnish", "Suomi"]
 homepage = "https://www.finlex.fi"
 
 [[body]]
+id = "cz-law"
+names = ["e-Sbírka", "Sbírka zákonů", "Czechia", "Czech Republic", "Czech", "Česko", "Česká republika"]
+homepage = "https://e-sbirka.gov.cz"
+
+[[body]]
+id = "sk-law"
+names = ["Slov-Lex", "Zbierka zákonov", "Slovakia", "Slovak", "Slovak Republic", "Slovensko", "Slovenská republika"]
+homepage = "https://www.slov-lex.sk"
+
+[[body]]
 id = "ee-law"
 names = ["Riigi Teataja", "Estonia", "Estonian", "Eesti"]
 homepage = "https://www.riigiteataja.ee"
+
+[[body]]
+id = "jp-law"
+names = ["e-Gov", "e-Gov法令検索", "Japan", "Japanese", "日本"]
+homepage = "https://laws.e-gov.go.jp"
 
 [[body]]
 id = "lv-law"
@@ -282,7 +577,7 @@ homepage = "https://lovdata.no"
 
 [[body]]
 id = "eu-n-lex"
-names = ["N-Lex", "Bulgaria", "Croatia", "Cyprus", "Czechia", "Czech Republic", "Czech", "Denmark", "Danish", "Greece", "Greek", "Lithuania", "Luxembourg", "Malta", "Romania", "Slovakia", "Slovenia"]
+names = ["N-Lex", "Bulgaria", "Croatia", "Cyprus", "Denmark", "Danish", "Greece", "Greek", "Lithuania", "Malta", "Romania", "Slovenia"]
 homepage = "https://n-lex.europa.eu"
 
 # ---------------- EU ----------------
@@ -537,17 +832,18 @@ checked = 2026-12-25
 id = "fr/cnda"
 bodies = ["fr-cnda"]
 url = "https://www.cnda.fr/"
-holds = "asylum decisions; bulk files at https://opendata.justice-administrative.fr/"
+holds = "asylum decisions. They are not in the open data of the other administrative courts, which has only the Conseil d'État's decisions on appeals against them"
 automation = "allowed"
 checked = 2026-12-22
 
 [[source]]
-id = "nl/rechtspraak-rvs"
-bodies = ["nl-rvs"]
-url = "https://data.rechtspraak.nl/uitspraken/zoeken?max=20&creator=http://standaarden.overheid.nl/owms/terms/Raad_van_State"
-holds = "open data feed of rulings; one ruling: https://data.rechtspraak.nl/uitspraken/content?id=<ECLI>"
+id = "nl/courts"
+bodies = ["nl-courts", "nl-rvs"]
+url = "https://data.rechtspraak.nl/"
+command = "fazan law nl-courts list --court <HR, RVS, CRVB, GHAMS, RBAMS ...> --from YYYYMMDD --to YYYYMMDD, or fazan law nl-courts text <ECLI>"
+holds = "the published part of the decisions of all Dutch courts, and the advice (conclusies) of the advocates general, by ECLI or by court and day. No search by words or case number: a person can do that at https://uitspraken.rechtspraak.nl/. Many ECLIs have data but no text"
 automation = "allowed"
-checked = 2026-12-22
+checked = 2026-12-26
 
 [[source]]
 id = "de/bamf"
@@ -762,6 +1058,35 @@ automation = "allowed"
 checked = 2026-12-25
 
 [[source]]
+id = "de/federal-courts"
+bodies = ["de-courts"]
+url = "https://testphase.rechtsinformationen.bund.de/"
+command = "fazan law de-courts search \"<German words>\""
+holds = "decisions of the German federal courts (BVerfG, BGH, BVerwG, BFH, BAG, BSG, BPatG), from 2010 on. A trial service that says its dataset is not yet complete: a decision that is not there can exist. No courts of the states"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "uk/tribunals"
+bodies = ["uk-tribunals", "uk-courts"]
+url = "https://www.gov.uk/employment-tribunal-decisions"
+shared_host = true
+command = "fazan law uk-tribunals search \"<words>\""
+holds = "decisions of the employment tribunals, the Employment Appeal Tribunal, the Upper Tribunal (administrative appeals; tax and chancery), and the asylum support and residential property tribunals; few from before 2015. No courts, and no immigration chamber"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "uk/cma-cases"
+bodies = ["uk-cma"]
+url = "https://www.gov.uk/cma-cases"
+shared_host = true
+command = "fazan law uk-tribunals search \"<words>\" --kind cma"
+holds = "competition, merger and consumer cases of the Competition and Markets Authority, with their documents. They are no judgments"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
 id = "uk/find-case-law"
 bodies = ["uk-courts"]
 url = "https://caselaw.nationalarchives.gov.uk/"
@@ -781,13 +1106,512 @@ automation = "allowed"
 checked = 2026-12-25
 
 [[source]]
+id = "ch/fedlex"
+bodies = ["ch-law"]
+url = "https://www.fedlex.admin.ch/"
+command = "fazan search --in ch <words>, then fazan compare <number> <article>"
+holds = "Swiss federal acts, ordinances and treaties in German, French and Italian; wordings can be compared from about 2021 on, older ones are PDF only. No cantonal law, no judgments"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "lu/legilux"
+bodies = ["lu-law"]
+url = "https://legilux.public.lu/"
+command = "fazan search --in lu <words>, then fazan compare <number> <article>"
+holds = "Luxembourg codes, laws and grand-ducal regulations in French. Wordings can be compared for about 1,400 acts with a consolidated text, the codes from about 2016 to 2020 on; every other act has its first wording only. Some collections are PDF only. No judgments"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "au/federal-register"
+bodies = ["au-register"]
+url = "https://www.legislation.gov.au/"
+command = "fazan search --in au <words>, then fazan compare <number> <section>"
+holds = "Australian federal acts and instruments with every version since they were made. Many versions before about 1997 have no text, and some later ones too: the register says so. Only the PDF is the authorised version. No state or territory law, and no judgments"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "hk/e-legislation"
+bodies = ["hk-elegislation"]
+url = "https://www.elegislation.gov.hk/"
+command = "fazan search --in hk <words>, then fazan compare <number> <section>"
+holds = "Ordinances of Hong Kong and the laws made under them, in English, with every version since 30 June 1997. The ordinances that amend others are not in the data, so their transitional provisions stay an open point. Only the PDF on the site is the verified copy. No Basic Law or other instruments, and no judgments"
+law = true
+automation = "person_only"
+reason = "the site sends programs to a browser check; the command reads the open data that the Department of Justice puts on DATA.GOV.HK instead"
+checked = 2026-12-26
+
+[[source]]
+id = "ca/justice-laws"
+bodies = ["ca-justice"]
+url = "https://laws-lois.justice.gc.ca/"
+command = "fazan search --in ca <words>, then fazan compare <number> <section>"
+holds = "Canadian federal acts and regulations in English and French, from the files that the Department of Justice puts on GitHub; wordings can be compared from about 2021 on. No provincial law and no court rulings"
+law = true
+automation = "person_only"
+reason = "the site shows a browser check to programs and refuses AI agents; the command reads the department's own files instead"
+checked = 2026-12-26
+
+[[source]]
+id = "us/usc"
+bodies = ["us-gpo", "us-code"]
+url = "https://uscode.house.gov/"
+command = "fazan search --in us <words>, then fazan compare <number> <section>"
+holds = "US federal statutes (United States Code): today's text up to the public law it names, and the yearly editions since 1994. A day between two changes of the same year can be missing. No state law, no court rulings, no laws outside the Code; search knows acts by their popular names and not by the words of their sections"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/ecfr"
+bodies = ["us-gpo", "us-regulations"]
+url = "https://www.ecfr.gov/"
+command = "fazan search --in us <words>, then fazan compare <number> <section>"
+holds = "US federal regulations only (Code of Federal Regulations), each section day by day since January 2017. No state law and no court rulings: it can still print a rule that a court has struck down"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/tx-statutes"
+bodies = ["us-tx-legislature"]
+url = "https://statutes.capitol.texas.gov/"
+command = "fazan search --in us-tx <words>, then fazan compare <number> <section>"
+holds = "The codes of Texas, each section as it stood on any day since 1 January 2004, with the sections of the changing acts that say when they start and for whom. Not the constitution nor the statutes outside the codes. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/fl-statutes"
+bodies = ["us-fl-legislature"]
+url = "https://www.flsenate.gov/Laws/Statutes"
+command = "fazan search --in us-fl <words>, then fazan compare <number> <section>"
+holds = "Florida Statutes by yearly editions, compared by date from 1 January 1998 with the acts that made the changes. A day that the editions and acts do not settle is told as not proven. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/pa-statutes"
+bodies = ["us-pa-legislature"]
+url = "https://www.palegis.us/statutes/consolidated"
+command = "fazan search --in us-pa <words>, then fazan compare <number> <section>"
+holds = "Pennsylvania Consolidated Statutes: today's words, proven back to the last change of the section and no further. Not the older acts cited as P.S., among them the Landlord and Tenant Act. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/ca-statutes"
+bodies = ["us-ca-legislature"]
+url = "https://leginfo.legislature.ca.gov/"
+command = "fazan search --in us-ca <words>, then fazan compare <number> <section>"
+holds = "The codes of California from the archives of the Legislative Counsel, one for each session since 2011. A text that began and ended between two archives is told as not proven. The acts are not read, so whom a change covers stays an open point. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "person_only"
+reason = "the site for readers asks for a human check; the command reads the archives that the Legislative Counsel offers for download instead"
+checked = 2026-12-26
+
+[[source]]
+id = "us/va-statutes"
+bodies = ["us-va-legislature"]
+url = "https://law.lis.virginia.gov/vacode/"
+command = "fazan search --in us-va <words>, then fazan compare <number> <section>"
+holds = "Code of Virginia: today's words, proven back to the last change of the section where the act that made it can be read (up to 2024). A version that starts later is not shown before its day. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/md-statutes"
+bodies = ["us-md-legislature"]
+url = "https://mgaleg.maryland.gov/mgawebsite/Laws/Statutes"
+command = "fazan search --in us-md <words>, then fazan compare <number> <section>"
+holds = "Code of Maryland by yearly editions, compared by date from 1 January 2019 with the acts that made the changes. A day that the editions and acts do not settle is told as not proven. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/la-statutes"
+bodies = ["us-la-legislature"]
+url = "https://legis.la.gov/legis/LawSearch.aspx"
+command = "fazan search --in us-la <words>, then fazan compare <number> <section>"
+holds = "Louisiana Revised Statutes, Civil Code, codes of civil and criminal procedure, evidence and children: today's words, proven back to the last change of the section and no further. No court rulings, no regulations, no parish or city rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/sc-statutes"
+bodies = ["us-sc-legislature"]
+url = "https://www.scstatehouse.gov/code/statmast.php"
+command = "fazan search --in us-sc <words>, then fazan compare <number> <section>"
+holds = "South Carolina Code of Laws: today's words, proven back to the last change of the section and no further. A version that starts later is not shown before its day. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/de-statutes"
+bodies = ["us-de-legislature"]
+url = "https://delcode.delaware.gov/"
+command = "fazan search --in us-de <words>, then fazan compare <number> <section>"
+holds = "Delaware Code: today's words, proven back to the last change of the section and no further. A version that starts later is not shown before its day. Not the Uniform Commercial Code. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/me-statutes"
+bodies = ["us-me-legislature"]
+url = "https://legislature.maine.gov/statutes/"
+command = "fazan search --in us-me <words>, then fazan compare <number> <section>"
+holds = "Maine Revised Statutes: today's words, proven back to the last change of the section and no further. A text that starts later is not shown before its day. No court rulings, no agency rules, no city rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/mt-code"
+bodies = ["us-mt-legislature"]
+url = "https://mca.legmt.gov/bills/mca/index.html"
+command = "fazan search --in us-mt <words>, then fazan compare <number> <section>"
+holds = "Montana Code Annotated: a section on a date since 1 January 2011, from the editions after each session and the first day of each act. Days between two steps of one act can stay open. No court rulings, no administrative rules, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/vt-statutes"
+bodies = ["us-vt-legislature"]
+url = "https://legislature.vermont.gov/statutes/"
+command = "fazan search --in us-vt <words>, then fazan compare <number> <section>"
+holds = "Vermont Statutes: today's words, proven back to the last change of the section and no further. A text that starts later is not shown before its day. Half a minute between requests. No Uniform Commercial Code, no court rulings, no agency rules, no town charters"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/wv-statutes"
+bodies = ["us-wv-legislature"]
+url = "https://code.wvlegislature.gov/"
+command = "fazan search --in us-wv <words>, then fazan compare <number> <section>"
+holds = "West Virginia Code: today's words, proven from the first day of the bill that holds them and no further back. Where the site and the last bill listed differ, no words are shown. No court rulings, no legislative rules, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/ok-statutes"
+bodies = ["us-ok-legislature"]
+url = "https://www.oklegislature.gov/osStatuesTitle.aspx"
+command = "fazan search --in us-ok <words>, then fazan compare <number> <section>"
+holds = "Oklahoma Statutes: today's words, proven back to the last change of the section and no further. Where a change that starts later is already in the file, no words are shown. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/ks-statutes"
+bodies = ["us-ks-revisor"]
+url = "https://ksrevisor.gov/ksa.html"
+command = "fazan search --in us-ks <words>, then fazan compare <number> <section>"
+holds = "Kansas Statutes: today's words, proven back to the first day of the last act on the section and no further. The acts themselves are not read. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/sd-statutes"
+bodies = ["us-sd-legislature"]
+url = "https://sdlegislature.gov/Statutes"
+command = "fazan search --in us-sd <words>, then fazan compare <number> <section>"
+holds = "South Dakota Codified Laws: today's words, proven back to the last change of the section and no further, with what young acts say about their start. The search looks through names only. No court rulings, no administrative rules, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/dc-code"
+bodies = ["us-dc-council"]
+url = "https://code.dccouncil.gov/us/dc/council/code"
+command = "fazan search --in us-dc <words>, then fazan compare <number> <section>"
+holds = "The D.C. Code as the council published it, day by day since 18 October 2021, with the first day of each law and what the acts say about older cases. An emergency or temporary act that the words do not hold leaves the day open. The search looks through headings only. No court rulings, no regulations (DCMR)"
+law = true
+automation = "person_only"
+reason = "the council asks programs not to read its site; the command reads single files that it publishes on GitHub instead"
+checked = 2026-12-26
+
+[[source]]
+id = "us/mn-statutes"
+bodies = ["us-mn-revisor"]
+url = "https://www.revisor.mn.gov/statutes/"
+command = "fazan search --in us-mn <words>, then fazan compare <number> <section>"
+holds = "Minnesota Statutes by yearly edition since 2008, with the session laws that say when a change started and for whom. Days on which the act leaves its start open are told as not proven. No court rulings, no administrative rules, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/ia-code"
+bodies = ["us-ia-legislature"]
+url = "https://www.legis.iowa.gov/law/iowaCode"
+command = "fazan search --in us-ia <words>, then fazan compare <number> <section>"
+holds = "Iowa Code compared by date since 1 January 2011, from yearly editions and the acts that made the changes. An edition proves its 1 January only: a day after a change is shown when the act tells its start, and else told as not proven. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/in-code"
+bodies = ["us-in-legislature"]
+url = "https://iga.in.gov/laws"
+command = "fazan search --in us-in <words>, then fazan compare <number> <section>"
+holds = "Indiana Code compared by date since 1 July 2017, from yearly editions that stand for 1 July. The spring before a change is told as not proven. The acts are not read, so whom a change covers is an open point with their numbers. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/ct-statutes"
+bodies = ["us-ct-legislature"]
+url = "https://www.cga.ct.gov/current/pub/titles.htm"
+command = "fazan search --in us-ct <words>, then fazan compare <number> <section>"
+holds = "General Statutes of Connecticut compared by date since 1 January 2019, from the revision of each odd year, the supplement of each even year, and the days in the history and the acts. After the newest edition the search of the legislature tells whether an act changed the section: then its words of today are told as not proven. No court rulings, no regulations, no city rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/mo-statutes"
+bodies = ["us-mo-revisor"]
+url = "https://revisor.mo.gov/main/Home.aspx"
+command = "fazan search --in us-mo <words>, then fazan compare <number> <section>"
+holds = "Revised Statutes of Missouri, each version of a section with its first and last day since 1940. Some old versions are missing, and their days are told as not proven. The search covers headnotes only. The acts are not read, so whom a change covers stays an open point. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/ut-statutes"
+bodies = ["us-ut-legislature"]
+url = "https://le.utah.gov/xcode/code.html"
+command = "fazan search --in us-ut <words>, then fazan compare <number> <section>"
+holds = "Utah Code, each version of a section with its first and last day since 1 January 2014. Ten seconds between two requests. The acts are not read, so whom a change covers stays an open point. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/cases"
+bodies = ["us-cases"]
+url = "https://static.case.law/"
+official = false
+command = "fazan law us-cases text \"<volume> <reporter> <first page>\""
+holds = "older US cases, state and federal, by reporter citation: a library's scan of the printed reports and NO official source, so its text is a lead. Ends between about 2011 and 2020, for many reporters earlier, with gaps. No search: a person can search at https://www.courtlistener.com/. It does not say whether a case was overruled later"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/city-state-data"
+bodies = ["us-city-state-data"]
+url = "https://data.cityofnewyork.us/"
+command = "fazan law us-data search <words> --portal data.cityofnewyork.us (or data.ny.gov, data.texas.gov ...), then fazan law us-data show and rows"
+holds = "records of US cities and states whose portal runs on Socrata: violations of a building, licences, hearings, evictions. No law, and only what a set holds today, without earlier versions. For the rows of one building, case, licence or day; a person can look at https://data.cityofnewyork.us/d/<id>"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
 id = "us/govinfo"
 bodies = ["us-gpo"]
 url = "https://www.govinfo.gov/"
-holds = "US federal statutes, regulations and court opinions"
+holds = "US federal statutes and the printed yearly editions of the regulations; also court opinions, for which there is fazan law us-courts"
 law = true
 automation = "allowed"
 checked = 2026-12-25
+
+[[source]]
+id = "us/scotus"
+bodies = ["us-scotus"]
+url = "https://www.supremecourt.gov/opinions/"
+command = "fazan law us-courts text \"<576 U.S. 644 or docket number>\", or fazan law us-courts search \"<name or words>\""
+holds = "opinions of the US Supreme Court: by citation from volume 2 of the United States Reports (1791) on, by docket number and name since October 2018. No order lists, and nothing that tells whether a decision was later overruled"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/courts"
+bodies = ["us-courts"]
+url = "https://www.govinfo.gov/app/collection/uscourts"
+shared_host = true
+command = "fazan law us-courts text \"<ca7 20-1411>\", or with a free key fazan law us-courts search \"<words>\" --court <ca9, cand, all>"
+holds = "a part of the decisions of the lower US federal courts, for most from about 2004 on, by court and docket number. Nothing from 19 of the 94 district courts, among them S.D.N.Y. and C.D. Cal., and nothing from the Tax Court or state courts. Nothing tells whether a decision was later reversed"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/federal-register"
+bodies = ["us-gpo", "us-federal-register"]
+url = "https://www.federalregister.gov/"
+command = "fazan law us-docs search <words>, then fazan law us-docs text <number>"
+holds = "US federal rules, proposed rules, notices and documents of the president since 1994, each as published, with its days and the later documents that touch it. No court rulings: a rule that a court has struck down stands there without a mark"
+law = true
+automation = "person_only"
+reason = "its pages ask a program for a human check. The command reads its API"
+checked = 2026-12-26
+
+[[source]]
+id = "us/public-laws"
+bodies = ["us-gpo", "us-congress"]
+url = "https://www.govinfo.gov/app/collection/plaw/"
+command = "fazan law us-docs text <Pub. L. or Stat. number>"
+holds = "US public laws as passed, by number since 1995, and pages of the Statutes at Large, mostly scans. Not today's law: later changes are not in them. No search by words"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/congress"
+bodies = ["us-congress"]
+url = "https://www.congress.gov/"
+holds = "US bills, votes and reports. The texts of the laws are also on govinfo.gov, and the status of a bill is at https://www.govinfo.gov/bulkdata/BILLSTATUS/117/hr/BILLSTATUS-117hr3684.xml (Congress, kind, number)"
+automation = "person_only"
+reason = "human check"
+checked = 2026-12-26
+
+[[source]]
+id = "us/regulations-gov"
+bodies = ["us-regulations-gov"]
+url = "https://www.regulations.gov/"
+holds = "Public comments and supporting papers of US rulemaking. The rules and notices themselves are in the Federal Register"
+automation = "person_only"
+reason = "refuses programs, and its API needs a key"
+checked = 2026-12-26
+
+[[source]]
+id = "us/irs-bulletin"
+bodies = ["us-irs"]
+url = "https://www.irs.gov/irb"
+holds = "Internal Revenue Bulletin, weekly, each issue fixed: https://www.irs.gov/irb/2024-01_IRB. Its rulings can be cited as precedents and are not regulations; a later one can change or withdraw them"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/eeoc-guidance"
+bodies = ["us-eeoc"]
+url = "https://www.eeoc.gov/eeoc-guidance"
+holds = "Guidance on discrimination at work, each with its day of issue. Not law: look for a later act or a withdrawal"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/hud-notices"
+bodies = ["us-hud"]
+url = "https://www.hud.gov/hudclips/letters"
+holds = "Letters, notices and handbooks of the US housing department, by number. Guidance, not law"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/uscis-manual"
+bodies = ["us-uscis"]
+url = "https://www.uscis.gov/policy-manual"
+holds = "Immigration policy manual as it is today: guidance, not law. Its changes with their days: https://www.uscis.gov/policy-manual/updates. Earlier wording only in web archives. Wait 10 seconds between pages"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/nyc-rules"
+bodies = ["us-nyc"]
+url = "https://rules.cityofnewyork.us/"
+holds = "Changes to the rules of New York City agencies, each with its status and effective date. Not the whole rules in force: a person reads those at https://codelibrary.amlegal.com/"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/dol-opinion-letters"
+bodies = ["us-dol"]
+url = "https://www.dol.gov/agencies/whd/opinion-letters/search"
+holds = "Opinion letters of the Wage and Hour Division on pay and hours, by number and day. Not law, though relying on one can matter. Letters can be withdrawn"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/cfpb"
+bodies = ["us-cfpb"]
+url = "https://www.consumerfinance.gov/compliance/"
+holds = "Guidance on consumer credit: circulars, opinions and guides. Its rules, and many of its interpretive rules, are in the Federal Register"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/sec"
+bodies = ["us-sec"]
+url = "https://www.sec.gov/"
+holds = "Company filings, orders and staff guidance of the US securities regulator. Staff guidance is not a rule; the rules are in the Federal Register"
+automation = "person_only"
+reason = "refuses programs that do not follow its access policy"
+checked = 2026-12-26
+
+[[source]]
+id = "us/ftc"
+bodies = ["us-ftc"]
+url = "https://www.ftc.gov/legal-library"
+holds = "Cases, orders and guides of the US trade commission. Its rules are in the Federal Register"
+automation = "person_only"
+reason = "refuses programs"
+checked = 2026-12-26
+
+[[source]]
+id = "us/state-country-reports"
+bodies = ["us-state"]
+url = "https://www.state.gov/"
+holds = "Yearly human rights reports on countries, evidence in asylum cases. Try `fazan coi ecoi search` first: it holds many of them"
+automation = "person_only"
+reason = "refuses programs"
+checked = 2026-12-26
+
+[[source]]
+id = "us/city-codes"
+bodies = ["us-city-codes"]
+url = "https://library.municode.com/"
+holds = "Codes of US cities and counties as their publisher keeps them. The law is the ordinance that the city adopted. Other cities: https://codelibrary.amlegal.com/ (with New York City) and https://ecode360.com/"
+automation = "person_only"
+reason = "human check"
+checked = 2026-12-26
+
+[[source]]
+id = "us/city-codes-amlegal"
+bodies = ["us-city-codes", "us-nyc"]
+url = "https://codelibrary.amlegal.com/"
+holds = "Codes of US cities and counties as their publisher keeps them. The law is the ordinance that the city adopted. With the code and rules of New York City"
+automation = "person_only"
+reason = "human check"
+checked = 2026-12-26
+
+[[source]]
+id = "us/city-codes-ecode360"
+bodies = ["us-city-codes"]
+url = "https://ecode360.com/"
+holds = "Codes of US cities and counties as their publisher keeps them. The law is the ordinance that the city adopted"
+automation = "person_only"
+reason = "human check"
+checked = 2026-12-26
+
+[[source]]
+id = "us/open-data"
+bodies = ["us-open-data"]
+url = "https://catalog.data.gov/"
+holds = "Descriptions of public datasets, federal and local: https://catalog.data.gov/api/v1/search?q=WORDS&per_page=5. Many city and state sets: https://api.us.socrata.com/api/catalog/v1?q=WORDS&only=datasets&limit=5. Figures and records, no law, and no past versions. Rows can name private people: ask for one building or case only"
+automation = "allowed"
+checked = 2026-12-26
 
 [[source]]
 id = "pl/laws"
@@ -812,11 +1636,11 @@ checked = 2026-12-25
 id = "pt/laws"
 bodies = ["pt-law"]
 url = "https://diariodarepublica.pt/"
-holds = "Portuguese law, consolidated: https://diariodarepublica.pt/dr/legislacao-consolidada/lei/YEAR-ID (find the address with a web search)"
+command = "fazan search --in pt <words>, then fazan compare <number> <article>"
+holds = "Portuguese acts that have a consolidated text, each provision with its earlier wordings; most acts have none and are on the site only as they were published. The consolidated text has no legal value"
 law = true
-legalize = "pt"
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-26
 
 [[source]]
 id = "pt/eli"
@@ -831,22 +1655,41 @@ checked = 2026-12-25
 id = "nl/laws"
 bodies = ["nl-law"]
 url = "https://wetten.overheid.nl/"
-holds = "Dutch law: https://wetten.overheid.nl/BWBR0005290/ is today's wording, and a date at the end gives the version that starts on that day"
+command = "fazan search --in nl <words>, then fazan compare <number> <article>"
+holds = "acts, decrees and ministerial rules of the Netherlands with their earlier wordings, for most acts from 2002 on; no treaties, no local rules"
 law = true
-legalize = "nl"
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-26
+
+[[source]]
+id = "at/courts"
+bodies = ["at-courts"]
+url = "https://www.ris.bka.gv.at/Judikatur/"
+shared_host = true
+command = "fazan law at-courts search \"<words>\""
+holds = "decisions of the Supreme Court, the Constitutional Court, the administrative courts and older tribunals of Austria; of the lower civil and criminal courts only a few. The headnotes of the editors are never saved as a decision"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "at/dsb"
+bodies = ["at-dsb"]
+url = "https://www.ris.bka.gv.at/Dsk/"
+shared_host = true
+command = "fazan law at-courts search \"<words>\" --court dsk"
+holds = "decisions of the Austrian data protection authority, and of the commission before it. They are no judgments, and a court may have changed them"
+automation = "allowed"
+checked = 2026-12-26
 
 [[source]]
 id = "at/laws"
 bodies = ["at-law"]
 url = "https://www.ris.bka.gv.at/"
-holds = "Austrian federal law with earlier wordings: https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10002531&FassungVom=2015-01-01"
+command = "fazan search --in at <words>, then fazan compare <number> <article>"
+holds = "Austrian federal law, each provision with its earlier wordings; of laws from before the 1990s often only those since RIS took them up. State law is on the site too, but the command does not read it"
 law = true
-legalize = "at"
-law_page = "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer={number}"
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-26
 
 [[source]]
 id = "ie/laws"
@@ -869,6 +1712,15 @@ automation = "person_only"
 reason = "answers programs with an empty page"
 routes = ["shared-browser", "user"]
 checked = 2026-12-25
+
+[[source]]
+id = "fr/administrative-courts"
+bodies = ["fr-courts"]
+url = "https://opendata.justice-administrative.fr/"
+command = "fazan law fr-courts search \"<French words>\""
+holds = "decisions of the Conseil d'État (from 30 September 2021), the administrative appeal courts (from 31 March 2022) and the administrative tribunals (from 30 June 2022). Older ones of interest: https://www.conseil-etat.fr/arianeweb/. No Cour de cassation or other ordinary courts"
+automation = "allowed"
+checked = 2026-12-26
 
 [[source]]
 id = "hu/laws"
@@ -896,29 +1748,61 @@ checked = 2026-12-25
 id = "fi/laws"
 bodies = ["fi-law"]
 url = "https://www.finlex.fi/"
-holds = "Finnish law in today's wording: https://www.finlex.fi/fi/lainsaadanto/2001/55 is act 55/2001"
+command = "fazan search --in fi <words>, then fazan compare <number> <article>"
+holds = "Finnish acts and decrees in Finnish, compared by date from the versions Finlex keeps, for most acts from about 2015 on; older days only for provisions without a change since. The consolidated text is informative, the statute book has the authentic one; no judgments"
 law = true
-automation = "browser"
-checked = 2026-12-25
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "cz/laws"
+bodies = ["cz-law"]
+url = "https://e-sbirka.gov.cz/"
+command = "fazan search --in cz <words>, then fazan compare <number> <article>"
+holds = "Czech acts, decrees and government orders in Czech, with each version since publication, also of Czechoslovak acts from 1918 on. New acts are loaded up to 30 days late: the tool names those in force that it cannot read. Treaties and notices only as published. Pictures are not read. Judgments of the Constitutional Court by title only"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "sk/laws"
+bodies = ["sk-law"]
+url = "https://www.slov-lex.sk/"
+command = "fazan search --in sk <words>, then fazan compare <number> <article>"
+holds = "Slovak acts, decrees and government orders in Slovak, also of Czechoslovakia from 1945 on, with each version since publication. The text is informative: only the PDF binds. Rulings of the Constitutional Court that did not change the text are named by their title. Annexes that are files of their own and pictures are not read. No other judgments"
+law = true
+automation = "allowed"
+checked = 2026-12-26
 
 [[source]]
 id = "ee/laws"
 bodies = ["ee-law"]
 url = "https://www.riigiteataja.ee/"
-holds = "Estonian law. Each wording has its own number, also one that starts later: the first lines of the page say from when it applies, and the page links to the others"
+command = "fazan search --in ee <words>, then fazan compare <number> <article>"
+holds = "Estonian laws and national regulations in Estonian, with every version from 1 June 2002 on. The official gazette publishes these texts itself. Annexes are often files that are not read. No judgments, and not the English translations, which are not the law"
 law = true
-automation = "browser"
-checked = 2026-12-25
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "jp/laws"
+bodies = ["jp-law"]
+url = "https://laws.e-gov.go.jp/"
+command = "fazan search --in jp <words>, then fazan compare <number> <article>"
+holds = "Japanese acts, cabinet orders, ordinances and rules in Japanese, with every version from 1 April 2017 on and the supplementary provisions of the acts that changed them. A consolidated text: where it differs from the official gazette, the gazette counts. No acts that only change others, no notices (告示), no treaties, no judgments"
+law = true
+automation = "allowed"
+checked = 2026-12-26
 
 [[source]]
 id = "lv/laws"
 bodies = ["lv-law"]
 url = "https://likumi.lv/"
-holds = "Latvian law in today's wording, from the official publisher: https://likumi.lv/ta/id/26019"
+command = "fazan search --in lv <words>, then fazan compare <number> <article>"
+holds = "Latvian laws, government regulations and other acts in Latvian, from the official publisher, with the versions it keeps: of most acts all since the first, of some old ones only later ones. For information: the published act counts. Pictures and attached files are not read. No judgments, and not the English translations, which are not the law"
 law = true
-legalize = "lv"
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-26
 
 [[source]]
 id = "ad/laws"
@@ -944,12 +1828,11 @@ checked = 2026-12-25
 id = "be/laws"
 bodies = ["be-law"]
 url = "https://www.ejustice.just.fgov.be/"
-holds = "Belgian law in today's wording"
+command = "fazan search --in be <words>, then fazan compare <number> <article>"
+holds = "Belgian federal, regional and community acts in French and Dutch, compared by date from the versions Justel keeps, for most acts from the middle of the 1990s on. Not the authentic text, which is the Moniteur belge; no judgments"
 law = true
-legalize = "be"
-automation = "person_only"
-reason = "robots.txt closes the pages of the laws to programs"
-checked = 2026-12-25
+automation = "allowed"
+checked = 2026-12-26
 
 [[source]]
 id = "no/laws"

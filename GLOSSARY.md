@@ -3,6 +3,7 @@
 The words the code uses for what it handles.
 
 - **Act:** a law with a number Fazan recognises: whose law it is, the number as its source writes it, and which commands read it (`fazan/act.py`).
+- **US state:** a row of `STATES` in `fazan/us_states_table.py`, with a reader of its own. The states share one module, `fazan/us_states.py`, which says in which ways a source can prove the words of a day.
 - **Law facts:** what every saved law must state about itself: jurisdiction, official or not, in force or not. A file that leaves one out is not saved.
 - **Official:** whether a text comes from the official source: yes, no or not known. For law and judgments only yes passes `check`.
 - **Mark:** what the last brackets of a heading say about the wording below. A mark Fazan does not know blocks.
@@ -12,5 +13,6 @@ The words the code uses for what it handles.
 - **Decision:** `same`, `choose` or `incomplete`. Made in one place, for every country.
 - **Open point (gap):** something that could not be read, or that the reader has to judge. The answer has to deal with each one.
 - **Lead:** a law named by a source that is not official. It shows where to look and is never evidence.
+- **Publication:** a US document saved as it was published: a rule, a proposed rule, a notice, an order or a public law (`fazan/us_docs.py`). It never counts as the law of a day.
 - **Regime:** the rules by which one legal system counts a period (`fazan/deadline.py`).
 - **Own fault:** an error in Fazan itself, exit code 6. It is never blamed on a site.

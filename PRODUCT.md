@@ -27,7 +27,7 @@ It compares the wording of an article on the dates of the case, from the officia
 
 ## Capabilities and Constraints
 
-- Covers Spain, Catalonia, the EU, the UK (acts and regulations, not court rulings), the European Court of Human Rights and the UN human rights committees. For other countries it only shows where the official law is.
+- Covers Spain, Catalonia, the EU, the UK (acts, regulations and tribunal decisions, not court rulings), the European Court of Human Rights and the UN human rights committees, and the law or courts of the other countries named in the README. For the rest it only shows where the official law is.
 - Compares words and dates, and computes deadlines under a chosen regime (`fazan deadline`). It cannot judge an argument, say who is right, or pick the legal regime or local holidays for you.
 - Needs Python 3.12 or newer, uv and `pdftotext`. On Windows it runs in WSL.
 - Cases stay on the user's computer and git ignores them. Official sites see law numbers, dates and search words. An AI agent's company sees what the user types and what the agent reads.

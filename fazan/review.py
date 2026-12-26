@@ -14,6 +14,7 @@ import sys
 from typing import Any
 
 from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, die
+from fazan.japanese import WRITTEN
 
 TOOL = "review"
 REVIEW_FILE = "review.md"
@@ -91,6 +92,10 @@ def context_digest(folder: Path, dependencies: list[dict[str, Any]] | None = Non
     return h.hexdigest()
 
 
+def _enough(words: str) -> bool:
+    return len(words.split()) >= 4 or len(WRITTEN.findall(words)) > 7
+
+
 def candidate_sentence_count(text: str) -> int:
     """Count substantive legal/factual sentences and bullet points in answer.md (matching the reviewer brief)."""
     in_code = False
@@ -104,10 +109,10 @@ def candidate_sentence_count(text: str) -> int:
             continue
         if re.match(r"^[-*+]\s+|^\d+\.\s+", line):
             body = re.sub(r"^[-*+]\s+|^\d+\.\s+", "", line)
-            if len(body.split()) >= 4:
+            if _enough(body):
                 count += 1
             continue
-        sents = [s for s in re.split(rf"(?<=[.!?]){_SHORT_ABBR}\s+", line) if len(s.split()) >= 4]
+        sents = [s for s in re.split(rf"(?<=[.!?]){_SHORT_ABBR}\s+|(?<=。)(?=[^）」])", line) if _enough(s)]
         count += len(sents)
     return max(1, count)
 

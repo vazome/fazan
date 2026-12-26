@@ -26,6 +26,33 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Supreme Court and other Spanish courts (CENDOJ) | a browser shared with the user, one judgment at a time | [spain.md](references/spain.md) |
 | EU law and EU Court | `fazan law eu search "<words>" [--sector 6]`, `fazan law eu text <CELEX> --as-of YYYYMMDD --lang ENG` | [eu.md](references/eu.md) |
 | UK acts and instruments | `fazan search --uk <words>`, `fazan law uk text ukpga/2015/15 --article 9 --as-of YYYYMMDD` | [uk.md](references/uk.md) |
+| UK tribunals (employment, benefits, tax, asylum support, rents) and CMA cases; no courts | `fazan law uk-tribunals search "<words>" [--kind KIND]`, `fazan law uk-tribunals text "[2023] UKUT 104 (AAC)"` | [uk.md](references/uk.md) |
+| Swiss federal law | `fazan search --in ch <words>`, `fazan law ch text ch/220 --article 329g --as-of YYYYMMDD --lang de\|fr\|it` | [ch.md](references/ch.md) |
+| Austrian federal law | `fazan search --in at <words>`, `fazan law at text at/10002531 --article 16 --as-of YYYYMMDD` | [at.md](references/at.md) |
+| Austrian courts, tribunals and data protection authority | `fazan law at-courts search "<words>" [--court COURT]`, `fazan law at-courts text "10 Ob 23/21m"` | [at.md](references/at.md) |
+| Dutch acts, decrees and ministerial rules | `fazan search --in nl <words>`, `fazan law nl text BWBR0005290 --article 7:668a --as-of YYYYMMDD` | [nl.md](references/nl.md) |
+| US federal statutes (US Code) and regulations (CFR); no state law or rulings | `fazan search --in us <words>`, `fazan law us text us/usc/18/922 --as-of YYYYMMDD`, `fazan law us text us/29/541 --article 541.600 --as-of YYYYMMDD` | [us.md](references/us.md) |
+| Records of US cities and states: violations of a building, licences, hearings (facts, no law) | `fazan law us-data search "<words>" --portal data.cityofnewyork.us`, then `show <id>`, then `rows <id> --where COLUMN=VALUE` | [us-data.md](references/us-data.md) |
+| US Federal Register documents (rules, proposed rules, notices, executive orders) and public laws as passed; not today's law | `fazan law us-docs search <words>`, `fazan law us-docs text "89 FR 48446"`, `fazan law us-docs text "Pub. L. 118-2" --section 3` | [us.md](references/us.md) |
+| Statutes of the US states Texas, Florida, Pennsylvania, California, Missouri, Utah, Iowa, Indiana, Connecticut, Minnesota, Virginia, Maryland, Louisiana, South Carolina, Delaware, Kansas, South Dakota, West Virginia, Oklahoma, Maine, Montana, Vermont and the District of Columbia (no rulings, no city rules) | `fazan search --in us-tx <words>`, `fazan law us-tx text us-tx/PR/92.019 --as-of YYYYMMDD` | [us-states.md](references/us-states.md) |
+| Belgian law, federal and regional | `fazan search --in be <words>`, `fazan law be text be/2013A11134 --article VI.47 --as-of YYYYMMDD --lang fr\|nl` | [be.md](references/be.md) |
+| Canadian federal acts and regulations (no provincial law or rulings) | `fazan search --in ca <words>`, `fazan law ca text ca/C-46 --article 737 --as-of YYYYMMDD` | [ca.md](references/ca.md) |
+| Australian federal acts and instruments (no state or territory law, no rulings) | `fazan search --in au <words>`, `fazan law au text au/C2004A03712 --article 6 --as-of YYYYMMDD` | [au.md](references/au.md) |
+| Luxembourg codes, and acts with a consolidated text | `fazan search --in lu <words>`, `fazan law lu text lu/code/travail --article "L. 121-6" --as-of YYYYMMDD` | [lu.md](references/lu.md) |
+| Czech acts, decrees and government orders | `fazan search --in cz <words>`, `fazan law cz text cz/2012/89 --article 2235 --as-of YYYYMMDD` | [cz.md](references/cz.md) |
+| Slovak acts, decrees and government orders | `fazan search --in sk <words>`, `fazan law sk text sk/2001/311 --article 13 --as-of YYYYMMDD` | [sk.md](references/sk.md) |
+| Estonian laws and national regulations | `fazan search --in ee <words>`, `fazan law ee text ee/13198023 --article 29 --as-of YYYYMMDD` | [ee.md](references/ee.md) |
+| Hong Kong ordinances and the laws made under them (no Basic Law, no rulings) | `fazan search --in hk <words>`, `fazan law hk text hk/486 --article 64 --as-of YYYYMMDD` | [hk.md](references/hk.md) |
+| Japanese laws, cabinet orders, ordinances and rules | `fazan search --in jp <words>`, `fazan law jp text jp/129AC0000000089 --article 4 --as-of YYYYMMDD` | [jp.md](references/jp.md) |
+| Latvian laws and government regulations | `fazan search --in lv <words>`, `fazan law lv text lv/26019 --article 155 --as-of YYYYMMDD` | [lv.md](references/lv.md) |
+| Portuguese acts with a consolidated text | `fazan search --in pt <words>`, `fazan law pt text pt/lei/7/2009 --article 366 --as-of YYYYMMDD` | [pt.md](references/pt.md) |
+| Finnish acts and decrees | `fazan search --in fi <words>`, `fazan law fi text fi/2001/55 --article 7:2 --as-of YYYYMMDD` | [fi.md](references/fi.md) |
+| German federal courts (BGH, BVerfG, BVerwG, BFH, BAG, BSG, BPatG) | `fazan law de-courts search "<German words>" [--court BGH]`, `fazan law de-courts text "VIII ZR 220/10"` | [de.md](references/de.md) |
+| French administrative courts (Conseil d'État, appeal courts, tribunals; no Cour de cassation) | `fazan law fr-courts search "<French words>" [--court CE]`, `fazan law fr-courts text 24DA00814` | [fr.md](references/fr.md) |
+| US Supreme Court, by citation, docket number or name | `fazan law us-courts text "576 U.S. 644"`, `fazan law us-courts search "<name or words>"` | [us.md](references/us.md) |
+| Lower US federal courts (not all: nothing from S.D.N.Y. and 18 others; no state courts) | `fazan law us-courts text "ca7 20-1411"`, with a free key `fazan law us-courts search "<words>" --court ca7` | [us.md](references/us.md) |
+| Dutch courts, by ECLI or by court and day; no search by words | `fazan law nl-courts text ECLI:NL:RVS:2022:93`, `fazan law nl-courts list --court HR --from YYYYMMDD --to YYYYMMDD` | [nl.md](references/nl.md) |
+| Older US cases, state and federal, by reporter citation; a scan and no official source, no search | `fazan law us-cases text "69 Cal. 2d 108"` | [us-cases.md](references/us-cases.md) |
 | The law of another country | `fazan sources find "<country>" [--law "<words of the title, or number>"]`, then `fazan sources get`; `check` compares the words, never the dates | the entry's `holds` |
 | European Parliament, infringement procedures | `fazan law eu ep`, `fazan law eu infringements` | [eu.md](references/eu.md) |
 | Strasbourg court, anti-torture committee, Social Charter | `fazan law hudoc search "<words>" [--site cpt\|exec\|esc]`, `fazan law hudoc text <itemid>` | [international.md](references/international.md) |

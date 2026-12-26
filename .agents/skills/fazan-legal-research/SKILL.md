@@ -1,6 +1,6 @@
 ---
 name: fazan-legal-research
-description: Answer a legal question about dated facts, count a legal deadline, audit an existing legal draft or letter against official law, or run a second-reader review (Spain, EU, UK, European Court of Human Rights, UN). Load when the user asks which law applies, whether a rule still applies, what a deadline is, wants an existing draft checked, or continues such a case. It compares words and dates and does not judge the argument. Not for drafting contracts or giving legal advice; to fetch one law or judgment without a case, use fazan-legal-sources.
+description: Answer a legal question about dated facts, count a legal deadline, audit an existing legal draft or letter against official law, or run a second-reader review (Spain, EU, UK, other countries with a `fazan law` command, European Court of Human Rights, UN). Load when the user asks which law applies, whether a rule still applies, what a deadline is, wants an existing draft checked, or continues such a case. It compares words and dates and does not judge the argument. Not for drafting contracts or giving legal advice; to fetch one law or judgment without a case, use fazan-legal-sources.
 license: MIT
 metadata:
   source: https://github.com/vazome/fazan

@@ -80,7 +80,7 @@ def wording_covers(body: str, record: dict[str, Any], line: int | None, day: str
     elif law_of and "act_status" in record:
         begins, until = _span_of_headings(parts, record, here)
     else:
-        raise Problem("a dated-law citation needs a text from `fazan law boe`, `fazan law eu`, `fazan law uk` or their `applicable` output")
+        raise Problem("a dated-law citation needs a text from `fazan law boe`, `fazan law eu` or `fazan law <country>`, or their `applicable` output")
     if not begins <= day <= until:
         raise Problem(f"this wording is shown for {begins} to {until}, not for {day}; fetch it with --as-of {day}")
     if record.get("act_status") != "in_force" or here and here.act_over:
@@ -509,6 +509,10 @@ class _Check:
         copy = _copied_through(record)
         if copy and "copy" not in c.roles and not _COPY_WORDS.search(words):
             self.problem(c.rel, f"{c.rel} is a copy ({copy}), not the live official page: disclose that it is a copy or add `#copy`")
+        if record.get("publication"):  # a document as published: what it cannot show of today's law
+            self.warnings += [f"{c.rel}: {gap}" for gap in record.get("gaps") or []]
+        if record.get("machine_read"):
+            self.warnings.append(f"{c.rel}: these words were read by a machine from pictures of the pages, with some letters wrong; compare each quotation with the PDF")
         if record.get("identity") == "unconfirmed":
             self.warnings.append(f"{c.rel}: the document does not clearly name itself; check its title")
         if "corrigendum" in c.roles and c.source.kind != "corrigendum":
@@ -585,7 +589,8 @@ class _Check:
         for told in (
             doubts.of_quotation(body, quote, line, self.quoted),
             "" if c.is_rule else doubts.of_label(label, body, line, quote),
-            doubts.of_speaker(body, places, quote, unit.text) if c.source.kind == "judgment" else "",
+            doubts.of_speaker(body, places, quote, unit.text) if c.source.kind == "judgment" or c.source.record.get("advice") else "",
+            doubts.of_publication(c.source.record, body, places, quote, unit.text) if c.source.record.get("publication") else "",
         ):
             if told:
                 self.warnings.append(f"{where}: {told}")
@@ -742,7 +747,7 @@ class _Check:
         if not found:
             events = " ".join(f"--event {k}={_law._iso_date(v)}" for k, v in self.events.items())
             act = f"{record.get('id') or record.get('celex')}" + ("" if name.endswith("_diario.md") else " ARTICLE")  # an instruction is compared whole
-            raise Problem(f"no `applicable` comparison in {source.path.parent.name}/ covers {name} for these events; run `fazan compare {act}` in the case folder, or `fazan law boe|eu|uk applicable ... {events}`")
+            raise Problem(f"no `applicable` comparison in {source.path.parent.name}/ covers {name} for these events; run `fazan compare {act}` in the case folder, or `fazan law boe|eu|<country> applicable ... {events}`")
         # Prefer the act itself over one that only changed by it, then the same events, then one the answer cites.
         cited = {s.key for s in self.sources.values() if s}
         for better in (lambda s: s.record.get("id") in acts(record), lambda s: s.record.get("events") == self.events, lambda s: s.key in cited):
