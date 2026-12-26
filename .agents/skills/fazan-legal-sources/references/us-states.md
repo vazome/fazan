@@ -20,6 +20,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | California | `us-ca/CIV` + `1950.5`: three or four letters for the code | archives of the codes, one for each two-year session since 2011 |
 | Missouri | `us-mo/290` + `290.502`: the chapter | versions with their first and last day, since 1940 where the site has them |
 | Utah | `us-ut/41` + `41-6a-502`: the title | versions with their first and last day, since 1 January 2014 |
+| Iowa | `us-ia/92` + `92.7`: the chapter | yearly editions, each for its 1 January only, and the act that made a change; from 1 January 2011 |
 
 ## What stops you, and why
 
@@ -75,3 +76,10 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - `text of the act since 2014-01-01` means that the version is older than the records: how much older, the site does not say.
 - A renumbered section is told as not in force, with its new number: compare that one too. When a section begins late, the rule can have stood under another number before.
 - The site also lists versions that were replaced before their first day. They were never law and are left out.
+
+## Iowa
+
+- The site says that an edition covers its whole year. It does not: acts start on 1 July unless they name a day, and the edition was made before. Do not quote an edition for a day after 1 January by hand.
+- When the act names no day, the program takes 1 July by Iowa Code § 3.7 and says so. Look at the act when the case lies near that day.
+- Some files of older acts are damaged. Then the open point gives the address of the act.
+- A note such as "For future amendment to subsection 1, effective July 1, 2027" is told as an open point: the words printed are still the old ones.

@@ -69,6 +69,7 @@ class Numbers(unittest.TestCase):
             ("Tex. Health & Safety Code § 481.115", "us-tx/HS", "/481.115"),
             ("us-fl/83.57", "us-fl/83", "/83.57"), ("us-fl/83", "us-fl/83", ""), ("Fla. Stat. § 83.57(3)", "us-fl/83", "/83.57"), ("section 83.57(3), Florida Statutes", "us-fl/83", "/83.57"),
             ("68 Pa.C.S. § 5105", "us-pa/68", "/5105"), ("42 Pa. Cons. Stat. § 62A03", "us-pa/42", "/62A03"), ("us-pa/18/2709.1", "us-pa/18", "/2709.1"),
+            ("Iowa Code § 562A.12(3)(a)", "us-ia/562A", "/562A.12"), ("Iowa Code Ann. § 92.7", "us-ia/92", "/92.7"), ("us-ia/562a.12", "us-ia/562A", "/562A.12"), ("us-ia/92", "us-ia/92", ""),
             ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
             ("us-mo/290/290.502", "us-mo/290", "/290.502"), ("Mo. Rev. Stat. § 290.502(3) (2016)", "us-mo/290", "/290.502"), ("§ 290.502, RSMo 2016", "us-mo/290", "/290.502"), ("RSMo Section 400.9a-101", "us-mo/400", "/400.9A-101"),
             ("us-ut/41-6A-502", "us-ut/41", "/41-6a-502"), ("Utah Code Ann. § 63g-2-103(1)(a) (2020)", "us-ut/63G", "/63G-2-103"), ("Utah Code Section 76-5-102.4", "us-ut/76", "/76-5-102.4"),
@@ -971,6 +972,153 @@ class Rules(unittest.TestCase):
         for state in us_states.STATES.values():
             self.assertTrue(re.fullmatch(state.section, state.article), state.code)
             self.assertTrue(issubclass(us_states._reader(state), us_states.Reader))
+
+
+# ---------------- Iowa ----------------
+
+
+IOWA = "https://www.legis.iowa.gov"
+CODE = f"{IOWA}/docs/code"
+IOWA_OATS = "A stable shall give a horse oats once a day."
+MORE_IOWA_OATS = "A stable shall give a horse oats twice a day."
+
+
+class Iowa(StateCase):
+    state = "us-ia"
+    act = "us-ia/70A"
+    article = "70A.4"
+    acts_of = "91 Acts, ch 3, §1"
+
+    def setUp(self) -> None:
+        super().setUp()
+        patch = mock.patch("fazan._law.pdftotext", lambda source, *options, body: (body.decode(), ""))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.out(2027)
+
+    def out(self, year: int) -> None:
+        self.site[f"{IOWA}/law/iowaCode"] = f'<a href="/law/iowaCode/chapters?title=I&year={year}">I</a>'.encode()
+
+    def edition(self, words: str, *years: int, history: str = acts_of, notes: str = "", number: str = "70A.4", named: str = "") -> None:
+        for year in years:
+            stamp = f"Fri Dec 22 20:41:07 {year - 1}            Iowa Code {named or year}, Section {number} (18, 2)"
+            body = f"1                       STABLES, §{number}\n\n\n  {number} Oats for\nhorses.\n  1. {words[:20]}\n{words[20:]}\n  2. Oats are dry.\n  [C71, §{number}]\n  {history}\n    Referred to in §70A.9\n{notes}\n\n{stamp}\n"
+            self.site[f"{CODE}/{year}/{number}.pdf"] = body.encode()
+
+    def acted(self, *sections: str, approved: str = "May 26, 2023", chapter: str = "0092", session: str = "90.1") -> None:
+        text = "\n".join(s if s.startswith("DIVISION") else f"  {s}" for s in sections)
+        self.site[f"{IOWA}/docs/publications/iactc/{session}/CH{chapter}.pdf"] = f"      CHAPTER {chapter.lstrip('0')}\n         STABLES\nBe It Enacted by the General Assembly of the State of Iowa:\n\n{text}\n\nMon Dec 18 11:16:32 2023, v B12|A7     1/2\n\nApproved {approved}\n".encode()
+
+    def changed(self, *more: str, **how: str) -> None:
+        self.edition(IOWA_OATS, 2023)
+        self.edition(MORE_IOWA_OATS, 2024, 2026, 2027, history=f"{self.acts_of}; 2023 Acts, ch 92, §2")
+        self.acted("Section 1. Section 71.3, Code 2023, is amended to read as follows:\n  71.3 Straw.", f"Sec. 2. Section 70A.4, subsection 1, Code 2023, is amended to read as follows:\n  1. {MORE_IOWA_OATS}", *more, **how)
+
+    def test_an_edition_proves_its_first_day_only(self) -> None:
+        """The false pass of this source: the edition named 2023 still has the old words, and the act started on 1 July."""
+        self.changed()
+        record, text = self.compare("2023-06-30", "2023-09-01")
+        self.assertEqual((record["decision"], record["id"], record["article"]), ("choose", "us-ia/70A", "§ 70A.4"))
+        self.assertIn(f"## In force on 20230630 (day1)\n\n### 70A.4 — § 70A.4: Oats for horses [text of the act since 20230101]\n1. {IOWA_OATS}\n2. Oats are dry.\n\n> [Iowa note, not law] [C71", text)
+        self.assertIn(f"## In force on 20230901 (day2)\n\n### 70A.4 — § 70A.4: Oats for horses [in force since 20230701]\n1. {MORE_IOWA_OATS}", text)
+        self.assertIn("taken to start on 2023-07-01 by Iowa Code § 3.7", self.gaps(record))
+        rest, days = self.told(record), ("2023-06-30", "2023-09-01")
+        self.assertEqual(self.check(f'"{MORE_IOWA_OATS}" [§ 70A.4]({self.file(record)}#day2). {rest}', "2023-06-30", "2023-09-01").partition(" ")[0], "passed", self.check(f'"{MORE_IOWA_OATS}" [§ 70A.4]({self.file(record)}#day2). {rest}', *days))
+        self.assertTrue(self.check(f'"{IOWA_OATS}" [§ 70A.4]({self.file(record)}#day2). {rest}', *days).startswith("blocked"))
+        self.assertTrue(self.check(f'"{IOWA_OATS.replace("once", "twice")}" [§ 70A.4]({self.file(record)}#day1). {rest}', *days).startswith("blocked"))
+
+    def test_an_act_that_cannot_be_read_leaves_the_day_open(self) -> None:
+        self.changed()
+        del self.site[f"{IOWA}/docs/publications/iactc/90.1/CH0092.pdf"]
+        record, text = self.compare("2023-09-01")
+        self.assertEqual((record["decision"], record["act_status"]["day1"]), ("incomplete", "unknown"))
+        self.assertNotIn("once a day", text)
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ia/70A.4", "--as-of", "20230901")
+        with mock.patch("fazan._law.pdftotext", lambda source, *options, body: ("", "damaged") if body.startswith(b"%PDF") else (body.decode(), "")):
+            self.site[f"{IOWA}/docs/publications/iactc/90.1/CH0092.pdf"] = b"%PDF-1.4 damaged"
+            self.assertEqual(self.compare("2023-09-01")[0]["decision"], "incomplete")
+            self.site[f"{IOWA}/docs/publications/iactc/90.1/CH0092.pdf"] = b"<html>Service unavailable</html>"
+            self.stops(EXIT_UPSTREAM, self.compare, "2023-09-01")
+
+    def test_the_day_that_an_act_names(self) -> None:
+        since = lambda day: self.run_law("text", "us-ia/70A.4", "--as-of", day)[1]  # noqa: E731
+        self.changed("Sec. 3. EFFECTIVE UPON ENACTMENT. This Act, being deemed of immediate importance, takes effect upon enactment.")
+        self.assertIn("in force since 20230526", since("20230601"))
+        self.changed("Sec. 3. EFFECTIVE DATE. This Act takes effect October 1, 2023.")
+        self.assertIn(IOWA_OATS, since("20230901"))
+        self.assertIn("in force since 20231001", since("20231001"))
+        self.changed("Sec. 3. EFFECTIVE DATE. The section of this Act amending section 70A.4 takes effect when a federal law ends.")
+        self.stops(EXIT_UPSTREAM, since, "20230901")
+        self.changed(approved="July 9, 2023")  # Iowa Code § 3.7 counts 45 days for such an act
+        self.stops(EXIT_UPSTREAM, since, "20230901")
+
+    def test_a_day_of_another_division_is_not_the_day_of_the_section(self) -> None:
+        self.changed("DIVISION II", "Sec. 3. Section 90.1, Code 2023, is amended to read as follows:", "Sec. 4. EFFECTIVE DATE. This division of this Act takes effect January 1, 2024.", "Sec. 5. APPLICABILITY. This division of this Act applies to straw.")
+        record, text = self.compare("2023-09-01")
+        self.assertIn("in force since 20230701", text)
+        self.assertNotIn("applies to straw", text)
+        self.changed("Sec. 3. APPLICABILITY. This Act applies to horses bought on or after July 1, 2023.", "Sec. 4. NEW SECTION. 70A.9 Hay. Section 70A.4 applies to hay.")
+        _, text = self.compare("2023-09-01")
+        self.assertIn("applies to horses bought", text.partition(RULES)[2])
+        self.assertNotIn("applies to hay", text)
+
+    def test_words_that_the_code_editor_numbered_anew(self) -> None:
+        self.changed()
+        self.acted("Sec. 2. CODE EDITOR DIRECTIVES.\n  1. The Code editor is directed to number paragraphs within sections 70.1; 70A.4, subsection 1, Code 2023.")
+        self.assertIn("in force since 20230701", self.run_law("text", "us-ia/70A.4", "--as-of", "20230801")[1])
+        self.edition(MORE_IOWA_OATS, 2024)  # no act in the history
+        self.assertIn("names no act", self.gaps(self.compare("2023-08-01")[0]))
+
+    def test_a_later_amendment_stands_in_a_note(self) -> None:
+        self.edition(IOWA_OATS, 2026, 2027, notes="    For future amendment to subsection 1, effective July 1, 2028, see 2026 Acts, ch 7, §1")
+        self.assertIn("effective July 1, 2028", self.gaps(self.compare("2026-05-01")[0]))
+
+    def test_new_repealed_and_never_there(self) -> None:
+        self.edition(MORE_IOWA_OATS, 2024, history="2023 Acts, ch 92, §2")
+        self.acted(f"Sec. 2. NEW SECTION. 70A.4 Oats for horses. {MORE_IOWA_OATS}")
+        gone = "1    STABLES, §70A.4\n\n  70A.4 Repeal. Repealed by 2024 Acts, ch 5, §1.\n\nFri Dec 22 20:41:07 2026   Iowa Code {}, Section 70A.4 (1, 0)\n"
+        for year in (2025, 2026, 2027):
+            self.site[f"{CODE}/{year}/70A.4.pdf"] = gone.format(year).encode()
+        self.acted("Section 1. Section 70A.4, Code 2024, is repealed.", approved="April 2, 2024", chapter="0005", session="90.2")
+        record, text = self.compare("2023-05-01", "2023-09-01", "2024-08-01")
+        self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "in_force", "day3": "not_in_force", "today": "not_in_force"})
+        self.assertIn("NOT IN FORCE on this date: the edition says 'Repealed by 2024 Acts, ch 5, §1'", text)
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-ia/70A.5")
+
+    def test_a_section_that_drops_out_between_two_editions(self) -> None:
+        self.edition(IOWA_OATS, 2022, 2023)
+        record, _ = self.compare("2022-05-01", "2023-05-01", "2024-05-01")
+        self.assertEqual(record["act_status"], {"day1": "in_force", "day2": "unknown", "day3": "not_in_force", "today": "not_in_force"})
+
+    def test_before_the_first_edition_and_after_the_last(self) -> None:
+        self.out(2026)
+        self.edition(IOWA_OATS, 2026)
+        record, _ = self.compare("2010-05-01", "2026-05-01")
+        self.assertEqual((record["act_status"]["day1"], record["act_status"]["day2"], record["act_status"]["today"]), ("unknown", "unknown", "in_force"))
+        self.assertIn("the newest edition gives the law of 2026-01-01", self.gaps(record))
+        self.assertIsNone(self.run_law("text", "us-ia/70A.4")[0]["unmerged_changes"])
+        self.assertEqual(self.run_law("text", "us-ia/70A.4", "--as-of", "20260101")[0]["unmerged_changes"], [])
+
+    def test_the_wrong_edition_or_a_broken_file(self) -> None:
+        self.edition(IOWA_OATS, 2026, 2027)
+        self.edition(IOWA_OATS, 2026, named="2025")
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ia/70A.4")
+        self.site[f"{CODE}/2026/70A.4.pdf"] = b"<html>Please wait</html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ia/70A.4")
+        self.edition(IOWA_OATS, 2012, named="2011 + Supplement")
+        self.edition(IOWA_OATS, 2013)
+        self.assertIn(IOWA_OATS, self.run_law("text", "us-ia/70A.4", "--as-of", "20120501")[1])
+        self.site.clear()
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ia/70A.4")
+
+    def test_search(self) -> None:
+        asked = f"{IOWA}/publications/search?facet.pivot=l1,l2&fq=-status:Reserved&fq=current:%22true%22&tab=true&tc=true&fq=l1:%22law:1code%7CCode+of+Iowa%22&q="
+        hit = '<div class="result-document" data-name="70A.4"><div class="result-title codeLink"><a>Section 70A.4</a>&nbsp;&nbsp;Oats for horses. <div class="publication">2027 Code of Iowa</div></div></div>'
+        self.site[f"{asked}oats"] = f'<html><div id="searchResultsPane">{hit}</div></html>'.encode()
+        self.assertEqual(self.search("oats"), [{"id": "us-ia/70A.4", "title": "Iowa Code § 70A.4: Oats for horses", "citation_url": f"{CODE}/70A.4.pdf"}])
+        self.site[f"{asked}zebra"] = b'<html><div id="searchResultsPane"><p>0 results</p></div></html>'
+        self.stops(EXIT_NOT_FOUND, self.search, "zebra")
+        self.stops(EXIT_UPSTREAM, self.search, "hay")
 
 
 if __name__ == "__main__":

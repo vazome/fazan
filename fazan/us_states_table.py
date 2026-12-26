@@ -95,6 +95,12 @@ STATES = {
             (rf"Utah Code(?: Ann(?:\.|otated))?,? {_SECTION_SIGN}(?P<section>[^\s(,]+)(?:\([\w.-]+\))*(?: \(\d{{4}}\))?",),
             act_of_section=r"\d+[A-Z]?",
         ),
+        State(
+            "us-ia", "Iowa", "editions", "20110101", r"\d+[A-Z]{0,2}", r"\d+[A-Z]{0,2}\.\d+[A-Z]*", "Iowa Code § {section}", "us-ia/92", "92.7", (".legis.iowa.gov",),
+            "Iowa Code, Legislative Services Agency (https://www.legis.iowa.gov/law/iowaCode). The site calls its files of single sections unofficial.", 2.0,
+            (rf"(?:Iowa|IA) Code(?: Ann\.)?(?: \(\d{{4}}\))?,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",),
+            act_of_section=r"\d+[A-Z]{0,2}",
+        ),
     )
 }
 
@@ -126,8 +132,9 @@ def named(text: str) -> tuple[str, str, str] | None:
 
 
 def _whole(s: State, act: str, section: str) -> tuple[str, str]:
-    act = act or re.match(s.act_of_section, written(s, section))[0]
-    return act.upper(), written(s, section)
+    section = written(s, section)
+    act = act or re.match(s.act_of_section, section)[0]
+    return act.upper() if "[a-z]" not in s.act else act.lower(), section
 
 
 def written(s: State, section: str) -> str:

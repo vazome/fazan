@@ -246,6 +246,11 @@ names = ["California State Legislature", "California", "Legislative Counsel of C
 homepage = "https://leginfo.legislature.ca.gov"
 
 [[body]]
+id = "us-ia-legislature"
+names = ["Iowa Legislature", "Iowa", "Iowa General Assembly", "Iowa Code"]
+homepage = "https://www.legis.iowa.gov"
+
+[[body]]
 id = "us-mo-revisor"
 names = ["Missouri Revisor of Statutes", "Missouri", "Missouri General Assembly", "Revised Statutes of Missouri", "RSMo"]
 homepage = "https://revisor.mo.gov"
@@ -1131,6 +1136,16 @@ holds = "The codes of California from the archives of the Legislative Counsel, o
 law = true
 automation = "person_only"
 reason = "the site for readers asks for a human check; the command reads the archives that the Legislative Counsel offers for download instead"
+checked = 2026-12-26
+
+[[source]]
+id = "us/ia-code"
+bodies = ["us-ia-legislature"]
+url = "https://www.legis.iowa.gov/law/iowaCode"
+command = "fazan search --in us-ia <words>, then fazan compare <number> <section>"
+holds = "Iowa Code compared by date since 1 January 2011, from yearly editions and the acts that made the changes. An edition proves its 1 January only: a day after a change is shown when the act tells its start, and else told as not proven. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
 checked = 2026-12-26
 
 [[source]]
