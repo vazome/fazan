@@ -18,7 +18,7 @@ export const DARK = { ground: "#0D1117", ink: "#F5F5F5", soft: "#A3A9B1", red: "
 // Every text stays for at least 0.25 seconds a word, the usual pace of silent reading (238 words a minute, Brysbaert 2019).
 export const T = {
   shrink: 3.8, agent: 4.6, draft: 5.7, check: 9.3, blocked: 10.2, strike: 11.4, compare: 12.8, time: 14.2, turn: 15.6, lands: 17.7, recheck: 21.1, match: 22,
-  facts: 24.6, tokens: 25.6, motto: 29, logo: 34.2, close: 38.6, again: 39.6, end: 40.55,
+  facts: 24.6, tokens: 25.6, motto: 29, logo: 34.2, close: 39.8, again: 40.8, end: 41.75,
 };
 // When the agent is at work: it thinks and answers until the check blocks it, looks the law up and puts the answer right, and checks again.
 const WORK = [[T.agent + 0.4, T.blocked], [T.compare, T.lands + 2.6], [T.recheck - 0.3, T.match]];
@@ -26,7 +26,7 @@ export const STILL = 20.5; // shown to people who asked their system for less mo
 // What Fazan is, in the scene before the logo.
 // Its lines, with their height on the page, their size, and when each one comes.
 const MOTTO: [string, number, number, number][] = [
-  ["Context7 for law.", 298, 92, 0], ["Blocks made-up or outdated info.", 442, 50, 0.7], ["Saves tokens.", 514, 50, 1.3],
+  ["Law for AI agents.", 312, 84, 0], ["Blocks made-up law and wrong dates.", 442, 44, 0.7], ["Saves tokens.", 508, 44, 1.3],
 ];
 // What the renter types, and when each line starts. The first line is there when the film starts, and is typed at its end.
 const QUESTION: [number, string][] = [[0, "I rented in February 2019."], [0.85, "I can stay 5 years, right?"], [1.9, "My landlord says 3."]];
@@ -128,6 +128,42 @@ function Swap({ wrong, right, widths, red, at }: Checked) {
         <span style={{ ...word, transform: roll < 1 ? `translateY(${(1 - roll) * 100}%)` : undefined }}>{right}</span>
       </span>
     </span>
+  );
+}
+
+/** The fan from the token count, this time with one leaf for each skill. */
+function SkillPages({ from, to, soft }: { from: number; to: number; soft: string }) {
+  const { now, go } = useGo();
+  if (now < from || now >= to + 0.3) return null;
+  const seen = go(from, 0.38, CLOCK);
+  const spread = go(from + 0.12, 0.6, TURN) * (1 - go(to - 0.1, 0.4, FALL));
+  const read = go(from + 0.12, 0.48, CLOCK);
+  const gone = go(to, 0.3, LEAVE);
+  return (
+    <div style={{
+      position: "absolute", right: 60, top: 54, display: "flex", alignItems: "center",
+      gap: 24, opacity: Math.max(UNSEEN, seen * (1 - gone)),
+      transform: `translateY(${12 * (1 - seen) - 16 * gone}px)`,
+    }}>
+      <div style={{ position: "relative", width: 116, height: 90 }}>
+        {[-1, 1, 0].map(side => (
+          <div key={side} style={{
+            position: "absolute", left: 31, top: 13, width: 54, height: 72,
+            boxSizing: "border-box", padding: "13px 10px", background: side ? soft : "var(--ink)",
+            outline: "4px solid var(--ground)", transformOrigin: "50% 114px",
+            transform: `rotate(${side * 16 * spread}deg) translateY(${side ? -4 * spread : -10 * spread}px)`,
+          }}>
+            <Lines lengths={side ? [1, 1, 1] : [1, 1, 0.8, 1, 0.55]} thick={4} gap={6} color="var(--ground)" />
+          </div>
+        ))}
+      </div>
+      <div style={{
+        fontSize: 44, lineHeight: "52px", fontWeight: 600, whiteSpace: "nowrap",
+        opacity: Math.max(UNSEEN, read), transform: `translateX(${-12 * (1 - read)}px)`,
+      }}>
+        Research skills<br /><span style={{ fontWeight: 450, color: soft }}>included</span>
+      </div>
+    </div>
   );
 }
 
@@ -422,6 +458,7 @@ export function Film({ dark, logo, colors, tall }: { dark: boolean; logo: string
           </Part>
         </div>
       )}
+      <SkillPages from={T.logo + 2.75} to={T.close} soft={c.soft} />
       <Command from={T.logo + 1.4} answer={T.end} to={T.close + 0.1} x={535} y={560}>$ uv tool install fazan</Command>
       <Part from={T.logo + 2.5} to={T.close + 0.1} x={0} y={656} style={{ ...mono, width: 1680, display: "flex", alignItems: "center", justifyContent: "center", gap: 22 }}>
         <svg viewBox="0 0 16 16" style={{ width: 50, height: 50 }}><path fill="var(--ink)" d={GITHUB} /></svg>vazome/fazan
