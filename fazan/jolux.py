@@ -81,9 +81,9 @@ class Site:
             die(f"{self.name} sent only a part of its answer; try again later", EXIT_UPSTREAM, tool="law")
         return rows
 
-    def versions(self, act: str, language: str) -> list[Version]:
-        """The versions of an act, oldest first, those of the future too."""
-        rows = self.ask(f"""SELECT DISTINCT ?version ?from ?to ?format ?file {{ ?version jolux:isMemberOf <{act}> ; jolux:dateApplicability ?from .
+    def versions(self, act: str, language: str, kind: str = "") -> list[Version]:
+        """The versions of an act, oldest first, those of the future too. `kind`: where single articles are listed beside them."""
+        rows = self.ask(f"""SELECT DISTINCT ?version ?from ?to ?format ?file {{ ?version {f"a {kind} ; " if kind else ""}jolux:isMemberOf <{act}> ; jolux:dateApplicability ?from .
             OPTIONAL {{ ?version jolux:dateEndApplicability ?to }}
             OPTIONAL {{ ?version jolux:isRealizedBy ?text . ?text jolux:language <{LANGUAGE}{language}> ; jolux:isEmbodiedBy ?m . ?m jolux:userFormat ?format ; jolux:isExemplifiedBy ?file }} }}""")
         found: dict[str, Version] = {}

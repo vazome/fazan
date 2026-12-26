@@ -166,6 +166,11 @@ names = ["Fedlex", "Switzerland", "Swiss", "Swiss law", "Schweiz", "Suisse", "Sv
 homepage = "https://www.fedlex.admin.ch"
 
 [[body]]
+id = "lu-law"
+names = ["Legilux", "Luxembourg", "Luxemburg", "Luxembourgish", "Grand Duchy of Luxembourg", "Grand-Duché de Luxembourg", "Journal officiel du Grand-Duché de Luxembourg", "Mémorial"]
+homepage = "https://legilux.public.lu"
+
+[[body]]
 id = "uk-courts"
 names = ["Find Case Law", "UK Supreme Court", "UK case law", "High Court of England and Wales", "Upper Tribunal"]
 homepage = "https://caselaw.nationalarchives.gov.uk"
@@ -322,7 +327,7 @@ homepage = "https://lovdata.no"
 
 [[body]]
 id = "eu-n-lex"
-names = ["N-Lex", "Bulgaria", "Croatia", "Cyprus", "Czechia", "Czech Republic", "Czech", "Denmark", "Danish", "Greece", "Greek", "Lithuania", "Luxembourg", "Malta", "Romania", "Slovakia", "Slovenia"]
+names = ["N-Lex", "Bulgaria", "Croatia", "Cyprus", "Czechia", "Czech Republic", "Czech", "Denmark", "Danish", "Greece", "Greek", "Lithuania", "Malta", "Romania", "Slovakia", "Slovenia"]
 homepage = "https://n-lex.europa.eu"
 
 # ---------------- EU ----------------
@@ -855,6 +860,16 @@ bodies = ["ch-law"]
 url = "https://www.fedlex.admin.ch/"
 command = "fazan search --in ch <words>, then fazan compare <number> <article>"
 holds = "Swiss federal acts, ordinances and treaties in German, French and Italian; wordings can be compared from about 2021 on, older ones are PDF only. No cantonal law, no judgments"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "lu/legilux"
+bodies = ["lu-law"]
+url = "https://legilux.public.lu/"
+command = "fazan search --in lu <words>, then fazan compare <number> <article>"
+holds = "Luxembourg codes, laws and grand-ducal regulations in French. Wordings can be compared for about 1,400 acts with a consolidated text, the codes from about 2016 to 2020 on; every other act has its first wording only. Some collections are PDF only. No judgments"
 law = true
 automation = "allowed"
 checked = 2026-12-26

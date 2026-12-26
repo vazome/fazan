@@ -62,6 +62,10 @@ COUNTRIES = {
             "Department of Justice Canada (https://github.com/justicecanada/laws-lois-xml). Contains information licensed under the Open Government Licence – Canada (https://open.canada.ca/en/open-government-licence-canada). This is not an official version of the law. Federal law only.", "English",
         ),
         Country(
+            "lu", "Luxembourg", "lu/code/travail", "L. 121-6", (".legilux.public.lu",),
+            "Legilux, Ministère d'État, Service central de législation du Grand-Duché de Luxembourg (https://legilux.public.lu), CC BY 4.0. A consolidated text: the act itself is the one in the Journal officiel (Mémorial).", "French",
+        ),
+        Country(
             "pt", "Portugal", "pt/lei/7/2009", "366", (".diariodarepublica.pt",),
             "Diário da República, Imprensa Nacional-Casa da Moeda (https://diariodarepublica.pt). A consolidated text without legal value: only the act in the gazette counts.", "Portuguese",
         ),
@@ -101,6 +105,11 @@ _FORMS = (
         r"|https?://(?:www\.)?diariodarepublica\.pt/dr/legislacao-consolidada/(?P<address>[a-z]+(?:-[a-z]+)*/\d{4}-\d{5,})(?:-\d+)?/?(?:[?#].*)?"
         rf"|https?://data\.dre\.pt/eli/(?P<eli>(?:{'|'.join(PT_ELI.values())})/\d+(?:-[A-Z]+\d*)?/\d{{4}})(?:/.*)?", re.I
     )),
+    # The end of its address after eli/etat/leg/. A code goes by its name.
+    ("lu", "lu", _ALL, re.compile(
+        r"(?:lu/|(?:https?://)?(?:www\.|data\.)?legilux\.public\.lu/eli/etat/leg/)(?P<id>code/[a-z_]+|[a-z_]+/\d{4}/\d\d/\d\d/[a-z]+\d+)"
+        r"(?:/jo|/consolide(?=/\d))?(?:/\d{8})?(?:/fr)?(?:/(?=$|#))?(?P<provision>[#/]art_[\w.-]+)?(?:/\d{8})?"
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -130,8 +139,8 @@ def recognise(text: str) -> Act | None:
 def _written(source: str, number: str) -> str:
     if source == "ch":  # by its number in the Swiss collection, or by its address when another act has taken the number over
         return f"ch/{number}"
-    if source == "at":
-        return f"at/{number}"
+    if source in ("at", "lu"):
+        return f"{source}/{number}"
     if source == "us":
         return "us/" + "/".join(re.fullmatch(rf"\D*(\d{{1,2}})\b.*?({_CFR_PART})", number, re.I).groups())
     if source == "be":
