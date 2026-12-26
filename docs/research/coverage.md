@@ -29,15 +29,15 @@ A `robots.txt` alone does not close a source. It is written for crawlers, and Fa
 
 | # | Country | Dated wording | Terms | Access | Language | Level it can reach | Effort | Status |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Austria (RIS) | per section, with begin and end | CC BY 4.0; one request in two seconds | API | German | compare by date | small | in work |
-| 2 | Italy (Normattiva) | per article, with begin and end | CC BY 4.0; say that it is not authentic and free | API | Italian | compare by date | medium | in work |
-| 3 | Netherlands (BWB) | per act; begin date on each article | CC0 | XML files, search | Dutch | compare by date | medium | in work |
-| 4 | Switzerland (Fedlex) | per act; readable files from 2021 in the act tested | free to download for own use; commercial use not found | SPARQL, XML | German, French, Italian | compare by date from the first readable file | medium | in work |
-| 5 | US federal regulations (eCFR) | per section and day, from about January 2017 | public domain | API | English | compare by date; court rulings are not shown | medium | planned |
-| 6 | Belgium (Justel) | per act: every archived version | free reuse, also commercial; name source and date | HTML | French, Dutch | compare by date | medium | planned |
-| 7 | Portugal (Diário da República) | per article, through the services behind its page | not found yet | JSON without documentation | Portuguese | to be shown | large | planned |
+| 1 | Austria (RIS) | per section, with begin and end | CC BY 4.0; one request in two seconds | API | German | compare by date | small | built: compare by date |
+| 2 | Italy (Normattiva) | per article, with begin and end | CC BY 4.0; say that it is not authentic and free | API | Italian | compare by date | medium | built and tested on saved answers; not joined, since the site stopped answering before the live run |
+| 3 | Netherlands (BWB) | per act; begin date on each article | CC0 | XML files, search | Dutch | compare by date | medium | built: compare by date |
+| 4 | Switzerland (Fedlex) | per act; readable files from 2021 in the act tested | free, for money only in improved form | SPARQL, XML | German, French, Italian | compare by date from the first readable file | medium | built: compare by date from the first readable file, 2019 to 2021 for most acts |
+| 5 | US federal regulations (eCFR) | per section and day, from about January 2017 | public domain | API | English | compare by date; court rulings are not shown | medium | built: compare by date from 3 January 2017 |
+| 6 | Belgium (Justel) | per act: every archived version | free reuse, also commercial; name source and date | HTML | French, Dutch | compare by date | medium | built: compare by date |
+| 7 | Portugal (Diário da República) | per article; its own dates are those of publication, and the tool works out the start | free access for all; reuse not mentioned | JSON without documentation | Portuguese | compare by date | large | built: compare by date |
 | 8 | Luxembourg (Legilux) | per act, for 1,431 consolidated acts | CC BY | SPARQL, XML | French | compare by date where consolidated | small after Switzerland | planned |
-| 9 | Canada, federal | per act, from February 2021 | Open Government Licence | XML that the Justice Department publishes on GitHub | English, French | compare by date from 2021 | medium | planned |
+| 9 | Canada, federal | per act, from February 2021 | Open Government Licence | XML that the Justice Department publishes on GitHub | English, French | compare by date from 2021 | medium | built: compare by date from about 2021 |
 | 10 | Australia, federal | per act, from about 1997 in the act tested | CC BY 4.0 | API, ePub | English | compare by date | medium | planned |
 | 11 | Finland (Finlex) | per version, with traps | CC BY 4.0 | API, XML | Finnish, Swedish | compare by date | medium | planned |
 | 12 | Estonia (Riigi Teataja) | per act | licence not found | JSON search, XML | Estonian | compare by date | small | planned |
@@ -62,7 +62,7 @@ A `robots.txt` alone does not close a source. It is written for crawlers, and Fa
 |---|---|---|---|---|---|---|
 | 1 | Austrian courts (RIS) | CC BY 4.0 | API: number, ECLI, words, dates | find and read | small after Austrian law | planned |
 | 2 | German federal courts (rechtsinformationen.bund.de) | meant for reuse; licence not settled | API, trial service | find and read | small | planned |
-| 3 | UK tribunals and the CMA (GOV.UK) | Open Government Licence | API | find and read | small | in work |
+| 3 | UK tribunals and the CMA (GOV.UK) | Open Government Licence | API | find and read | small | built: find and read |
 | 4 | French administrative courts | Open Licence 2.0 | JSON without documentation, monthly files | find and read | medium | planned |
 | 5 | Dutch courts (Rechtspraak) | free service; licence not found | API: by ECLI, no search by words | read by ECLI | small | planned |
 | 6 | Polish courts (SAOS) | not read | API | find and read | small | later |
