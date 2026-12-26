@@ -1040,10 +1040,11 @@ checked = 2026-12-26
 id = "ee/laws"
 bodies = ["ee-law"]
 url = "https://www.riigiteataja.ee/"
-holds = "Estonian law. Each wording has its own number, also one that starts later: the first lines of the page say from when it applies, and the page links to the others"
+command = "fazan search --in ee <words>, then fazan compare <number> <article>"
+holds = "Estonian laws and national regulations in Estonian, with every version from 1 June 2002 on. The official gazette publishes these texts itself. Annexes are often files that are not read. No judgments, and not the English translations, which are not the law"
 law = true
-automation = "browser"
-checked = 2026-12-25
+automation = "allowed"
+checked = 2026-12-26
 
 [[source]]
 id = "lv/laws"

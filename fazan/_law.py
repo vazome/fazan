@@ -74,9 +74,15 @@ LIMIT = re.compile(
 )
 
 
+# Estonian puts the year first or last and gives the month an ending: "2022. aasta 1. augustil", "1. juulist 2002".
+_ESTONIAN_MONTHS = "jaanuar veebruar märts aprill mai juuni juuli august septemb oktoob novemb detsemb".split()
+_ESTONIAN = re.compile(rf"\b(?:(\d{{4}})\. a(?:asta)?\.? )?(\d{{1,2}})\. ({'|'.join(_ESTONIAN_MONTHS)})\w*(?: (\d{{4}})\b)?", re.I)
+
+
 def dates_in(text: str) -> list[str]:
-    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese or Finnish, as YYYYMMDD."""
-    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)})
+    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Finnish or Estonian, as YYYYMMDD."""
+    estonian = {f"{before or after}{_ESTONIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for before, d, m, after in _ESTONIAN.findall(text) if before or after}
+    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)} | estonian)
 
 
 def _check_date8(val: str | None, flag: str) -> str | None:
