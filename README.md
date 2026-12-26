@@ -99,7 +99,9 @@ Write your answer in `answer.md`, put the `Cite:` link from `compare` right afte
 
 ## Benchmarks
 
-We ran **68 fresh sessions** on 25–26 December 2026 across Claude Sonnet (`claude-sonnet-5-6`) and Claude Haiku (`claude-haiku-5-5`) at $11.00 total list-price API cost, scoring both benchmark suites automatically against official texts.
+**[Full 68-run benchmark report (all four figures, raw batch tables, per-question failures, skill-trigger results, and reproduction commands)](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md).**
+
+Below is a two-figure excerpt from the 68 fresh sessions run on 25–26 December 2026 across Claude Sonnet (`claude-sonnet-5-6`) and Claude Haiku (`claude-haiku-5-5`) at $11.00 total list-price API cost, scored automatically against official texts.
 
 **Finding official documents (12 questions, no IDs given):** Haiku with Fazan matched plain Sonnet at 11 of 12 document IDs for $0.06 instead of $1.45 (24× lower cost). Sonnet with Fazan reached 12 of 12 in 146 seconds ($0.73) against plain Sonnet’s 417 seconds ($1.45) and 5.6× more output tokens. Only the Fazan arms found the Council of Europe filing `DH-DD(2025)313E`.
 
@@ -109,7 +111,7 @@ We ran **68 fresh sessions** on 25–26 December 2026 across Claude Sonnet (`cla
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-dated-barcode-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-dated-barcode.svg" alt="One mark per dated-law question across all four arms. Q19 and Q29 scoring issues remain in the totals." width="840"></picture>
 
-All six end-to-end research runs with Fazan passed `fazan check` (`problems: []`); the French Consumer Code prompt missed the sources skill in 0/2 runs. See [**Benchmarks and boundaries**](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md) for all four figures, per-question failures, timing and token shifts, and reproduction commands.
+All six end-to-end research runs with Fazan passed `fazan check` (`problems: []`); the French Consumer Code prompt missed the sources skill in 0/2 runs.
 
 ## Limits
 
