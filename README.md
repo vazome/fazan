@@ -100,7 +100,7 @@ Write your answer in `answer.md`, put the `Cite:` link from `compare` right afte
 ## Limits
 
 - **It does not judge your argument.** Fazan checks wording and dates; a true quote can still sit beside a bad conclusion. In a test of five answers written with Fazan, all five got the main conclusion right, and four still had an error elsewhere. In a follow-up test of two answers with longer quotes, 135 of 148 deciding sentences matched their quotation, yet one still mistook a question put to a court for its ruling ([full measurements](https://github.com/vazome/fazan/blob/main/docs/research/measurements.md)).
-- **Overkill for quick lookups.** On 30 straightforward test questions, plain web search got 28 right.
+- **Overkill for quick lookups.** On 30 straightforward test questions, plain web search got 28 right. In our 68-run benchmark ([full results and boundaries](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md)), plain Sonnet also answered the 14-day return question in 7–8 seconds ($0.04 vs $0.14–$0.15 with Fazan) and edged Sonnet + Fazan 28/31 to 27/31 on 31 dated-law questions, while Fazan moved the frontier on unindexed primary-source discovery (12/12 in 146s vs 11/12 in 417s, and Haiku + Fazan matching plain Sonnet's 11/12 recall at 24× lower cost).
 - **You still pick the legal regime and local holidays.** `fazan deadline` counts days and months under the regime you give it (EU, Spanish civil, Spanish administrative, Spanish courts, ECtHR), while choosing the right regime and supplying local public holidays stays with you.
 
 Fazan gives legal information, not legal advice. Quotations and dates are checked by program. If the stakes are high, consult a lawyer.
