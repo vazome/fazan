@@ -211,6 +211,11 @@ names = ["eCFR", "Code of Federal Regulations", "CFR", "Federal Register", "US f
 homepage = "https://www.ecfr.gov"
 
 [[body]]
+id = "us-city-state-data"
+names = ["NYC Open Data", "New York City open data", "Open NY", "Texas Open Data Portal", "Chicago Data Portal", "Socrata", "US city and state open data"]
+homepage = "https://opendata.cityofnewyork.us"
+
+[[body]]
 id = "us-code"
 names = ["United States Code", "US Code", "U.S.C.", "USC", "Office of the Law Revision Counsel", "US federal statutes"]
 homepage = "https://uscode.house.gov"
@@ -964,6 +969,15 @@ url = "https://www.ecfr.gov/"
 command = "fazan search --in us <words>, then fazan compare <number> <section>"
 holds = "US federal regulations only (Code of Federal Regulations), each section day by day since January 2017. No state law and no court rulings: it can still print a rule that a court has struck down"
 law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/city-state-data"
+bodies = ["us-city-state-data"]
+url = "https://data.cityofnewyork.us/"
+command = "fazan law us-data search <words> --portal data.cityofnewyork.us (or data.ny.gov, data.texas.gov ...), then fazan law us-data show and rows"
+holds = "records of US cities and states whose portal runs on Socrata: violations of a building, licences, hearings, evictions. No law, and only what a set holds today, without earlier versions. For the rows of one building, case, licence or day; a person can look at https://data.cityofnewyork.us/d/<id>"
 automation = "allowed"
 checked = 2026-12-26
 

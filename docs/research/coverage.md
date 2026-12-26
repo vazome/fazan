@@ -23,6 +23,7 @@ A `robots.txt` alone does not close a source. It is written for crawlers, and Fa
 | European Court of Human Rights, its executed judgments, anti-torture committee, Social Charter | find and read | `fazan law hudoc` |
 | UN treaty bodies | find and read | `fazan law un` |
 | Trademark registers of the EU, Spain, France and the US | find and read, with a free key | `fazan law trademark` |
+| Records of US cities and states (portals on Socrata) | find a set, read the rows of one building, case, licence or day; no law | `fazan law us-data` |
 | 13 more countries, by a title or number in an open dataset | a lead to the official address | `fazan sources find COUNTRY --law` |
 
 ## Countries, ranked by use against effort and permission

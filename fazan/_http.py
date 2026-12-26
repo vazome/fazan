@@ -475,6 +475,18 @@ def _part(client: httpx.Client, url: str, most: int, **how: Any) -> httpx.Respon
         return httpx.Response(r.status_code, headers=kept, content=bytes(body), request=r.request)
 
 
+def _limited(client: httpx.Client, url: str, largest: int, tool: str, **how: Any) -> httpx.Response:
+    """The answer, unless its body is larger than this: then the run ends, before the rest is read."""
+    with client.stream("GET", url, **how) as r:
+        body = bytearray()
+        for piece in r.iter_bytes():
+            body += piece
+            if len(body) > largest:
+                die(f"{r.url.host} sent more than {largest // 1_000_000} MB, so the download was stopped: ask for less", EXIT_UPSTREAM, tool=tool)
+        kept = [(k, v) for k, v in r.headers.multi_items() if k.lower() not in ("content-length", "content-encoding", "transfer-encoding")]
+        return httpx.Response(r.status_code, headers=kept, content=bytes(body), request=r.request)
+
+
 def _wrong_part(span: tuple[int | None, int], r: httpx.Response) -> str | None:
     """Why the answer is not the part of the file that was asked for."""
     if r.status_code == 200:
@@ -505,6 +517,7 @@ def cached_get(
     on_redirect: Callable[[str], None] | None = None,
     fixed: bool = False,
     span: tuple[int | None, int] | None = None,
+    largest: int | None = None,
     tool: str = "tool",
 ) -> tuple[int, bytes, dict[str, str], str]:
     """HTTP GET with optional disk cache, shared per-host rate limit, and 429 backoff.
@@ -516,6 +529,7 @@ def cached_get(
     body is POSTed as it is. It may hold a password, so its answer is never cached; use it only for read-only questions.
     span asks for some bytes of a large file: (first, last), or (None, n) for the last n. The answer has status 206 and is kept like
     a 200. A server that ignores the wish ends the run (exit 4) before it can send the whole file.
+    largest ends the run (exit 4) when a GET answer has more bytes than this, without reading on.
     """
     if span:
         headers = {**(headers or {}), "Range": f"bytes=-{span[1]}" if span[0] is None else f"bytes={span[0]}-{span[1]}", "Accept-Encoding": "identity"}
@@ -597,6 +611,8 @@ def cached_get(
                     client = _pool_client()
                     if span:
                         r = _part(client, url, _most(span), params=params, headers=headers, timeout=req_timeout, follow_redirects=follow_redirects)
+                    elif largest:
+                        r = _limited(client, url, largest, tool, params=params, headers=headers, timeout=req_timeout, follow_redirects=follow_redirects)
                     elif json_body is None:
                         r = client.get(url, params=params, headers=headers, timeout=req_timeout, follow_redirects=follow_redirects)
                     else:
@@ -605,6 +621,8 @@ def cached_get(
                     with make_client(timeout=timeout, follow_redirects=follow_redirects, on_redirect=on_redirect) as client:
                         if span:
                             r = _part(client, url, _most(span), params=params, headers=headers)
+                        elif largest:
+                            r = _limited(client, url, largest, tool, params=params, headers=headers)
                         elif body is not None:
                             r = client.post(url, params=params, headers=headers, content=body)
                         elif json_body is None:

@@ -27,6 +27,7 @@ RULES = "## Transitional and application rules"
 COURTS = "## Court rulings and pending challenges"
 NO_RULES = "No transitional or entry-into-force provision found in this act."
 FULL_TEXT = "Full text: law eu text"  # our own words in a comparison of a whole EU act, not the law
+ROWS = "## Rows of a data set"  # `law us-data`: below it a quotation may not cut a value such as 12.50 or 14-203
 # What pdf-extract writes around words that a reader of the PDF cannot see: nobody may quote them.
 HIDDEN = re.compile(r"\[HIDDEN TEXT: [^\]]*\]")
 

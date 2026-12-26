@@ -60,8 +60,16 @@ def _may_stop(text: str, at: int) -> bool:
     return not (text[at - 1].isalnum() and text[at].isalnum())
 
 
-def find_bounded(haystack: str, needle: str, start: int = 0) -> int:
-    """Find `needle` in `haystack` starting at `start`, enforcing alphanumeric word boundaries at both ends."""
+def _cuts_value(text: str, at: int) -> bool:
+    """Whether words begin or end here inside a value such as 12.50, -50, 14-203 or V*. The signs that `_read_quotes` drops at the ends of a quotation are no part of it."""
+    if not 0 < at < len(text) or text[at - 1] == " " or text[at] == " ":
+        return False
+    before, after = text[:at].rpartition(" ")[2], text[at:].partition(" ")[0]
+    return bool(before.strip("\"'([{") and after.strip("\"'.,;:)]}"))
+
+
+def find_bounded(haystack: str, needle: str, start: int = 0, *, values: bool = False) -> int:
+    """Find `needle` in `haystack` starting at `start`, enforcing alphanumeric word boundaries at both ends. values: nor inside a value of a record."""
     if not needle:
         return -1
     pos = start
@@ -70,7 +78,7 @@ def find_bounded(haystack: str, needle: str, start: int = 0) -> int:
         if at < 0:
             return -1
         end = at + len(needle)
-        if _may_stop(haystack, at) and _may_stop(haystack, end):
+        if _may_stop(haystack, at) and _may_stop(haystack, end) and not (values and (_cuts_value(haystack, at) or _cuts_value(haystack, end))):
             return at
         pos = at + 1
 
@@ -91,21 +99,22 @@ def _parts(quote: str) -> list[str]:
 
 def _finds(body: str, parts: list[str]) -> Iterator[tuple[int, int, str, str, str]]:
     """(first line, last line, the text before, what [...] left out, the text after) of every place in the law's own words where all parts stand in order."""
+    values = f"\n{passages.ROWS}\n" in body
     for start, run in _non_note_runs(body):
         text = flat("\n".join(run))
         ends = list(accumulate(len(flat(line)) + 1 if flat(line) else 0 for line in run))
-        first = find_bounded(text, parts[0], 0)
+        first = find_bounded(text, parts[0], 0, values=values)
         while first >= 0:
             at, end, skipped = first, first + len(parts[0]), []
             for part in parts[1:]:
-                at = find_bounded(text, part, end) if at >= 0 else -1
+                at = find_bounded(text, part, end, values=values) if at >= 0 else -1
                 skipped.append(text[end:at])
                 end = at + len(part)
             if at < 0:
                 break
             line, last = (start + bisect_right(ends, pos) for pos in (first, at))
             yield line, last, text[:first], " [...] ".join(skipped), text[end:]
-            first = find_bounded(text, parts[0], first + 1)
+            first = find_bounded(text, parts[0], first + 1, values=values)
 
 
 def around(body: str, quote: str, line: int) -> tuple[str, str, str]:

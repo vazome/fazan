@@ -28,7 +28,7 @@ fazan setup
 
 **Coverage:** law compared by date for Spain, Catalonia, the EU, the UK, Australia (federal law only), Austria, Belgium, Canada (federal law only), Czechia, Estonia, Finland, Hong Kong, Japan, Latvia, Luxembourg, the Netherlands, Portugal, Slovakia, Switzerland and the United States (federal statutes and regulations). Decisions of UK tribunals, German federal courts, Austrian courts, French administrative courts, Dutch courts, the European Court of Human Rights and UN human rights committees, one at a time. For other jurisdictions, Fazan points to the official source and checks quotes against what you save, without checking which version applied on your dates. In 8 more countries, among them France, Germany and Italy, it can also look up a law by its title or number, in an open dataset with gaps.
 
-It also searches trademark registers, reports on countries of origin, official statistics and old copies of web pages.
+It also searches trademark registers, records of US cities and states, reports on countries of origin, official statistics and old copies of web pages.
 
 ## The right day
 

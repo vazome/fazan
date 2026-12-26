@@ -61,7 +61,7 @@ class EsCase(unittest.TestCase):
             self.requests.append(request)
             return serve(request)
 
-        if "text" in argv:
+        if {"text", "rows"} & {*argv}:
             argv = [*argv, "--out", str(self.out)]
         out, err, code = io.StringIO(), io.StringIO(), 0
         with (

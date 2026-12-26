@@ -32,6 +32,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Austrian courts, tribunals and data protection authority | `fazan law at-courts search "<words>" [--court COURT]`, `fazan law at-courts text "10 Ob 23/21m"` | [at.md](references/at.md) |
 | Dutch acts, decrees and ministerial rules | `fazan search --in nl <words>`, `fazan law nl text BWBR0005290 --article 7:668a --as-of YYYYMMDD` | [nl.md](references/nl.md) |
 | US federal statutes (US Code) and regulations (CFR); no state law or rulings | `fazan search --in us <words>`, `fazan law us text us/usc/18/922 --as-of YYYYMMDD`, `fazan law us text us/29/541 --article 541.600 --as-of YYYYMMDD` | [us.md](references/us.md) |
+| Records of US cities and states: violations of a building, licences, hearings (facts, no law) | `fazan law us-data search "<words>" --portal data.cityofnewyork.us`, then `show <id>`, then `rows <id> --where COLUMN=VALUE` | [us-data.md](references/us-data.md) |
 | Belgian law, federal and regional | `fazan search --in be <words>`, `fazan law be text be/2013A11134 --article VI.47 --as-of YYYYMMDD --lang fr\|nl` | [be.md](references/be.md) |
 | Canadian federal acts and regulations (no provincial law or rulings) | `fazan search --in ca <words>`, `fazan law ca text ca/C-46 --article 737 --as-of YYYYMMDD` | [ca.md](references/ca.md) |
 | Australian federal acts and instruments (no state or territory law, no rulings) | `fazan search --in au <words>`, `fazan law au text au/C2004A03712 --article 6 --as-of YYYYMMDD` | [au.md](references/au.md) |

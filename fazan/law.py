@@ -1,4 +1,4 @@
-"""law - Official Spanish (BOE; Constitutional Court, DOGC and AEPD under `es`), EU (CELLAR/EUR-Lex), UK (legislation.gov.uk; tribunals on GOV.UK under `uk-tribunals`), German federal courts (`de-courts`), French administrative courts (`fr-courts`), Dutch courts (`nl-courts`), ECtHR (HUDOC) and UN treaty body (`un`) legal CLI, and trademark registers (`trademark`).
+"""law - Official Spanish (BOE; Constitutional Court, DOGC and AEPD under `es`), EU (CELLAR/EUR-Lex), UK (legislation.gov.uk; tribunals on GOV.UK under `uk-tribunals`), German federal courts (`de-courts`), French administrative courts (`fr-courts`), Dutch courts (`nl-courts`), ECtHR (HUDOC) and UN treaty body (`un`) legal CLI, records of US cities and states (`us-data`), and trademark registers (`trademark`).
 
 All full texts are written to --out (default ./sources) and one compact JSON
 provenance record per file is printed to stdout. Search commands emit bounded JSONL rows.
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from lxml import etree
 
-from fazan import at_courts, boe, boe_applicable, de_courts, es_sources, eu, eu_applicable, eu_extra, fr_courts, hudoc, nl_courts, run_cli, trademark, uk_tribunals, un_law
+from fazan import at_courts, boe, boe_applicable, de_courts, es_sources, eu, eu_applicable, eu_extra, fr_courts, hudoc, nl_courts, run_cli, trademark, uk_tribunals, un_law, us_data
 from fazan._http import EXIT_UPSTREAM, EXIT_USAGE, Call, call_command, die
 from fazan.act import COUNTRIES
 
@@ -117,6 +117,7 @@ def build_parser(kind: type[argparse.ArgumentParser] = argparse.ArgumentParser) 
     at_courts.add_parser(top)
     fr_courts.add_parser(top)
     nl_courts.add_parser(top)
+    us_data.add_parser(top)
     trademark.add_parser(top)
 
     return ap
