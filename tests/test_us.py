@@ -6,7 +6,9 @@ import re
 import unittest
 from urllib.parse import parse_qsl, urlsplit
 
-from fazan import us
+from unittest import mock
+
+from fazan import us, usc
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT
 from fazan.act import recognise
 from fazan.passages import RULES
@@ -49,6 +51,9 @@ class Us(CountryCase):
 
     def setUp(self) -> None:
         super().setUp()
+        patch = mock.patch.object(usc, "cached_get", self.get)
+        patch.start()
+        self.addCleanup(patch.stop)
         self.titles: dict[str, object] = {"number": 46, "name": "Shipping", "up_to_date_as_of": COVERED, "reserved": False}
         self.versions = [BASE, version("2020-06-01")]
         self.texts = {"77.4": [("2017-01-03", section(OLD)), ("2020-06-01", CHANGED)]}  # what the site prints from each day on; None: nothing
@@ -67,6 +72,8 @@ class Us(CountryCase):
     def answer(self, url: str, params: dict[str, str]) -> tuple[int, bytes]:
         gone = 404, b'{"error":"No matching content found."}'
         name = params.get("section") or params.get("appendix")
+        if url.endswith("popularnames.html"):
+            return 200, b"<p class='popular-name'>Harbour Act</p><p usckey='33:5'></p>"
         if url.startswith(us.REGISTER):
             held = [r for r in self.register or [] if str(r["publication_date"]) >= params["conditions[publication_date][gte]"]]
             return 200, json.dumps({"count": len(held), **({"results": held} if held else {})}).encode()

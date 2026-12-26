@@ -211,6 +211,11 @@ names = ["eCFR", "Code of Federal Regulations", "CFR", "Federal Register", "US f
 homepage = "https://www.ecfr.gov"
 
 [[body]]
+id = "us-code"
+names = ["United States Code", "US Code", "U.S.C.", "USC", "Office of the Law Revision Counsel", "US federal statutes"]
+homepage = "https://uscode.house.gov"
+
+[[body]]
 id = "es-migraciones"
 names = ["Secretaría de Estado de Migraciones", "Ministerio de Inclusión, Seguridad Social y Migraciones", "Spanish Secretariat of State for Migration"]
 homepage = "https://www.inclusion.gob.es"
@@ -943,11 +948,21 @@ reason = "the site shows a browser check to programs and refuses AI agents; the 
 checked = 2026-12-26
 
 [[source]]
+id = "us/usc"
+bodies = ["us-gpo", "us-code"]
+url = "https://uscode.house.gov/"
+command = "fazan search --in us <words>, then fazan compare <number> <section>"
+holds = "US federal statutes (United States Code): today's text up to the public law it names, and the yearly editions since 1994. A day between two changes of the same year can be missing. No state law, no court rulings, no laws outside the Code; search knows acts by their popular names and not by the words of their sections"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
 id = "us/ecfr"
 bodies = ["us-gpo", "us-regulations"]
 url = "https://www.ecfr.gov/"
 command = "fazan search --in us <words>, then fazan compare <number> <section>"
-holds = "US federal regulations only (Code of Federal Regulations), each section day by day since January 2017. No statutes (US Code), no state law and no court rulings: it can still print a rule that a court has struck down"
+holds = "US federal regulations only (Code of Federal Regulations), each section day by day since January 2017. No state law and no court rulings: it can still print a rule that a court has struck down"
 law = true
 automation = "allowed"
 checked = 2026-12-26

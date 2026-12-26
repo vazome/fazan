@@ -1,16 +1,47 @@
-# US federal regulations (eCFR)
+# US federal law: statutes (US Code) and regulations (eCFR)
 
-The Code of Federal Regulations, section by section, as it stood on each day since January 2017. **Not here: statutes (the US Code), state law, court rulings.** Most questions need at least one of these too: say in the answer what you did not look into.
+**Not here: state law, court rulings, laws outside the Code, rules of courts.** A question often needs the statute, the regulation made under it and rulings: say in the answer what you did not look into.
 
 ```bash
-fazan search --in us overtime compensation         # gives numbers such as us/29/778
+fazan search --in us gun control act              # an act by its popular name, with the sections beside it
+fazan compare us/usc/18/922                       # statutes: title and section
+fazan search --in us overtime compensation        # regulations, such as us/29/778
 fazan compare us/29/778 778.107 778.113
+fazan law us text us/usc/18/922 --as-of 20200131
 fazan law us text us/29/778 --article 778.107 --as-of 20200131
 ```
 
-- **The number** is title and part: `us/29/778` is 29 CFR part 778. `"29 CFR 778.107"` and an address on www.ecfr.gov work too. In `fazan law us text`, a date in the address counts.
+- **`us/usc/18/922`** is 18 U.S.C. 922, a statute. **`us/29/778`** is 29 CFR part 778, a regulation. `"18 U.S.C. 922"`, `"29 CFR 778.107"` and the addresses of uscode.house.gov, govinfo.gov and ecfr.gov work too.
+- **Search** knows acts by their popular name ("Privacy Act") and shows the first act with the sections of its chapter. It does not search the words of the statutes. After that come parts of the regulations.
+
+# Statutes
+
+Today's text is that of uscode.house.gov, which names the last public law in it. For earlier days the tool reads the yearly editions on govinfo.gov (since 1994) and the history under the section, which dates every change. An edition is used for a day only when it shows each change that had started by then, and none that started later.
+
+## What stops you, and why
+
+- **"laws signed after ... are not in the text":** the site runs some days behind. Look on congress.gov for a newer law, or say that you did not, with the link of the open point. `fazan law us text` for these days is blocked in `check`: use `fazan compare`, or `--as-of` the day named.
+- **"NOT IN THE TEXT":** an official table says that a newer law changed the section. Open the law named and quote the change from there.
+- **"CHECK: part of these words may start after this date":** one law changed the section in steps. Read its notes under the rules.
+- **"CHECK: the notes give no certain day":** the start depends on an event, such as a rule of an agency. Find that day yourself.
+- **"no note says when these changes start":** the words are shown from the day the law was enacted, which is the general rule. Read the law when its start matters.
+- **"no edition shows ...":** the section changed twice around that day. Read the laws named.
+- **"amounts of money are adjusted":** the text prints old amounts. The notes name the document with those of each year.
+- **"Transferred", "Renumbered":** the words live on under another number, which the notes name. **"Omitted"** does not mean repealed.
+- **"court rulings are not shown here"** stands in every comparison.
+
+## Rules and notes
+
+- Under a section stand notes. Words of a law quoted there are law, and are shown under the rules: they say from when a change applies and to whom. What the editors wrote is marked as a note and cannot be quoted as law.
+- Congress has enacted some titles themselves (5, 10, 11, 17, 18, 28 and others): their text is legal evidence. For the others the Statutes at Large count where they differ. The comparison says which.
+- "In force since" is the last start of any change in the section, not of each sentence.
+
+# Regulations
+
+The Code of Federal Regulations, section by section, as it stood on each day since January 2017.
+
 - **A provision** is `778.107`, `107` or `"appendix A"`. A paragraph such as `778.107(a)` gives the whole section. In tax regulations brackets can belong to the number: `"1.401(k)-1"`.
-- **Search** puts parts with your words in their title first, then parts whose sections have them.
+- In `fazan law us text`, a date in an address of ecfr.gov counts.
 
 ## What stops you, and why
 

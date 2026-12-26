@@ -1,9 +1,10 @@
-"""US federal regulations: the Code of Federal Regulations from ecfr.gov, `fazan law us search|text|applicable`.
+"""US federal regulations: the Code of Federal Regulations from ecfr.gov, `fazan law us search|text|applicable`. The statutes
+(the US Code, ids such as us/usc/29/207) go through the same commands and are read by `usc.py`.
 
 eCFR gives each section as it stood on a day since January 2017. A version counts from the day its amendment took effect, also
 when the editors entered it later. eCFR says nothing of courts: a rule that a judge has struck down stays in the text until the
 agency takes it out. When a new wording starts, and for whom, stands in the DATES of the document in the Federal Register.
-Statutes (the US Code), state law and court rulings are not here.
+State law and court rulings are not here.
 """
 from __future__ import annotations
 
@@ -272,7 +273,7 @@ def _named(a: argparse.Namespace) -> tuple[Place, list[str]]:
     """(the part, the ways its provision can be written). The parentheses in § 1.401(k)-1 belong to its number, those in § 541.600(a) name a paragraph."""
     found = recognise(a.id)
     if found is None or found.source != "us":
-        die(f"{a.id!r} is not a part of the US Code of Federal Regulations: write title and part, such as us/29/541, or an address on ecfr.gov. Find it with `fazan search --in us WORDS`. Statutes (the US Code) and state law are not covered", EXIT_USAGE, tool=TOOL)
+        die(f"{a.id!r} is not a part of the US Code of Federal Regulations: write title and part, such as us/29/541, or an address on ecfr.gov. A section of the statutes is us/usc/29/207. Find either with `fazan search --in us WORDS`. State law is not covered", EXIT_USAGE, tool=TOOL)
     place = Place(*found.id.split("/")[1:])
     held = unquote(found.provision)
     said = f"{place.part}{held}" if held.startswith(".") else next((x.partition("-")[2] for x in held.split("/") if x.startswith(("section-", "appendix-"))), "")
@@ -452,15 +453,28 @@ def find_parts(query: str) -> list[dict[str, str]]:
     return [row for _, row in sorted(rows, key=lambda r: r[0])]
 
 
+def _statute(a: argparse.Namespace) -> bool:
+    return bool((found := recognise(a.id)) and found.id.startswith("us/usc/"))
+
+
 def cmd_search(a: argparse.Namespace) -> None:
+    from fazan import usc
+
+    acts = usc.find_acts(a.query)[: max(1, a.limit * 3 // 4)]  # the rest is for the regulations
+    for r in acts:
+        emit(r)
     rows = find_parts(a.query)
-    if not rows:
-        die(f"No US federal regulation has {a.query!r}. Statutes and state law are not searched", EXIT_NOT_FOUND, tool=TOOL)
-    for r in rows[: a.limit]:
+    if not rows and not acts:
+        die(f"No act has {a.query!r} in its popular name, and no federal regulation has it. The words of the statutes themselves, and state law, are not searched", EXIT_NOT_FOUND, tool=TOOL)
+    for r in rows[: a.limit - len(acts)]:
         emit(r)
 
 
 def cmd_text(a: argparse.Namespace) -> None:
+    if _statute(a):
+        from fazan import usc
+
+        return usc.cmd_text(a)
     place, said = _named(a)
     dated = re.search(r"/on/(\d{4}-\d\d-\d\d)/", a.id)  # the date in an address counts
     today = _law._today8()
@@ -541,6 +555,10 @@ def _tied(documents: list[Document], cites: frozenset[tuple[int, int]], changes:
 
 
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
+    if _statute(a):
+        from fazan import usc
+
+        return usc.comparison(a, days)
     place, said = _named(a)
     if not said:
         die(f"which section? For example `fazan compare {place.act} {place.part}.1` or `fazan compare {place.act} \"appendix A\"`", EXIT_USAGE, tool=TOOL)
@@ -622,14 +640,14 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
 
 
 def add_parser(top: Any) -> None:
-    sub = top.add_parser("us", help="US federal regulations (Code of Federal Regulations) from ecfr.gov, day by day since January 2017. No statutes (US Code), no state law, no court rulings").add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("search", help="Find a part by the words of its title, or of its sections")
+    sub = top.add_parser("us", help="US federal statutes (United States Code) and regulations (Code of Federal Regulations, day by day since January 2017). No state law, no court rulings").add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("search", help="Find an act by its popular name, and a part of the regulations by the words of its title or sections")
     p.add_argument("query")
     p.add_argument("--limit", type=int, default=20)
     p.set_defaults(fn=cmd_search)
-    p = sub.add_parser("text", help="A section, an appendix or a whole part, as it stood on a day")
-    p.add_argument("id", help='title and part: us/29/541, "29 CFR 541.600", or an address on ecfr.gov')
-    p.add_argument("--article", help='541.600, 600 or "appendix A"')
+    p = sub.add_parser("text", help="A section of the statutes, or a section, an appendix or a whole part of the regulations, as it stood on a day")
+    p.add_argument("id", help='statutes: us/usc/29/207 or "29 U.S.C. 207"; regulations, by title and part: us/29/541 or "29 CFR 541.600"; or an official address')
+    p.add_argument("--article", help='207 after us/usc/29; 541.600, 600 or "appendix A" after us/29/541')
     p.add_argument("--as-of", help="YYYYMMDD (default: today)")
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=cmd_text)

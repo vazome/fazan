@@ -54,8 +54,9 @@ COUNTRIES = {
             "Basiswettenbestand (https://wetten.overheid.nl), CC0 1.0. A consolidated text: the Staatsblad is the official publication.", "Dutch",
         ),
         Country(
-            "us", "United States", "us/29/541", "541.600", (".ecfr.gov", ".federalregister.gov"),
-            "eCFR (https://www.ecfr.gov), Office of the Federal Register and U.S. Government Publishing Office: authoritative but unofficial. Federal regulations only.", "English",
+            "us", "United States", "us/29/541", "541.600", (".ecfr.gov", ".federalregister.gov", ".uscode.house.gov", ".govinfo.gov"),
+            "Statutes: United States Code, Office of the Law Revision Counsel of the U.S. House of Representatives (https://uscode.house.gov) and U.S. Government Publishing Office (https://www.govinfo.gov). "
+            "Regulations: eCFR (https://www.ecfr.gov), Office of the Federal Register and U.S. Government Publishing Office, authoritative but unofficial. Federal law only.", "English",
         ),
         Country(
             "ca", "Canada", "ca/C-46", "347", (".laws-lois.justice.gc.ca",),
@@ -120,6 +121,15 @@ _FORMS = (
     )),
     ("at", "at", _ALL, re.compile(r"(?:at/|https?://(?:www\.|ogd\.)?ris\.bka\.gv\.at/GeltendeFassung\.wxe\?(?:[^&#]*&)*Gesetzesnummer=)(?P<id>\d{8})(?:&[^#]*)?", re.I)),
     ("nl", "nl", _ALL, re.compile(r"(?:https?://wetten\.overheid\.nl/)?(?P<id>BWBR\d{7})(?:/\d{4}-\d\d-\d\d(?:/\d+)?)?/?(?:\?[^#\s]*)?(?P<provision>#[\w.:-]+)?")),
+    # A title of the United States Code, and a section behind it: us/usc/29/207, 29 U.S.C. 207, or its address on one of two sites.
+    *(("us", "us", _ALL, re.compile(form, re.I)) for form in (
+        r"(?P<id>us/usc/\d{1,2})(?P<provision>/\d[\w().–-]*)?",
+        r"(?P<id>\d{1,2} U\.? ?S\.? ?C\.?(?: ?A\.)?) ?(?:§+ ?|sections? |sec\. )?(?P<provision>\d[\w().–-]*)",
+        r"https?://uscode\.house\.gov/(?P<id>us/usc/t\d{1,2})/s(?P<provision>\d[\w–-]*)/?(?:[?#].*)?",
+        r"https?://uscode\.house\.gov/view\.xhtml\?(?:[^#\s]*&)?req=(?:\(?title:|granuleid:USC-(?:prelim|\d{4})-title)(?P<id>\d{1,2})(?:-section|(?: |%20|\+)section:)(?P<provision>\d[\w–-]*)[^\s]*",
+        r"https?://(?:www\.)?govinfo\.gov/link/(?P<id>uscode/\d{1,2})/(?P<provision>\d[\w–-]*)/?(?:[?#].*)?",
+        r"https?://(?:www\.)?govinfo\.gov/content/pkg/(?P<id>USCODE-\d{4}-title\d{1,2})/html/USCODE-[\w-]*?-sec(?P<provision>\d[\w–-]*)\.html?",
+    )),
     # A part of the US Code of Federal Regulations, and a section behind it: us/29/541, 29 CFR 541.600, or an address of ecfr.gov.
     *(("us", "us", _ALL, re.compile(form, re.I)) for form in (
         rf"(?P<id>us/\d{{1,2}}/{_CFR_PART}|\d{{1,2}} C\.?F\.?R\.? (?:part |§+ ?)?{_CFR_PART})(?P<provision>\.[^\s/?#]+|(?:/[^/?#]+)*)",
@@ -207,7 +217,9 @@ def recognise(text: str) -> Act | None:
     for jurisdiction, source, commands, form in _FORMS:
         if found := form.fullmatch(text.strip()):
             named = found.groupdict()
-            return Act(jurisdiction, source, commands, _written(source, named["id"] or named.get("address") or named.get("eli") or named.get("cited") or ""), named.get("provision") or "")
+            number = _written(source, named["id"] or named.get("address") or named.get("eli") or named.get("cited") or "")
+            provision = named.get("provision") or ""
+            return Act(jurisdiction, source, commands, number, "/" + provision.lstrip("/") if provision and number.startswith("us/usc/") else provision)
     return None
 
 
@@ -230,6 +242,8 @@ def _written(source: str, number: str) -> str:
     if source == "jp":
         return f"jp/{number.upper()}"
     if source == "us":
+        if re.search(r"/usc|uscode|U\.? ?S\.? ?C|^\d+$", number, re.I):  # a title of the statutes, which never reads like one of the regulations
+            return "us/usc/" + str(int(re.search(r"(?:^|/t?|title)(\d{1,2})(?:$| )", number, re.I)[1]))
         return "us/" + "/".join(re.fullmatch(rf"\D*(\d{{1,2}})\b.*?({_CFR_PART})", number, re.I).groups())
     if source == "be":
         return f"be/{number.upper()}"
