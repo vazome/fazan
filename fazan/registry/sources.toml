@@ -276,6 +276,11 @@ names = ["West Virginia Legislature", "West Virginia", "West Virginia Code", "W.
 homepage = "https://www.wvlegislature.gov"
 
 [[body]]
+id = "us-ok-legislature"
+names = ["Oklahoma Legislature", "Oklahoma", "Oklahoma Statutes", "Okla. Stat."]
+homepage = "https://www.oklegislature.gov"
+
+[[body]]
 id = "us-ks-revisor"
 names = ["Kansas Office of Revisor of Statutes", "Kansas", "Kansas Statutes Annotated", "Kansas Legislature"]
 homepage = "https://ksrevisor.gov"
@@ -1254,6 +1259,16 @@ bodies = ["us-wv-legislature"]
 url = "https://code.wvlegislature.gov/"
 command = "fazan search --in us-wv <words>, then fazan compare <number> <section>"
 holds = "West Virginia Code: today's words, proven from the first day of the bill that holds them and no further back. Where the site and the last bill listed differ, no words are shown. No court rulings, no legislative rules, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/ok-statutes"
+bodies = ["us-ok-legislature"]
+url = "https://www.oklegislature.gov/osStatuesTitle.aspx"
+command = "fazan search --in us-ok <words>, then fazan compare <number> <section>"
+holds = "Oklahoma Statutes: today's words, proven back to the last change of the section and no further. Where a change that starts later is already in the file, no words are shown. No court rulings, no regulations, no city or county rules"
 law = true
 automation = "allowed"
 checked = 2026-12-26

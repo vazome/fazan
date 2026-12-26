@@ -12,7 +12,7 @@ from unittest import mock
 from urllib.parse import parse_qsl
 import zipfile
 
-from fazan import law, us_states, us_states_mo, us_states_wv
+from fazan import law, us_states, us_states_mo, us_states_ok, us_states_wv
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT
 from fazan._law import _iso_date
 from fazan.act import recognise
@@ -86,6 +86,7 @@ class Numbers(unittest.TestCase):
             ("K.S.A. 58-2550(b)", "us-ks/58", "/58-2550"), ("K.S.A. 2025 Supp. 79-32,110", "us-ks/79", "/79-32,110"), ("Kan. Stat. Ann. § 16a-1-101", "us-ks/16a", "/16a-1-101"), ("us-ks/74-99B01", "us-ks/74", "/74-99b01"), ("us-ks/16A", "us-ks/16a", ""),
             ("SDCL 43-32-24", "us-sd/43", "/43-32-24"), ("S.D. Codified Laws § 57A-2A-101(1)", "us-sd/57A", "/57A-2A-101"), ("SDCL § 60-11-3.1", "us-sd/60", "/60-11-3.1"), ("us-sd/57a", "us-sd/57A", ""),
             ("W. Va. Code § 17C-5A-1a(b)", "us-wv/17C", "/17C-5A-1a"), ("us-wv/11-13gg-3", "us-wv/11", "/11-13GG-3"), ("section 21-5C-2 of the West Virginia Code", "us-wv/21", "/21-5C-2"),
+            ("41 O.S. § 115(B)", "us-ok/41", "/115"), ("12A O.S. 2021, § 2-314", "us-ok/12A", "/2-314"), ("Okla. Stat. tit. 47, § 11-902", "us-ok/47", "/11-902"), ("us-ok/40/1-202.1", "us-ok/40", "/1-202.1"),
         ):
             with self.subTest(said):
                 named = recognise(said)
@@ -2391,6 +2392,135 @@ class WestVirginia(StateCase):
         self.stops(EXIT_NOT_FOUND, self.search, "zebra")
         self.site[f"{WV}?q=all&s=oats"] = b"<html>Maintenance</html>"
         self.stops(EXIT_UPSTREAM, self.search, "oats")
+
+
+# ---------------- Oklahoma ----------------
+
+
+OK_LIST = "https://www.oklegislature.gov/osStatuesTitle.html"
+OK_FILE = "https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os4.rtf"
+MASH = "A stable shall give a horse warm mash in winter."
+MASH_ADDED = "Added by Laws 1985, c. 7, § 1, eff. Nov. 1, 1985."
+
+
+class Oklahoma(StateCase):
+    state = "us-ok"
+    act = "us-ok/4"
+    article = "77.1a"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.updated("November 12th, 2026")
+
+    def updated(self, day: str) -> None:
+        self.site[OK_LIST] = f"""<html><p>Note: The Oklahoma Constitution and Oklahoma Statutes were last updated on {day}.</p><p>Title</p><p>4. Animals (141KB)</p>
+            <a href="https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os4.pdf">PDF</a><p>5. Attorneys and State Bar (29KB)</p><a href="https://www.oklegislature.gov/OK_Statutes/CompleteTitles/os5.pdf">PDF</a></html>""".encode()
+
+    def title(self, *sections: tuple[str, ...]) -> None:
+        """(number, title, the lines below it) of each section. The file begins with a list of them."""
+        def par(words: str) -> str:
+            return "{\\rtlch\\f37 \\insrsid1 " + words.replace("§", "\\'a7").replace("’", "\\u8217\\'92") + "}\n\\par "
+
+        everything = (("1", "Name.", "Horses.", MASH_ADDED), *sections, ("99", "Paint.", "Paint.", MASH_ADDED))
+        listed = "".join(par(f"§4-{n}.  {name}\\tab 7") for n, name, *_ in everything)
+        held = "".join(par(f"§4-{n}.  {name}") + "".join(map(par, lines)) + par(" ") for n, name, *lines in everything)
+        self.site[OK_FILE] = ("{\\rtf1\\ansi\\uc1{\\fonttbl{\\f0 Times;}}{\\*\\generator hidden words;}{\\field{\\*\\fldinst HYPERLINK hidden}{\\fldrslt }}" + listed + held + "}").encode("cp1252")
+
+    def test_the_words_are_proven_back_to_the_last_change(self) -> None:
+        self.title(("77.1a", "Mash.", f"A.  {MASH}", f"{MASH_ADDED}  Amended by Laws 2015, c. 94, § 1, eff. Nov. 1, 2015; Laws 2021, c. 8, § 2, emerg. eff. April 13, 2021."))
+        record, text = self.compare("1985-10-31", "2021-04-12", "2021-04-13")
+        self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "unknown", "day3": "in_force", "today": "in_force"})
+        self.assertIn(f"### 77.1a — § 77.1a: Mash [in force since 20210413]\nA. {MASH}\n\n> [Oklahoma note, not law] {MASH_ADDED} Amended by", text)
+        self.assertNotIn("hidden", text)
+        record, _ = self.compare("2021-04-13")
+        rest, file = self.told(record), self.file(record)
+        self.assertEqual(self.check(f'"{MASH}" [§ 77.1a]({file}#day1). {rest}', "2021-04-13"), "passed ")
+        self.assertTrue(self.check(f'"{MASH.replace("warm", "cold")}" [§ 77.1a]({file}#day1). {rest}', "2021-04-13").startswith("blocked"))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ok/4/77.1a", "--as-of", "20210412")
+
+    def test_the_file_can_be_ahead_of_today(self) -> None:
+        self.title(("77.1a", "Mash.", MASH, f"{MASH_ADDED}  Amended by Laws 2026, c. 445, § 78, eff. Jan. 1, 2027."))
+        self.assertIn("a change was made and starts later", self.gaps(self.compare("2020-01-01")[0]))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ok/4/77.1a")
+        self.title(("77.1a", "Repealed by Laws 2026, c. 445, § 406, eff. Jan. 1, 2027."))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ok/4/77.1a")
+
+    def test_an_act_without_a_day(self) -> None:
+        self.title(("77.1a", "Mash.", MASH, f"{MASH_ADDED}  Amended by Laws 2026, c. 45, § 7."))
+        self.assertEqual(self.compare("2026-10-10")[0]["act_status"], {"day1": "unknown", "today": "in_force"})
+        with mock.patch("fazan._law._today8", lambda: "20260831"):  # 90 days after the end of the session are not over
+            self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ok/4/77.1a")
+        self.title(("77.1a", "Mash.", MASH, f"{MASH_ADDED}  Amended by Laws 2025, 2nd Ex. Sess., c. 4, § 7."))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ok/4/77.1a")
+
+    def test_a_history_that_is_not_plain(self) -> None:
+        for told in ("Laws 2024, chap 45, § 7", "Laws 2024, c. 45, § 7, eff. Nov. 1. 2024", "Laws 2024, c. 45, § 7, eff. upon a vote"):
+            self.title(("77.1a", "Mash.", MASH, f"{MASH_ADDED}  Amended by {told}."))
+            self.assertEqual(self.compare("2025-01-01")[0]["act_status"], {"day1": "unknown", "today": "unknown"}, told)
+        for told in ("R.L. 1910, § 3783.", "Laws 1961, p. 315, § 1-102.", "Laws 1910-11, c. 64, p. 146, § 1.", "Laws 1995, c, 149, § 2, eff. Nov. 1, 1995.", "Laws 2009 c. 62, § 41, eff. Nov.1, 2009."):
+            self.title(("77.1a", "Mash.", MASH, told))
+            self.assertEqual(self.compare("2020-01-01")[0]["act_status"]["day1"], "in_force", told)
+
+    def test_a_later_act_moved_the_start(self) -> None:
+        self.title(("77.1a", "Mash.", MASH, f"{MASH_ADDED}  Amended by Laws 2023, c. 133, § 4, eff. July 1, 2023.", "NOTE:  Laws 2023, 1st Ex. Sess., c. 2, § 23 amended the effective date of Laws 2023, c. 133, § 4 from July 1, 2023, to July 1, 2024."))
+        self.assertEqual(self.compare("2024-06-30", "2024-07-01")[0]["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"})
+
+    def test_two_acts_of_one_session(self) -> None:
+        one = ("77.1av1", "Mash.", MASH, f"{MASH_ADDED}  Amended by Laws 2021, c. 10, § 1, eff. Nov. 1, 2021.")
+        two = ("77.1av2", "Mash.", MASH.replace("warm", "hot"), f"{MASH_ADDED}  Amended by Laws 2021, c. 20, § 1, eff. July 1, 2021.")
+        self.title(("77.1a", "See the following versions:", "OS 4-77.1av1 (HB 1, Laws 2021, c. 10, § 1)"), one, two)
+        record, text = self.compare("2022-01-01")
+        self.assertIn("more than one text", self.gaps(record))
+        self.assertIn("### 77.1a-v1 — ", text)
+        self.assertIn("### 77.1a-v2 — ", text)
+        self.assertEqual(self.compare("2021-08-08")[0]["decision"], "incomplete")
+
+    def test_texts_that_were_joined_stay_in_the_file(self) -> None:
+        one = ("77.1av1", "Mash.", MASH, f"{MASH_ADDED}  Amended by Laws 2021, c. 10, § 1, eff. Nov. 1, 2021.")
+        two = ("77.1av2", "Mash.", MASH.replace("warm", "hot"), f"{MASH_ADDED}  Amended by Laws 2021, c. 20, § 1, eff. July 1, 2021.")
+        new = ("77.1a", "Mash.", MASH.replace("warm", "hot, warm"), f"{MASH_ADDED}  Amended by Laws 2021, c. 20, § 1, eff. July 1, 2021; Laws 2022, c. 5, § 3, emerg. eff. May 6, 2022.", "NOTE:  Laws 2021, c. 10, § 1 repealed by Laws 2022, c. 5, § 4, emerg. eff. May 6, 2022.")
+        self.title(new, one, two)
+        record, text = self.compare("2022-05-05", "2022-05-06")
+        self.assertEqual(record["act_status"], {"day1": "in_force", "day2": "in_force", "today": "in_force"})
+        before, _, after = text.partition(MASH.replace("warm", "hot, warm"))
+        self.assertTrue(MASH in before and MASH.replace("warm", "hot") in before)
+        self.assertNotIn(MASH, after)
+        self.assertNotIn("more than one text", self.gaps(self.compare("2022-05-06")[0]))
+        self.title(new)  # the second text is not in the file any more
+        self.assertIn("second text with this number", self.gaps(self.compare("2022-01-01")[0]))
+
+    def test_repealed_missing_and_broken(self) -> None:
+        self.title(("77.1a", "Repealed by Laws 2022, c. 360, § 23, eff. Nov. 1, 2022."), ("78", "Amended by Laws 2022, c. 376, § 8, eff. Nov. 1, 2022."))
+        self.assertEqual(self.compare("2022-10-31", "2022-11-01")[0]["act_status"], {"day1": "unknown", "day2": "not_in_force", "today": "not_in_force"})
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ok/4/78")
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-ok/4/79")
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-ok/77/1")
+        self.site[OK_FILE] = self.site[OK_FILE][:-200]  # half a file
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ok/4/77.1a")
+        self.site[OK_LIST] = b"<html>Maintenance</html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ok/4/77.1a")
+
+    def test_the_text_of_a_file(self) -> None:
+        for held, words in (
+            (r"{\pict\wmetafile8 0102}", "[IMAGE: see the page]"), (r"horse\rquote s 5\'a2", "horse’s 5¢"), (r"\uc1\u8217\'92s", "’s"), (r"\uc2\u8217 ??s", "’s"), (r"a\cell b\row c", "a | b\nc"),
+            (r"{\object\objemb{\*\objdata 0102}{\result x}}y", "y"), ("{\\*\\unknown x}wa\nter", "water"), (r"\{a\}\~b\_c", "{a} b-c"),
+        ):
+            self.assertEqual(us_states_ok.rtf_text(b"{\\rtf1 " + held.encode() + b"}"), words, held)
+        self.assertEqual(us_states_ok.rtf_text(b"<html>Maintenance</html>"), "")
+
+    def test_how_far_the_file_goes(self) -> None:
+        self.title(("77.1a", "Mash.", MASH, MASH_ADDED))
+        self.assertIsNone(self.run_law("text", "us-ok/4/77.1a")[0]["unmerged_changes"])
+        self.assertEqual(self.run_law("text", "us-ok/4/77.1a", "--as-of", "20261112")[0]["unmerged_changes"], [])
+
+    def test_search(self) -> None:
+        self.title(("77.1a", "Warm mash.", MASH, MASH_ADDED), ("78", "Hay.", "Hay and warm mash.", MASH_ADDED), ("79", "Repealed by Laws 2022, c. 1, § 2, eff. Nov. 1, 2022.", "Warm mash."))
+        rows = self.search("4 warm mash")
+        self.assertEqual([r["id"] for r in rows], ["us-ok/4/77.1a", "us-ok/4/78"])
+        self.assertEqual(rows[0]["title"], "4 O.S. § 77.1a: Warm mash (Animals)")
+        self.assertEqual(self.search("animals warm")[0]["id"], "us-ok/4/77.1a")
+        self.stops(EXIT_NOT_FOUND, self.search, "4 zebra")
+        self.stops(EXIT_USAGE, self.search, "zebra")
 
 
 class Rules(unittest.TestCase):

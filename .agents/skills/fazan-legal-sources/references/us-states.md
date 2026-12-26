@@ -33,6 +33,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | Kansas | `us-ks/58` + `58-2550`: the chapter | today's text and the first day of the last act, back to that act only |
 | South Dakota | `us-sd/43` + `43-32-24`: the title | today's text and the acts in its history, back to the last change only |
 | West Virginia | `us-wv/21` + `21-5C-2`: the chapter | today's text, found again in the bill that made it, from the first day of this bill only |
+| Oklahoma | `us-ok/41` + `115`: the title | today's text and its dated history, back to the last change only |
 
 ## What stops you, and why
 
@@ -201,3 +202,15 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - The rules in a bill on older cases are not read: the comparison gives the address of the bill.
 - The search looks through the text of the sections. Name the chapter first to stay in it: `fazan search --in us-wv 37 security deposit`.
 - The constitution, the legislative rules (CSR) and city ordinances are not read.
+
+## Oklahoma
+
+- The number is title and section: 41 O.S. § 115 is `us-ok/41/115`. The history gives most acts their first day ("eff. Nov. 1, 2015").
+- **The file can be ahead of today:** an act is worked in when it is passed. "A change was made and starts later" means that the words of today are not shown there any more. Look for them in the act that the history names before the coming one.
+- **"more than one text with the number":** two acts of one session changed the section without looking at each other, and both texts are law until the legislature joins them. When it does, the older texts give the words of the days before.
+- An act without a day in the history leaves the days after it open for three years.
+- The history names an act by year and chapter, and there is no plain address for it. Its rules on older cases are not read: ask the person to look for the chapter in the session laws of that year.
+- The site says on which day its statutes were last updated. A later date has an open point.
+- The first question on a title fetches its whole file, up to 10 MB, and keeps it.
+- The search looks through one title. Name it first: `fazan search --in us-ok 41 security deposit`.
+- The constitution, the rules of the courts in the appendixes and the Administrative Code are not read.

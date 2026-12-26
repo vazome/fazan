@@ -220,6 +220,14 @@ STATES = {
             act_of_section=r"\d{1,2}[A-Z]?",
             capital_parts=True,
         ),
+        State(
+            "us-ok", "Oklahoma", "notes", "", r"\d{1,2}[A-Z]?", r"\d+[A-Z]*(?:[-.:]\d+[A-Z]*)*", "{act} O.S. § {section}", "us-ok/41", "115", (".oklegislature.gov",),
+            "Oklahoma Statutes, Oklahoma Legislature (https://www.oklegislature.gov/osStatuesTitle.aspx).", 2.0,
+            (
+                rf"(?P<act>\d{{1,2}}[A-Z]?) O\. ?S\.(?: ?(?:Supp\. )?\d{{4}})?,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
+                rf"Okla(?:\.|homa) Stat(?:\.|utes)(?: Ann\.)?,? (?:tit\.|[Tt]itle) (?P<act>\d{{1,2}}[A-Z]?),? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
+            ),
+        ),
     )
 }
 
