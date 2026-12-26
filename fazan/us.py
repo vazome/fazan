@@ -232,7 +232,7 @@ def _read(page: Page, node: Any, versions: list[Version], day: str) -> Wording:
     if now is None:
         marks = ["CHECK: the list of versions does not say since when these words hold"]
     else:
-        marks = [f"in force since {max(now.day, FIRST)}"]
+        marks = [f"in force since {now.day}" if now.day > FIRST else f"text of the act since {FIRST}"]
         if now.day <= FIRST:
             notes.append(f"{OUR_NOTE}these words are older than {_law._iso_date(FIRST)}, or began on it: eCFR keeps nothing from before")
         elif any(_iso8(x.get("ID") or "")[:8] == now.day for x in node.iter("XREF")):

@@ -139,7 +139,7 @@ class Us(CountryCase):
         self.assertEqual((record["decision"], record["act_status"]["day1"]), ("incomplete", "unknown"))
         self.assertIn("year=2016", " ".join(self.gaps(record)))
         self.assertIn("CHECK: eCFR has nothing from before 20170103", text)
-        self.assertIn("in force since 20170103", text)
+        self.assertIn("text of the act since 20170103", text)
         self.assertNotIn("20161201", text)
         self.assertNotIn("full/2016", " ".join(self.asked))
         self.stops(EXIT_UPSTREAM, self.run_law, "text", self.act, "--article", "4", "--as-of", "2016-12-15")
@@ -248,7 +248,7 @@ class Us(CountryCase):
         self.versions += [version("2016-12-01", "77.5", issued="2017-01-03"), version("2021-02-01", "Appendix A to Part 77", kind="appendix")]
         self.texts |= {"77.5": [("2017-01-03", section("Dogs travel free.", "77.5", "Dogs."))], "Appendix A to Part 77": [("2021-02-01", section("The form of the ticket.", "Appendix A to Part 77", "- Tickets", kind="APPENDIX"))]}
         _, text = self.run_law("text", self.act, "--as-of", "2022-01-01")
-        for words in ("77.4: Life jackets. [in force since 20200601]", "77.5: Dogs. [in force since 20170103]", "### Appendix-A-to-Part-77 — Appendix A to Part 77: Tickets [in force since 20210201]", "> [eCFR note, not law] 46 U.S.C. 1.", NEW, "Dogs travel free."):
+        for words in ("77.4: Life jackets. [in force since 20200601]", "77.5: Dogs. [text of the act since 20170103]", "### Appendix-A-to-Part-77 — Appendix A to Part 77: Tickets [in force since 20210201]", "> [eCFR note, not law] 46 U.S.C. 1.", NEW, "Dogs travel free."):
             self.assertIn(words, text)
         self.assertIn("The form of the ticket.", self.run_law("text", self.act, "--article", "appendix a")[1])
 
