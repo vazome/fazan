@@ -216,6 +216,11 @@ names = ["eCFR", "Code of Federal Regulations", "CFR", "US federal regulations"]
 homepage = "https://www.ecfr.gov"
 
 [[body]]
+id = "us-tx-legislature"
+names = ["Texas Legislature", "Texas", "Texas Legislative Council", "Texas Statutes", "Texas Property Code"]
+homepage = "https://statutes.capitol.texas.gov"
+
+[[body]]
 id = "us-federal-register"
 names = ["Federal Register", "Office of the Federal Register", "US executive orders", "Executive Order"]
 homepage = "https://www.federalregister.gov"
@@ -1048,6 +1053,16 @@ bodies = ["us-gpo", "us-regulations"]
 url = "https://www.ecfr.gov/"
 command = "fazan search --in us <words>, then fazan compare <number> <section>"
 holds = "US federal regulations only (Code of Federal Regulations), each section day by day since January 2017. No state law and no court rulings: it can still print a rule that a court has struck down"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/tx-statutes"
+bodies = ["us-tx-legislature"]
+url = "https://statutes.capitol.texas.gov/"
+command = "fazan search --in us-tx <words>, then fazan compare <number> <section>"
+holds = "The codes of Texas, each section as it stood on any day since 1 January 2004, with the sections of the changing acts that say when they start and for whom. Not the constitution nor the statutes outside the codes. No court rulings, no regulations, no city or county rules"
 law = true
 automation = "allowed"
 checked = 2026-12-26

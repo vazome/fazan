@@ -1,0 +1,88 @@
+"""The US states whose statutes `fazan law us-tx` and the like read: one row for each. It imports nothing of Fazan, since `act`
+knows the numbers of laws by it. The next state of a kind known in `us_states` needs a row here and a line in its `READERS`."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import re
+
+
+@dataclass(frozen=True)
+class State:
+    code: str  # us-tx: the state's two letters with us- in front, which no other number has
+    name: str
+    way: str  # how the wording of a day is proved: by_date, editions, notes or archives, told in `us_states`
+    first: str  # the first day the source can speak of
+    act: str  # form of a code, title or chapter, the part of the number after us-tx/
+    section: str  # form of the number of a section
+    cite: str  # how people cite one: {act} and {section}, {name} of the code
+    example: str  # a law, as `fazan compare` takes it
+    article: str  # and one of its sections
+    hosts: tuple[str, ...]  # where its official texts come from, each with a dot before it
+    credit: str  # what the publisher asks for, or says of its text: docs/source-terms.md
+    pace: float  # seconds between two requests to one host
+    cited: tuple[str, ...] = ()  # the usual citations, as regular expressions with (?P<section>) and (?P<act>) or (?P<name>)
+    codes: dict[str, tuple[str, ...]] = field(default_factory=dict)  # code -> its name, then the short forms in citations
+    act_of_section: str = ""  # when the section alone tells its act: the form of that part, as chapter 83 in 83.57
+    language: str = "English"  # of the words that `fazan search --in` looks through
+
+
+_SECTION_SIGN = r"(?:§+|[Ss]ections?|[Ss]ecs?\.|[Ss]s?\.)\s*"
+_TX_CODES = {
+    "AG": ("Agriculture Code", "Agric."), "AL": ("Alcoholic Beverage Code", "Alco. Bev."), "BC": ("Business & Commerce Code", "Bus. & Com."), "BO": ("Business Organizations Code", "Bus. Orgs."),
+    "CP": ("Civil Practice and Remedies Code", "Civ. Prac. & Rem."), "CR": ("Code of Criminal Procedure", "Crim. Proc."), "ED": ("Education Code", "Educ."), "EL": ("Election Code", "Elec."),
+    "ES": ("Estates Code", "Est."), "FA": ("Family Code", "Fam."), "FI": ("Finance Code", "Fin."), "GV": ("Government Code", "Gov't"), "HS": ("Health and Safety Code", "Health & Safety"),
+    "HR": ("Human Resources Code", "Hum. Res."), "IN": ("Insurance Code", "Ins."), "LA": ("Labor Code", "Lab."), "LG": ("Local Government Code", "Loc. Gov't"), "NR": ("Natural Resources Code", "Nat. Res."),
+    "OC": ("Occupations Code", "Occ."), "PW": ("Parks and Wildlife Code", "Parks & Wild."), "PE": ("Penal Code", "Penal"), "PR": ("Property Code", "Prop."),
+    "SD": ("Special District Local Laws Code", "Spec. Dists."), "TX": ("Tax Code", "Tax"), "TN": ("Transportation Code", "Transp."), "UT": ("Utilities Code", "Util."), "WA": ("Water Code", "Water"),
+}
+
+STATES = {
+    s.code: s
+    for s in (
+        State(
+            "us-tx", "Texas", "by_date", "20040101", r"[A-Z]{2}", r"\d+[A-Z]*\.\d+[A-Z]*", "Texas {name} § {section}", "us-tx/PR", "92.019", (".tcss.legis.texas.gov", ".statutes.capitol.texas.gov", ".capitol.texas.gov"),
+            "Texas Constitution and Statutes, Texas Legislative Council (https://statutes.capitol.texas.gov). The site does not call its text official.", 1.0,
+            (
+                rf"Tex(?:as|\.)?,? (?P<name>[A-Z][\w.,&' ]+?) Code(?: Ann\.)?,? {_SECTION_SIGN}(?P<section>[^\s(]+)",
+                r"Tex(?:as|\.)?,? Code (?:of )?(?P<name>Crim(?:inal|\.) Proc(?:edure|\.))(?: Ann\.)?,? [Aa]rt(?:icle|\.)\s*(?P<section>[^\s(]+)",
+            ),
+            _TX_CODES,
+        ),
+    )
+}
+
+
+def _bare(words: str) -> str:
+    """"Prop.", "Gov't" and "Health & Safety" without signs and small words, to find a code by its name."""
+    return re.sub(r"[^a-z]", "", re.sub(r"\b(?:and|of|code)\b", "", words.lower()))
+
+
+def named(text: str) -> tuple[str, str, str] | None:
+    """(state, act, section or "") that a number such as us-tx/PR/92.019, or a usual citation, names. A paragraph behind it, (a)(2), is left out."""
+    text = " ".join(text.split())
+    for s in STATES.values():
+        section = rf"(?P<section>{s.section})(?:\([\w.-]+\))*"
+        forms = [rf"{s.code}/(?P<act>{s.act})(?:/{section})?", *([rf"{s.code}/{section}"] if s.act_of_section else [])]
+        for form in forms:
+            if found := re.fullmatch(form, text, re.I):
+                held = found.groupdict()
+                return s.code, *_whole(s, held.get("act") or "", held["section"] or "")
+        for form in s.cited:
+            found = re.fullmatch(form + r"(?:\([\w.-]+\))*", text)
+            if not found or not re.fullmatch(s.section, found["section"], re.I):
+                continue
+            held = found.groupdict()
+            act = held.get("act") or next((code for code, names in s.codes.items() if _bare(held.get("name") or "") in map(_bare, names)), "")
+            if act or s.act_of_section:
+                return s.code, *_whole(s, act, found["section"])
+    return None
+
+
+def _whole(s: State, act: str, section: str) -> tuple[str, str]:
+    act = act or re.match(s.act_of_section, section)[0]
+    return act.upper(), written(s, section)
+
+
+def written(s: State, section: str) -> str:
+    """The number of a section with its letters as the state writes them: 42A.053 in Texas, 273a in California."""
+    return section.upper() if "[A-Z]" in s.section else section.lower()

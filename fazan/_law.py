@@ -12,7 +12,7 @@ from lxml import etree, html as lxml_html
 
 from fazan._http import EXIT_USAGE, die, info, write_artifact
 from fazan import japanese
-from fazan.act import COUNTRIES
+from fazan.act import PLACES
 
 TOOL = "law"
 # Inserted articles: "5 bis" in Spanish and French is 5a in English, "369 septvicies" 369z and "369 septvicies bis" 369za.
@@ -34,7 +34,7 @@ _BOE = "Basado en datos de la Agencia Estatal Boletín Oficial del Estado (https
 CREDITS = {
     "es": _BOE,
     "es_consolidated": f"{_BOE} Texto consolidado de carácter meramente informativo.",
-    **{c.code: c.credit for c in COUNTRIES.values()},
+    **{c.code: c.credit for c in PLACES.values()},
     "echr": "© ECHR-CEDH",
 }
 

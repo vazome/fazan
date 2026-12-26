@@ -57,6 +57,22 @@ A `robots.txt` alone does not close a source. It is written for crawlers, and Fa
 | 24 | Romania | pages by date, but a new date can be only a note of the editors | none found | HTML, SOAP | Romanian | find and read | large | later |
 | 25 | Sweden, Denmark, Croatia, Malta, Uruguay, Argentina, Mexico, India, South Africa | today's text, or as published | differ | HTML or API | own | find and read; `fazan sources get` does this already for most | small to medium | later |
 
+## US states: statutes
+
+Tested on 26 December 2026. The court rulings, regulations and local rules of the states are not covered.
+
+| State | Dated wording | Terms | Access | Level | Status |
+|---|---|---|---|---|---|
+| Texas | per section, any day since 2004 | not found | JSON without documentation | compare by date | built: compare by date |
+| Missouri, Utah | per section, with its days | Missouri "TBD"; Utah personal use, or with attribution | HTML | compare by date | later |
+| District of Columbia | snapshots since October 2021 | public domain | XML on GitHub | compare by date | later |
+| Minnesota, Iowa, Indiana, Connecticut, Washington | yearly editions | Minnesota claims no copyright, Washington does; the others silent | HTML, PDF | yearly editions | later |
+| New York | weekly since 2014, by its documentation | any purpose | API with a free key | compare by date | waits for a key |
+| Ohio, Michigan | versions of a section or monthly files, by their documentation | Ohio not found; Michigan allows programs at 1 request a second | no connection from here | not tested | later |
+| Virginia | today's text and the next | not settled | JSON | today's text only | later |
+| Illinois, New Jersey | today's text, by their documentation | not found | no connection from here | not tested | later |
+| Georgia, North Carolina, Colorado, Tennessee | - | LexisNexis forbids programs (Georgia) | the others block programs or ask for a human check | address only | not possible now |
+
 ## Bodies, ranked the same way
 
 | # | Body | Terms | Access | Level | Effort | Status |

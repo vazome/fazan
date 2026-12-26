@@ -10,7 +10,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from fazan._http import KINDS, MANIFEST, manifest_lock
-from fazan.act import COUNTRIES, numbers, recognise
+from fazan.act import PLACES, numbers, recognise
 
 _JUDICIAL_TITLE = re.compile(
     r"^(?:#\s*)?(?:(?:Pleno|Sala)\b[^.\n]{0,60}\.\s*)?"
@@ -18,7 +18,7 @@ _JUDICIAL_TITLE = re.compile(
     re.I,
 )
 # Where law and judgments come from, for a comparison and for a record that does not say whether its source is the official one.
-_OFFICIAL_HOSTS = (".boe.es", ".europa.eu", ".gencat.cat", ".coe.int", ".tribunalconstitucional.es", *(host for c in COUNTRIES.values() for host in c.hosts))
+_OFFICIAL_HOSTS = (".boe.es", ".europa.eu", ".gencat.cat", ".coe.int", ".tribunalconstitucional.es", *(host for c in PLACES.values() for host in c.hosts))
 
 
 class Problem(Exception):
@@ -87,7 +87,7 @@ def kind_of(record: dict[str, Any], text: str) -> str:
 
 
 def jurisdiction(record: dict[str, Any]) -> str:
-    """Whose law a file holds: es, eu, or the code of a country in `act.COUNTRIES`. "" when nothing says so. Older records tell it by the number of the act."""
+    """Whose law a file holds: es, eu, or the code of a country or US state in `act.PLACES`. "" when nothing says so. Older records tell it by the number of the act."""
     if "jurisdiction" in record:
         return record["jurisdiction"] or ""
     named = recognise(str(record.get("celex") or record.get("id")))

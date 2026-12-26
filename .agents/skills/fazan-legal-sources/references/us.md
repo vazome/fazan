@@ -1,6 +1,6 @@
 # US federal law: statutes (US Code) and regulations (eCFR)
 
-**Not here: state law, court rulings, laws outside the Code, rules of courts.** A question often needs the statute, the regulation made under it and rulings: say in the answer what you did not look into.
+**Not here: state law, court rulings, laws outside the Code, rules of courts.** The statutes of some states are in [us-states.md](us-states.md). A question often needs the statute, the regulation made under it and rulings: say in the answer what you did not look into.
 
 ```bash
 fazan search --in us gun control act              # an act by its popular name, with the sections beside it

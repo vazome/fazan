@@ -32,7 +32,7 @@ import tomllib
 from typing import Any
 
 from fazan import run_cli
-from fazan.act import COUNTRIES, recognise
+from fazan.act import COUNTRIES, PLACES, STATES, recognise
 
 EXIT_OK = 0
 EXIT_BLOCKED = 1
@@ -142,12 +142,12 @@ _KIND_WORDS = {"ley", "real", "decreto", "orden", "para", "sobre", "como", "desd
 
 
 def _countries() -> str:
-    return ", ".join(f"{c.name} ({c.code})" for c in COUNTRIES.values())
+    return ", ".join(f"{c.name} ({c.code})" for c in COUNTRIES.values()) + f"; US states: {', '.join(STATES)}"
 
 
 def _country(said: str) -> str:
     """The code of a country given by its code or its name."""
-    code = next((c.code for c in COUNTRIES.values() if said.lower() in (c.code, c.name.lower())), "")
+    code = next((c.code for c in PLACES.values() if said.lower() in (c.code, c.name.lower())), "")
     if not code:
         raise argparse.ArgumentTypeError(f"{said!r}: this works for {_countries()}. For any other country: `fazan sources find {said}`")
     return code
@@ -199,7 +199,7 @@ def cmd_search(a: argparse.Namespace) -> None:
     if run.code not in (EXIT_OK, EXIT_NOT_FOUND):
         print("The search did not work, so this does not say whether such a law exists.", file=sys.stderr)
     elif not rows:
-        print("Try fewer words, or words of the official title" + ("." if a.eu else f" in {COUNTRIES[a.country].language}." if a.country else f" in Spanish. This searches the law of Spain only: `fazan search --eu WORDS` for EU law, `fazan search --in COUNTRY WORDS` for {_countries()}, `fazan sources find COUNTRY` for any other."), file=sys.stderr)
+        print("Try fewer words, or words of the official title" + ("." if a.eu else f" in {PLACES[a.country].language}." if a.country else f" in Spanish. This searches the law of Spain only: `fazan search --eu WORDS` for EU law, `fazan search --in COUNTRY WORDS` for {_countries()}, `fazan sources find COUNTRY` for any other."), file=sys.stderr)
     raise SystemExit(run.code or (EXIT_OK if rows else EXIT_NOT_FOUND))
 
 
@@ -212,7 +212,7 @@ def _requests(words: list[str]) -> list[tuple[str, str | None]]:
                 die(f"{word} can be read with `fazan law {named.source} text`, but not compared: give the number of the act as it was published, such as 32019L0771", EXIT_USAGE, tool=TOOL)
             asked.append((named.id + named.provision, []))
         elif not asked:
-            die(f"{word!r} is not the number of a law, such as BOE-A-2007-20555 (Spain), 32019L0771 (EU) or {', '.join(f'{c.example} ({c.name})' for c in COUNTRIES.values())}. Find it with `fazan search WORDS`, with --eu or --in COUNTRY before the words for the others. Other countries cannot be compared: see `fazan sources find COUNTRY`", EXIT_USAGE, tool=TOOL)
+            die(f"{word!r} is not the number of a law, such as BOE-A-2007-20555 (Spain), 32019L0771 (EU) or {', '.join(f'{c.example} ({c.name})' for c in COUNTRIES.values())}, or of a US state, such as {next(iter(STATES.values())).example}. Find it with `fazan search WORDS`, with --eu or --in COUNTRY before the words for the others. Other countries cannot be compared: see `fazan sources find COUNTRY`", EXIT_USAGE, tool=TOOL)
         else:
             asked[-1][1].extend(part.strip() for part in word.split(",") if part.strip())
     return list(dict.fromkeys((act, article) for act, articles in asked for article in articles or [None]))
@@ -320,7 +320,7 @@ def describe(folder: Path, record: dict[str, Any], told: set[tuple[str, str]]) -
     lines, parts = body.splitlines(), passages.read(body)
     doubts = record.get("doubts") or []
     names = {day: name for name, day in {**record["events"], "today": record["today"]}.items()}
-    article = "the act" if not record.get("article") else str(record["article"]) if jurisdiction(record) in COUNTRIES else f"Article {record['article']}"
+    article = "the act" if not record.get("article") else str(record["article"]) if jurisdiction(record) in PLACES else f"Article {record['article']}"
     title = lines[0].removeprefix("# Which law applied: ").removesuffix(f", {record.get('article')}").removesuffix(f", {article}")
     out = [f"=== {record['id']}, {article}" + (f": {title[:160]}" if title != record["id"] else ""), _RESULT[record["decision"]] if record["decision"] != "same" or not doubts else "SAME WORDING IN THE OFFICIAL TEXT, BUT DO NOT RELY ON IT"]
     out += [f"DOUBT: {doubt}" for doubt in doubts]

@@ -6,6 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 
+from fazan.us_states_table import STATES, State, named as named_in_a_state
+
 BOE = r"[A-Z]{2,8}-[A-Za-z]-\d{4}-\d{1,6}"  # with the regional acts BOE consolidates, such as DOGC-f-2017-90456
 _CELEX = r"\d{4}[A-Z]{1,2}\d{4}(?:\(\d+\))?"
 _UK = r"[a-z]{2,5}/(?:\d{4}|[A-Z][A-Za-z0-9]*/[\w-]+)/\d+"  # ukpga/1988/50, or by the year of a reign before 1963: ukpga/Geo5/15-16/20
@@ -104,6 +106,7 @@ COUNTRIES = {
         ),
     )
 }
+PLACES: dict[str, Country | State] = {**COUNTRIES, **STATES}  # with the US states, which share the module `us_states`
 # (whose law, the subcommand of `fazan law`, what it can do with the act, the form of the number)
 _FORMS = (
     ("es", "boe", _ALL, re.compile(rf"(?P<id>{BOE})", re.I)),
@@ -214,6 +217,9 @@ class Act:
 
 def recognise(text: str) -> Act | None:
     """The act that a number, or an address on the site of its source, names. None: no form known here."""
+    if state := named_in_a_state(text):
+        code, act, section = state
+        return Act(code, code, _ALL, f"{code}/{act}", f"/{section}" if section else "")
     for jurisdiction, source, commands, form in _FORMS:
         if found := form.fullmatch(text.strip()):
             named = found.groupdict()

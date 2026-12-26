@@ -1,0 +1,403 @@
+"""Statutes of US states: `fazan law us-tx search|text|applicable`, with the code of the state in place of us-tx.
+
+The table `us_states_table.STATES` names the states. Here stands what they share: how a section is asked for, what counts as
+proven, the comparison, and the rules in the acts that changed a section. A state has a reader of its own in a module named in
+`READERS`. The readers prove the wording of a day in one of these ways:
+
+  by_date   the source gives the text of any day (Texas)
+
+What is not proven is told as an open point that blocks, and no words are shown for that day. Whether a change covers a lease,
+an accident or a suit from before it often stands only in the act that made it. Such acts are read where the history of the
+section names them and the state gives them lightly; the others are named with their address.
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass, field
+import importlib
+import re
+from typing import Any, Iterable
+
+from fazan import _law, applicable
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, now_iso, safe_filename, write_artifact
+from fazan.act import recognise
+from fazan.passages import RULES, SECTION, heading, note
+from fazan.us import us_dates
+from fazan.us_states_table import STATES, State, written
+
+TOOL = "law"
+READERS = {"us-tx": "us_states_tx"}
+LIMITS = (
+    "court rulings, federal law that goes before the law of a state, and the rules of cities and counties are not shown here. "
+    "Say in the answer whether you looked for them"
+)
+OUR_NOTE = note("Fazan")
+MAX_ACTS = 4  # acts read for the rules of one comparison
+MAX_RULES = 8  # provisions printed of one act
+MAX_LISTED = 12
+NO_WORDS, UNREAD = "[no words on this date]", "[not known]"
+
+
+@dataclass(frozen=True)
+class Page:
+    body: bytes
+    url: str
+    retrieved: str
+    status: int
+    headers: dict[str, str] = field(default_factory=dict, compare=False, repr=False)
+
+
+def fetch(state: State, url: str, *, ttl_s: int = _law.FRESH_S, **how: Any) -> Page:
+    """One answer of a state's site, at the pace of its row."""
+    status, body, headers, address = cached_get(url, timeout=60.0, ttl_s=ttl_s, min_interval_s=state.pace, tool=TOOL, **how)
+    return Page(body, address, headers[RETRIEVED_AT], status, headers)
+
+
+def flat(words: str) -> str:
+    return " ".join(words.split())
+
+
+@dataclass(frozen=True)
+class Change:
+    """An act that the history of a section names."""
+
+    name: str  # "Acts 2019, ch. 629 (S.B. 1414)"
+    key: str  # the same without spaces
+    made: str  # the day or only the year of the act
+    starts: str  # the day it took effect, "" when the source does not say it
+    page: str  # its address for people
+    text: str = ""  # the address where the program can read it, "" when there is none
+
+    @property
+    def when(self) -> str:
+        return f"in effect from {_law._iso_date(self.starts)}" if self.starts else f"of {_law._iso_date(self.made) if len(self.made) == 8 else self.made}, without a day of its start in the history"
+
+    @property
+    def about(self) -> str:
+        """The day to sort it by. Of an act with only a year the last day, so that it is not taken for older than it is."""
+        return self.starts or (self.made if len(self.made) == 8 else f"{self.made}1231")
+
+
+@dataclass(frozen=True)
+class Wording:
+    """What a section said on a day."""
+
+    state: str  # in_force, not_yet_in_force, not_in_force, or unknown when the source does not prove the day
+    marks: tuple[str, ...]
+    title: str = ""
+    lines: tuple[str, ...] = ()
+    notes: tuple[str, ...] = ()  # of the source, with its history
+    unread: str = ""  # why the words are not proven: blocks
+    open: tuple[str, ...] = ()  # for the reader to judge
+    changes: tuple[Change, ...] = ()
+    page: Page | None = None
+    part: str = ""  # tells two texts with one number apart
+
+    @property
+    def plain(self) -> str:
+        """To compare two days: without the breaks of lines and the kind of quotation marks and dashes, which editions change."""
+        words = flat(" ".join([self.state, *self.lines]))
+        return re.sub(r"\s*(?:--|[–—])\s*", "-", words.translate({0x2018: "'", 0x2019: "'", 0x201C: '"', 0x201D: '"'}))
+
+
+def unknown(why: str, **more: Any) -> Wording:
+    return Wording("unknown", ("CHECK: the source does not prove the words of this date",), unread=why, **more)
+
+
+def absent(state: str, why: str, **more: Any) -> Wording:
+    mark = {"not_yet_in_force": "NOT YET IN FORCE", "not_in_force": "NOT IN FORCE"}[state]
+    return Wording(state, (f"{mark} on this date: {why}",), **more)
+
+
+class Reader:
+    """One section of a state's statutes. A state fills in what stands below."""
+
+    def __init__(self, state: State, act: str, section: str) -> None:
+        self.state, self.act, self.section = state, act, section
+
+    # what a state has to say
+
+    @staticmethod
+    def search(state: State, query: str) -> list[dict[str, str]]:
+        raise NotImplementedError
+
+    chapter = ""  # the part of a code in which the section stands, when its number tells it
+
+    @property
+    def link(self) -> str:
+        """The address of the section for people."""
+        raise NotImplementedError
+
+    def read(self, days: list[str]) -> dict[str, list[Wording]]:
+        """The section on each day, several when two texts have its number. Ends the run (exit 3) when it is on none of them, nor today."""
+        raise NotImplementedError
+
+    def act_text(self, change: Change) -> str | None:
+        """The words of an act, a line for each of its lines. None: the source does not have it."""
+        raise NotImplementedError
+
+    def stale(self, day: str) -> str:
+        """Why a change that already holds on a day can be missing from the source, "" when none can."""
+        return ""
+
+    # what follows from it
+
+    @property
+    def id(self) -> str:
+        return f"{self.state.code}/{self.act}"
+
+    @property
+    def label(self) -> str:
+        return f"§ {self.section}"
+
+    @property
+    def law(self) -> str:
+        """The code or title, as people name it."""
+        return self.state.codes[self.act][0] if self.act in self.state.codes else self.act
+
+    @property
+    def cite(self) -> str:
+        return self.state.cite.format(name=self.law, act=self.act, section=self.section)
+
+    def missing(self) -> None:
+        die(f"there is no {self.cite} on the dates asked for, nor today: look at {self.link}", EXIT_NOT_FOUND, tool=TOOL)
+
+    def broken(self, page: Page, what: str) -> None:
+        die(f"the site of {self.state.name} gave {what} for {page.url} (HTTP {page.status}); try again later", EXIT_UPSTREAM, tool=TOOL)
+
+    def printed(self, w: Wording) -> str:
+        name = f"{self.section}{w.part} — {self.label}" + (f": {w.title}" if w.title else "")
+        lines = w.lines or ((UNREAD,) if w.state == "unknown" else (NO_WORDS,))
+        return "\n".join([heading(name, w.marks), *lines, *([""] if w.notes else []), *(f"{note(self.state.name)}{n}" for n in w.notes)])
+
+
+# ---------------- the rules in an act ----------------
+
+
+_SECTION_OF_ACT = re.compile(r"^\s*(SECTION|Section)\s+(\d+(?:\.\d+)*[A-Z]?)\.(?=\s|$)", re.M)
+_SIGNED = re.compile(r"^\s*(?:_{6,}|Approved by the Governor|Became a law|APPROVED\s*--)", re.M)
+# A section that gives another law its words is not itself a rule: what stands in it is the text compared.
+_REWRITES = re.compile(r"\b(?:is|are) (?:hereby |further )?(?:amended|repealed|created|added|reenacted|enacted|renumbered|redesignated)\b|\bto read(?: as follows)?:", re.I)
+_TELLS = re.compile(r"\bappl(?:y|ies|icable|ication|icability)\b|\btakes? effect\b|\bgoverned by\b|\beffective date\b|\bretroactiv\w+|\bbefore, on,? (?:and|or) after\b", re.I)
+_NUMBERS = re.compile(r"(?:\b[Ss]ections?|§+)\s+((?:\d[\w.]*\w|\d)(?:\([\w.-]+\))*(?:(?:,| and| or|, and|, or| to| through)\s+(?:\d[\w.]*\w|\d)(?:\([\w.-]+\))*)*)")
+
+
+def sections_of(text: str) -> list[tuple[str, str]]:
+    """(number, words) of each section of an act, without what stands before the first and behind the last."""
+    found = list(_SECTION_OF_ACT.finditer(text))
+    if any(m[1] == "SECTION" for m in found):  # in such an act "Section 5." at the start of a line belongs to the words
+        found = [m for m in found if m[1] == "SECTION"]
+    if not found:
+        return []
+    signed = next((m.start() for m in _SIGNED.finditer(text, found[-1].end())), len(text))
+    ends = [*(m.start() for m in found[1:]), signed]
+    return [(m[2], flat(text[m.end() : end])) for m, end in zip(found, ends)]
+
+
+def rules_of(text: str, section: str, chapter: str = "") -> tuple[list[tuple[str, str]], list[str]]:
+    """(the sections of an act that say when it starts and for whom, the numbers of those that speak only of other sections)."""
+    rules, others = [], []
+    for number, words in sections_of(text):
+        if _REWRITES.search(words[:600]) or not _TELLS.search(words):
+            continue
+        named = {n for listed in _NUMBERS.findall(words) for n in re.findall(r"\d[\w.]*\w|\d", re.sub(r"\([\w.-]+\)", "", listed))}
+        # "Section 7 of this act" is a part of the act itself, not of the code.
+        of_code = {n for n in named if not re.search(rf"\b[Ss]ections? {re.escape(n)}(?:\([\w.-]+\))* of this act\b", words, re.I)}
+        ranged = re.search(r"\b[Ss]ections \S+ (?:to|through) ", words)
+        mine = section in named or not of_code or ranged or chapter and re.search(rf"\b[Cc]hapter {re.escape(chapter)}\b", words)
+        if mine:
+            rules.append((number, words))
+        else:
+            others.append(number)
+    return rules, others
+
+
+_ENDS = re.compile(r"\b(?:expires?|(?:is|are|stands?) repealed)\b[^.;]{0,80}")
+
+
+def ended(law: Reader, w: Wording, day: str) -> list[str]:
+    """What the words say of their own end, when that day has come and they are still printed."""
+    over = [m[0] for line in w.lines for m in _ENDS.finditer(line) if w.state == "in_force" and any(d <= day for d in us_dates(m[0]))]
+    return [f"{law.label}, {_law._iso_date(day)}: the text says that it or a part of it {over[0]!r}, and that day had come. See which part is over"] if over else []
+
+
+_DOUBTED = re.compile(r"\bunconstitutional|\b(?:held|declared|ruled) (?:to be )?(?:invalid|void)\b", re.I)
+
+
+def judged(law: Reader, w: Wording) -> list[str]:
+    """What the notes of the source say of a court that struck the section or an act that changed it."""
+    said = [n for n in w.notes if _DOUBTED.search(n)]
+    return [f"{law.label}: a note of the source speaks of a ruling against the section or an act that changed it: {' / '.join(said)[:400]!r}. See what is left of these words"] if said else []
+
+
+# ---------------- commands ----------------
+
+
+def _reader(state: State) -> type[Reader]:
+    return importlib.import_module(f"fazan.{READERS[state.code]}").Section
+
+
+def _asked(a: argparse.Namespace) -> Reader:
+    """The section that a number, with or without --article, names."""
+    found = recognise(a.id)
+    if found is None or found.jurisdiction not in STATES:
+        examples = ", ".join(f"{s.example}/{s.article} ({s.name})" for s in STATES.values())
+        die(f"{a.id!r} is not the number of a law of a US state known here: write {examples}, or the usual citation. Find it with `fazan search --in us-tx WORDS`", EXIT_USAGE, tool=TOOL)
+    state, act = STATES[found.jurisdiction], found.id.partition("/")[2]
+    if state.codes and act not in state.codes:
+        die(f"{state.name} has no code {act!r} that is read here: {', '.join(f'{code} = {names[0]}' for code, names in state.codes.items())}", EXIT_USAGE, tool=TOOL)
+    said = (getattr(a, "article", None) or found.provision.strip("/")).strip()
+    if not said:
+        die(f"which section? For example `fazan compare {found.id} {state.article}`. A whole code is too large to be read at once", EXIT_USAGE, tool=TOOL)
+    number = re.sub(r"(?:\([\w.-]+\))+$", "", re.sub(r"^(?:§+|sections?|sec\.|arts?\.|articles?|s\.)\s*", "", said, flags=re.I))
+    if not re.fullmatch(state.section, number, re.I):
+        die(f"{said!r} is not a section of the law of {state.name}: write {state.article}", EXIT_USAGE, tool=TOOL)
+    if state.act_of_section and re.match(state.act_of_section, number)[0] != act:
+        die(f"§ {number} is not in chapter {act} of the law of {state.name}: write {state.code}/{number}", EXIT_USAGE, tool=TOOL)
+    return _reader(state)(state, act, written(state, number))
+
+
+def cmd_search(a: argparse.Namespace) -> None:
+    if a.source not in STATES:
+        die(f"which state? Write `fazan search --in us-tx WORDS`; the states are {', '.join(f'{s.code} ({s.name})' for s in STATES.values())}", EXIT_USAGE, tool=TOOL)
+    state = STATES[a.source]
+    query = flat(a.query)
+    if not re.search(r"\w", query):
+        die("write one or more words of the law", EXIT_USAGE, tool=TOOL)
+    rows = _reader(state).search(state, query)
+    if not rows:
+        die(f"The statutes of {state.name} have no section with {query!r}. Court rulings, regulations and local rules are not searched", EXIT_NOT_FOUND, tool=TOOL)
+    for r in rows[: a.limit]:
+        emit(r)
+
+
+def _past(day: str, today: str) -> None:
+    if day > today:
+        die(f"{_law._iso_date(day)} is still to come: nobody can say yet what the law will be", EXIT_USAGE, tool=TOOL)
+
+
+def cmd_text(a: argparse.Namespace) -> None:
+    law = _asked(a)
+    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
+    _past(day, _law._today8())
+    found = law.read([day])[day]
+    if why := next((w.unread for w in found if w.unread), ""):
+        die(f"{law.cite}: {why}", EXIT_UPSTREAM, tool=TOOL)
+    state = found[0].state
+    stale = law.stale(day)
+    gaps = [LIMITS, *([stale] if stale else []), *dict.fromkeys(told for w in found for told in (*w.open, *ended(law, w, day), *judged(law, w))), *([_two(law, day)] if len(found) > 1 else [])]
+    for told in (*gaps, *([] if state == "in_force" else [state.replace("_", " ").upper()])):
+        info(f"WARNING: {law.cite}: {told}", tool=TOOL)
+    page = found[0].page
+    head = [
+        f"# {law.cite}", "", f"- **Act:** `{law.id}`", f"- **Citation URL:** {law.link}", f"- **Text of:** {_law._iso_date(day)}", f"- **Source:** {law.state.credit}", *(f"- **WARNING:** {g}" for g in gaps),
+    ]
+    write_artifact(
+        a.out,
+        safe_filename(f"{law.id}_{law.section}_asof_{day}.md"),
+        "\n".join([*head, "", "---", "", "\n\n".join(map(law.printed, found))]) + "\n",
+        kind="law",
+        source_url=page.url if page else law.link,
+        retrieved_at=page.retrieved if page else now_iso(),
+        source_bytes=page.body if page else None,
+        citation_url=law.link,
+        version_or_as_of=day,
+        extra={"id": law.id, "jurisdiction": law.state.code, "official": True, "article": law.label, "act_status": state, "gaps": gaps, "unmerged_changes": None if stale else []},
+    )
+
+
+def _two(law: Reader, day: str) -> str:
+    return f"on {_law._iso_date(day)} {law.state.name} has more than one text with the number {law.section}, and each is law: say which one is about your case"
+
+
+def _to_read(law: Reader, changes: Iterable[Change], first: str, last: str) -> tuple[list[Change], list[Change]]:
+    """(the acts to read for their rules, those left): the ones between the dates, then those shortly before the first."""
+    fit = sorted({c.key: c for c in changes if int(first) - applicable.RECENT < int(c.about) and (c.starts or c.made) <= last}.values(), key=lambda c: (c.about <= first, -int(c.about)))
+    return fit[:MAX_ACTS], fit[MAX_ACTS:]
+
+
+def _where(c: Change) -> str:
+    return f"{c.name}, {c.when}" + (f" ({c.page})" if c.page else "")
+
+
+def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
+    law = _asked(a)
+    _past(max(days.values()), days["today"])
+    names = {day: [n for n, d in days.items() if d == day] for day in sorted(set(days.values()))}
+    found = law.read(list(names))
+    first, last = min(names), max(names)
+    gaps: dict[str, bool] = {LIMITS: False}
+    for day, ws in found.items():
+        gaps |= {w.unread: True for w in ws if w.unread} | {told: False for w in ws for told in (*w.open, *ended(law, w, day), *judged(law, w))}
+        gaps |= {_two(law, day): False} if len(ws) > 1 else {}
+        gaps |= {stale: False} if (stale := law.stale(day)) else {}
+
+    body: list[str] = []
+    by_words: dict[str, list[str]] = {}
+    for day, ws in found.items():
+        by_words.setdefault("\n\n".join(map(law.printed, ws)), []).append(day)
+    for words, same in by_words.items():
+        body += [*(f"{SECTION}{day} ({name})" for day in same for name in names[day]), "", words, ""]
+
+    named = [c for ws in found.values() for w in ws for c in w.changes]
+    read, left = _to_read(law, named, first, last)
+    rules: list[str] = []
+    acts: list[dict[str, Any]] = []
+    texts: list[str] = []
+    closed: list[Change] = []
+    for c in read:
+        words = law.act_text(c) if c.text else None
+        if words is None:
+            closed.append(c)
+            continue
+        told, others = rules_of(words, law.section, law.chapter)
+        acts.append({"id": c.key, "rules": len(told[:MAX_RULES])})
+        if len(told) > MAX_RULES or others and not told:
+            more = [*(n for n, _ in told[MAX_RULES:]), *others]
+            gaps[f"{c.name} has more provisions on its start than are printed here: sections {', '.join(more[:MAX_LISTED])}{' and more' if len(more) > MAX_LISTED else ''}. Read them at {c.page}"] = False
+        if not told and not others:
+            gaps[f"in {c.name} no provision on its start or on older cases could be found by program. Read it at {c.page}"] = False
+        rules += [f"## {c.key}: {c.name}", "", f"{OUR_NOTE}{c.when}; {c.page}", ""]
+        for number, words in told[:MAX_RULES]:
+            rules += [heading(f"{c.key}-s{number} — Section {number} of {c.name}", []), words, ""]
+            texts.append(words)
+    if closed:
+        gaps[f"these acts changed {law.label}, and what they say about older cases could not be read here: {'; '.join(map(_where, closed))}. Open them and look for a section on their application"] = False
+    if left:
+        gaps[f"more acts changed {law.label} between the dates or shortly before them, and were not read: {'; '.join(map(_where, left[:MAX_LISTED]))}{f' and {len(left) - MAX_LISTED} more' if len(left) > MAX_LISTED else ''}"] = False
+
+    newest = next((ws[0] for ws in reversed(found.values()) if ws[0].page), None)
+    titles = list(dict.fromkeys(w.title for ws in found.values() for w in ws if w.title and w.state == "in_force"))
+    return applicable.Comparison(
+        act=law.id,
+        article=law.label,
+        title=f"{law.cite}",
+        body=[*body, RULES, "", *rules],
+        act_status={name: found[day][0].state for name, day in days.items()},
+        differs=len({"\n".join(w.plain for w in ws) for ws in found.values()}) > 1 or any(d > first for words in texts for d in us_dates(words)),
+        changing_acts=acts,
+        gaps=gaps,
+        source_url=newest.page.url if newest else law.link,
+        citation_url=law.link,
+        notes=[f"its title changed too: {' / '.join(titles)}"] if len(titles) > 1 and len(found[last]) == 1 else [],
+        recent=[act["id"] for act in acts],
+    )
+
+
+def add_parser(top: Any) -> None:
+    named = ", ".join(s.name for s in STATES.values())
+    p = top.add_parser("us-states", aliases=list(STATES), help=f"Statutes of US states: {named}. Use the code of the state in place of us-states. No court rulings, no city or county rules")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("search", help="Find sections by their words")
+    p.add_argument("query")
+    p.add_argument("--limit", type=int, default=20)
+    p.set_defaults(fn=cmd_search)
+    p = sub.add_parser("text", help="A section as it stood on a day")
+    p.add_argument("id", help='us-tx/PR/92.019, us-tx/PR with --article, or "Tex. Prop. Code § 92.019"')
+    p.add_argument("--article", help="the number of a section")
+    p.add_argument("--as-of", help="YYYYMMDD (default: today)")
+    p.add_argument("--out", default="./sources")
+    p.set_defaults(fn=cmd_text)
+    p = applicable.add_parser(sub, "Which wording applied to a case: compares dated events and prints what the acts that changed the section say about older cases", comparison)
+    p.add_argument("id")
+    p.add_argument("--article")
