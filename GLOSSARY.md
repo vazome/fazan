@@ -12,5 +12,6 @@ The words the code uses for what it handles.
 - **Decision:** `same`, `choose` or `incomplete`. Made in one place, for every country.
 - **Open point (gap):** something that could not be read, or that the reader has to judge. The answer has to deal with each one.
 - **Lead:** a law named by a source that is not official. It shows where to look and is never evidence.
+- **Publication:** a US document saved as it was published: a rule, a proposed rule, a notice, an order or a public law (`fazan/us_docs.py`). It never counts as the law of a day.
 - **Regime:** the rules by which one legal system counts a period (`fazan/deadline.py`).
 - **Own fault:** an error in Fazan itself, exit code 6. It is never blamed on a site.

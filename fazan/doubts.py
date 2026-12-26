@@ -295,6 +295,28 @@ def of_speaker(body: str, places: list[int], quote: str, paragraph: str) -> str:
     return f"these words stand under \"{under.strip()[:60]}\", so they may not be the court's own: {cut(quote)}" if under and not _SAID_BY.search(told) else ""
 
 
+# What a US document is, and the words of an answer that say so (`us_docs`).
+_NOT_THE_RULE = {"summary", "preamble", "contact", "appendix"}
+_PREAMBLE_TOLD = re.compile(r"\b(?:preamble|supplementary information|summary|explan\w+|explain\w*|commentary)\b", re.I)
+_PUBLISHED = {
+    "proposed rule": (re.compile(r"\bpropos\w+", re.I), "from a proposed rule, which is not law"),
+    "notice": (re.compile(r"\b(?:notices?|guidance|statement|announce\w*)\b", re.I), "from a notice, which is not a rule"),
+}
+
+
+def of_publication(record: dict[str, Any], body: str, places: list[int], quote: str, paragraph: str) -> str:
+    """Whether words from a document of the Federal Register are no rule, or no longer count, and the answer does not say so."""
+    told, kind = paragraph.replace(quote, " "), record["publication"]
+    if (revoked := record.get("revoked")) and not re.search(r"\b(?:revo[kc]\w+|rescind\w*|supersed\w+|no longer|repeal\w*)\b", told, re.I):
+        return f"this order was ended since ({revoked[:200]}), and the answer does not say so: {cut(quote)}"
+    if kind in _PUBLISHED and not _PUBLISHED[kind][0].search(told):
+        return f"these words are {_PUBLISHED[kind][1]}: say so in the answer: {cut(quote)}"
+    parts = passages.read(body)
+    if places and all(passages.at(parts, line).provision in _NOT_THE_RULE for line in places) and not _PREAMBLE_TOLD.search(told):
+        return f"these words stand in the part where the agency explains its document (summary or preamble), not in the text of the rule: say so, or quote the rule: {cut(quote)}"
+    return ""
+
+
 def of_dates(answer: str, events: dict[str, str]) -> list[str]:
     """Weekdays that do not fit; facts of the opening with another date than the case; an opening whose dates the reasoning never comes back to."""
     text = LINK.sub(r"\1", answer).replace("*", "")

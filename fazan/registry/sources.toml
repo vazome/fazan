@@ -207,8 +207,83 @@ homepage = "https://www.elegislation.gov.hk"
 
 [[body]]
 id = "us-regulations"
-names = ["eCFR", "Code of Federal Regulations", "CFR", "Federal Register", "US federal regulations"]
+names = ["eCFR", "Code of Federal Regulations", "CFR", "US federal regulations"]
 homepage = "https://www.ecfr.gov"
+
+[[body]]
+id = "us-federal-register"
+names = ["Federal Register", "Office of the Federal Register", "US executive orders", "Executive Order"]
+homepage = "https://www.federalregister.gov"
+
+[[body]]
+id = "us-congress"
+names = ["US Congress", "Congress of the United States", "Public Laws", "US public laws", "Statutes at Large", "Congress.gov"]
+homepage = "https://www.congress.gov"
+
+[[body]]
+id = "us-irs"
+names = ["IRS", "Internal Revenue Service", "Internal Revenue Bulletin"]
+homepage = "https://www.irs.gov"
+
+[[body]]
+id = "us-eeoc"
+names = ["EEOC", "Equal Employment Opportunity Commission"]
+homepage = "https://www.eeoc.gov"
+
+[[body]]
+id = "us-hud"
+names = ["HUD", "US Department of Housing and Urban Development", "HUDClips"]
+homepage = "https://www.hud.gov"
+
+[[body]]
+id = "us-uscis"
+names = ["USCIS", "US Citizenship and Immigration Services", "USCIS Policy Manual"]
+homepage = "https://www.uscis.gov"
+
+[[body]]
+id = "us-nyc"
+names = ["New York City", "NYC Rules", "Rules of the City of New York"]
+homepage = "https://rules.cityofnewyork.us"
+
+[[body]]
+id = "us-regulations-gov"
+names = ["Regulations.gov", "US rulemaking dockets"]
+homepage = "https://www.regulations.gov"
+
+[[body]]
+id = "us-dol"
+names = ["DOL", "US Department of Labor", "Wage and Hour Division"]
+homepage = "https://www.dol.gov"
+
+[[body]]
+id = "us-sec"
+names = ["SEC", "US Securities and Exchange Commission", "Securities and Exchange Commission"]
+homepage = "https://www.sec.gov"
+
+[[body]]
+id = "us-ftc"
+names = ["FTC", "Federal Trade Commission"]
+homepage = "https://www.ftc.gov"
+
+[[body]]
+id = "us-cfpb"
+names = ["CFPB", "Consumer Financial Protection Bureau"]
+homepage = "https://www.consumerfinance.gov"
+
+[[body]]
+id = "us-state"
+names = ["US State Department", "US Department of State", "Country Reports on Human Rights Practices"]
+homepage = "https://www.state.gov"
+
+[[body]]
+id = "us-city-codes"
+names = ["US city codes", "US county codes", "Municode", "American Legal Publishing", "eCode360"]
+homepage = "https://library.municode.com"
+
+[[body]]
+id = "us-open-data"
+names = ["data.gov", "US open data"]
+homepage = "https://data.gov"
 
 [[body]]
 id = "us-city-state-data"
@@ -989,6 +1064,163 @@ holds = "US federal statutes, the printed yearly editions of the regulations, an
 law = true
 automation = "allowed"
 checked = 2026-12-25
+
+[[source]]
+id = "us/federal-register"
+bodies = ["us-gpo", "us-federal-register"]
+url = "https://www.federalregister.gov/"
+command = "fazan law us-docs search <words>, then fazan law us-docs text <number>"
+holds = "US federal rules, proposed rules, notices and documents of the president since 1994, each as published, with its days and the later documents that touch it. No court rulings: a rule that a court has struck down stands there without a mark"
+law = true
+automation = "person_only"
+reason = "its pages ask a program for a human check. The command reads its API"
+checked = 2026-12-26
+
+[[source]]
+id = "us/public-laws"
+bodies = ["us-gpo", "us-congress"]
+url = "https://www.govinfo.gov/app/collection/plaw/"
+command = "fazan law us-docs text <Pub. L. or Stat. number>"
+holds = "US public laws as passed, by number since 1995, and pages of the Statutes at Large, mostly scans. Not today's law: later changes are not in them. No search by words"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/congress"
+bodies = ["us-congress"]
+url = "https://www.congress.gov/"
+holds = "US bills, votes and reports. The texts of the laws are also on govinfo.gov, and the status of a bill is at https://www.govinfo.gov/bulkdata/BILLSTATUS/117/hr/BILLSTATUS-117hr3684.xml (Congress, kind, number)"
+automation = "person_only"
+reason = "human check"
+checked = 2026-12-26
+
+[[source]]
+id = "us/regulations-gov"
+bodies = ["us-regulations-gov"]
+url = "https://www.regulations.gov/"
+holds = "Public comments and supporting papers of US rulemaking. The rules and notices themselves are in the Federal Register"
+automation = "person_only"
+reason = "refuses programs, and its API needs a key"
+checked = 2026-12-26
+
+[[source]]
+id = "us/irs-bulletin"
+bodies = ["us-irs"]
+url = "https://www.irs.gov/irb"
+holds = "Internal Revenue Bulletin, weekly, each issue fixed: https://www.irs.gov/irb/2024-01_IRB. Its rulings can be cited as precedents and are not regulations; a later one can change or withdraw them"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/eeoc-guidance"
+bodies = ["us-eeoc"]
+url = "https://www.eeoc.gov/eeoc-guidance"
+holds = "Guidance on discrimination at work, each with its day of issue. Not law: look for a later act or a withdrawal"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/hud-notices"
+bodies = ["us-hud"]
+url = "https://www.hud.gov/hudclips/letters"
+holds = "Letters, notices and handbooks of the US housing department, by number. Guidance, not law"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/uscis-manual"
+bodies = ["us-uscis"]
+url = "https://www.uscis.gov/policy-manual"
+holds = "Immigration policy manual as it is today: guidance, not law. Its changes with their days: https://www.uscis.gov/policy-manual/updates. Earlier wording only in web archives. Wait 10 seconds between pages"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/nyc-rules"
+bodies = ["us-nyc"]
+url = "https://rules.cityofnewyork.us/"
+holds = "Changes to the rules of New York City agencies, each with its status and effective date. Not the whole rules in force: a person reads those at https://codelibrary.amlegal.com/"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/dol-opinion-letters"
+bodies = ["us-dol"]
+url = "https://www.dol.gov/agencies/whd/opinion-letters/search"
+holds = "Opinion letters of the Wage and Hour Division on pay and hours, by number and day. Not law, though relying on one can matter. Letters can be withdrawn"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/cfpb"
+bodies = ["us-cfpb"]
+url = "https://www.consumerfinance.gov/compliance/"
+holds = "Guidance on consumer credit: circulars, opinions and guides. Its rules, and many of its interpretive rules, are in the Federal Register"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/sec"
+bodies = ["us-sec"]
+url = "https://www.sec.gov/"
+holds = "Company filings, orders and staff guidance of the US securities regulator. Staff guidance is not a rule; the rules are in the Federal Register"
+automation = "person_only"
+reason = "refuses programs that do not follow its access policy"
+checked = 2026-12-26
+
+[[source]]
+id = "us/ftc"
+bodies = ["us-ftc"]
+url = "https://www.ftc.gov/legal-library"
+holds = "Cases, orders and guides of the US trade commission. Its rules are in the Federal Register"
+automation = "person_only"
+reason = "refuses programs"
+checked = 2026-12-26
+
+[[source]]
+id = "us/state-country-reports"
+bodies = ["us-state"]
+url = "https://www.state.gov/"
+holds = "Yearly human rights reports on countries, evidence in asylum cases. Try `fazan coi ecoi search` first: it holds many of them"
+automation = "person_only"
+reason = "refuses programs"
+checked = 2026-12-26
+
+[[source]]
+id = "us/city-codes"
+bodies = ["us-city-codes"]
+url = "https://library.municode.com/"
+holds = "Codes of US cities and counties as their publisher keeps them. The law is the ordinance that the city adopted. Other cities: https://codelibrary.amlegal.com/ (with New York City) and https://ecode360.com/"
+automation = "person_only"
+reason = "human check"
+checked = 2026-12-26
+
+[[source]]
+id = "us/city-codes-amlegal"
+bodies = ["us-city-codes", "us-nyc"]
+url = "https://codelibrary.amlegal.com/"
+holds = "Codes of US cities and counties as their publisher keeps them. The law is the ordinance that the city adopted. With the code and rules of New York City"
+automation = "person_only"
+reason = "human check"
+checked = 2026-12-26
+
+[[source]]
+id = "us/city-codes-ecode360"
+bodies = ["us-city-codes"]
+url = "https://ecode360.com/"
+holds = "Codes of US cities and counties as their publisher keeps them. The law is the ordinance that the city adopted"
+automation = "person_only"
+reason = "human check"
+checked = 2026-12-26
+
+[[source]]
+id = "us/open-data"
+bodies = ["us-open-data"]
+url = "https://catalog.data.gov/"
+holds = "Descriptions of public datasets, federal and local: https://catalog.data.gov/api/v1/search?q=WORDS&per_page=5. Many city and state sets: https://api.us.socrata.com/api/catalog/v1?q=WORDS&only=datasets&limit=5. Figures and records, no law, and no past versions. Rows can name private people: ask for one building or case only"
+automation = "allowed"
+checked = 2026-12-26
 
 [[source]]
 id = "pl/laws"

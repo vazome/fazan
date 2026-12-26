@@ -237,6 +237,6 @@ def save_document(
         return
     if fmt == "pdf":
         fields = {**fields, **told_scans(body, base + ext)}
-    head = "".join(f"- **{k}:** {v}\n" for k, v in fields.items() if v)
+    head = "".join(f"- **{k}:** {'; '.join(v) if k == 'gaps' else v}\n" for k, v in fields.items() if v)
     md = f"# {title}\n\n- **Citation URL:** {citation_url}\n- **Format:** text of the official {fmt.upper()} (`{base}{ext}`)\n{head}\n---\n\n{text}\n"
     write_artifact(out, base + ".md", md, **common, source_bytes=body, extra={**fields, "format": f"markdown_from_{fmt}", "derived_from": base + ext})

@@ -509,6 +509,8 @@ class _Check:
         copy = _copied_through(record)
         if copy and "copy" not in c.roles and not _COPY_WORDS.search(words):
             self.problem(c.rel, f"{c.rel} is a copy ({copy}), not the live official page: disclose that it is a copy or add `#copy`")
+        if record.get("publication"):  # a document as published: what it cannot show of today's law
+            self.warnings += [f"{c.rel}: {gap}" for gap in record.get("gaps") or []]
         if record.get("identity") == "unconfirmed":
             self.warnings.append(f"{c.rel}: the document does not clearly name itself; check its title")
         if "corrigendum" in c.roles and c.source.kind != "corrigendum":
@@ -586,6 +588,7 @@ class _Check:
             doubts.of_quotation(body, quote, line, self.quoted),
             "" if c.is_rule else doubts.of_label(label, body, line, quote),
             doubts.of_speaker(body, places, quote, unit.text) if c.source.kind == "judgment" or c.source.record.get("advice") else "",
+            doubts.of_publication(c.source.record, body, places, quote, unit.text) if c.source.record.get("publication") else "",
         ):
             if told:
                 self.warnings.append(f"{where}: {told}")

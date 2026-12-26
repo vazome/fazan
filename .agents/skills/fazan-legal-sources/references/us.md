@@ -62,3 +62,35 @@ The Code of Federal Regulations, section by section, as it stood on each day sin
 
 - A raised figure is written `^2`. Formulas and pictures are not in the text: `[IMAGE ...: see the page]`.
 - eCFR is official but not the legal edition: that is the printed CFR and the Federal Register on govinfo.gov.
+
+# US documents as published (Federal Register, public laws)
+
+`fazan law us-docs` reads one document with one text. None shows today's law.
+
+```bash
+fazan law us-docs search "noise standard" --type rule --part 29/1910 --from 20200101
+fazan law us-docs text "89 FR 48446"                  # or 2024-12375, "EO 14067", "Proclamation 9844"
+fazan law us-docs text "Pub. L. 118-2" --section 3    # or "78 Stat. 241"
+```
+
+- **Search** goes through the Federal Register since 1994: words, `--type rule|proposed|notice|presidential`, days of publication, agency, part of the CFR. Public laws are read by number only: the notes in the US Code and in the CFR name them.
+- **Several documents can stand on one page.** The command then lists them: ask again with the number.
+- **"94-290" alone** can be a law or a document: write `Pub. L.` or `FR Doc.` before it.
+
+## What a Federal Register text tells
+
+- **Look at the later documents** in the head of the file: those that name this one, belong to the same rulemaking, or correct, delay or withdraw something in the same part of the CFR. "SPEAKS OF A COURT" means that one may carry out a ruling: read it first.
+- **Court rulings are not shown.** A rule that a court struck down stands there as if valid. "None found" does not show that there is no ruling.
+- **Only the part `rule` is the rule.** Before it, the summary and the preamble (SUPPLEMENTARY INFORMATION) are the agency's explanation. `check` warns when the answer does not say so.
+- **Proposed rules and notices are not rules.** Write "the agency proposed", never "the law says".
+- **`REVOKED`** comes from the source, for documents of the president only.
+- **The days differ:** published, effective, to comply or apply, signed, filed. "Not given" means that the source names none. A rule can start in steps: read the DATES as printed.
+- The pages of federalregister.gov ask programs for a human check. Give the user the PDF address that the file names: that PDF is the legal edition.
+
+## Public laws and the Statutes at Large
+
+- **As passed, never as it is now.** Use it for what an act said on its day, and for the sections that say when it starts and to which cases it applies: the head of the file names them. Take today's wording from the US Code.
+- Words in quotation marks inside an act are those it puts into another act.
+- Texts begin with the 104th Congress (1995). For an older law give its page: "78 Stat. 241".
+- **Volumes up to 116 (2002) are scans** with reading errors: compare each quotation with the page of the PDF.
+- Some acts use one section number in several divisions: `--section` then prints them all. Name the division.
