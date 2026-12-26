@@ -53,11 +53,18 @@ def tidy(text: str) -> str:
     return re.sub(r"\s+(?=[,.;:)])", "", re.sub(r"\s*\|[\s|]*", " ", text))
 
 
+NOTE = re.compile(r"(?<=[^\W\d_]{3})\d{1,2}(?=[\s,.;:)]|$)")  # the number of a footnote, stuck to the word before it
+
+
 def quoted(text: str, quote: object, must_say: str) -> bool:
     """Whether the quotation stands word for word in the text, holds the deciding words, and is long enough to be one."""
+    return _quoted(text, quote, must_say) or _quoted(NOTE.sub("", text), quote, must_say)
+
+
+def _quoted(text: str, quote: object, must_say: str) -> bool:
     text, flat = tidy(text), tidy(quotes.flat(str(quote or ""))).strip(" \"'.,;:-")
     flat = re.sub(r"^\d{1,2}\.\s+", "", flat)  # the number of a list is not in the text of a saved page
-    parts = [p.strip() for p in re.split(r"\[?\(?\.\.\.\)?\]?|…", flat) if p.strip()]
+    parts = [p.strip() for p in re.split(r"[\[(]?\s*(?:\.\.\.|…)\s*[\])]?", flat) if p.strip()]
     if sum(map(len, parts)) < 15 or not re.search(must_say, flat, re.I):
         return False
     at = 0

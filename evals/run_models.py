@@ -1,4 +1,4 @@
-"""Run both question sets on one model, with and without Fazan: `python evals/run_models.py OUT opus|sonnet|haiku|sol|neon ...`.
+"""Run both question sets on one model, with and without Fazan: `python evals/run_models.py OUT opus|sonnet|haiku|sol|astra|luna|neon ...`.
 
 Each batch of four questions is a fresh headless agent in its own folder. The agents keep the user's own rules, hooks,
 settings, permission checks and session logs, the same on both sides. A bubblewrap sandbox hides the answer keys (this
@@ -25,8 +25,9 @@ HOME = Path.home()
 KIT = HOME / ".cache" / "fazan-kit"  # the version under test: made by kit(), outside every hidden folder
 SKILLS = ("fazan-legal-research", "fazan-legal-sources", "fazan-web-archives")
 EFFORT = "medium"
+CODEX = {"sol": "gpt-6.2-sol", "astra": "gpt-6.3-astra", "luna": "gpt-6-luna"}
 # US dollars per million tokens, list price on 26 December 2026: fresh input, cached input, output. Claude reports its own cost.
-PRICES = {"sol": (2, .10, 10), "neon": (3, .15, 15)}
+PRICES = {"sol": (2, .10, 10), "astra": (8, .40, 40), "luna": (.10, .01, .50), "neon": (3, .15, 15)}
 # For this session only: the network in its shell sandbox, as the other two have, and the fazan command, as Claude has.
 NEON = json.dumps({"permissions": {"allow": ["read_url(*)", "command(fazan)"]}})
 READING = ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch", "Skill"]
@@ -71,9 +72,25 @@ def sandbox(work: Path, fazan: bool) -> list[str]:
 def agent(model: str, prompt: str) -> list[str]:
     if model in ("opus", "sonnet", "haiku"):
         return ["claude", "-p", prompt, "--model", model, "--effort", EFFORT, "--permission-mode", "auto", "--output-format", "stream-json", "--verbose", "--allowedTools", *READING, "Bash(fazan:*)"]
-    if model == "sol":
-        return ["codex", "exec", "-m", "gpt-6.2-sol", "--effort", EFFORT, "--skip-git-repo-check", "--json", "--web-search", "live", "-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true", "--add-dir", str(HOME / ".cache/fazan"), prompt]
+    if model in CODEX:
+        return ["codex", "exec", "-m", CODEX[model], "--effort", EFFORT, "--skip-git-repo-check", "--json", "--web-search", "live", "-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true", "--add-dir", str(HOME / ".cache/fazan"), prompt]
     return [*os.environ["ANTIGRAVITY"].split(), "--no-server", "--model", "gemini-4-neon", "--effort", EFFORT, "--mode", "auto", "--settings", NEON, "--output-format", "stream-json", "-p", prompt]
+
+
+def helpers(rows: list[dict], sessions: Path = HOME / ".codex/sessions") -> list[dict]:
+    """Tokens of the helper agents a Codex run started: its own log leaves them out, Claude's total has them in."""
+    family, found = {r["thread_id"] for r in rows if r.get("type") == "thread.started"}, []
+    for file in sorted(sessions.rglob("rollout-*.jsonl")):  # by time: a helper comes after the run that started it
+        with file.open(encoding="utf-8", errors="replace") as log:
+            first = log.readline()
+        head = json.loads(first)["payload"] if first else {}
+        source = head.get("source")
+        spawn = (source.get("subagent") or {}) if isinstance(source, dict) else {}
+        if isinstance(spawn, dict) and (spawn.get("thread_spawn") or {}).get("parent_thread_id") in family:
+            family.add(head["id"])
+            totals = [json.loads(ln)["payload"]["info"]["total_token_usage"] for ln in file.read_text(encoding="utf-8", errors="replace").splitlines() if '"total_token_usage"' in ln]
+            found += totals[-1:]
+    return found
 
 
 def usage(model: str, log: Path) -> dict:
@@ -83,9 +100,10 @@ def usage(model: str, log: Path) -> dict:
         last = next(r for r in reversed(rows) if r.get("type") == "result")
         used = last["modelUsage"].values()
         return {"ok": not last.get("is_error"), "out": sum(u["outputTokens"] for u in used), "read": sum(u["inputTokens"] + u["cacheReadInputTokens"] + u["cacheCreationInputTokens"] for u in used), "usd": last["total_cost_usd"], "turns": last["num_turns"], "models": sorted(last["modelUsage"])}
-    if model == "sol":
+    if model in CODEX:
         ends = [r["usage"] for r in rows if r.get("type") == "turn.completed"]
-        read, cached, out = (sum(u[k] for u in ends) for k in ("input_tokens", "cached_input_tokens", "output_tokens"))
+        extra = helpers(rows) if ends else []
+        read, cached, out = (sum(u[k] for u in ends + extra) for k in ("input_tokens", "cached_input_tokens", "output_tokens"))
         turns = sum(r.get("type") == "item.completed" for r in rows)
     else:
         last = next(r["result"] for r in reversed(rows) if r.get("event") == "result")
