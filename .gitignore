@@ -21,6 +21,7 @@ inbox/
 *.warc
 *.warc.gz
 *.mp4
+!assets/film.mp4
 *.mkv
 *.wav
 *.mp3
