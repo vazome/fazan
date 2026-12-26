@@ -21,6 +21,13 @@ NAME = "BOE-A-2009-1_applicable_ab.md"
 RULE = "Las solicitudes presentadas antes de esa fecha se regirán por la ley anterior."
 
 
+class Changes(unittest.TestCase):
+    def test_other_quotation_marks_and_dashes_are_no_change(self) -> None:
+        same = 'the "harbour fee" means the fee for each boat of the owner\'s fleet, 10-12 metres long, ' * 3
+        now = same.replace('"harbour fee"', "“harbour fee”").replace("'", "’").replace("-", "–")
+        self.assertEqual(kit._changes(f"{same}\nIt is 4 euros.", "start", f"{now}\nIt is 5 euros."), "[1 line as on start]\nIt is 5 euros.")
+
+
 class Kit(unittest.TestCase):
     def setUp(self) -> None:
         held = tempfile.TemporaryDirectory()

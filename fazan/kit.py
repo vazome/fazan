@@ -225,10 +225,13 @@ def _shown(text: str, file: str, first_line: int) -> str:
 
 
 def _changes(old: str, when: str, new: str) -> str:
-    """A later wording without the lines that stayed the same, so that the change can be seen."""
+    """A later wording without the lines that stayed the same, so that the change can be seen. Two prints of one law can differ
+    in their quotation marks and dashes, which is no change, as for `fazan check`."""
+    from fazan.quotes import flat
+
     before, after = old.splitlines(), new.splitlines()
     out: list[str] = []
-    for op, a, b, c, d in SequenceMatcher(None, before, after, autojunk=False).get_opcodes():
+    for op, a, b, c, d in SequenceMatcher(None, [flat(x) for x in before], [flat(x) for x in after], autojunk=False).get_opcodes():
         if op == "equal" and sum(map(len, after[c:d])) > 200:
             out.append(f"[{d - c} line{'s' * (d - c > 1)} as on {when}]")
         else:
