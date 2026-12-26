@@ -82,6 +82,10 @@ COUNTRIES = {
             "e-Sbírka, Ministerstvo vnitra ČR (https://e-sbirka.gov.cz): free of copyright, by its record in the Czech catalogue of open data. The text for a day is informative (informativní znění): only the published act is binding.", "Czech",
         ),
         Country(
+            "lv", "Latvia", "lv/26019", "155", (".likumi.lv",),
+            "Likumi.lv, official publisher Latvijas Vēstnesis (https://likumi.lv). Sistematizēti tiesību akti ir informatīvi. Pretrunu gadījumā vadās pēc oficiālās publikācijas: the text is for information, the published act counts.", "Latvian",
+        ),
+        Country(
             "jp", "Japan", "jp/129AC0000000089", "4", (".laws.e-gov.go.jp",),
             "e-Gov法令検索, Digital Agency of Japan (https://laws.e-gov.go.jp), Public Data License 1.0 (https://www.digital.go.jp/resources/open_data/public_data_license_v1.0). A consolidated text, laid out again here: where it differs from the official gazette (官報), the gazette counts.", "Japanese",
         ),
@@ -147,6 +151,10 @@ _FORMS = (
         r"|https?://(?:(?:www\.)?e-sbirka\.gov\.cz/(?:eli/cz/)?|opendata\.eselpoint\.gov\.cz/esel-esb/eli/cz/)(?P<address>(?:sb|sm|ul0|ul1)/\d{4}/n?\d+)(?:/\d{4}-\d\d-\d\d)?/?(?:\?[^#\s]*)?)"
         r"(?P<provision>(?:#|/dokument/)[\w/().-]+)?", re.I
     )),
+    # The number of an act on likumi.lv, which all its versions share, or its address there. The pages in English are translations.
+    ("lv", "lv", _ALL, re.compile(
+        r"(?:lv/|https?://(?:www\.|m\.)?likumi\.lv/(?:ta/id/|(?:doc|ta)\.php\?(?:[^#\s]*&)?id=))(?P<id>\d{1,8})(?:-[^/?#\s]*)?(?:/redakcijas-datums/\d{4}/\d\d/\d\d)?/?(?:[?&][^#\s]*)?(?P<provision>#[\w.-]+)?", re.I
+    )),
     # The number that e-Gov gives a law: the year of the era, the kind and the number of the act, always 15 characters.
     ("jp", "jp", _ALL, re.compile(
         r"(?:jp/|https?://laws\.e-gov\.go\.jp/law/)(?P<id>\d{3}[A-Z][A-Z0-9]{11})(?:/\d{8}_[A-Z0-9]{15})?/?(?:\?[^#\s]*)?(?P<provision>#[\w:-]+)?", re.I
@@ -186,7 +194,7 @@ def _written(source: str, number: str) -> str:
         return f"ch/{number}"
     if source == "au":
         return f"au/{number.upper()}"
-    if source in ("at", "ee", "fi", "lu"):
+    if source in ("at", "ee", "fi", "lu", "lv"):
         return f"{source}/{number}"
     if source == "cz":
         if cited := re.match(r"(n?\d+)/(\d{4}) Sb\.(.*)", number, re.I):

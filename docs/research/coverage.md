@@ -43,7 +43,7 @@ A `robots.txt` alone does not close a source. It is written for crawlers, and Fa
 | 12 | Estonia (Riigi Teataja) | per act, every version from June 2002 | CC BY-SA 4.0 in the open data portal | JSON search, XML | Estonian | compare by date | small | built: compare by date from June 2002 |
 | 13 | Czechia (e-Sbírka) | per act, every version since publication | no rights claimed, like CC0, in the open data record | SPARQL, one JSON file | Czech | compare by date | medium | built: compare by date, also Czechoslovak acts from 1918 |
 | 14 | Slovakia (Slov-Lex) | per act | not found for these pages | HTML | Slovak | compare by date | medium | planned |
-| 15 | Latvia (Likumi.lv) | per act | silent | HTML | Latvian | compare by date | medium | planned |
+| 15 | Latvia (Likumi.lv) | per act | silent | HTML | Latvian | compare by date | medium | built: compare by date, with the versions the site keeps |
 | 16 | Japan (e-Gov) | per act, every version from April 2017 | PDL 1.0, also commercial | API | Japanese | compare by date | medium | built: compare by date from April 2017 |
 | 17 | Slovenia (PISRS) | per act; the dates are inside the texts | not found | JSON without documentation | Slovene | compare by date | medium | planned |
 | 18 | Hong Kong | per section, from 1997 | commercial use allowed; indemnity clause | parts of large zip files; the site itself sends programs to a browser check | English, Chinese | compare by date | medium | planned |

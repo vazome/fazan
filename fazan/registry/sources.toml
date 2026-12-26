@@ -1115,11 +1115,11 @@ checked = 2026-12-26
 id = "lv/laws"
 bodies = ["lv-law"]
 url = "https://likumi.lv/"
-holds = "Latvian law in today's wording, from the official publisher: https://likumi.lv/ta/id/26019"
+command = "fazan search --in lv <words>, then fazan compare <number> <article>"
+holds = "Latvian laws, government regulations and other acts in Latvian, from the official publisher, with the versions it keeps: of most acts all since the first, of some old ones only later ones. For information: the published act counts. Pictures and attached files are not read. No judgments, and not the English translations, which are not the law"
 law = true
-legalize = "lv"
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-26
 
 [[source]]
 id = "ad/laws"

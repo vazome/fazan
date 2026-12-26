@@ -84,11 +84,17 @@ _CZECH_MONTHS = "ledna února března dubna května června července srpna zá�
 _CZECH = re.compile(rf"\b(\d{{1,2}})\.\s*({'|'.join(_CZECH_MONTHS)})\s+(\d{{4}})\b", re.I)
 
 
+# Latvian: "2022. gada 31. jūlijam".
+_LATVIAN_MONTHS = "janvār februār mart aprīl maij jūnij jūlij august septembr oktobr novembr decembr".split()
+_LATVIAN = re.compile(rf"\b(\d{{4}})\. ?gada (\d{{1,2}})\. ?({'|'.join(_LATVIAN_MONTHS)})", re.I)
+
+
 def dates_in(text: str) -> list[str]:
-    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Finnish, Estonian, Czech or Japanese, as YYYYMMDD."""
+    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Finnish, Estonian, Czech, Latvian or Japanese, as YYYYMMDD."""
     estonian = {f"{before or after}{_ESTONIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for before, d, m, after in _ESTONIAN.findall(text) if before or after}
     czech = {f"{y}{_CZECH_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _CZECH.findall(text)}
-    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)} | estonian | czech | japanese.dates(text))
+    latvian = {f"{y}{_LATVIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for y, d, m in _LATVIAN.findall(text)}
+    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)} | estonian | czech | latvian | japanese.dates(text))
 
 
 def _check_date8(val: str | None, flag: str) -> str | None:
