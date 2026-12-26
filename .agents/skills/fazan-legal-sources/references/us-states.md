@@ -28,6 +28,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | Virginia | `us-va/55.1` + `55.1-1204`: the title | today's text and the acts in its history, back to the last change only |
 | Maryland | `us-md/GRP` + `8-203`: the letters of the site for the article | yearly editions, and the act that made a change; from 1 January 2019 |
 | Louisiana | `us-la/RS` + `14:19`: `RS`, or `CC`, `CCP`, `CCRP`, `CE`, `CHC` for the codes | today's text and the acts in its history, back to the last change only |
+| South Carolina | `us-sc/41` + `41-10-30`: the title | today's text and its dated history, back to the last change only |
 
 ## What stops you, and why
 
@@ -151,3 +152,11 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - The site says up to which session it is updated, and works the later acts in one by one. Until that is done, every date after that session has an open point: ask the person to look for later acts on the section.
 - The site says that its texts are "not official or authoritative".
 - The constitution, the rules of the chambers and the Administrative Code are not read.
+
+## South Carolina
+
+- The history gives the first day of an act ("eff May 18, 2026"), for old acts often only the year. A young act without a day leaves the days after it open.
+- "Section effective until January 1, 2027" stands above a text that has another one beside it. Each is shown only for its own days. When only a paragraph has two wordings, the whole section stays open: read the page with the person.
+- The act is read for its rules only when the history names its bill, as in "Act No. 184 (H.3569)". For older acts the comparison names the act, and its rules on older cases are to be looked for by hand.
+- The code there is not official: the printed one is. The site says up to which session it is current.
+- The constitution, the regulations and acts outside the code are not read.

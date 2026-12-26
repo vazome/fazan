@@ -81,6 +81,7 @@ class Numbers(unittest.TestCase):
             ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-va/55.1-1204", "us-va/55.1", "/55.1-1204"), ("Va. Code Ann. § 18.2-308.2:1(A)", "us-va/18.2", "/18.2-308.2:1"), ("§ 8.9A-102 of the Code of Virginia", "us-va/8.9A", "/8.9A-102"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
             ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-va/55.1-1204", "us-va/55.1", "/55.1-1204"), ("Va. Code Ann. § 18.2-308.2:1(A)", "us-va/18.2", "/18.2-308.2:1"), ("§ 8.9A-102 of the Code of Virginia", "us-va/8.9A", "/8.9A-102"), ("Md. Code Ann., Real Prop. § 8-203(b)", "us-md/GRP", "/8-203"), ("Md. Code, Lab. & Empl. § 3-413", "us-md/GLE", "/3-413"), ("Maryland Code, Health - General § 19-2A-01", "us-md/GHG", "/19-2A-01"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
             ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-va/55.1-1204", "us-va/55.1", "/55.1-1204"), ("Va. Code Ann. § 18.2-308.2:1(A)", "us-va/18.2", "/18.2-308.2:1"), ("§ 8.9A-102 of the Code of Virginia", "us-va/8.9A", "/8.9A-102"), ("Md. Code Ann., Real Prop. § 8-203(b)", "us-md/GRP", "/8-203"), ("Md. Code, Lab. & Empl. § 3-413", "us-md/GLE", "/3-413"), ("Maryland Code, Health - General § 19-2A-01", "us-md/GHG", "/19-2A-01"), ("La. R.S. 14:19(A)", "us-la/RS", "/14:19"), ("La. Rev. Stat. Ann. § 9:3251", "us-la/RS", "/9:3251"), ("La. Civ. Code Ann. art. 2315.4", "us-la/CC", "/2315.4"), ("La. Code Civ. Proc. art. 1702", "us-la/CCP", "/1702"), ("La. C.Cr.P. art. 701", "us-la/CCRP", "/701"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
+            ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-va/55.1-1204", "us-va/55.1", "/55.1-1204"), ("Va. Code Ann. § 18.2-308.2:1(A)", "us-va/18.2", "/18.2-308.2:1"), ("§ 8.9A-102 of the Code of Virginia", "us-va/8.9A", "/8.9A-102"), ("Md. Code Ann., Real Prop. § 8-203(b)", "us-md/GRP", "/8-203"), ("Md. Code, Lab. & Empl. § 3-413", "us-md/GLE", "/3-413"), ("Maryland Code, Health - General § 19-2A-01", "us-md/GHG", "/19-2A-01"), ("La. R.S. 14:19(A)", "us-la/RS", "/14:19"), ("La. Rev. Stat. Ann. § 9:3251", "us-la/RS", "/9:3251"), ("La. Civ. Code Ann. art. 2315.4", "us-la/CC", "/2315.4"), ("La. Code Civ. Proc. art. 1702", "us-la/CCP", "/1702"), ("La. C.Cr.P. art. 701", "us-la/CCRP", "/701"), ("S.C. Code Ann. § 27-40-210(1)", "us-sc/27", "/27-40-210"), ("us-sc/36-2A-101", "us-sc/36", "/36-2A-101"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
         ):
             with self.subTest(said):
                 named = recognise(said)
@@ -1787,6 +1788,105 @@ class Louisiana(StateCase):
     def test_search(self) -> None:
         self.assertEqual(self.search("tack"), [{"id": "us-la/RS/3:77.1", "title": "La. RS 3:77.1: Tack", "citation_url": f"{LA}Law.aspx?d=500"}])
         self.assertEqual({k.rpartition("$")[2] for k, v in self.asked_for[-1].items() if v == "on"}, {"1", "9"})
+        self.stops(EXIT_NOT_FOUND, self.search, "zebra")
+
+
+# ---------------- South Carolina ----------------
+
+
+SC = "https://www.scstatehouse.gov/"
+SALT = "A stable shall give each horse a block of salt."
+
+
+class SouthCarolina(StateCase):
+    state = "us-sc"
+    act = "us-sc/47"
+    article = "47-9-77"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.current("2026")
+
+    def current(self, year: str) -> None:
+        self.site[f"{SC}code/statmast.php"] = f"<p>The code is now current through the {year} Session of the General Assembly.</p>".encode()
+
+    def chapter(self, *sections: tuple[str, ...], number: str = "47-9-77") -> None:
+        """(title, the lines below it) of each text; the last line of one is followed by the name of an article."""
+        parts = "".join(f'<span style="font-weight: bold;"> SECTION {number}.</span> {title}<br /><br />\n' + "".join(f"\t{x}<br /><br />\n" for x in lines) + '<div style="text-align: center;">ARTICLE 3</div><br />\n' for title, *lines in sections)
+        self.site[f"{SC}code/t47c009.php"] = f'<html><body><span style="font-weight: bold;"> SECTION 47-9-10.</span> Name.<br /><br />\n\tHorses.<br /><br />\n{parts}<div id="footer">South Carolina Legislative Services Agency</div></body></html>'.encode()
+
+    def bill(self) -> None:
+        self.site[f"{SC}sess125_2023-2024/bills/3569.htm"] = b"<html><p>Act No. 184</p><p>SECTION 1. Section 47-9-77 of the S.C. Code is amended to read:</p><p>Section 47-9-77. This applies.</p><p>SECTION 2. This act applies only to horses bought after June 30, 2024.</p><p>SECTION 3. This act takes effect upon approval by the Governor.</p><p>Ratified the 14th day of May, 2024.</p></html>"
+
+    def test_the_words_are_proven_back_to_the_last_change(self) -> None:
+        self.chapter(("Salt.", f"(A) {SALT}", "HISTORY: 1986 Act No. 336, SECTION 1; 2024 Act No. 184 (H.3569), SECTION 2, eff May 18, 2024.", "Effect of Amendment", "2024 Act No. 184 added the salt."))
+        self.bill()
+        record, text = self.compare("1980-01-01", "2024-05-17", "2024-05-18")
+        self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "unknown", "day3": "in_force", "today": "in_force"})
+        self.assertIn(f"### 47-9-77 — § 47-9-77: Salt [in force since 20240518]\n(A) {SALT}\n\n> [South Carolina note, not law] HISTORY: 1986", text)
+        self.assertNotIn("ARTICLE 3", text)
+        rules = text.partition(RULES)[2]
+        self.assertIn("This act applies only to horses bought after June 30, 2024.", rules)
+        self.assertNotIn("Ratified", rules)
+        record, _ = self.compare("2024-05-18")
+        rest, file = self.told(record) + f' "This act applies only to horses bought after June 30, 2024" [rule]({self.file(record)}#rule)', self.file(record)
+        self.assertEqual(self.check(f'"{SALT}" [§ 47-9-77]({file}#day1). {rest}', "2024-05-18"), "passed ")
+        self.assertTrue(self.check(f'"{SALT.replace("salt", "sugar")}" [§ 47-9-77]({file}#day1). {rest}', "2024-05-18").startswith("blocked"))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-sc/47-9-77", "--as-of", "20240517")
+
+    def test_the_days_in_a_history(self) -> None:
+        for told, before, first in (
+            ("eff upon approval (became law without the Governor's signature on June 1, 2024)", "2024-05-31", "2024-06-01"),
+            ("eff May 18, 2024; 2024 Act No. 190, SECTION 1, eff October 1, 2024", "2024-09-30", "2024-10-01"),
+        ):
+            self.chapter(("Salt.", SALT, f"HISTORY: 1962 Code SECTION 6-1; 2024 Act No. 184, SECTION 2, {told}."))
+            self.assertEqual(self.compare(before, first)[0]["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"}, told)
+        self.chapter(("Salt.", SALT, "HISTORY: 1962 Code SECTION 6-1; 2024 Act No. 184, SECTION 2, eff sixty days after approval."))
+        self.assertEqual(self.compare("2025-01-01")[0]["act_status"]["day1"], "unknown")
+        self.assertEqual(self.compare("1950-01-01")[0]["act_status"]["day1"], "unknown")  # an older code had the section
+
+    def test_two_texts_with_their_days(self) -> None:
+        old = ("Salt.", "Section effective until January 1, 2027. See, also, section 47-9-77 effective January 1, 2027.", SALT, "HISTORY: 1986 Act No. 336, SECTION 1; 2013 Act No. 98, SECTION 1, eff June 24, 2013.")
+        new = ("Salt.", "Section effective January 1, 2027. See, also, section 47-9-77 effective until January 1, 2027.", SALT.replace("a block", "two blocks"), "HISTORY: 1986 Act No. 336, SECTION 1; 2026 Act No. 9, SECTION 1, eff January 1, 2027.")
+        self.chapter(old, new)
+        record, text = self.compare("2020-01-01")
+        self.assertEqual(record["act_status"], {"day1": "in_force", "today": "in_force"})
+        self.assertNotIn("two blocks", text)
+        self.assertNotIn("Section effective", text)
+        with mock.patch("fazan._law._today8", lambda: "20270202"):
+            self.assertIn("two blocks", self.run_law("text", "us-sc/47-9-77")[1])
+        self.chapter(old[:1] + old[2:], new[:1] + new[2:])
+        self.assertIn("more than one text", self.gaps(self.compare("2020-01-01")[0]))
+
+    def test_a_paragraph_with_two_wordings_and_a_section_to_come(self) -> None:
+        for mark in ("(B)(3) effective until January 1, 2027.", "Text of (B)(3) effective from January 1, 2027, until January 1, 2030, pursuant to 2026 Act 109."):
+            self.chapter(("Salt.", SALT, mark, "(3) More.", "HISTORY: 1986 Act No. 336, SECTION 1."))
+            self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-sc/47-9-77")
+        self.chapter(("Salt.", "Section effective January 1, 2027.", SALT, "HISTORY: 2026 Act No. 9, SECTION 1, eff January 1, 2027."))
+        self.assertEqual(self.run_law("text", "us-sc/47-9-77")[0]["act_status"], "not_yet_in_force")
+
+    def test_how_far_the_code_goes(self) -> None:
+        self.current("2025")
+        self.chapter(("Salt.", SALT, "HISTORY: 1986 Act No. 336, SECTION 1, eff April 21, 1986."))
+        self.assertIn("current through the session of 2025", self.gaps(self.compare("2024-01-01")[0]))
+        self.assertIsNone(self.run_law("text", "us-sc/47-9-77")[0]["unmerged_changes"])
+
+    def test_repealed_missing_and_broken(self) -> None:
+        self.chapter(("Repealed by 2024 Act No. 7, SECTION 4, eff May 3, 2024.",))
+        self.assertEqual(self.compare("2024-05-02", "2024-05-03")[0]["act_status"], {"day1": "unknown", "day2": "not_in_force", "today": "not_in_force"})
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-sc/47-9-78")
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-sc/47-10-10")
+        self.site[f"{SC}code/t47c009.php"] = b"<html>Maintenance</html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-sc/47-9-77")
+        self.site[f"{SC}code/statmast.php"] = b"<html>Maintenance</html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-sc/47-9-77")
+
+    def test_search(self) -> None:
+        self.chapter(("Block of salt.", SALT, "HISTORY: 1986 Act No. 336, SECTION 1."))
+        address = f"{SC}query.php?op=codeoflawssearch&searchtext={{}}&conid=0&start=0&perpage=20&category=CODEOFLAWS"
+        self.site[address.format("block%20of%20salt")] = b'1 match found. <a href="/query.php?op=x&key=47-9&perpage=20">CHAPTER 9 - Horses</a>'
+        self.assertEqual(self.search("block of salt"), [{"id": "us-sc/47-9-77", "title": "S.C. Code § 47-9-77: Block of salt (CHAPTER 9 - Horses)", "citation_url": f"{SC}code/t47c009.php"}])
+        self.site[address.format("zebra")] = b"0 matches found."
         self.stops(EXIT_NOT_FOUND, self.search, "zebra")
 
 

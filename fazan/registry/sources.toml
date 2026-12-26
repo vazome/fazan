@@ -261,6 +261,11 @@ names = ["Louisiana State Legislature", "Louisiana", "Louisiana Revised Statutes
 homepage = "https://legis.la.gov"
 
 [[body]]
+id = "us-sc-legislature"
+names = ["South Carolina General Assembly", "South Carolina", "South Carolina Code of Laws", "South Carolina Legislative Council"]
+homepage = "https://www.scstatehouse.gov"
+
+[[body]]
 id = "us-dc-council"
 names = ["Council of the District of Columbia", "District of Columbia", "Washington DC", "Washington, D.C.", "D.C. Code"]
 homepage = "https://dccouncil.gov"
@@ -1199,6 +1204,16 @@ bodies = ["us-la-legislature"]
 url = "https://legis.la.gov/legis/LawSearch.aspx"
 command = "fazan search --in us-la <words>, then fazan compare <number> <section>"
 holds = "Louisiana Revised Statutes, Civil Code, codes of civil and criminal procedure, evidence and children: today's words, proven back to the last change of the section and no further. No court rulings, no regulations, no parish or city rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/sc-statutes"
+bodies = ["us-sc-legislature"]
+url = "https://www.scstatehouse.gov/code/statmast.php"
+command = "fazan search --in us-sc <words>, then fazan compare <number> <section>"
+holds = "South Carolina Code of Laws: today's words, proven back to the last change of the section and no further. A version that starts later is not shown before its day. No court rulings, no regulations, no city or county rules"
 law = true
 automation = "allowed"
 checked = 2026-12-26

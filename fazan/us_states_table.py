@@ -174,6 +174,15 @@ STATES = {
             ),
             _LA_CODES,
         ),
+        State(
+            "us-sc", "South Carolina", "notes", "", r"\d{1,2}", r"\d{1,2}-\d+[A-Z]?-\d+(?:\.\d+)?", "South Carolina Code § {section}", "us-sc/41", "41-10-30", (".scstatehouse.gov",),
+            "South Carolina Code of Laws, unannotated, South Carolina Legislative Council (https://www.scstatehouse.gov/code/statmast.php). This version is not official: the printed code is.", 2.0,
+            (
+                rf"(?:S\. ?C\.|South Carolina) Code(?: of Laws)?(?: Ann\.)?,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
+                rf"{_SECTION_SIGN}(?P<section>[^\s(,]+)(?:\([\w.-]+\))*,? of the (?:S\. ?C\.|South Carolina) Code(?: of Laws)?",
+            ),
+            act_of_section=r"\d+",
+        ),
     )
 }
 
