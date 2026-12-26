@@ -131,14 +131,38 @@ function Swap({ wrong, right, widths, red, at }: Checked) {
   );
 }
 
-/** A ribbon with a cut end, like the red one that ties a case file. It slides in from the right edge, and goes back there. */
-function Ribbon({ from, to, y, red, children }: { from: number; to: number; y: number; red: string; children: string }) {
+/** The fan from the token count, this time with one leaf for each skill. */
+function SkillPages({ from, to, soft }: { from: number; to: number; soft: string }) {
   const { now, go } = useGo();
-  const away = 1 - go(from, 1.3) + go(to, 0.4, LEAVE);
-  if (now < from || away >= 1) return null;
+  if (now < from || now >= to + 0.3) return null;
+  const seen = go(from, 0.38, CLOCK);
+  const spread = go(from + 0.12, 0.6, TURN) * (1 - go(to - 0.1, 0.4, FALL));
+  const read = go(from + 0.12, 0.48, CLOCK);
+  const gone = go(to, 0.3, LEAVE);
   return (
-    <div style={{ position: "absolute", right: 0, top: y, padding: "0 60px 0 74px", height: 78, lineHeight: "76px", fontSize: 40, fontWeight: 700, whiteSpace: "nowrap", background: red, color: "var(--ground)", clipPath: "polygon(0 0, 100% 0, 100% 100%, 0 100%, 30px 50%)", transform: `translateX(${away * 102}%)` }}>
-      {children}
+    <div style={{
+      position: "absolute", right: 60, top: 54, display: "flex", alignItems: "center",
+      gap: 24, opacity: Math.max(UNSEEN, seen * (1 - gone)),
+      transform: `translateY(${12 * (1 - seen) - 16 * gone}px)`,
+    }}>
+      <div style={{ position: "relative", width: 116, height: 90 }}>
+        {[-1, 1, 0].map(side => (
+          <div key={side} style={{
+            position: "absolute", left: 31, top: 13, width: 54, height: 72,
+            boxSizing: "border-box", padding: "13px 10px", background: side ? soft : "var(--ink)",
+            outline: "4px solid var(--ground)", transformOrigin: "50% 114px",
+            transform: `rotate(${side * 16 * spread}deg) translateY(${side ? -4 * spread : -10 * spread}px)`,
+          }}>
+            <Lines lengths={side ? [1, 1, 1] : [1, 1, 0.8, 1, 0.55]} thick={4} gap={6} color="var(--ground)" />
+          </div>
+        ))}
+      </div>
+      <div style={{
+        fontSize: 44, lineHeight: "52px", fontWeight: 600, whiteSpace: "nowrap",
+        opacity: Math.max(UNSEEN, read), transform: `translateX(${-12 * (1 - read)}px)`,
+      }}>
+        Research skills<br /><span style={{ fontWeight: 450, color: soft }}>included</span>
+      </div>
     </div>
   );
 }
@@ -434,7 +458,7 @@ export function Film({ dark, logo, colors, tall }: { dark: boolean; logo: string
           </Part>
         </div>
       )}
-      <Ribbon from={T.logo + 2.9} to={T.close} y={64} red={c.red}>Research skills included</Ribbon>
+      <SkillPages from={T.logo + 2.75} to={T.close} soft={c.soft} />
       <Command from={T.logo + 1.4} answer={T.end} to={T.close + 0.1} x={535} y={560}>$ uv tool install fazan</Command>
       <Part from={T.logo + 2.5} to={T.close + 0.1} x={0} y={656} style={{ ...mono, width: 1680, display: "flex", alignItems: "center", justifyContent: "center", gap: 22 }}>
         <svg viewBox="0 0 16 16" style={{ width: 50, height: 50 }}><path fill="var(--ink)" d={GITHUB} /></svg>vazome/fazan
