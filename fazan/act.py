@@ -86,6 +86,10 @@ COUNTRIES = {
             "Likumi.lv, official publisher Latvijas Vēstnesis (https://likumi.lv). Sistematizēti tiesību akti ir informatīvi. Pretrunu gadījumā vadās pēc oficiālās publikācijas: the text is for information, the published act counts.", "Latvian",
         ),
         Country(
+            "sk", "Slovakia", "sk/2001/311", "13", (".slov-lex.sk",),
+            "Slov-Lex, Ministerstvo spravodlivosti Slovenskej republiky (https://www.slov-lex.sk). Obsah zobrazeného právneho predpisu má informatívny charakter, právne záväzný obsah sa nachádza v pdf verzii právneho predpisu. (The text shown is informative: only the PDF version is binding.)", "Slovak",
+        ),
+        Country(
             "jp", "Japan", "jp/129AC0000000089", "4", (".laws.e-gov.go.jp",),
             "e-Gov法令検索, Digital Agency of Japan (https://laws.e-gov.go.jp), Public Data License 1.0 (https://www.digital.go.jp/resources/open_data/public_data_license_v1.0). A consolidated text, laid out again here: where it differs from the official gazette (官報), the gazette counts.", "Japanese",
         ),
@@ -155,6 +159,13 @@ _FORMS = (
     ("lv", "lv", _ALL, re.compile(
         r"(?:lv/|https?://(?:www\.|m\.)?likumi\.lv/(?:ta/id/|(?:doc|ta)\.php\?(?:[^#\s]*&)?id=))(?P<id>\d{1,8})(?:-[^/?#\s]*)?(?:/redakcijas-datums/\d{4}/\d\d/\d\d)?/?(?:[?&][^#\s]*)?(?P<provision>#[\w.-]+)?", re.I
     )),
+    # A Slovak act by year and number, sk/2001/311, as people cite it, "311/2001 Z. z." or before 1993 "40/1964 Zb." (Czech: Sb.), or its address.
+    ("sk", "sk", _ALL, re.compile(
+        r"(?:sk/(?P<id>\d{4}/\d+)"
+        r"|(?:č\.\s?)?(?P<cited>\d+/\d{4}\s?(?:Z\.\s?z\.|Zb\.))"
+        r"|https?://(?:static\.slov-lex\.sk/static|(?:www\.)?slov-lex\.sk/(?:staticky-obsah-fe/)?(?:ezbierky/)?pravne-predpisy)/SK/ZZ/(?P<address>\d{4}/\d+)(?:/(?:\d{8}|vyhlasene_znenie)(?:\.html)?)?/?(?:\?[^#\s]*)?)"
+        r"(?P<provision>#[\w.-]+)?", re.I
+    )),
     # The number that e-Gov gives a law: the year of the era, the kind and the number of the act, always 15 characters.
     ("jp", "jp", _ALL, re.compile(
         r"(?:jp/|https?://laws\.e-gov\.go\.jp/law/)(?P<id>\d{3}[A-Z][A-Z0-9]{11})(?:/\d{8}_[A-Z0-9]{15})?/?(?:\?[^#\s]*)?(?P<provision>#[\w:-]+)?", re.I
@@ -200,6 +211,9 @@ def _written(source: str, number: str) -> str:
         if cited := re.match(r"(n?\d+)/(\d{4}) Sb\.(.*)", number, re.I):
             number = f"{'sm/' if cited[3] else ''}{cited[2]}/{cited[1]}"
         return "cz/" + number.lower().removeprefix("sb/")
+    if source == "sk":
+        cited = re.match(r"(\d+)/(\d{4})\s?Z", number, re.I)
+        return f"sk/{cited[2]}/{cited[1]}" if cited else f"sk/{number}"
     if source == "jp":
         return f"jp/{number.upper()}"
     if source == "us":

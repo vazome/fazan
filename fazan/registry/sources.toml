@@ -316,6 +316,11 @@ names = ["e-Sbírka", "Sbírka zákonů", "Czechia", "Czech Republic", "Czech", 
 homepage = "https://e-sbirka.gov.cz"
 
 [[body]]
+id = "sk-law"
+names = ["Slov-Lex", "Zbierka zákonov", "Slovakia", "Slovak", "Slovak Republic", "Slovensko", "Slovenská republika"]
+homepage = "https://www.slov-lex.sk"
+
+[[body]]
 id = "ee-law"
 names = ["Riigi Teataja", "Estonia", "Estonian", "Eesti"]
 homepage = "https://www.riigiteataja.ee"
@@ -352,7 +357,7 @@ homepage = "https://lovdata.no"
 
 [[body]]
 id = "eu-n-lex"
-names = ["N-Lex", "Bulgaria", "Croatia", "Cyprus", "Denmark", "Danish", "Greece", "Greek", "Lithuania", "Malta", "Romania", "Slovakia", "Slovenia"]
+names = ["N-Lex", "Bulgaria", "Croatia", "Cyprus", "Denmark", "Danish", "Greece", "Greek", "Lithuania", "Malta", "Romania", "Slovenia"]
 homepage = "https://n-lex.europa.eu"
 
 # ---------------- EU ----------------
@@ -1087,6 +1092,16 @@ bodies = ["cz-law"]
 url = "https://e-sbirka.gov.cz/"
 command = "fazan search --in cz <words>, then fazan compare <number> <article>"
 holds = "Czech acts, decrees and government orders in Czech, with each version since publication, also of Czechoslovak acts from 1918 on. New acts are loaded up to 30 days late: the tool names those in force that it cannot read. Treaties and notices only as published. Pictures are not read. Judgments of the Constitutional Court by title only"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "sk/laws"
+bodies = ["sk-law"]
+url = "https://www.slov-lex.sk/"
+command = "fazan search --in sk <words>, then fazan compare <number> <article>"
+holds = "Slovak acts, decrees and government orders in Slovak, also of Czechoslovakia from 1945 on, with each version since publication. The text is informative: only the PDF binds. Rulings of the Constitutional Court that did not change the text are named by their title. Annexes that are files of their own and pictures are not read. No other judgments"
 law = true
 automation = "allowed"
 checked = 2026-12-26

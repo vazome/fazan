@@ -936,7 +936,7 @@ class TestSources(unittest.TestCase):
         self.assertNotIn("TOOL", [r["answer"] for r in sources.find("EDPB")])
 
     def test_the_law_of_a_country_is_found_by_its_name(self) -> None:
-        for query, wanted in (("Poland", "pl/laws"), ("Germany Mietrecht", "de/laws"), ("tenancy law in England", "uk/legislation"), ("Slovakia", "eu/n-lex"), ("Czechia", "cz/laws")):
+        for query, wanted in (("Poland", "pl/laws"), ("Germany Mietrecht", "de/laws"), ("tenancy law in England", "uk/legislation"), ("Croatia", "eu/n-lex"), ("Czechia", "cz/laws"), ("Slovakia", "sk/laws")):
             self.assertEqual(sources.find(query)[0]["source"], wanted, query)
         self.assertTrue(sources.is_national_law("https://www.legislation.gov.uk/ukpga/2015/15/section/9"))
         for url in ("https://www.boe.es/x", "https://example.org/x", ""):
