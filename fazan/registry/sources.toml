@@ -181,6 +181,11 @@ names = ["GovInfo", "US Government Publishing Office", "United States", "USA"]
 homepage = "https://www.govinfo.gov"
 
 [[body]]
+id = "us-regulations"
+names = ["eCFR", "Code of Federal Regulations", "CFR", "Federal Register", "US federal regulations"]
+homepage = "https://www.ecfr.gov"
+
+[[body]]
 id = "es-migraciones"
 names = ["Secretaría de Estado de Migraciones", "Ministerio de Inclusión, Seguridad Social y Migraciones", "Spanish Secretariat of State for Migration"]
 homepage = "https://www.inclusion.gob.es"
@@ -826,10 +831,20 @@ automation = "allowed"
 checked = 2026-12-26
 
 [[source]]
+id = "us/ecfr"
+bodies = ["us-gpo", "us-regulations"]
+url = "https://www.ecfr.gov/"
+command = "fazan search --in us <words>, then fazan compare <number> <section>"
+holds = "US federal regulations only (Code of Federal Regulations), each section day by day since January 2017. No statutes (US Code), no state law and no court rulings: it can still print a rule that a court has struck down"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
 id = "us/govinfo"
 bodies = ["us-gpo"]
 url = "https://www.govinfo.gov/"
-holds = "US federal statutes, regulations and court opinions"
+holds = "US federal statutes, the printed yearly editions of the regulations, and court opinions"
 law = true
 automation = "allowed"
 checked = 2026-12-25

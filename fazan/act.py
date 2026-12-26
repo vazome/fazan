@@ -9,6 +9,7 @@ import re
 BOE = r"[A-Z]{2,8}-[A-Za-z]-\d{4}-\d{1,6}"  # with the regional acts BOE consolidates, such as DOGC-f-2017-90456
 _CELEX = r"\d{4}[A-Z]{1,2}\d{4}(?:\(\d+\))?"
 _UK = r"[a-z]{2,5}/(?:\d{4}|[A-Z][A-Za-z0-9]*/[\w-]+)/\d+"  # ukpga/1988/50, or by the year of a reign before 1963: ukpga/Geo5/15-16/20
+_CFR_PART = r"\d+[a-z]?(?:-\d+[a-z]?)*"  # 541, 5b, 60-1
 _READ, _ALL = ("search", "text"), ("search", "text", "applicable")
 
 
@@ -45,6 +46,10 @@ COUNTRIES = {
             "nl", "Netherlands", "BWBR0005290", "7:668a", (".repository.officiele-overheidspublicaties.nl", ".wetten.overheid.nl"),
             "Basiswettenbestand (https://wetten.overheid.nl), CC0 1.0. A consolidated text: the Staatsblad is the official publication.", "Dutch",
         ),
+        Country(
+            "us", "United States", "us/29/541", "541.600", (".ecfr.gov", ".federalregister.gov"),
+            "eCFR (https://www.ecfr.gov), Office of the Federal Register and U.S. Government Publishing Office: authoritative but unofficial. Federal regulations only.", "English",
+        ),
     )
 }
 # (whose law, the subcommand of `fazan law`, what it can do with the act, the form of the number)
@@ -59,6 +64,11 @@ _FORMS = (
     )),
     ("at", "at", _ALL, re.compile(r"(?:at/|https?://(?:www\.|ogd\.)?ris\.bka\.gv\.at/GeltendeFassung\.wxe\?(?:[^&#]*&)*Gesetzesnummer=)(?P<id>\d{8})(?:&[^#]*)?", re.I)),
     ("nl", "nl", _ALL, re.compile(r"(?:https?://wetten\.overheid\.nl/)?(?P<id>BWBR\d{7})(?:/\d{4}-\d\d-\d\d(?:/\d+)?)?/?(?:\?[^#\s]*)?(?P<provision>#[\w.:-]+)?")),
+    # A part of the US Code of Federal Regulations, and a section behind it: us/29/541, 29 CFR 541.600, or an address of ecfr.gov.
+    *(("us", "us", _ALL, re.compile(form, re.I)) for form in (
+        rf"(?P<id>us/\d{{1,2}}/{_CFR_PART}|\d{{1,2}} C\.?F\.?R\.? (?:part |§+ ?)?{_CFR_PART})(?P<provision>\.[^\s/?#]+|(?:/[^/?#]+)*)",
+        rf"https?://(?:www\.)?ecfr\.gov/(?:current|on/\d{{4}}-\d\d-\d\d)/(?P<id>title-\d{{1,2}}/(?:[^/?#]+/)*?(?:part|section)-{_CFR_PART})(?P<provision>\.[^\s/?#]+|(?:/[^/?#]+)*)/?(?:[?#].*)?",
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -90,6 +100,8 @@ def _written(source: str, number: str) -> str:
         return f"ch/{number}"
     if source == "at":
         return f"at/{number}"
+    if source == "us":
+        return "us/" + "/".join(re.fullmatch(rf"\D*(\d{{1,2}})\b.*?({_CFR_PART})", number, re.I).groups())
     if source not in ("boe", "eu"):
         return number  # a form that knows several ways to write a number gives the usual one in the module of the country
     number = number.upper()
