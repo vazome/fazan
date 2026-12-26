@@ -1,0 +1,83 @@
+"""What states share whose site has only today's text, with the acts that changed a section: Virginia, Maryland, Louisiana ...
+
+Today's words are proven for a day when every act that changed them had started by then. So each act needs a day of its start: from
+the history, from the act itself, or from a page of the state on the act. An act without one is after the day when it was made after
+it. When it is up to three years older than the day nobody can say, since an act may name a late start, and the words are not proven.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import Any
+
+from fazan import _law
+from fazan.us_states import Change, Page, Reader, Wording, absent, unknown
+
+OLD = 30000  # three years, for YYYYMMDD
+MAX_NAMED = 4
+KEPT_S = 30 * 86400  # an act that was passed does not change
+
+
+@dataclass(frozen=True)
+class Text:
+    """The section as the site shows it."""
+
+    title: str
+    lines: tuple[str, ...]
+    notes: tuple[str, ...]
+    page: Page
+    gone: bool = False  # the site says that it is repealed, expired or moved
+    current: bool = False  # the site shows what is in force on the day of the question and marks what is still to come
+
+
+def earliest(c: Change) -> str:
+    """The first day on which an act can have started."""
+    return c.starts or (c.made if len(c.made) == 8 else f"{c.made}0101")
+
+
+def undated(changes: list[Change], day: str, sure: dict[str, str] = {}) -> list[Change]:
+    """The acts whose start has to be known to prove a day, the newest first. sure: act -> a day by which it had started for certain."""
+    return [c for c in reversed(changes) if not c.starts and earliest(c) <= day < sure.get(c.key, "99999999") and int(c.about) + OLD > int(day)]
+
+
+def dated(changes: list[Change], starts: dict[str, str]) -> list[Change]:
+    return [replace(c, starts=starts[c.key]) if starts.get(c.key) else c for c in changes]
+
+
+def _named(changes: list[Change]) -> str:
+    told = "; ".join(c.name + (f" (in effect from {_law._iso_date(c.starts)})" if c.starts else "") + (f": {c.page}" if c.page else "") for c in changes[:MAX_NAMED])
+    return told + (f"; and {len(changes) - MAX_NAMED} more" if len(changes) > MAX_NAMED else "")
+
+
+def prove(law: Reader, day: str, text: Text, changes: list[Change], *, begins: bool = False, missing: tuple[str, ...] = (), sure: dict[str, str] = {}, told: tuple[str, ...] = ()) -> Wording:
+    """The section on a day. `changes` are all acts that changed it, the oldest first.
+
+    begins: the first of them brought the section in. missing: the keys of acts that the text of the site does not have yet."""
+    about = f"{law.label}, {_law._iso_date(day)}"
+    more: dict[str, Any] = {"title": text.title, "notes": text.notes, "changes": tuple(changes), "page": text.page}
+    if not changes:
+        if text.current and day == _law._today8() and not text.gone:
+            return Wording("in_force", (f"text of the act since {day}",), lines=text.lines, open=told, **more)
+        return unknown(f"{about}: the site shows only today's words, and no act from which to see since when they hold. Look at {law.link}", **more)
+    if begins and day < earliest(changes[0]):
+        return absent("not_yet_in_force", f"the history of the section begins with {changes[0].name}, {changes[0].when}", **more)
+    now = text.current and day == _law._today8()
+    after = [c for c in changes if earliest(c) > day and c.key not in missing]
+    if after:
+        why = "the site has only one text, and the section was changed after that day" if not all(earliest(c) > _law._today8() for c in after) else "a change was made and starts later, and the site can already show it"
+        return unknown(f"{about}: {why}. {_named(after)}. The words before a change can stand in the act that made it", **more)
+    if lacking := [c for c in changes if c.key in missing and earliest(c) <= day]:
+        return unknown(f"{about}: the text of the site does not have a change yet: {_named(lacking)}", **more)
+    unsure = [] if now else [c for c in undated(changes, day, sure) if c.key not in missing]
+    if unsure:
+        return unknown(f"{about}: these acts changed the section and the day on which they took effect is not known here, so the words of this day are not proven. {_named(unsure)}", **more)
+    held = [c for c in changes if c.key not in missing]
+    known = [c.starts for c in held if c.starts]
+    since = max(known, default="")
+    newest = max(held, key=lambda c: c.about)
+    if text.gone:
+        return absent("not_in_force", f"repealed, expired or moved{f' from {since}' if since else ''}", **more)
+    if not newest.starts:
+        since = ""
+        if not now and newest.key not in sure:
+            told = (*told, f"the start of {newest.name}, the last change, is not known. It is more than three years older than {_law._iso_date(day)}: see whether it had started")
+    return Wording("in_force", (f"in force since {since}" if since else f"text of the act since {day}",), lines=text.lines, open=told, **more)

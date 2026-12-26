@@ -75,9 +75,10 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | District of Columbia | the files of each day of publication since 18 October 2021, with the first day of each law | public domain; no program on the site, by its own request | XML on GitHub | compare by date, with days that stay open while an emergency act is not in the words | built: compare by date from 18 October 2021, and earlier where the history names no later change |
 | Minnesota | yearly editions, and the acts with a first day under each section | no copyright claimed | HTML | compare by date, with days that stay open | built: compare by date from 2009 |
 | Washington | yearly editions of a section from 2023 | claims copyright in the code | PDF | yearly editions | later: the owner decides |
+| Virginia | today's text and the next; the acts up to 2024 tell when they started | not settled: the state claims the text and offers a web service | JSON, 10 seconds between requests | today's text, proven back to the last change | built: proven back to the last change; the days after a change of 2025 or later stay open |
+| Minnesota, Iowa, Indiana, Connecticut, Washington | yearly editions | Minnesota claims no copyright, Washington does; the others silent | HTML, PDF | yearly editions | later |
 | New York | weekly since 2014, by its documentation | any purpose | API with a free key | compare by date | waits for a key |
 | Ohio, Michigan | versions of a section or monthly files, by their documentation | Ohio not found; Michigan allows programs at 1 request a second | no connection from here | not tested | later |
-| Virginia | today's text and the next | not settled | JSON | today's text only | later |
 | Illinois, New Jersey | today's text, by their documentation | not found | no connection from here | not tested | later |
 | Georgia, North Carolina, Colorado, Tennessee | - | LexisNexis forbids programs (Georgia) | the others block programs or ask for a human check | address only | not possible now |
 

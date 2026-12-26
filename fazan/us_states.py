@@ -30,7 +30,7 @@ from fazan.us import us_dates
 from fazan.us_states_table import STATES, State, written
 
 TOOL = "law"
-READERS = {"us-tx": "us_states_tx", "us-fl": "us_states_fl", "us-pa": "us_states_pa", "us-ca": "us_states_ca", "us-mo": "us_states_mo", "us-ut": "us_states_ut", "us-ia": "us_states_ia", "us-in": "us_states_in", "us-ct": "us_states_ct", "us-dc": "us_states_dc", "us-mn": "us_states_mn"}
+READERS = {"us-tx": "us_states_tx", "us-fl": "us_states_fl", "us-pa": "us_states_pa", "us-ca": "us_states_ca", "us-mo": "us_states_mo", "us-ut": "us_states_ut", "us-ia": "us_states_ia", "us-in": "us_states_in", "us-ct": "us_states_ct", "us-dc": "us_states_dc", "us-mn": "us_states_mn", "us-va": "us_states_va"}
 LIMITS = (
     "court rulings, federal law that goes before the law of a state, and the rules of cities and counties are not shown here. "
     "Say in the answer whether you looked for them"
@@ -186,8 +186,12 @@ _SECTION_OF_ACT = re.compile(r"^\s*(SECTION|Section)\s+(\d+(?:\.\d+)*[A-Z]?)\.(?
 _SIGNED = re.compile(r"^\s*(?:_{6,}|Approved by the Governor|Became a law|APPROVED\s*--)", re.M)
 # A section that gives another law its words is not itself a rule: what stands in it is the text compared.
 _REWRITES = re.compile(r"\b(?:is|are) (?:hereby |further )?(?:amended|repealed|created|added|reenacted|enacted|renumbered|redesignated)\b|\bto read(?: as follows)?:", re.I)
-_TELLS = re.compile(r"\bappl(?:y|ies|icable|ication|icability)\b|\btakes? effect\b|\bgoverned by\b|\beffective date\b|\bretroactiv\w+|\bbefore, on,? (?:and|or) after\b|^\(Effective\b", re.I)
+_TELLS = re.compile(r"\bbecomes? effective\b|\bin force from\b|\bappl(?:y|ies|icable|ication|icability)\b|\btakes? effect\b|\bgoverned by\b|\beffective date\b|\bretroactiv\w+|\bbefore, on,? (?:and|or) after\b|^\(Effective\b", re.I)
 _NUMBERS = re.compile(r"(?:\b[Ss]ections?|§+)\s+((?:\d[\w.]*\w|\d)(?:\([\w.-]+\))*(?:(?:,| and| or|, and|, or| to| through)\s+(?:\d[\w.]*\w|\d)(?:\([\w.-]+\))*)*)")
+
+
+# Numbers with a dash in them, as 55.1-1204 in Virginia: read as one only for a state that has such numbers.
+_DASHED = re.compile(_NUMBERS.pattern.replace(r"\d[\w.]*\w", r"\d[\w.:–-]*\w"))
 
 
 def sections_of(text: str) -> list[tuple[str, str]]:
@@ -205,10 +209,11 @@ def sections_of(text: str) -> list[tuple[str, str]]:
 def rules_of(text: str, section: str, chapter: str = "") -> tuple[list[tuple[str, str]], list[str]]:
     """(the sections of an act that say when it starts and for whom, the numbers of those that speak only of other sections)."""
     rules, others = [], []
+    numbers = _DASHED if "-" in section else _NUMBERS
     for number, words in sections_of(text):
         if _REWRITES.search(words[:600]) or not _TELLS.search(words):
             continue
-        named = {n for listed in _NUMBERS.findall(words) for n in re.findall(r"\d[\w.]*\w|\d", re.sub(r"\([\w.-]+\)", "", listed))}
+        named = {n for listed in numbers.findall(words) for n in re.findall(r"\d[\w.:-]*\w|\d" if "-" in section else r"\d[\w.]*\w|\d", re.sub(r"\([\w.-]+\)", "", listed.replace("–", "-")))}
         # "Section 7 of this act" is a part of the act itself, not of the code.
         of_code = {n for n in named if not re.search(rf"\b[Ss]ections? {re.escape(n)}(?:\([\w.-]+\))* of this act\b", words, re.I)}
         ranged = re.search(r"\b[Ss]ections \S+ (?:to|through) ", words)

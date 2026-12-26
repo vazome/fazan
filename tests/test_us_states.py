@@ -77,6 +77,7 @@ class Numbers(unittest.TestCase):
             ("us-ut/41-6A-502", "us-ut/41", "/41-6a-502"), ("Utah Code Ann. § 63g-2-103(1)(a) (2020)", "us-ut/63G", "/63G-2-103"), ("Utah Code Section 76-5-102.4", "us-ut/76", "/76-5-102.4"),
             ("D.C. Code § 32–1003(f)(2)", "us-dc/32", "/32-1003"), ("D.C. Official Code § 4-205.19k", "us-dc/4", "/4-205.19k"), ("us-dc/27a/27a-101", "us-dc/27A", "/27A-101"), ("us-dc/28:2a-101", "us-dc/28", "/28:2A-101"),
             ("Minn. Stat. § 504B.178, subd. 2", "us-mn/504B", "/504B.178"), ("Minnesota Statutes 2022, section 177.24, subdivision 1, paragraph (a)", "us-mn/177", "/177.24"), ("us-mn/336.2a-101", "us-mn/336", "/336.2A-101"),
+            ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-va/55.1-1204", "us-va/55.1", "/55.1-1204"), ("Va. Code Ann. § 18.2-308.2:1(A)", "us-va/18.2", "/18.2-308.2:1"), ("§ 8.9A-102 of the Code of Virginia", "us-va/8.9A", "/8.9A-102"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
         ):
             with self.subTest(said):
                 named = recognise(said)
@@ -1379,12 +1380,143 @@ class Minnesota(StateCase):
         self.stops(EXIT_NOT_FOUND, self.search, "zebra")
         self.site[asked] = b"### Error querying database"
         self.stops(EXIT_UPSTREAM, self.search, "zebra")
+# ---------------- Virginia ----------------
+
+
+VA = "https://law.lis.virginia.gov/api/CoVSectionsGetSectionDetailsJson/3.2-77.1"
+VA_ACT = "https://legacylis.virginia.gov/cgi-bin/legp604.exe?"
+VIRGINIA_OATS = "A stable shall keep oats for ten days."
+SIDENOTE = "<p class='sidenote'>The chapters of the acts of assembly referenced in the historical citation may not constitute a comprehensive list.</p>"
+
+
+class Virginia(StateCase):
+    state = "us-va"
+    act = "us-va/3.2"
+    article = "3.2-77.1"
+
+    def link(self, code: str, number: int) -> str:
+        return f"<a href='http://LegacyLIS.virginia.gov/cgi-bin/legp604.exe?{code}+ful+CHAP{number:04d}'>{number}</a>"
+
+    def page(self, *versions: tuple[str, str, str]) -> None:
+        """(title, words, history) of each version that the service gives."""
+        rows = [{"SectionNumber": "3.2-77.1", "SectionTitle": title, "Body": (f"<p>A. {words}</p>" if words else "") + f"<p>{history}.</p>{SIDENOTE}"} for title, words, history in versions]
+        self.site[VA] = json.dumps({"TitleNumber": "3.2", "ChapterList": rows}).encode()
+
+    def act_page(self, code: str, number: int, *clauses: str, signed: str = "Approved March 23, 2023") -> None:
+        rows = "".join(f"<p>{n}. {c}</p>\n" for n, c in enumerate(("That § 3.2-77.1 of the Code of Virginia is amended and reenacted as follows:</p>\n<p>§ 3.2-77.1. Oats.</p>\n<p>1. The oats;</p>\n<p>2. The hay.", *clauses), 1))
+        self.site[f"{VA_ACT}{code}+ful+CHAP{number:04d}"] = f"<html><body><p>VIRGINIA ACTS OF ASSEMBLY</p>\n<p>{signed}</p>\n{rows}</body></html>".encode()
+
+    def history(self) -> str:
+        return f"2008, c. 860; 2015, c. 12; 2023, cc. {self.link('231', 433)}, {self.link('231', 434)}"
+
+    def test_the_act_tells_the_first_day(self) -> None:
+        self.page(("Oats", VIRGINIA_OATS, self.history()))
+        self.act_page("231", 433)
+        self.act_page("231", 434, "That the provisions of this act shall apply to stables built on or after its effective date.")
+        record, text = self.compare("2007-05-05", "2023-06-30", "2023-07-01")
+        self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "unknown", "day3": "in_force", "today": "in_force"})
+        self.assertIn(f"### 3.2-77.1 — § 3.2-77.1: Oats [in force since 20230701]\nA. {VIRGINIA_OATS}", text)
+        self.assertNotIn(VIRGINIA_OATS, text.partition("## In force on 20230701")[0])
+        self.assertIn("in effect from 2023-07-01", self.gaps(record))
+        self.assertIn("That the provisions of this act shall apply to stables", text.partition(RULES)[2])
+        self.assertIn("leave out acts whose words have expired", self.gaps(record))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-va/3.2-77.1", "--as-of", "20230630")
+
+    def test_words_and_days_are_checked(self) -> None:
+        self.page(("Oats", VIRGINIA_OATS, self.history()))
+        self.act_page("231", 433)
+        self.act_page("231", 434)
+        record, _ = self.compare("2024-02-02")
+        rest, file = self.told(record), self.file(record)
+        self.assertEqual(self.check(f'"{VIRGINIA_OATS}" [§ 3.2-77.1]({file}#day1). {rest}', "2024-02-02"), "passed ")
+        self.assertTrue(self.check(f'"{VIRGINIA_OATS.replace("ten", "two")}" [§ 3.2-77.1]({file}#day1). {rest}', "2024-02-02").startswith("blocked"))
+        early, _ = self.compare("2023-02-02")
+        self.assertTrue(self.check(f'"{VIRGINIA_OATS}" [§ 3.2-77.1]({self.file(early)}#day1). {self.told(early)}', "2023-02-02").startswith("blocked"))
+
+    def test_the_clauses_of_an_act_on_its_start(self) -> None:
+        self.page(("Oats", VIRGINIA_OATS, f"2008, c. 860; 2023, c. {self.link('231', 433)}"))
+        for clause, before, after in (
+            ("That the provisions of this act shall become effective on January 1, 2024.", "2023-12-31", "2024-01-01"),
+            ("That an emergency exists and this act is in force from its passage.", "2023-03-22", "2023-03-23"),
+        ):
+            self.act_page("231", 433, clause)
+            self.assertEqual(self.compare(before, after)[0]["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"}, clause)
+        for clause in (
+            "That the provisions of the first enactment of this act shall become effective on January 1, 2024.",
+            "That the provisions of this act shall not become effective unless reenacted by the 2024 Session.",
+            "That the provisions of this act shall become effective on January 1, 2024, if a federal law is repealed.",
+        ):
+            self.act_page("231", 433, clause)
+            self.assertEqual(self.compare("2024-05-05")[0]["act_status"], {"day1": "unknown", "today": "in_force"}, clause)
+
+    def test_an_act_of_a_special_session_is_not_dated_by_guess(self) -> None:
+        self.page(("Oats", VIRGINIA_OATS, f"2008, c. 860; 2021, Sp. Sess. I, c. {self.link('212', 427)}"))
+        self.act_page("212", 427, signed="Approved March 31, 2021")
+        self.assertEqual(self.compare("2021-08-01", "2022-05-01")[0]["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"})
+
+    def test_an_act_that_no_program_can_read(self) -> None:
+        self.page(("Oats", VIRGINIA_OATS, "2008, c. 860; 2025, c. <a href='https://lis.virginia.gov/bill-details/20251/HB1/text/CHAP0554'>554</a>"))
+        record, text = self.compare("2024-12-31", "2026-08-01")
+        self.assertEqual(record["act_status"], {"day1": "unknown", "day2": "unknown", "today": "in_force"})
+        self.assertIn("https://lis.virginia.gov/bill-details/20251/HB1/text/CHAP0554", self.gaps(record))
+        self.assertFalse([a for a in self.asked if "//lis.virginia.gov" in a])
+
+    def test_the_next_version_is_never_served_early(self) -> None:
+        old, new = f"2008, c. 860; 2015, c. {self.link('151', 12)}", f"2008, c. 860; 2015, c. {self.link('151', 12)}; 2026, c. 1066"
+        self.page(("(Effective until July 1, 2027) Oats", VIRGINIA_OATS, old), ("(Effective July 1, 2027) Oats", VIRGINIA_OATS.replace("ten", "forty"), new))
+        self.act_page("151", 12, signed="Approved March 1, 2015")
+        record, text = self.compare("2020-01-01")
+        self.assertIn(VIRGINIA_OATS, text)
+        self.assertNotIn("forty", text)
+        self.assertEqual(record["decision"], "same")
+        with mock.patch("fazan._law._today8", lambda: "20270801"):
+            _, text = self.run_law("text", "us-va/3.2-77.1")
+            self.assertIn("[in force since 20270701]\nA. A stable shall keep oats for forty days.", text)
+
+    def test_a_section_that_has_not_begun_or_hangs_on_a_condition(self) -> None:
+        self.page(("(Effective July 1, 2027) Oats", VIRGINIA_OATS, "2026, c. 1066"))
+        record, text = self.run_law("text", "us-va/3.2-77.1")
+        self.assertEqual(record["act_status"], "not_yet_in_force")
+        self.assertNotIn(VIRGINIA_OATS, text)
+        self.page(("(Effective July 1, 2027) Oats", VIRGINIA_OATS, "2008, c. 860; 2026, c. 1066"))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-va/3.2-77.1")
+        for title in ("(Contingent effective date) Oats", "(For contingent expiration, see Acts 2020, c. 5) Oats", "(Delayed effective date) Oats"):
+            self.page((title, VIRGINIA_OATS, "2008, c. 860"))
+            self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-va/3.2-77.1")
+
+    def test_repealed_missing_and_broken(self) -> None:
+        self.page(("Repealed", "", f"Repealed by Acts 2021, Sp. Sess. I, cc. {self.link('212', 550)} and {self.link('212', 551)}, cl. 3, effective July 1, 2021"))
+        record, _ = self.compare("2021-06-30", "2021-07-01")
+        self.assertEqual(record["act_status"], {"day1": "unknown", "day2": "not_in_force", "today": "not_in_force"})
+        self.site[VA] = b'{"TitleNumber":null,"TitleName":null,"ChapterList":[]}'
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-va/3.2-77.1")
+        for body in (b"<html>Maintenance</html>", b'{"TitleNumber":null}'):
+            self.site[VA] = body
+            self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-va/3.2-77.1")
+        self.page(("Oats", VIRGINIA_OATS, self.history()))
+        self.site[f"{VA_ACT}231+ful+CHAP0434"] = b"<html><body>Virginia: service unavailable</body></html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-va/3.2-77.1", "--as-of", "20240202")
+
+    def test_search_by_the_names_of_chapters(self) -> None:
+        api = "https://law.lis.virginia.gov/api/"
+        self.site[f"{api}CoVTitlesGetListOfJson"] = b'[{"TitleNumber":"1","TitleName":"General Provisions"},{"TitleNumber":"3.2","TitleName":"Agriculture and Food"}]'
+        self.site[f"{api}CoVChaptersGetListOfJson/3.2"] = b'{"ChapterList":[{"ChapterNum":"1","ChapterName":"Offices"},{"ChapterNum":"7","ChapterName":"Stables"}]}'
+        sections = [{"SectionNumber": n, "SectionTitle": t} for n, t in (("3.2-76", "Hay"), ("3.2-77.1", "(Effective until July 1, 2027) Oats"))]
+        self.site[f"{api}CoVSectionsGetListOfJson/3.2/7"] = json.dumps({"ArticleList": [{"SubPartList": [{"SectionList": sections}]}]}).encode()
+        for asked in ("3.2 oats stable", "agriculture oats stables"):
+            self.assertEqual([(r["id"], r["title"]) for r in self.search(asked)][0], ("us-va/3.2-77.1", "Va. Code § 3.2-77.1: Oats (Stables)"))
+        self.stops(EXIT_NOT_FOUND, self.search, "3.2 zebra")
+        self.stops(EXIT_USAGE, self.search, "zebra")
 
 
 class Rules(unittest.TestCase):
     def test_the_sections_of_an_act(self) -> None:
         text = "Be it enacted:\nSection 1. Section 5.01, Code, is amended to read:\n5.01 Horses.-- This applies.\nSection 2. This act applies to a horse\nbought before May 1, 2020.\nSection 3. This act shall take effect July 1, 2020.\nApproved by the Governor June 2, 2020.\nThis applies to nothing."
         self.assertEqual(us_states.rules_of(text, "5.01"), ([("2", "This act applies to a horse bought before May 1, 2020."), ("3", "This act shall take effect July 1, 2020.")], []))
+
+    def test_a_number_with_a_dash_is_one_number(self) -> None:
+        text = "Section 1. That § 5-7 is amended.\nSection 2. That § 5–7 applies to a horse.\nSection 3. That § 5-8 applies to a cow."
+        self.assertEqual(us_states.rules_of(text, "5-7"), ([("2", "That § 5–7 applies to a horse.")], ["3"]))
 
     def test_every_state_has_a_reader(self) -> None:
         self.assertEqual(set(us_states.READERS), set(us_states.STATES))

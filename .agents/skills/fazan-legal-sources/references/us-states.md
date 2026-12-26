@@ -25,6 +25,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | Connecticut | `us-ct/31` + `31-58`: the title | yearly editions, each for its 1 January, and the day in the history or in the act; from 1 January 2019 |
 | District of Columbia | `us-dc/32` + `32-1003`: the title | the council's files of each day of publication since 18 October 2021, with the first day of each law |
 | Minnesota | `us-mn/504B` + `504B.178`: the chapter | yearly editions, and the act that made a change; from 1 January 2009 |
+| Virginia | `us-va/55.1` + `55.1-1204`: the title | today's text and the acts in its history, back to the last change only |
 
 ## What stops you, and why
 
@@ -120,3 +121,14 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - "Upon federal approval", "whichever is later" and the like leave the day open for three years. So does a section with parts that start on two days, between these days.
 - Headings of sections and subdivisions are not law: do not rest an argument on them.
 - Until the edition of a year is out, a past day of that year is not proven.
+
+## Virginia
+
+- The history gives the year and chapter of an act and no day. Section 1-214 of the Code starts the acts of a regular session on 1 July, "unless a subsequent date is specified". So Fazan reads the act: without a clause on its start it is 1 July, with a plain one it is the day named there.
+- Acts since 2025 cannot be read by a program here, nor those of special sessions be counted. After such a change a past day stays "not proven" for three years. Today's words are shown all the same. Ask the person to open the act and look at its last clauses.
+- The site warns that its history can leave out acts whose words have expired. Every past day has an open point on that.
+- A version with "Effective July 1, 2027" in its title is never shown before that day.
+- Title 55 became Title 55.1 in October 2019, and other titles moved too: the old numbers are not found.
+- Search goes by the names of titles, chapters and sections, not by the text. Name the title first: `fazan search --in us-va 55.1 rental agreement`.
+- "Section 2" of an act is its second enactment clause.
+- Ten seconds pass between two requests, so a comparison can take a minute.

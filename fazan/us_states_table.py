@@ -132,6 +132,16 @@ STATES = {
             ),
             act_of_section=r"\d+[A-Za-z]?",
         ),
+        State(
+            "us-va", "Virginia", "notes", "", r"\d{1,2}(?:\.\d+)?[A-Z]?", r"\d{1,2}(?:\.\d+)?[A-Z]?-\d+(?:\.\d+)*(?::\d+(?:\.\d+)*)?", "Virginia Code § {section}", "us-va/55.1", "55.1-1204", (".law.lis.virginia.gov", ".legacylis.virginia.gov"),
+            "Code of Virginia, © Commonwealth of Virginia, Virginia Code Commission and Division of Legislative Automated Systems (https://law.lis.virginia.gov/vacode/).", 10.0,
+            (
+                rf"(?:Va\.|Virginia) Code(?: Ann\.)?,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
+                rf"Code of Virginia,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
+                rf"{_SECTION_SIGN}(?P<section>[^\s(,]+)(?:\([\w.-]+\))*,? of the Code of Virginia",
+            ),
+            act_of_section=r"[^-]+",
+        ),
     )
 }
 
