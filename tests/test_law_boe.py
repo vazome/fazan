@@ -51,6 +51,48 @@ class TestLawBoe(unittest.TestCase):
         res = boe._resolve_boe_articles(blocks, "10, 66 ter, Disposicion transitoria primera", "BOE-TEST")
         self.assertEqual([b["id"] for b in res], ["a1-2", "a6-5", "dt"])
 
+    def test_resolve_article_handles_latin_ordinal_spacing(self) -> None:
+        blocks = [
+            {"id": "a333bis", "titulo": "Art\u00edculo 333 bis."},
+            {"id": "a66ter", "titulo": "Art\u00edculo 66ter"},
+            {"id": "a10q", "titulo": "Art\u00edculo 10 qu\u00e1ter"},
+            {"id": "a10quin", "titulo": "Art\u00edculo 10 quinquies"},
+            {"id": "a348bis", "titulo": "Art\u00edculo trescientos cuarenta y ocho bis"},
+        ]
+        res = boe._resolve_boe_articles(blocks, "333bis, 66 ter, 10quater, 10-quinquies, 348bis", "BOE-A-1889-4763")
+        self.assertEqual([b["id"] for b in res], ["a333bis", "a66ter", "a10q", "a10quin", "a348bis"])
+        # Exact block ID still resolves even though it contains a digit before "bis"
+        res_id = boe._resolve_boe_articles(blocks, "a333bis", "BOE-A-1889-4763")
+        self.assertEqual([b["id"] for b in res_id], ["a333bis"])
+
+    def test_boe_search_zero_matches_reports_date_filter_and_and_hint(self) -> None:
+        # Matches exist before --from/--to date filtering
+        dated_items = [
+            {"identificador": "BOE-A-2021-1", "titulo": "Ley de prueba", "fecha_publicacion": "20210501"},
+            {"identificador": "BOE-A-2022-2", "titulo": "Ley de prueba dos", "fecha_publicacion": "20220501"},
+        ]
+        ns = argparse.Namespace(query="prueba", field="titulo", raw=False, frm="20240101", to="20241231", limit=20)
+        stderr = io.StringIO()
+        with mock.patch.object(boe, "_boe_json", return_value=({"data": dated_items}, "https://example/s", "2026-01-02T03:04:05Z")), \
+             contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit) as cm:
+            boe.cmd_boe_search(ns)
+        self.assertEqual(cm.exception.code, EXIT_NOT_FOUND)
+        msg = stderr.getvalue()
+        self.assertIn("--from 20240101 --to 20241231", msg)
+        self.assertIn("2 matched before date filtering", msg)
+
+        # Zero matches even before date filtering, with multiple ANDed words
+        ns2 = argparse.Namespace(query="ley reforma codigo civil", field="titulo", raw=False, frm="20240101", to=None, limit=20)
+        stderr2 = io.StringIO()
+        with mock.patch.object(boe, "_boe_json", return_value=({"data": []}, "https://example/s", "2026-01-02T03:04:05Z")), \
+             contextlib.redirect_stderr(stderr2), self.assertRaises(SystemExit) as cm2:
+            boe.cmd_boe_search(ns2)
+        self.assertEqual(cm2.exception.code, EXIT_NOT_FOUND)
+        msg2 = stderr2.getvalue()
+        self.assertIn("--from 20240101", msg2)
+        self.assertIn("AND", msg2)
+        self.assertIn("fewer words", msg2)
+
     def test_diario_xml_extracts_texto_only(self) -> None:
         meta, body = boe._extract_boe_diario_xml(SAMPLE_DIARIO_XML, "BOE-A-2026-99903")
         self.assertEqual(meta["url_eli"], "https://www.boe.es/eli/es-ct/l/2025/11/14/9")

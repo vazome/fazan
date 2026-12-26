@@ -14,6 +14,7 @@ from urllib.parse import unquote, urlsplit
 
 import httpx
 
+from fazan import run_cli
 from fazan._law import page_text
 from fazan._http import (
     RETRIEVED_AT,
@@ -308,9 +309,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
-    ap = build_parser()
-    a = ap.parse_args()
-    a.fn(a)
+    def _run() -> None:
+        ap = build_parser()
+        a = ap.parse_args()
+        a.fn(a)
+
+    run_cli(_run)
 
 
 if __name__ == "__main__":

@@ -104,12 +104,24 @@ def cmd_boe_search(a: argparse.Namespace) -> None:
     j, _, _ = _boe_json("/legislacion-consolidada", params={"query": json.dumps(q), "limit": most, "offset": 0})
     raw_data = j.get("data") or []
     items = list(_walk_boe_items(raw_data)) if isinstance(raw_data, dict) else raw_data
+    before_date = 0
     if frm or to:
         if len(items) >= most:
             info(f"WARNING: BOE has {most} or more laws with these words, and only the first {most} were looked at: use more words", tool=TOOL)
+        before_date = len(items)
         items = [x for x in items if (frm or "") <= (x.get("fecha_publicacion") or "") <= (to or "9")]
     if not items:
-        die(f"No BOE consolidated laws matched {qs!r}", EXIT_NOT_FOUND, tool=TOOL)
+        date_parts = [p for p in (f"--from {frm}" if frm else "", f"--to {to}" if to else "") if p]
+        date_s = f" ({' '.join(date_parts)})" if date_parts else ""
+        if before_date:
+            die(
+                f"No BOE consolidated laws matched {qs!r}{date_s}; {before_date} matched before date filtering (widen or omit --from/--to)",
+                EXIT_NOT_FOUND,
+                tool=TOOL,
+            )
+        where = "act titles" if a.field == "titulo" else "act text"
+        hint = "" if a.raw or len(a.query.split()) <= 1 else f"; BOE searches {where} with AND, so fewer words may help"
+        die(f"No BOE consolidated laws matched {qs!r}{date_s}{hint}", EXIT_NOT_FOUND, tool=TOOL)
     for x in items[: a.limit]:
         emit({
             "id": x.get("identificador"),
@@ -386,12 +398,15 @@ def _es_number_words(n: int) -> set[str]:
     return words
 
 
+_ORDINAL_GAP = re.compile(rf"(\d)\s*-?\s*({_law.ORDINAL})\b")
+
+
 def _normalize_boe_title(text: str) -> str:
-    """Normalize BOE block titles (including NBSPs, accents, case, trailing punctuation)."""
+    """Normalize BOE block titles (including NBSPs, accents, case, trailing punctuation, ordinal spacing)."""
     decomposed = unicodedata.normalize("NFKD", text.replace("\u00a0", " "))
     ascii_ish = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
-    cleaned = " ".join(ascii_ish.lower().split())
-    return cleaned.rstrip(".:;- ")
+    cleaned = " ".join(ascii_ish.lower().split()).rstrip(".:;- ")
+    return _ORDINAL_GAP.sub(r"\1 \2", cleaned)
 
 
 def _boe_index_blocks(boe_id: str, *, ttl_s: int = 0) -> list[dict[str, Any]]:

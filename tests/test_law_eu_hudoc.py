@@ -292,6 +292,32 @@ class HudocTest(CliCase):
         self.assertIn("Requête", saved)
         self.assertIn("© ECHR-CEDH", saved.partition("\n---\n")[0])
 
+    def test_inline_tags_do_not_insert_space_before_punctuation_or_hyphens(self) -> None:
+        body = (
+            b"<html><body>"
+            b"<p>Application no. 4321/10</p>"
+            b"<li><span><em>Holds</em></span><span>, by nine votes to two, that there has been a violation;</span></li>"
+            b"<p><span>applicants nos. 2</span><span>&#x2011;</span><span>5 and six</span><span>&#x2011;</span><span>month limit</span></p>"
+            b"<p>First line<br/>Second line<!-- comment -->end</p>"
+            b"</body></html>"
+        )
+        code, rec, _, saved = self.hudoc(body, appno="4321/10", doctype="HEJUD")
+        self.assertEqual((code, rec["identity"]), (0, "confirmed"))
+        self.assertIn("Holds, by nine votes to two, that there has been a violation;", saved)
+        self.assertNotIn("Holds ,", saved)
+        self.assertIn("applicants nos. 2\u20115 and six\u2011month limit", saved)
+        self.assertIn("First line Second lineend", saved)
+
+        # Side databases (ESC/EXEC/CPT) also preserve inline punctuation spacing.
+        def serve_exec(request: httpx.Request) -> httpx.Response:
+            if "query/results" in request.url.path:
+                return httpx.Response(200, json={"results": [{"columns": {"execidentifier": "004-1", "execcontentstoreid": "004-1.docx", "execcontentstoretype": "DOCX", "exectitle": "Case 4321/10"}}]})
+            return httpx.Response(200, content=b"<p><em>Decides</em>, in 4321/10, to close the examination.</p>", headers={"content-type": "text/html"})
+
+        _, _, _, site_saved = self.run_cli(hudoc.cmd_hudoc_text, {"itemid": "004-1", "site": "exec"}, serve_exec)
+        self.assertIn("Decides, in 4321/10, to close the examination.", site_saved)
+        self.assertNotIn("Decides ,", site_saved)
+
     def test_wrong_judgment_exits_4_and_is_not_cached(self) -> None:
         for body in (b"<p>Maintenance</p>", b"<p>Application no. 1234/99</p>"):
             code, rec, err, _ = self.hudoc(body, appno="4321/10", doctype="HEJUD")

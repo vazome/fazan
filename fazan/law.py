@@ -10,7 +10,7 @@ from pathlib import Path
 
 from lxml import etree
 
-from fazan import boe, boe_applicable, es_sources, eu, eu_applicable, eu_extra, hudoc, trademark, uk, un_law
+from fazan import boe, boe_applicable, es_sources, eu, eu_applicable, eu_extra, hudoc, run_cli, trademark, uk, un_law
 from fazan._http import EXIT_UPSTREAM, EXIT_USAGE, Call, call_command, die
 
 
@@ -132,7 +132,7 @@ def run(args: list[str], *, out: str | Path | None = None, no_cache: bool = Fals
 
 
 def main() -> None:
-    _do(build_parser().parse_args())
+    run_cli(lambda: _do(build_parser().parse_args()))
 
 
 if __name__ == "__main__":

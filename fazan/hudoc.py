@@ -42,6 +42,26 @@ HUDOC_STORE = {
 }
 
 
+def _block_text(el: Any) -> str:
+    """Text of an HTML block without inserting spaces between inline tags, keeping <br> as a word break."""
+    parts: list[str] = []
+
+    def walk(node: Any) -> None:
+        if not isinstance(node.tag, str):
+            return
+        if node is not el and node.tag.lower() == "br":
+            parts.append(" ")
+        if node.text:
+            parts.append(node.text)
+        for child in node:
+            walk(child)
+            if child.tail:
+                parts.append(child.tail)
+
+    walk(el)
+    return " ".join("".join(parts).split())
+
+
 def _hudoc_esc_term(value: str) -> str:
     return value.replace("\\", "").replace('"', "").strip()
 
@@ -235,7 +255,7 @@ def _hudoc_site_text(a: argparse.Namespace) -> None:
     doc = _html_doc(body, headers) if status == 200 and body.strip() else None
     if doc is None:
         die(f"{root} serves no text of {iid} to programs (HTTP {status}); open {citation_url} in a browser and store it with `fazan sources add`", EXIT_UPSTREAM if status >= 500 else EXIT_NOT_FOUND, tool=TOOL)
-    lines = [line for line in (" ".join(" ".join(p.itertext()).split()) for p in doc.xpath("//p|//h1|//h2|//h3|//h4|//h5|//h6|//li|//stitle")) if line]
+    lines = [line for p in doc.xpath("//p|//h1|//h2|//h3|//h4|//h5|//h6|//li|//stitle") if (line := _block_text(p))]
     if not lines:
         die(f"{root} served an empty document body for {iid}: {final_url}", EXIT_UPSTREAM, tool=TOOL)
     identity = _esc_identity(meta, "\n".join(lines)) if a.site == "esc" else _exec_cpt_identity(iid, title, "\n".join(lines))
@@ -417,8 +437,7 @@ def cmd_hudoc_text(a: argparse.Namespace) -> None:
         die(f"HUDOC returned a page without text for {iid}: {final_url}", EXIT_UPSTREAM, tool=TOOL)
     identity = _hudoc_identity(meta, doc)
     _warn_identity(identity, iid)
-    lines = [" ".join(p.itertext()).strip() for p in doc.xpath("//p|//h1|//h2|//h3|//h4|//li")]
-    lines = [" ".join(line.split()) for line in lines if line]
+    lines = [line for p in doc.xpath("//p|//h1|//h2|//h3|//h4|//li") if (line := _block_text(p))]
     if not lines:
         lines = [" ".join(t.split()) for t in doc.xpath("//text()") if t.strip()]
     citation_url = f"https://hudoc.echr.coe.int/eng?i={iid}"
