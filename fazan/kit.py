@@ -2,7 +2,7 @@
 
   1. fazan new my-case purchase=2026-08-20 delivery=2026-08-24   a folder that remembers the dates of the case
   2. cd my-case
-  3. fazan search Defensa de los Consumidores                    the number of a law (--eu: EU law, --uk: UK law)
+  3. fazan search Defensa de los Consumidores                    the number of a law (--eu: EU law, --in uk: UK law)
   4. fazan compare BOE-A-2007-20555 102                          the law on each of those dates, with the link to cite it by
   5. fazan deadline --from 2026-08-24 --days 14 --regime eu      count a deadline instead of doing it in your head
   6. write answer.md: every quotation beside its link
@@ -32,7 +32,7 @@ import tomllib
 from typing import Any
 
 from fazan import run_cli
-from fazan.act import recognise
+from fazan.act import COUNTRIES, recognise
 
 EXIT_OK = 0
 EXIT_BLOCKED = 1
@@ -141,16 +141,28 @@ def cmd_new(a: argparse.Namespace) -> None:
 _KIND_WORDS = {"ley", "real", "decreto", "orden", "para", "sobre", "como", "desde", "entre", "según"}
 
 
+def _countries() -> str:
+    return ", ".join(f"{c.name} ({c.code})" for c in COUNTRIES.values())
+
+
+def _country(said: str) -> str:
+    """The code of a country given by its code or its name."""
+    code = next((c.code for c in COUNTRIES.values() if said.lower() in (c.code, c.name.lower())), "")
+    if not code:
+        raise argparse.ArgumentTypeError(f"{said!r}: this works for {_countries()}. For any other country: `fazan sources find {said}`")
+    return code
+
+
 def _find(a: argparse.Namespace, query: str, *options: str) -> Any:
     from fazan import law
 
-    source = "eu" if a.eu else "uk" if a.uk else "boe"
+    source = "eu" if a.eu else a.country or "boe"
     return law.run([source, "search", query, *(["--limit", "200"] if source != "eu" and not options else []), *options])
 
 
 def _near(a: argparse.Namespace, words: list[str]) -> Any:
     """The laws whose title has most of the words, when none has them all; None when there are none of these either."""
-    if a.eu or a.uk:
+    if a.eu or a.country:
         for left in reversed([w for w in words if len(w) > 3][:6]):
             run = _find(a, " ".join(w for w in words if w != left))
             if run.records:
@@ -178,7 +190,7 @@ def cmd_search(a: argparse.Namespace) -> None:
     if run.code == EXIT_NOT_FOUND and len(words) > 1:
         run = _near(a, words) or run
     rows = run.records
-    if not a.eu and not a.uk:  # the laws themselves before the many that only change them
+    if not a.eu and not a.country:  # the laws themselves before the many that only change them
         rows = sorted(rows, key=lambda r: (r.get("vigencia_agotada") == "S", bool(re.search(r"\b(?:modifica|reforma|correcci[oó]n|deroga|convalida)", r["titulo"], re.I)), len(r["titulo"])))
     for r in rows[:20]:
         print(f"{r.get('id') or r['celex']}  {r.get('titulo') or r['title']}" + ("  [NO LONGER IN FORCE]" if r.get("vigencia_agotada") == "S" else ""))
@@ -187,7 +199,7 @@ def cmd_search(a: argparse.Namespace) -> None:
     if run.code not in (EXIT_OK, EXIT_NOT_FOUND):
         print("The search did not work, so this does not say whether such a law exists.", file=sys.stderr)
     elif not rows:
-        print("Try fewer words, or words of the official title" + ("." if a.eu or a.uk else " in Spanish. This searches the law of Spain only: `fazan search --eu WORDS` for EU law, `fazan search --uk WORDS` for UK law, `fazan sources find COUNTRY` for another country."), file=sys.stderr)
+        print("Try fewer words, or words of the official title" + ("." if a.eu else f" in {COUNTRIES[a.country].language}." if a.country else f" in Spanish. This searches the law of Spain only: `fazan search --eu WORDS` for EU law, `fazan search --in COUNTRY WORDS` for {_countries()}, `fazan sources find COUNTRY` for any other."), file=sys.stderr)
     raise SystemExit(run.code or (EXIT_OK if rows else EXIT_NOT_FOUND))
 
 
@@ -200,7 +212,7 @@ def _requests(words: list[str]) -> list[tuple[str, str | None]]:
                 die(f"{word} can be read with `fazan law {named.source} text`, but not compared: give the number of the act as it was published, such as 32019L0771", EXIT_USAGE, tool=TOOL)
             asked.append((named.id + named.provision, []))
         elif not asked:
-            die(f"{word!r} is not the number of a law, such as BOE-A-2007-20555 (Spain), 32019L0771 (EU) or ukpga/2015/15 (UK). Find it with `fazan search WORDS`, with --eu or --uk before the words for the others. Other countries cannot be compared: see `fazan sources find COUNTRY`", EXIT_USAGE, tool=TOOL)
+            die(f"{word!r} is not the number of a law, such as BOE-A-2007-20555 (Spain), 32019L0771 (EU) or {', '.join(f'{c.example} ({c.name})' for c in COUNTRIES.values())}. Find it with `fazan search WORDS`, with --eu or --in COUNTRY before the words for the others. Other countries cannot be compared: see `fazan sources find COUNTRY`", EXIT_USAGE, tool=TOOL)
         else:
             asked[-1][1].extend(part.strip() for part in word.split(",") if part.strip())
     return list(dict.fromkeys((act, article) for act, articles in asked for article in articles or [None]))
@@ -251,6 +263,7 @@ def _rules(record: dict[str, Any], lines: list[str], parts: tuple[Any, ...], tol
     from fazan import passages, uk
     from fazan._law import LIMIT
     from fazan.applicable import REPORTING
+    from fazan.stored import jurisdiction
 
     file = record["path"]
     out, aside, known = [], [], 0
@@ -270,6 +283,8 @@ def _rules(record: dict[str, Any], lines: list[str], parts: tuple[Any, ...], tol
         british = uk.split_reference(record["id"])
         if british and _names(text, record["article"]):
             deciding = deciding or [text]
+        elif jurisdiction(record) not in ("es", "eu", "uk"):  # in a language or a form in which no program here tells the deciding sentences apart
+            deciding = re.split(r"(?<=[.;:])\s+(?=[^\W\d_])", text)
         if not deciding or british and not (LIMIT.search(text) or _names(text, record["article"])) or not british and _aside(p, text, record):
             aside.append(f"  line {p.start + 1}: {name}: {text[:110]}")
             continue
@@ -293,15 +308,16 @@ def _heading_marks(heading: str) -> str:
 
 def describe(folder: Path, record: dict[str, Any], told: set[tuple[str, str]]) -> str:
     """A comparison as a person or an agent needs it: the words on each date, how to cite them, and what is still open."""
-    from fazan import passages, uk
+    from fazan import passages
     from fazan.applicable import gap_id
+    from fazan.stored import jurisdiction
 
     file = record["path"]
     body = (folder / file).read_text(encoding="utf-8")  # with our header, so that the line numbers are those of the file
     lines, parts = body.splitlines(), passages.read(body)
     doubts = record.get("doubts") or []
     names = {day: name for name, day in {**record["events"], "today": record["today"]}.items()}
-    article = str(record["article"]) if uk.split_reference(str(record["id"])) else f"Article {record['article']}" if record.get("article") else "the act"
+    article = "the act" if not record.get("article") else str(record["article"]) if jurisdiction(record) in COUNTRIES else f"Article {record['article']}"
     title = lines[0].removeprefix("# Which law applied: ").removesuffix(f", {record.get('article')}").removesuffix(f", {article}")
     out = [f"=== {record['id']}, {article}" + (f": {title[:160]}" if title != record["id"] else ""), _RESULT[record["decision"]] if record["decision"] != "same" or not doubts else "SAME WORDING IN THE OFFICIAL TEXT, BUT DO NOT RELY ON IT"]
     out += [f"DOUBT: {doubt}" for doubt in doubts]
@@ -509,11 +525,12 @@ def _main() -> None:
     p.add_argument("dates", nargs="*", metavar="name=YYYY-MM-DD", help="every dated fact, such as delivered=2026-08-24; asked for when left out")
     p.add_argument("--general", action="store_true", help="a question about today's law, without a case")
     p.set_defaults(fn=cmd_new)
-    p = sub.add_parser("search", help="Find the number of a law by words of its title: Spain, the EU with --eu, or the UK with --uk")
+    p = sub.add_parser("search", help="Find the number of a law by words of its title: Spain, the EU with --eu, or another country with --in")
     p.add_argument("words", nargs="+")
     which = p.add_mutually_exclusive_group()
     which.add_argument("--eu", action="store_true")
-    which.add_argument("--uk", action="store_true")
+    which.add_argument("--in", dest="country", type=_country, metavar="COUNTRY", help=f"code or name: {_countries()}")
+    which.add_argument("--uk", dest="country", action="store_const", const="uk", help="the same as --in uk")
     p.set_defaults(fn=cmd_search)
     p = sub.add_parser("compare", help="The wording of articles on every date of the case, the rules that decide between them, and what is still open")
     p.add_argument("what", nargs="+", metavar="LAW ARTICLE", help='one law or several, each followed by its articles: BOE-A-2007-20555 102 "66 ter" 32019L0771 15 16')

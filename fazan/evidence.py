@@ -80,7 +80,7 @@ def wording_covers(body: str, record: dict[str, Any], line: int | None, day: str
     elif law_of and "act_status" in record:
         begins, until = _span_of_headings(parts, record, here)
     else:
-        raise Problem("a dated-law citation needs a text from `fazan law boe`, `fazan law eu`, `fazan law uk` or their `applicable` output")
+        raise Problem("a dated-law citation needs a text from `fazan law boe`, `fazan law eu` or `fazan law <country>`, or their `applicable` output")
     if not begins <= day <= until:
         raise Problem(f"this wording is shown for {begins} to {until}, not for {day}; fetch it with --as-of {day}")
     if record.get("act_status") != "in_force" or here and here.act_over:
@@ -742,7 +742,7 @@ class _Check:
         if not found:
             events = " ".join(f"--event {k}={_law._iso_date(v)}" for k, v in self.events.items())
             act = f"{record.get('id') or record.get('celex')}" + ("" if name.endswith("_diario.md") else " ARTICLE")  # an instruction is compared whole
-            raise Problem(f"no `applicable` comparison in {source.path.parent.name}/ covers {name} for these events; run `fazan compare {act}` in the case folder, or `fazan law boe|eu|uk applicable ... {events}`")
+            raise Problem(f"no `applicable` comparison in {source.path.parent.name}/ covers {name} for these events; run `fazan compare {act}` in the case folder, or `fazan law boe|eu|<country> applicable ... {events}`")
         # Prefer the act itself over one that only changed by it, then the same events, then one the answer cites.
         cited = {s.key for s in self.sources.values() if s}
         for better in (lambda s: s.record.get("id") in acts(record), lambda s: s.record.get("events") == self.events, lambda s: s.key in cited):

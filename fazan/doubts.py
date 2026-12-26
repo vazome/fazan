@@ -16,7 +16,7 @@ _GOES_ON = re.compile(
     r"\b(?:salvo|excepto|a menos que|o en que|sin perjuicio|siempre que|unless|except|provided that|without prejudice"
     r"|sauf|à moins que|à condition que|sans préjudice)\b", re.I
 )
-_ARTICLES = re.compile(r"(?:\bart(?:[ií]culos?|icles?|s?\.?)|§+)\s*(\d+(?:[^\W\d_]*\s*(?:,|and|y|et|to|a|-|–)\s*\d+)*)", re.I)
+_ARTICLES = re.compile(r"(?:\bart(?:[ií]culos?|icles?|ikel[ns]?|icol[oi]|igos?|s?\.?)|\bsections?|\bss?\.|§+)\s*(\d+(?:[^\W\d_]*\s*(?:,|and|y|et|to|a|-|–)\s*\d+)*)", re.I)
 _SHORT = r"(?<!\bart)(?<!\barts)(?<!\bn[uú]m)(?<!\bno)(?<!\bnos)(?<!\bpara)"  # "art. 30" does not end a sentence
 # The number before a heading can be read in one way only: a downloaded line of 100 numerals must not stall the check.
 _NUMBER = r"(?:[IVXLC]+\s+|(?:[IVXLC]{3,}|[A-Z0-9]{1,2})\.\s*)*"
@@ -54,7 +54,7 @@ def of_quotation(body: str, quote: str, line: int, told: str) -> str:
 
 def of_label(label: str, body: str, line: int, quote: str) -> str:
     """Whether a link names another article than the one its words stand in."""
-    here = re.match(r"### \S+ — Art[ií]culo (\d+)|### \S+ Article (\d+)", passages.at(passages.read(body), line).heading)
+    here = re.match(r"### \S+ — (?:Art(?:[ií]culo|icle|ikel|icolo|igo)|§|Section) ?(\d+)|### \S+ Article (\d+)", passages.at(passages.read(body), line).heading)
     named = re.findall(r"\d+", " ".join(_ARTICLES.findall(label)))
     if re.search(r"\d\s*(?:to|a|-|–)\s*\d", label):
         return ""  # a range

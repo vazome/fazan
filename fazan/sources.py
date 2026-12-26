@@ -186,8 +186,8 @@ def find(query: str) -> list[dict[str, Any]]:
     query = query.strip()
     if named := recognise(query):
         # A number of a UK act can name a section and a day too, and the command reads both.
-        number = query.rpartition("legislation.gov.uk/")[2].removeprefix("id/") if named.source == "uk" else f'"{named.id}"' if named.source == "eu" else named.id
-        return [{"answer": "TOOL", "scheme": {"boe": "BOE", "eu": "CELEX", "uk": "legislation.gov.uk"}[named.source], "use": f"fazan law {named.source} text {number}"}]
+        number = query.rpartition("legislation.gov.uk/")[2].removeprefix("id/") if named.source == "uk" else f'"{named.id}"' if named.source == "eu" else shlex.quote(query if named.provision else named.id)
+        return [{"answer": "TOOL", "scheme": {"boe": "BOE", "eu": "CELEX", "uk": "legislation.gov.uk"}.get(named.source, named.jurisdiction), "use": f"fazan law {named.source} text {number}"}]
     for scheme, pattern, _, answer, use in IDENTIFIERS:
         if re.fullmatch(pattern, query, re.I):
             return [{"answer": answer, "scheme": scheme, "use": use.format(id=query.upper())}]

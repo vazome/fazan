@@ -11,6 +11,7 @@ import warnings
 from lxml import etree, html as lxml_html
 
 from fazan._http import EXIT_USAGE, die, info, write_artifact
+from fazan.act import COUNTRIES
 
 TOOL = "law"
 # Inserted articles: "5 bis" in Spanish and French is 5a in English, "369 septvicies" 369z and "369 septvicies bis" 369za.
@@ -32,7 +33,7 @@ _BOE = "Basado en datos de la Agencia Estatal Boletín Oficial del Estado (https
 CREDITS = {
     "es": _BOE,
     "es_consolidated": f"{_BOE} Texto consolidado de carácter meramente informativo.",
-    "uk": "Contains public sector information licensed under the Open Government Licence v3.0 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)",
+    **{c.code: c.credit for c in COUNTRIES.values()},
     "echr": "© ECHR-CEDH",
 }
 
@@ -44,7 +45,11 @@ MONTHS = {
         (
             "january february march april may june july august september october november december "
             "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre "
-            "janvier février mars avril mai juin juillet août septembre octobre novembre décembre"
+            "janvier février mars avril mai juin juillet août septembre octobre novembre décembre "
+            "januar februar märz april mai juni juli august september oktober november dezember "
+            "jänner feber märz april mai juni juli august september oktober november dezember "
+            "januari februari maart april mei juni juli augustus september oktober november december "
+            "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre"
         ).split()
     )
 }
@@ -58,16 +63,17 @@ LANG_3_TO_2 = {
 
 
 # "1er janvier 2022" is set with a raised "er", which lands on a line of its own.
-DATE = rf"\b(\d{{1,2}})\s?(?:er|st|nd|rd|th|\.?[ºo°])?\s+(?:de\s+)?({'|'.join(MONTHS)})\s+(?:del?\s+)?(\d{{4}})\b"
+DATE = rf"\b(\d{{1,2}})\s?(?:er|st|nd|rd|th|\.?[ºo°]|\.(?= ?[JFMASOND]))?\s+(?:de\s+)?({'|'.join(MONTHS)})\s+(?:del?\s+)?(\d{{4}})\b"
 DAY = f"(?:{re.sub(r'\((?!\?)', '(?:', DATE)})"
 # A date given as a limit, not as part of the name of an act ("Regulation ... of 30 June 2021").
 LIMIT = re.compile(
-    rf"\b(?:before|prior to|until|after|as of|from|on|by|between|antes del?|hasta|a partir del?|después del?|desde|entre|avant|jusqu'au|après|à compter du|à partir du|dès|depuis)\s+(?:el |le |la |du )?(?:día )?{DAY}", re.I
+    rf"\b(?:before|prior to|until|after|as of|from|on|by|between|antes del?|hasta|a partir del?|después del?|desde|entre|avant|jusqu'au|après|à compter du|à partir du|dès|depuis"
+    rf"|vor|nach|ab|seit|bis|zum|am|mit|vóór|voor|na|vanaf|tot|met ingang van|sinds|op|dal|dall'|entro|prima del|dopo il|fino al)\s+(?:el |le |la |du |dem |den |zum |il |l')?(?:día )?{DAY}", re.I
 )
 
 
 def dates_in(text: str) -> list[str]:
-    """Dates written out in English, Spanish or French, as YYYYMMDD."""
+    """Dates written out in English, Spanish, French, German, Dutch or Italian, as YYYYMMDD."""
     return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)})
 
 

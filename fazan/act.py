@@ -1,5 +1,6 @@
 """Which act a number names: whose law it is, how its source writes the number, which numbers mean the same act, and which
-commands read it. A new country adds its form to `_FORMS`. A number in no form is unknown, and nothing is assumed about it."""
+commands read it. A new country adds its form to `_FORMS` and a row to `COUNTRIES`. A number in no form is unknown, and nothing
+is assumed about it."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -9,12 +10,38 @@ BOE = r"[A-Z]{2,8}-[A-Za-z]-\d{4}-\d{1,6}"  # with the regional acts BOE consoli
 _CELEX = r"\d{4}[A-Z]{1,2}\d{4}(?:\(\d+\))?"
 _UK = r"[a-z]{2,5}/(?:\d{4}|[A-Z][A-Za-z0-9]*/[\w-]+)/\d+"  # ukpga/1988/50, or by the year of a reign before 1963: ukpga/Geo5/15-16/20
 _READ, _ALL = ("search", "text"), ("search", "text", "applicable")
+
+
+@dataclass(frozen=True)
+class Country:
+    """A country whose law one module of the same name as its code reads: `fazan law <code> search|text|applicable`."""
+
+    code: str
+    name: str
+    example: str  # the number of a law, as `fazan compare` takes it
+    article: str  # and one of its provisions, as people write it
+    hosts: tuple[str, ...]  # where its official texts come from, each with a dot before it
+    credit: str  # what the publisher asks for in a copy: docs/source-terms.md
+    language: str  # of the titles that `fazan search --in` looks through
+
+
+# Spain and the EU are older than this list and have modules of their own shape.
+COUNTRIES = {
+    c.code: c
+    for c in (
+        Country(
+            "uk", "United Kingdom", "ukpga/2015/15", "9", (".legislation.gov.uk",),
+            "Contains public sector information licensed under the Open Government Licence v3.0 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)", "English",
+        ),
+    )
+}
 # (whose law, the subcommand of `fazan law`, what it can do with the act, the form of the number)
 _FORMS = (
     ("es", "boe", _ALL, re.compile(rf"(?P<id>{BOE})", re.I)),
     ("eu", "eu", _ALL, re.compile(rf"(?P<id>[234]{_CELEX})", re.I)),  # an act as it was published
     # consolidated texts, corrigenda, judgments, proposals
     ("eu", "eu", _READ, re.compile(rf"(?P<id>0{_CELEX}(?:-\d{{8}})?|[1-9]\d{{4}}[A-Z]{{1,2}}\d{{3,4}}(?:\(\d+\))?(?:R\(\d+\))?)", re.I)),
+    # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
         r"(?:/(?:\d{4}-\d\d-\d\d|enacted|made|adopted|contents|data\.\w+))*/?"
@@ -40,8 +67,8 @@ def recognise(text: str) -> Act | None:
 
 
 def _written(source: str, number: str) -> str:
-    if source == "uk":
-        return number
+    if source not in ("boe", "eu"):
+        return number  # a form that knows several ways to write a number gives the usual one in the module of the country
     number = number.upper()
     # BOE writes the letter of a regional act small.
     return number if source == "eu" or number.startswith("BOE-") else re.sub(r"-[A-Z]-", lambda letter: letter[0].lower(), number)

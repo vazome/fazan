@@ -6,12 +6,14 @@ provenance record per file is printed to stdout. Search commands emit bounded JS
 from __future__ import annotations
 
 import argparse
+import importlib
 from pathlib import Path
 
 from lxml import etree
 
-from fazan import boe, boe_applicable, es_sources, eu, eu_applicable, eu_extra, hudoc, run_cli, trademark, uk, un_law
+from fazan import boe, boe_applicable, es_sources, eu, eu_applicable, eu_extra, hudoc, run_cli, trademark, un_law
 from fazan._http import EXIT_UPSTREAM, EXIT_USAGE, Call, call_command, die
+from fazan.act import COUNTRIES
 
 
 def build_parser(kind: type[argparse.ArgumentParser] = argparse.ArgumentParser) -> argparse.ArgumentParser:
@@ -106,7 +108,8 @@ def build_parser(kind: type[argparse.ArgumentParser] = argparse.ArgumentParser) 
     p.add_argument("--site", choices=sorted(hudoc.HUDOC_SITES), help="Read from one of the side databases")
     p.set_defaults(fn=hudoc.cmd_hudoc_text)
 
-    uk.add_parser(top)
+    for code in COUNTRIES:
+        importlib.import_module(f"fazan.{code}").add_parser(top)
     es_sources.add_parser(top)
     un_law.add_parser(top)
     trademark.add_parser(top)
