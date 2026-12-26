@@ -1,5 +1,5 @@
 import { loadFont } from "@remotion/fonts";
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { AbsoluteFill, Easing, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { AGENTS } from "./agents";
 import { FLAGS } from "./places";
@@ -18,7 +18,7 @@ export const DARK = { ground: "#0D1117", ink: "#F5F5F5", soft: "#A3A9B1", red: "
 // Every text stays for at least 0.25 seconds a word, the usual pace of silent reading (238 words a minute, Brysbaert 2019).
 export const T = {
   shrink: 3.8, agent: 4.35, draft: 5.2, check: 7.3, blocked: 7.85, strike: 8.7, compare: 9.6, time: 10.1, turn: 11.4, lands: 12.8, recheck: 14.9, match: 15.45,
-  facts: 17.4, tokens: 18.1, motto: 21, logo: 24.5, close: 27.8, again: 28.55, end: 29.35,
+  facts: 17.4, tokens: 18.1, motto: 21, logo: 24.5, close: 27.8, again: 28.55, end: 29.45,
 };
 // When the agent is at work: it thinks and answers until the check blocks it, looks the law up and puts the answer right, and checks again.
 const WORK = [[T.agent + 0.3, T.blocked], [T.compare, T.lands + 1.4], [T.recheck - 0.2, T.match + 0.1]];
@@ -68,54 +68,58 @@ function Command({ from, answer, to, x, y, children }: { from: number; answer: n
   const { now } = useGo();
   return (
     <Part from={from} to={to} x={x} y={y} how="typed" style={mono}>
-      {children.slice(0, letters(now, from, 70))}
+      {children.slice(0, letters(now, from, 60))}
       {now < answer && <span style={{ display: "inline-block", width: 24, height: 44, verticalAlign: -9, background: "var(--ink)" }} />}
     </Part>
   );
 }
 
-const letters = (now: number, from: number, pace: number) => Math.max(0, Math.floor((now - from) * pace + 0.001));
+// Typing goes at 30 or 60 letters a second, so that each letter stays for the same number of frames: any other pace stutters.
+const letters = (now: number, from: number, pace: 30 | 60 = 30) => Math.max(0, Math.floor((now - from) * pace + 0.001));
 
 /** What `fazan` prints, letter by letter. */
-function Print({ from, pace = 40, children }: { from: number; pace?: number; children: string }) {
-  return <>{children.slice(0, letters(useGo().now, from, pace))}</>;
+function Print({ from, children }: { from: number; children: string }) {
+  return <>{children.slice(0, letters(useGo().now, from))}</>;
 }
 
 /** The thin cursor of someone who writes. It takes no room, so the words around it stay where they are. */
 const Cursor = () => <span style={{ position: "relative", display: "inline-block", width: 0 }}><span style={{ position: "absolute", left: "0.05em", bottom: "-0.2em", width: "0.07em", height: "1.05em", background: "var(--ink)" }} /></span>;
 
-/** A word that the agent puts right: at `at` it takes the wrong one away, letter by letter, and types the right one. */
-type Edit = { wrong: string; right: string; at: number; red?: string };
-const ERASE = 45, RETYPE = 26;
-const edited = ({ wrong, right, at }: Edit) => at + wrong.length / ERASE + right.length / RETYPE;
-
-/** A line that the agent writes, and puts right later. */
-function Answer({ from, next, y, children }: { from: number; next: number; y: number; children: (string | Edit)[] }) {
-  const { now, go } = useGo();
-  let left = letters(now, from, 45);
+/** A line that the agent writes. A word that the check is about comes whole, as one letter would. */
+function Answer({ from, next, y, children }: { from: number; next: number; y: number; children: ReactNode[] }) {
+  const { now } = useGo();
+  let left = letters(now, from);
   return (
     <Part from={from} y={y} how="typed">
       {children.map((part, i) => {
-        if (typeof part === "string") {
-          const seen = part.slice(0, Math.max(0, left));
-          left -= part.length;
-          return <span key={i}>{seen}</span>;
-        }
-        const { wrong, right, at, red } = part;
-        const turned = at + wrong.length / ERASE;
-        const old = now < turned;
-        const word = !old ? right.slice(0, letters(now, turned, RETYPE)) : now < at ? wrong.slice(0, Math.max(0, left)) : wrong.slice(0, wrong.length - letters(now, at, ERASE));
-        left -= wrong.length;
-        return (
-          <span key={i} style={{ position: "relative", fontWeight: 700, color: old && red ? `color-mix(in srgb, ${red} ${go(T.blocked + 0.2, 0.2) * 100}%, var(--ink))` : undefined }}>
-            {word}
-            {old && red && now >= T.strike && <span style={{ position: "absolute", left: -4, right: -4, top: 40, height: 6, background: red, transformOrigin: "0 0", transform: `scaleX(${go(T.strike, 0.35, MOVE)})` }} />}
-            {now >= at - 0.1 && now < edited(part) + 0.03 && <Cursor />}
-          </span>
-        );
+        const room = Math.max(0, left);
+        left -= typeof part === "string" ? part.length : 1;
+        return <Fragment key={i}>{typeof part === "string" ? part.slice(0, room) : room > 0 && part}</Fragment>;
       })}
       {now < next && <Cursor />}
     </Part>
+  );
+}
+
+/** A word that the check is about. It is not typed: it stands there whole, and when it is put right it rolls over to the right one at `at`. The one the check blocks (`red`) is struck out before. */
+function Swap({ wrong, right, widths, red, at }: { wrong: string; right: string; widths: [number, number]; red?: string; at: number }) {
+  const { go } = useGo();
+  const roll = go(at, 0.6, MOVE);
+  const word: CSSProperties = { position: "absolute", left: 10, top: 0, fontWeight: 700 };
+  // The edges get soft as the roll starts and hard again before it ends, so that no part of a letter snaps in.
+  const edge = 22 * Math.min(1, roll * 6, (1 - roll) * 6);
+  const soft = edge > 0 ? `linear-gradient(transparent, #000 ${edge}%, #000 ${100 - edge}%, transparent)` : undefined;
+  return (
+    <span style={{ display: "inline-block", position: "relative", verticalAlign: "bottom", height: 73, width: mix(...widths, roll) }}>
+      {/* The window is wider than the word, so that only its upper and lower edges, which are soft, cut the roll. */}
+      <span style={{ position: "absolute", left: -10, top: 0, width: 360, height: 73, overflow: "hidden", maskImage: soft }}>
+        <span style={{ ...word, color: red && `color-mix(in srgb, ${red} ${go(T.blocked + 0.2, 0.2) * 100}%, var(--ink))`, transform: roll > 0 ? `translateY(${-roll * 100}%)` : undefined }}>
+          {wrong}
+          {red && <span style={{ position: "absolute", left: -4, right: -4, top: 40, height: 6, background: red, transformOrigin: "0 0", transform: `scaleX(${go(T.strike, 0.35, MOVE)})` }} />}
+        </span>
+        <span style={{ ...word, transform: roll < 1 ? `translateY(${(1 - roll) * 100}%)` : undefined }}>{right}</span>
+      </span>
+    </span>
   );
 }
 
@@ -208,12 +212,6 @@ function Tokens({ soft }: { soft: string }) {
 const PAGES = ["Today", "2025", "2024", "2023", "2022", "2021", "2020", "March 2019", "February 2019", ""];
 const YOURS = 8;
 const PAGE = { width: 1290, height: 700, top: 336 };
-// How the answer is put right, from what the law says up to who is right.
-const FIX: Record<"quote" | "years" | "who", Edit> = {
-  quote: { wrong: "cinco años", right: "tres años", at: T.lands + 0.15 },
-  years: { wrong: "5", right: "3", at: T.lands + 0.86 },
-  who: { wrong: "wrong", right: "right", at: T.lands + 1.08 },
-};
 // How far the page moves up to make room for the law.
 const LIFT = 220;
 
@@ -303,6 +301,8 @@ function Flags() {
 }
 
 const mono: CSSProperties = { fontFamily: "'DejaVu Sans Mono', monospace", fontSize: 42, fontWeight: 400, lineHeight: 1.4 };
+// Widths in Besley without ligatures, of the words that change, bold at 54 px.
+const WRONG: [number, number] = [186.3, 146.9], FIVE: [number, number] = [31.5, 31], CINCO: [number, number] = [306.1, 265.6];
 const LOGO = { left: 410, top: 250, width: 860, scale: 860 / 1632 };
 // Parts of the logo, in its own units: the bird ends at 332 with its beak across the line, the lines of text at 530, and the name follows.
 const LINE = 288, BEAK = 332, LINES = 530, NAME = 1632;
@@ -361,7 +361,7 @@ export function Film({ dark, logo, colors }: { dark: boolean; logo: string; colo
                   const start = looping ? from + T.again : i ? from : -9;
                   const next = QUESTION[i + 1]?.[0] ?? from + 1;
                   return (looping ? i === 0 : now >= from || i === 0) && (
-                    <div key={words}>{words.slice(0, letters(now, start, 40))}{(looping || now < next) && <Cursor />}</div>
+                    <div key={words}>{words.slice(0, letters(now, start))}{(looping || now < next) && <Cursor />}</div>
                   );
                 })}
               </div>
@@ -369,11 +369,11 @@ export function Film({ dark, logo, colors }: { dark: boolean; logo: string; colo
 
           {!looping && <>
           <Part from={T.agent} x={222 - MARK.size - 2 * MARK.step} y={332 - ICON.middle} style={{ width: 200, height: 140 }}><Icon who="agent" logo={svg} works /></Part>
-          <Answer from={T.draft} next={T.draft + 0.6} y={256}>{["Your landlord is ", FIX.who, "."]}</Answer>
-          <Answer from={T.draft + 0.6} next={T.check} y={332}>{["You can stay ", FIX.years, " years: “", { ...FIX.quote, red: c.red }, "”"]}</Answer>
+          <Answer from={T.draft} next={T.draft + 0.7} y={256}>{["Your landlord is ", <Swap wrong="wrong" right="right" widths={WRONG} at={T.lands + 0.5} />, "."]}</Answer>
+          <Answer from={T.draft + 0.7} next={T.check} y={332}>{["You can stay ", <Swap wrong="5" right="3" widths={FIVE} at={T.lands + 0.35} />, " years: “", <Swap wrong="cinco años" right="tres años" widths={CINCO} red={c.red} at={T.lands + 0.2} />, "”"]}</Answer>
           <Command from={T.check} answer={T.blocked} to={T.compare} y={452}>$ fazan check</Command>
           {band > 0 && (
-            <div style={{ position: "absolute", left: 240, top: 560, height: 126, padding: `0 48px 0 ${TEXT - 240}px`, background: c.red, color: c.ground, fontSize: 96, fontWeight: 800, lineHeight: 1.2, letterSpacing: 2, clipPath: `inset(0 ${(1 - band) * 100}% 0 0)` }}><Print from={T.blocked + 0.08} pace={30}>BLOCKED</Print></div>
+            <div style={{ position: "absolute", left: 240, top: 560, height: 126, padding: `0 48px 0 ${TEXT - 240}px`, background: c.red, color: c.ground, fontSize: 96, fontWeight: 800, lineHeight: 1.2, letterSpacing: 2, clipPath: `inset(0 ${(1 - band) * 100}% 0 0)` }}><Print from={T.blocked + 0.08}>BLOCKED</Print></div>
           )}
           <Part from={T.blocked} to={T.compare} x={ICON.x} y={623 - ICON.middle} how="fade" style={{ width: 140, height: 140 }}><Icon who="fazan" logo={svg} clear={false} /></Part>
           <Part from={T.blocked + 0.25} to={T.compare} y={708} how="typed"><Print from={T.blocked + 0.4}>Wrong date</Print></Part>
@@ -381,7 +381,7 @@ export function Film({ dark, logo, colors }: { dark: boolean; logo: string; colo
           <Command from={T.recheck} answer={T.match} y={LIFT + 306}>$ fazan check</Command>
           <Part from={T.match} x={ICON.x} y={LIFT + 482 - ICON.middle} how="fade" style={{ width: 140, height: 140 }}><Icon who="fazan" logo={svg} /></Part>
           <Part from={T.match} y={LIFT + 424} how="typed" style={{ fontSize: 96, fontWeight: 800, lineHeight: 1.2 }}><Print from={T.match}>QUOTATIONS MATCH</Print></Part>
-          <Part from={T.match + 0.45} y={LIFT + 578} how="typed"><Print from={T.match + 0.45}>Source: boe.es</Print></Part>
+          <Part from={T.match + 0.6} y={LIFT + 578} how="typed"><Print from={T.match + 0.6}>Source: boe.es</Print></Part>
           </>}
         </AbsoluteFill>
       )}
