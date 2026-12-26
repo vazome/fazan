@@ -80,6 +80,15 @@ STATES = {
             ),
             _CA_CODES,
         ),
+        State(
+            "us-mo", "Missouri", "by_date", "19400101", r"\d{1,3}", r"\d{1,3}\.\d+(?:[A-Z]?-\d+)?", "RSMo § {section}", "us-mo/290", "290.502", (".revisor.mo.gov",),
+            "Revised Statutes of Missouri, Missouri Revisor of Statutes (https://revisor.mo.gov), ©Missouri Legislature. The Revisor calls the text on the site uncertified and unofficial.", 3.0,
+            (
+                rf"(?:Mo\. (?:Rev\. Stat\.|Ann\. Stat\.|Stat\. Ann\.)|(?:Missouri )?RSMo\.?|Missouri Revised Statutes|Revised Statutes of Missouri),? {_SECTION_SIGN}(?P<section>[^\s(,]+)(?:\([\w.-]+\))*(?: \(\d{{4}}\))?",
+                rf"{_SECTION_SIGN}(?P<section>[^\s(,]+)(?:\([\w.-]+\))*,? (?:RSMo\.?|Mo\. Rev\. Stat\.)(?: \d{{4}})?",
+            ),
+            act_of_section=r"\d+",
+        ),
     )
 }
 
@@ -111,7 +120,7 @@ def named(text: str) -> tuple[str, str, str] | None:
 
 
 def _whole(s: State, act: str, section: str) -> tuple[str, str]:
-    act = act or re.match(s.act_of_section, section)[0]
+    act = act or re.match(s.act_of_section, written(s, section))[0]
     return act.upper(), written(s, section)
 
 

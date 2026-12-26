@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+from datetime import datetime
 import io
 import json
 import re
@@ -10,7 +11,7 @@ import unittest
 from unittest import mock
 import zipfile
 
-from fazan import us_states
+from fazan import law, us_states, us_states_mo
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT
 from fazan._law import _iso_date
 from fazan.act import recognise
@@ -38,6 +39,14 @@ class StateCase(CountryCase):
         self.assertEqual(stop.exception.code, code, err.getvalue())
         return str(stop.exception)
 
+    def refused(self, code: int, *args: str) -> str:
+        """What a command that ends the run with this code tells the person."""
+        err = io.StringIO()
+        with mock.patch("sys.argv", ["law", self.code, *args]), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as stop:
+            law.main()
+        self.assertEqual(stop.exception.code, code, err.getvalue())
+        return err.getvalue()
+
     def gaps(self, record: dict[str, object]) -> str:
         """The open points besides the fixed one on court rulings."""
         self.assertIn(us_states.LIMITS, record["gaps"])
@@ -60,6 +69,7 @@ class Numbers(unittest.TestCase):
             ("us-fl/83.57", "us-fl/83", "/83.57"), ("us-fl/83", "us-fl/83", ""), ("Fla. Stat. § 83.57(3)", "us-fl/83", "/83.57"), ("section 83.57(3), Florida Statutes", "us-fl/83", "/83.57"),
             ("68 Pa.C.S. § 5105", "us-pa/68", "/5105"), ("42 Pa. Cons. Stat. § 62A03", "us-pa/42", "/62A03"), ("us-pa/18/2709.1", "us-pa/18", "/2709.1"),
             ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
+            ("us-mo/290/290.502", "us-mo/290", "/290.502"), ("Mo. Rev. Stat. § 290.502(3) (2016)", "us-mo/290", "/290.502"), ("§ 290.502, RSMo 2016", "us-mo/290", "/290.502"), ("RSMo Section 400.9a-101", "us-mo/400", "/400.9A-101"),
         ):
             with self.subTest(said):
                 named = recognise(said)
@@ -67,7 +77,7 @@ class Numbers(unittest.TestCase):
                 self.assertEqual(recognise(named.id + named.provision), named)
 
     def test_what_is_no_number_of_a_state(self) -> None:
-        for said in ("Tex. Made Up Code § 1.001", "us-zz/PR/92.019", "92.019", "§ 92.019", "Property Code 92.019", "us/29/541", "68 P.S. § 250.512"):
+        for said in ("Tex. Made Up Code § 1.001", "us-zz/PR/92.019", "92.019", "§ 92.019", "Property Code 92.019", "us/29/541", "68 P.S. § 250.512", "RSMo", "§ 41-6a-502", "290.502 (2016)"):
             with self.subTest(said):
                 self.assertFalse((found := recognise(said)) and found.jurisdiction.startswith("us-"))
 
@@ -636,6 +646,174 @@ class California(StateCase):
     def test_search_finds_chapters(self) -> None:
         self.assertEqual([(r["id"], r["title"]) for r in self.search("stables stalls")], [("us-ca/CIV/70", "California Civil Code, CHAPTER 2. Stalls and Stables (sections 70 to 79)")])
         self.stops(EXIT_NOT_FOUND, self.search, "zebra")
+
+
+# ---------------- Missouri ----------------
+
+
+REVISOR = "https://revisor.mo.gov/main/"
+OATS = "A stable shall give a horse one measure of oats a day."
+MORE_OATS = "A stable shall give a horse two measures of oats a day."
+
+
+class Missouri(StateCase):
+    state = "us-mo"
+    act = "us-mo/290"
+    article = "290.910"
+
+    def setUp(self) -> None:
+        super().setUp()
+        patch = mock.patch.dict(us_states_mo.FEWEST, {us_states_mo.ACTIVE: 2, us_states_mo.GONE: 1})
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.lists()
+        self.versions(
+            ("8/28/2020", "", "30", MORE_OATS, "(L. 1995 H.B. 5 § 2, A.L. 2020 S.B. 7)"),
+            ("8/28/1995", "8/28/2020", "10", OATS, "(L. 1995 H.B. 5 § 2)"),
+        )
+
+    def lists(self, *gone: str, active: tuple[str, ...] = ("290.910\tOats of a horse.\t8/28/2020", "290.911\tWater — oats soaked, when.\t8/28/1995")) -> None:
+        self.site[us_states_mo.ACTIVE] = "\r\n".join(("\ufeffAs of 12/25/2026 1:00:00 PM", "RSMo", *active)).encode()
+        self.site[us_states_mo.GONE] = "\r\n".join(("As of 12/25/2026 1:00:00 PM", "Repealers and Transfers", "Repealers (list is incomplete)", "1.002\t(Repealed L. 1975 H.B. 1)\t9/28/1975", *gone)).encode()
+
+    def versions(self, *held: tuple[str, ...], number: str = "290.910", table: bool = True, flag: str = "") -> None:
+        """(first day, last day, number of the version, words, notes ...), the newest first, which is the one shown unasked."""
+        rows = "".join(f'<tr><td><a href="/main/PageSelect.aspx?section={number}&amp;bid={bid}">{number}</a></td><td>{begins}</td><td>{ends}</td><td></td><td></td></tr>' for begins, ends, bid, *_ in held)
+        every = f'<hr><table><tr><th colspan="5"> - All versions</th></tr><tr><td></td><td>Effective</td><td>End</td><td></td><td></td></tr>{rows}</table>' if table else ""
+        for n, (begins, _, bid, words, *notes) in enumerate(held):
+            day = datetime.strptime(begins, "%m/%d/%Y").strftime("%d %b %Y")
+            text = f'<span class="bold"> {number}. {words}</span>' if words.startswith("(") else f'<p class="norm"> <span class="bold"> *{number}.<span> </span>Oats of a horse. — </span>{words}</p>'
+            foot = "".join(f'<p class="norm">{x}</p>' for x in notes)
+            page = f'''<html><body><a id="barw" href="/main/PrevSection.aspx?section={number}&amp;bid={bid}">&lt;</a><span id="effdt">Effective - {day}, 2 histories<span>{flag}</span></span>
+<div class="norm" title="">{text}<div class="foot"><p title="Footnotes follow">\u00ad\u00ad--------</p>{foot}</div></div>{every}<p>©Missouri Legislature</p></body></html>'''.encode()
+            address = f"{REVISOR}OneSection.aspx?section={number}"
+            self.site[f"{address}&bid={bid}"] = page
+            if n == 0:
+                self.site[address] = page
+
+    def test_two_versions_with_their_days(self) -> None:
+        record, text = self.compare("2020-08-27", "2020-08-28")
+        self.assertEqual((record["decision"], record["id"], record["article"]), ("choose", "us-mo/290", "§ 290.910"))
+        self.assertIn(f"### 290.910 — § 290.910: Oats of a horse [in force since 19950828]\n{OATS}\n\n> [Missouri note, not law] (L. 1995 H.B. 5 § 2)", text)
+        self.assertIn(f"[in force since 20200828]\n{MORE_OATS}", text)
+        self.assertIn("could not be read here: L. 2020 S.B. 7, in effect from 2020-08-28 (https://revisor.mo.gov/main/Info.aspx?doc=2020SessionLaws.pdf)", self.gaps(record))
+        rest, days = self.told(record), ("2020-08-27", "2020-08-28")
+        self.assertEqual(self.check(f'"{OATS}" [§ 290.910]({self.file(record)}#day1). {rest}', *days), "passed ")
+        self.assertTrue(self.check(f'"{OATS}" [§ 290.910]({self.file(record)}#day2). {rest}', *days).startswith("blocked"))
+        self.assertTrue(self.check(f'"{OATS.replace("one", "six")}" [§ 290.910]({self.file(record)}#day1). {rest}', *days).startswith("blocked"))
+
+    def test_a_text_can_be_quoted_for_its_day(self) -> None:
+        record, text = self.run_law("text", "§ 290.910, RSMo", "--as-of", "20000101")
+        self.assertEqual((record["act_status"], record["unmerged_changes"], record["version_or_as_of"]), ("in_force", [], "20000101"))
+        rest = self.told(self.compare("2000-01-01")[0])
+        self.assertEqual(self.check(f'"{OATS}" [§ 290.910]({self.file(record)}#day1). {rest}', "2000-01-01"), "passed ")
+
+    def test_the_page_no_fishing_proves_nothing(self) -> None:
+        fishing = b"<html><body>Are you double clicking links? NO FISHING!</body></html>"
+        self.assertIn("too many requests", us_states_mo._bad_page(fishing))  # so that it is never kept in the cache either
+        self.site[f"{REVISOR}OneSection.aspx?section=290.910"] = fishing
+        self.assertIn("NO FISHING", self.refused(EXIT_UPSTREAM, "text", "us-mo/290.910"))
+        self.setUp()
+        self.site[us_states_mo.ACTIVE] = fishing
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-mo/290.999")
+
+    def test_a_section_in_no_list_is_not_asked_for(self) -> None:
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-mo/290.999")
+        self.assertFalse([a for a in self.asked if "OneSection" in a])
+        for cut in ("As of 12/25/2026\r\nRSMo\r\n1.010\tLaw.\t8/28/1939", "<html>Sorry</html>"):
+            self.site[us_states_mo.ACTIVE] = cut.encode()
+            self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-mo/290.999")
+
+    def test_repealed_moved_and_not_there_yet(self) -> None:
+        self.lists("290.920\t(Repealed L. 2025 H.B. 9, et al.)\t8/28/2025", "290.930\t(Transferred 1994; now 643.263)\t8/28/1994")
+        self.versions(("8/28/2025", "8/28/2025", "41", "(Repealed L. 2025 H.B. 9, et al.)"), ("11/5/2024", "8/28/2025", "40", OATS, "(L. 2024 Adopted by Initiative, Proposition A, November 5, 2024)"), number="290.920")
+        record, text = self.compare("2024-11-04", "2024-11-05", article="290.920")
+        self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "in_force", "today": "not_in_force"})
+        self.assertIn("[NOT IN FORCE on this date: Repealed L. 2025 H.B. 9, et al., from 2025-08-28]\n[no words on this date]", text)
+        self.assertIn("NOT YET IN FORCE on this date: the code has it from 20241105", text)
+        self.versions(("8/28/1994", "", "50", "(Transferred 1994; now 643.263)"), number="290.930", table=False)
+        self.assertIn("Transferred 1994; now 643.263, from 1994-08-28", self.run_law("text", "us-mo/290.930")[1])
+        self.assertIn("words before are missing", self.refused(EXIT_UPSTREAM, "text", "us-mo/290.930", "--as-of", "19900101"))
+
+    def test_missing_old_versions(self) -> None:
+        """The Revisor says that some are missing: what the history names must fit the versions."""
+        self.versions(("8/28/2020", "", "30", MORE_OATS, "(L. 1985 H.B. 1, A.L. 1995 H.B. 5, A.L. 2007 S.B. 3, A.L. 2020 S.B. 7)"), ("8/28/1995", "8/28/2020", "10", OATS, "(L. 1985 H.B. 1, A.L. 1995 H.B. 5)"))
+        record, text = self.compare("2000-01-01")
+        self.assertEqual((record["decision"], record["act_status"]["day1"]), ("incomplete", "unknown"))
+        self.assertIn("names acts that fit no version (L. 2007 S.B. 3)", self.gaps(record))
+        self.assertNotIn(OATS, text)
+        self.assertIn("its history names older law", self.refused(EXIT_UPSTREAM, "text", "us-mo/290.910", "--as-of", "19900101"))
+        self.versions(("8/28/2020", "", "30", MORE_OATS, "(L. 1995 H.B. 5, A.L. 2020 S.B. 7)"), ("8/28/1995", "8/28/2010", "10", OATS, "(L. 1995 H.B. 5)"))
+        self.assertIn("older and newer ones", self.refused(EXIT_UPSTREAM, "text", "us-mo/290.910", "--as-of", "20150101"))
+        self.versions(("8/28/1995", "", "10", OATS, "(L. 1995 H.B. 5, A.L. 2020 S.B. 7)"))
+        self.assertIn("fit no version", self.refused(EXIT_UPSTREAM, "text", "us-mo/290.910"))
+
+    def test_an_act_whose_name_was_edited_is_no_missing_version(self) -> None:
+        self.versions(
+            ("11/5/2024", "", "30", MORE_OATS, "(L. 2018 Amended by Initiative, Proposition B, November 6, 2018, A.L. 2024 Amended by Initiative, Proposition A, November 5, 2024)"),
+            ("11/6/2018", "11/5/2024", "10", OATS, "(L. 2018 Adopted by Initiative, Proposition B, November 6, 2018)"),
+        )
+        record, text = self.compare("2020-01-01")
+        self.assertIn(OATS, text)
+        self.assertEqual(self.gaps(record).count("Proposition B"), 1)
+
+    def test_the_days_before_1940(self) -> None:
+        self.versions(("8/28/1939", "", "10", OATS, "(RSMo 1939 § 14736)"), table=False)
+        self.assertIn("[text of the act since 19400101]\n" + OATS, self.run_law("text", "us-mo/290.910", "--as-of", "19500101")[1])
+        self.assertIn("before 1940 may be wrong", self.refused(EXIT_UPSTREAM, "text", "us-mo/290.910", "--as-of", "19391001"))
+
+    def test_an_end_told_only_by_a_note(self) -> None:
+        self.versions(("8/28/2017", "", "10", OATS, "(L. 2017 S.B. 160)", "Expires 1-15-23"))
+        self.assertIn(OATS, self.run_law("text", "us-mo/290.910", "--as-of", "20230114")[1])
+        self.assertIn("speaks of an end", " ".join(self.run_law("text", "us-mo/290.910", "--as-of", "20230115")[0]["gaps"]))
+        record, text = self.run_law("text", "us-mo/290.910", "--as-of", "20230116")
+        self.assertEqual(record["act_status"], "not_in_force")
+        self.assertNotIn(OATS, text)
+        self.versions(("8/28/2017", "", "10", OATS, "(L. 2017 S.B. 160)", "Contingent expiration date, see § 290.999"))
+        self.assertIn("speaks of an end or a condition", " ".join(self.run_law("text", "us-mo/290.910")[0]["gaps"]))
+
+    def test_a_start_that_waits_for_a_condition(self) -> None:
+        self.versions(("1/1/2099", "", "10", OATS, "(L. 2025 H.B. 1)"), table=False, flag=" (date is placeholder, see FAQ)")
+        record, text = self.run_law("text", "us-mo/290.910")
+        self.assertEqual(record["act_status"], "not_yet_in_force")
+        self.assertIn("waits for a condition", text)
+        self.assertNotIn(OATS, text)
+
+    def test_two_texts_with_one_number(self) -> None:
+        self.versions(("7/1/2027", "", "32", "A stable shall sing.", "(L. 2026 H.B. 2)"), ("8/28/2022", "", "31", MORE_OATS, "(L. 1995 H.B. 5, A.L. 2022 H.B. 6)", "*Revisor's Note: This section was declared unconstitutional in Hay v. State."), ("8/28/1995", "", "10", OATS, "(L. 1995 H.B. 5)"))
+        record, text = self.run_law("text", "us-mo/290.910")
+        self.assertIn(OATS, text)
+        self.assertIn("### 290.910-no-2 — § 290.910: Oats of a horse [in force since 20220828]\n" + MORE_OATS, text)
+        self.assertNotIn("sing", text)  # begins in 2027
+        told = " ".join(record["gaps"])
+        self.assertIn("more than one text with the number 290.910", told)
+        self.assertIn("speaks of a ruling", told)
+
+    def test_marks_of_the_revisor_are_no_law(self) -> None:
+        self.versions(("8/28/1995", "", "10", 'Oats under section<sup>*</sup><a href="x"> 290.911</a> of 5 m<sup>2</sup> <sup>**</sup>, daily.</p><table><tr><td>Mare</td><td>2</td></tr></table><p>', "(L. 1995 H.B. 5)", '*Word "sections" appears in original rolls.'))
+        self.assertIn("Oats under section 290.911 of 5 m2, daily.\nMare | 2\n", self.run_law("text", "us-mo/290.910")[1])
+
+    def test_a_broken_page_is_a_failure(self) -> None:
+        address = f"{REVISOR}OneSection.aspx?section=290.910"
+        good = self.site[address]
+        for bad in (b"<html><body>Error</body></html>", good.replace(b"290.910.<span>", b"290.911.<span>"), good.replace(b"8/28/1995", b"August 1995"), good.replace(b'class="norm" title', b'class="text" title'), good.replace(MORE_OATS.encode(), b"")):
+            self.site[address] = bad
+            self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-mo/290.910")
+        del self.site[address]
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-mo/290.910")
+        self.site[address] = good
+        self.site[f"{address}&bid=10"] = good  # another version than the one asked for
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-mo/290.910", "--as-of", "20000101")
+
+    def test_the_weeks_after_28_august(self) -> None:
+        with mock.patch("fazan._law._today8", lambda: "20260905"):
+            self.assertIsNone(self.run_law("text", "us-mo/290.910")[0]["unmerged_changes"])
+            self.assertEqual(self.run_law("text", "us-mo/290.910", "--as-of", "20260801")[0]["unmerged_changes"], [])
+
+    def test_search_looks_through_the_headnotes(self) -> None:
+        self.assertEqual([r["id"] for r in self.search("oats")], ["us-mo/290/290.910", "us-mo/290/290.911"])
+        self.assertEqual([r["id"] for r in self.search("oats soaked")], ["us-mo/290/290.911"])
+        self.assertIn("text of the sections is not searched", self.refused(EXIT_NOT_FOUND, "search", "zebra"))
 
 
 class Rules(unittest.TestCase):

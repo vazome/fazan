@@ -18,6 +18,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | Florida | `us-fl/83` + `83.57`: the chapter | yearly editions, and the act that made a change; from 1 January 1998 |
 | Pennsylvania | `us-pa/68` + `5105`: the title | today's text and its dated history, back to the last change only |
 | California | `us-ca/CIV` + `1950.5`: three or four letters for the code | archives of the codes, one for each two-year session since 2011 |
+| Missouri | `us-mo/290` + `290.502`: the chapter | versions with their first and last day, since 1940 where the site has them |
 
 ## What stops you, and why
 
@@ -56,3 +57,12 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - The newest archive is some days or weeks old: the open point gives the day.
 - The acts are not read, so every change has an open point with the address of its bill. **Never open leginfo.legislature.ca.gov with a program:** it asks for a human check. The addresses are for the person.
 - `in force since` is the operative day when the history gives one, else the effective day.
+
+## Missouri
+
+- The Revisor says that some old versions are missing. When the history names an act that fits no version, or older law than the oldest version, the day is told as not proven.
+- Search looks through the headnotes only, not through the text of the sections: try the words of a title.
+- The Revisor calls the text on the site unofficial. The certified text is in the printed Revised Statutes.
+- The acts are not read. The open point gives the session laws of the year, one large file: ask the person to look in it for the bill.
+- **"NO FISHING!"** is the site's answer to a wrong address and to too many requests. It does not say that a section is missing. Wait, and try once more.
+- The words can name a later day of their own, such as a rate "effective January 1". `in force since` is the day the version began.
