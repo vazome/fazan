@@ -84,7 +84,7 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { FrameCtx } from "remotion";
-import { DARK, Film, LIGHT, STILL, T } from "${FILM_DIR}/src/Film.tsx";
+import { DARK, Film, LIGHT, STILL, T } from "${FILM_DIR}/src/${process.env.FILM || "Film"}.tsx";
 import { FLAGS } from "${FILM_DIR}/src/places.ts";
 // Stand-ins that keep the four colours apart, so that one drawing gives both the light and the dark film.
 const PACK = { ground: "#000000", ink: "#FF0000", soft: "#00FF00", red: "#0000FF" };
