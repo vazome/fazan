@@ -12,7 +12,7 @@ from unittest import mock
 from urllib.parse import parse_qsl
 import zipfile
 
-from fazan import law, us_states, us_states_mo, us_states_ok, us_states_wv
+from fazan import law, us_states, us_states_mo, us_states_mt, us_states_ok, us_states_wv
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT
 from fazan._law import _iso_date
 from fazan.act import recognise
@@ -83,6 +83,7 @@ class Numbers(unittest.TestCase):
             ("La. R.S. 14:19(A)", "us-la/RS", "/14:19"), ("La. Rev. Stat. Ann. § 9:3251", "us-la/RS", "/9:3251"), ("La. Civ. Code Ann. art. 2315.4", "us-la/CC", "/2315.4"), ("La. Code Civ. Proc. art. 1702", "us-la/CCP", "/1702"), ("La. C.Cr.P. art. 701", "us-la/CCRP", "/701"),
             ("S.C. Code Ann. § 27-40-210(1)", "us-sc/27", "/27-40-210"), ("us-sc/36-2A-101", "us-sc/36", "/36-2A-101"),
             ("26 M.R.S. § 664(1)", "us-me/26", "/664"), ("17-A M.R.S.A. § 207-A", "us-me/17-A", "/207-A"), ("Me. Rev. Stat. tit. 14, § 6033", "us-me/14", "/6033"), ("us-me/18-c/5-101", "us-me/18-C", "/5-101"),
+            ("Mont. Code Ann. § 39-3-409(1)", "us-mt/39", "/39-3-409"), ("61-8-1002, MCA", "us-mt/61", "/61-8-1002"), ("MCA § 45-9-102", "us-mt/45", "/45-9-102"),
             ("25 Del. C. § 5514(a)", "us-de/25", "/5514"), ("Del. Code Ann. tit. 11, § 1447A", "us-de/11", "/1447A"),
             ("K.S.A. 58-2550(b)", "us-ks/58", "/58-2550"), ("K.S.A. 2025 Supp. 79-32,110", "us-ks/79", "/79-32,110"), ("Kan. Stat. Ann. § 16a-1-101", "us-ks/16a", "/16a-1-101"), ("us-ks/74-99B01", "us-ks/74", "/74-99b01"), ("us-ks/16A", "us-ks/16a", ""),
             ("SDCL 43-32-24", "us-sd/43", "/43-32-24"), ("S.D. Codified Laws § 57A-2A-101(1)", "us-sd/57A", "/57A-2A-101"), ("SDCL § 60-11-3.1", "us-sd/60", "/60-11-3.1"), ("us-sd/57a", "us-sd/57A", ""),
@@ -2706,6 +2707,189 @@ class Maine(StateCase):
         self.stops(EXIT_NOT_FOUND, self.search, "zebra")
         self.site[f"{MAINE}/statutes/search.asp"] = b"<p>Error</p>"
         self.stops(EXIT_UPSTREAM, self.search, "zebra")
+
+
+# ---------------- Montana ----------------
+
+
+MONTANA = "https://mca.legmt.gov/bills/"
+MONTANA_BOOK = "https://archive.legmt.gov/content/Publications/sales/{}-montana-history-final-status.pdf"
+MONTANA_OLD = "A stable shall give a horse a beet on Sunday."
+MONTANA_NEW = "A stable shall give a horse two beets on Sunday."
+
+
+class Montana(StateCase):
+    state = "us-mt"
+    act = "us-mt/7"
+    article = "7-9-405"
+    FIRST = "En. Sec. 1, Ch. 5, L. 1995"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.site[f"{MONTANA}mca/index.html"] = b'<h1>Montana Code Annotated 2025</h1> <p><strong>Updated on December 1, 2026</strong></p><div class="title-toc-content"><ul><li><a href="./title_0070/chapters_index.html">TITLE 7. HORSES</a></li></ul></div>'
+        patch = mock.patch("fazan._law.pdf_text", lambda body: body.decode().partition("\n")[2])
+        patch.start()
+        self.addCleanup(patch.stop)
+        for year in range(2009, 2025, 2):
+            self.book(year)
+
+    def book(self, year: int, *chapters: str) -> None:
+        """"History and Final Status" of a session: the lines behind the number of each chapter."""
+        address = "https://static.legmt.gov/Laws/MCA-Supplements/2025historyandFinalStatus_Updated.pdf" if year == 2025 else MONTANA_BOOK.format(year)
+        rows = "".join(f"SB {n}\n\nINTRODUCED BY A PERSON\n5/01\nCHAPTER NUMBER ASSIGNED\n\t\t CHAPTER NUMBER {c}\n\n49\n48\nSB {n + 1} INTRODUCED BY B\n" for n, c in enumerate(chapters, 1))
+        table = "".join(f"Ch. {c.split()[0]} ........HB 77.......10/01/{year}\n" for c in chapters)
+        self.site[address] = f"%PDF\nMONTANA HISTORY AND FINAL STATUS {year}\nEFFECTIVE DATES\n{rows}{table}".encode()
+
+    def address(self, year: int) -> str:
+        if year <= 2013:
+            return f"{MONTANA}{year}/mca/7/9/7-9-405.htm"
+        return MONTANA + {2015: "2016/mca/", 2017: "2017/mca/", 2018: "2017/mca-update-112018/", 2019: "2019/mca/", 2021: "2022/mca/", 2023: "2024/mca/", 2025: "mca/"}[year] + "title_0070/chapter_0090/part_0040/section_0050/0070-0090-0040-0050.html"
+
+    def edition(self, year: int, history: str, *texts: tuple[str, str] | str) -> None:
+        """An edition in the form of its year. A text is its words, or (the clause before its title, its words)."""
+        held = [t if isinstance(t, tuple) else ("", t) for t in texts]
+        if year <= 2013:
+            parts = "".join(f"<p><br>&nbsp;&nbsp;<b>7-9-405.  {f'{c} ' if c else ''}Beets. </b> (1) Hay is dry.\n<br>&nbsp;&nbsp;(2) {w} " for c, w in held)
+            body = f'<html><body><p><center><img ALT="Montana Code Annotated {year}"><p><IMG ALT="Clickable Image"></center>\n{parts}<p>&nbsp;<FONT SIZE="-1"><b>History:</b> {history}. \n<p><MAP NAME="menu"></MAP></BODY></html>'
+        else:
+            parts = "".join(f"""<div class="section-content"><p class="line-indent"><span class="catchline"><span class="citation">7-9-405</span>.&#8195;{f'<span class="effective-clause">{c}</span> ' if c else ''}Beets.</span> (1) Hay is dry.</p><p class="line-indent">(2)\t{w}</p></div>""" for c, w in held)
+            name = "" if year == 2015 else f"<h1>Montana Code Annotated {2017 if year == 2018 else year}</h1>"
+            body = f'<html><h1><img alt="">Montana Code Annotated</h1>{name}<div class="section-doc" id="x">{parts}</div><div class="history-doc"><div class="history-content"><p><span class="header">History:</span>&#8195;{history}.</p></div></div></html>'
+        self.site[self.address(year)] = body.encode()
+
+    def editions(self, change: str = "amd. Sec. 2, Ch. 44, L. 2023", first: int = 2009) -> None:
+        """The same words up to 2021, and a change in 2023."""
+        for year in (2009, 2011, 2013, 2015, 2017, 2018, 2019, 2021):
+            if year >= first:
+                self.edition(year, self.FIRST, MONTANA_OLD)
+        for year in (2023, 2025):
+            self.edition(year, f"{self.FIRST}; {change}", MONTANA_NEW)
+
+    def test_an_edition_and_the_first_day_of_an_act(self) -> None:
+        self.editions()
+        self.book(2023, "44\n EFFECTIVE DATE: 5/22/2023 \u2011 SECTIONS 1 AND 3 \u20115\n\t\t EFFECTIVE DATE: 7/01/2023 - SECTION 2")
+        record, text = self.compare("2012-06-01", "2023-06-30", "2023-07-01")
+        self.assertEqual((set(record["act_status"].values()), record["decision"]), ({"in_force"}, "choose"))
+        self.assertIn(f"### 7-9-405 — § 7-9-405: Beets [text of the act since 20230630]\n(1) Hay is dry.\n(2) {MONTANA_OLD}\n\n> [Montana note, not law] History: {self.FIRST}.", text)
+        self.assertIn(f"Beets [in force since 20230701]\n(1) Hay is dry.\n(2) {MONTANA_NEW}\n", text)
+        self.assertIn("Sec. 2, Ch. 44, L. 2023 (HB 77), in effect from 2023-07-01", self.gaps(record))
+        file, rest = self.file(record), self.told(record)
+        dates = ("2012-06-01", "2023-06-30", "2023-07-01")
+        self.assertEqual(self.check(f'"{MONTANA_OLD}" [§ 7-9-405]({file}#day2). "{MONTANA_NEW}" [§ 7-9-405]({file}#day3). {rest}', *dates), "passed ")
+        for words, at in ((MONTANA_NEW, "day2"), (MONTANA_OLD, "day3"), (MONTANA_NEW.replace("two", "ten"), "day3")):
+            self.assertTrue(self.check(f'"{words}" [§ 7-9-405]({file}#{at}). {rest}', *dates).startswith("blocked"))
+        self.assertEqual(self.compare("2012-06-01", "2022-01-01")[0]["act_status"]["day1"], "in_force")
+
+    def test_first_days_that_are_not_plain(self) -> None:
+        self.editions()
+        for chapter in ("44\n EFFECTIVE DATE: SECTIONS 1 AND 2 ARE EFFECTIVE ON THE DATE THAT THE\nCOURT DECIDES", "44\n EFFECTIVE DATE: 7/01/2023 - SECTION 1", "44\n EFFECTIVE DATE: 7/01/2023 - SECTION 2\n EFFECTIVE DATE: 8/01/2023 - SECTION 2", "45\n EFFECTIVE DATE: 7/01/2023 - ALL SECTIONS"):
+            self.book(2023, chapter)
+            self.assertEqual(self.compare("2022-12-31", "2023-06-30", "2025-10-02")[0]["act_status"], {"day1": "in_force", "day2": "unknown", "day3": "unknown", "today": "unknown"}, chapter)
+        for year in (2021, 2023, 2025):  # three years later it had started
+            self.edition(year, f"{self.FIRST}; amd. Sec. 2, Ch. 44, L. 2021", MONTANA_NEW)
+        self.assertEqual(self.compare("2024-12-30", "2025-01-01")[0]["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"})
+
+    def test_the_lines_of_the_book(self) -> None:
+        rows = us_states_mt.starts_of("CHAPTER NUMBER 7\n EFFECTIVE DATE: 5/13/2025 - SECTIONS 1-4, 13 AND 14,\n22-23, AND 25-31\n\n10\n\n0\nHB 9 INTRODUCED BY C\nCHAPTER NUMBER 8\nEFFECTIVE DATE: 1/01/2024, APPLIES TO THE INCOME TAX YEAR\nBEGINNING AFTER DECEMBER 31, 2023. - SECTIONS 1 AND 9 -11\n")
+        self.assertEqual(rows, {7: [("20250513", {1, 2, 3, 4, 13, 14, 22, 23, *range(25, 32)})], 8: [("20240101", {1, 9, 10, 11})]})
+
+    def test_two_changes_by_one_act(self) -> None:
+        self.editions("amd. Secs. 2 and 3, Ch. 44, L. 2025")
+        self.edition(2023, self.FIRST, MONTANA_OLD)
+        self.book(2025, "44\n EFFECTIVE DATE: 10/01/2025 - SECTION 2\n EFFECTIVE DATE: 7/01/2026 - SECTION 3")
+        record, _ = self.compare("2025-09-30", "2025-10-01", "2026-07-01")
+        self.assertEqual(record["act_status"], {"day1": "in_force", "day2": "unknown", "day3": "in_force", "today": "in_force"})
+        self.assertIn("that of 2025 can already have the words of Sec. 3, Ch. 44, L. 2025, which starts on 2026-07-01", self.gaps(record))
+
+    def test_a_text_that_starts_later(self) -> None:
+        self.editions("amd. Sec. 2, Ch. 44, L. 2025")
+        self.edition(2023, self.FIRST, MONTANA_OLD)
+        self.edition(2025, f"{self.FIRST}; amd. Sec. 2, Ch. 44, L. 2025", ("(Temporary)", MONTANA_OLD), ("(Effective January 1, 2027)", MONTANA_NEW))
+        self.book(2025, "44\n EFFECTIVE DATE: 1/01/2027 - ALL SECTIONS")
+        record, text = self.compare("2026-06-06")
+        self.assertEqual((record["decision"], record["act_status"]["day1"]), ("same", "in_force"))
+        self.assertNotIn(MONTANA_NEW, text)
+        with mock.patch("fazan._law._today8", lambda: "20270102"):
+            text = self.run_law("text", "us-mt/7-9-405")[1]
+        self.assertIn(f"[in force since 20270101]\n(1) Hay is dry.\n(2) {MONTANA_NEW}", text)
+        self.assertNotIn(MONTANA_OLD, text)
+
+    def test_a_text_that_ends(self) -> None:
+        self.editions()
+        self.book(2023, "44\n EFFECTIVE DATE: 7/01/2023 - ALL SECTIONS")
+        history = f"{self.FIRST}; amd. Sec. 2, Ch. 44, L. 2023"
+        self.edition(2025, history, f'{MONTANA_NEW} <span class="effective-clause">(Terminates June 30, 2026--sec. 5, Ch. 44, L. 2023.)</span>')
+        record, text = self.compare("2026-06-30", "2026-07-01")
+        self.assertEqual(record["act_status"], {"day1": "in_force", "day2": "not_in_force", "today": "not_in_force"})
+        self.assertIn(f"(2) {MONTANA_NEW}\n", text)
+        self.assertIn("Terminates June 30, 2026", self.gaps(record))
+        for clause in ("(Terminates on occurrence of contingency--sec. 5, Ch. 44, L. 2023.)", "(Subsection (2) terminates June 30, 2027--sec. 5, Ch. 44, L. 2023.)"):
+            self.edition(2025, history, f"{MONTANA_NEW} {clause}")
+            self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-mt/7-9-405")
+
+    def test_words_changed_without_an_act(self) -> None:
+        self.editions()
+        self.book(2023, "44\n EFFECTIVE DATE: 7/01/2023 - ALL SECTIONS")
+        self.edition(2025, f"{self.FIRST}; amd. Sec. 2, Ch. 44, L. 2023", MONTANA_NEW.replace("Sunday", "Sundays"))
+        self.assertEqual(self.compare("2024-12-31", "2025-06-06", "2026-01-01")[0]["act_status"], {"day1": "in_force", "day2": "unknown", "day3": "in_force", "today": "in_force"})
+
+    def test_votes_and_special_sessions(self) -> None:
+        for change in ("amd. Sec. 1, I.M. No. 190, approved Nov. 8, 2022", "amd. Sec. 4, Ch. 2, Sp. L. November 2022"):
+            self.editions(change)
+            self.assertEqual(self.compare("2021-12-31", "2023-06-06", "2026-06-06")[0]["act_status"], {"day1": "in_force", "day2": "unknown", "day3": "in_force", "today": "in_force"}, change)
+
+    def test_a_new_a_repealed_and_a_renumbered_section(self) -> None:
+        self.book(2023, "44\n EFFECTIVE DATE: 7/01/2023 - ALL SECTIONS")
+        self.book(2025, "9\n EFFECTIVE DATE: 10/01/2025 - ALL SECTIONS")
+        self.edition(2023, "En. Sec. 2, Ch. 44, L. 2023", MONTANA_NEW)
+        gone = '<h1>Montana Code Annotated 2025</h1><div class="section-content"><p><span class="catchline"><span class="citation">7-9-405</span>.&#8195;{}.</span> Sec. 3, Ch. 9, L. 2025.</p></div><div class="history-content"><p>History: En. Sec. 2, Ch. 44, L. 2023.</p></div>'
+        self.site[self.address(2025)] = gone.format("Repealed").encode()
+        self.assertEqual(self.compare("2023-06-30", "2023-07-01", "2025-09-30", "2025-10-01")[0]["act_status"], {"day1": "not_yet_in_force", "day2": "in_force", "day3": "in_force", "day4": "not_in_force", "today": "not_in_force"})
+        self.site[self.address(2025)] = gone.format("Terminated").encode()
+        self.assertEqual(self.compare("2025-10-01")[0]["act_status"]["day1"], "unknown")
+        self.edition(2023, "En. Sec. 2, Ch. 9, L. 1985; Sec. 7-1-1, MCA 2021; redes. 7-9-405 by Sec. 2, Ch. 44, L. 2023", MONTANA_NEW)
+        self.edition(2025, "En. Sec. 2, Ch. 9, L. 1985; Sec. 7-1-1, MCA 2021; redes. 7-9-405 by Sec. 2, Ch. 44, L. 2023", MONTANA_NEW)
+        self.assertEqual(self.compare("2023-06-30", "2023-07-01")[0]["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"})
+
+    def test_after_the_newest_edition(self) -> None:
+        self.editions()
+        self.book(2023, "44\n EFFECTIVE DATE: 7/01/2023 - ALL SECTIONS")
+        self.assertIsNone(self.run_law("text", "us-mt/7-9-405")[0]["unmerged_changes"])
+        self.assertEqual(self.run_law("text", "us-mt/7-9-405", "--as-of", "20261201")[0]["unmerged_changes"], [])
+        with mock.patch("fazan._law._today8", lambda: "20270601"):
+            self.assertEqual(self.compare("2027-05-01")[0]["act_status"], {"day1": "unknown", "today": "in_force"})
+        self.site[f"{MONTANA}mca/index.html"] = self.site[f"{MONTANA}mca/index.html"].replace(b"Annotated 2025", b"Annotated 2027").replace(b"2026", b"2027")
+        self.edition(2025, self.FIRST, MONTANA_NEW)
+        self.site[self.address(2025)] = self.site[self.address(2025)].replace(b"Annotated 2025", b"Annotated 2027")
+        with mock.patch("fazan._law._today8", lambda: "20271225"):  # the address of the edition of 2025 is not known here
+            self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-mt/7-9-405", "--as-of", "20260606")
+
+    def test_missing_and_broken(self) -> None:
+        self.editions()
+        self.assertEqual(self.compare("2010-12-31", "2012-01-01")[0]["act_status"]["day1"], "unknown")
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-mt/7-9-406")
+        self.site[self.address(2025)] = '<h1>Montana Code Annotated 2025</h1><div class="section-content"><p><span class="catchline">7-9-405 through 7-9-409 reserved.</span></p></div>'.encode()
+        self.assertEqual(self.compare("2026-06-06", "2024-01-01")[0]["act_status"], {"day1": "unknown", "day2": "unknown", "today": "unknown"})
+        self.site[self.address(2023)] = b"<h1>Montana Code Annotated 2021</h1>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-mt/7-9-405")
+        self.editions()
+        self.site[MONTANA_BOOK.format(2023)] = b"<html>Request rejected</html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-mt/7-9-405", "--as-of", "20240101")
+        self.site[f"{MONTANA}mca/index.html"] = b"<html>Request rejected</html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-mt/7-9-405")
+
+    def test_search_by_the_names(self) -> None:
+        root = f"{MONTANA}mca/title_0070/"
+        page = '<div class="{}-toc-content"><ul>{}</ul></div>'
+        row = '<li><a href="{}">{}</a></li>'
+        self.site[f"{root}chapters_index.html"] = page.format("chapter", row.format("./chapter_0090/parts_index.html", "CHAPTER 9. FEED") + row.format("./chapter_0010/parts_index.html", "CHAPTER 1. STALLS")).encode()
+        self.site[f"{root}chapter_0010/parts_index.html"] = page.format("part", row.format("./part_0010/sections_index.html", "Part 1. Doors")).encode()
+        self.site[f"{root}chapter_0010/part_0010/sections_index.html"] = page.format("section", row.format("./x.html", '<span class="citation">7-1-101</span>&nbsp;Size')).encode()
+        self.site[f"{root}chapter_0090/parts_index.html"] = page.format("part", row.format("./part_0040/sections_index.html", "Part 4. Roots")).encode()
+        self.site[f"{root}chapter_0090/part_0040/sections_index.html"] = page.format("section", row.format("./a.html", '<span class="citation">7-9-405</span>&nbsp;Beets') + row.format("./b.html", '<span class="citation">7-9-406</span>&nbsp;through 7-9-409 reserved')).encode()
+        self.assertEqual(self.search("7 feed beets"), [{"id": "us-mt/7-9-405", "title": "Mont. Code § 7-9-405: Beets (Part 4. Roots)", "citation_url": f"{root}chapter_0090/part_0040/a.html"}])
+        self.stops(EXIT_NOT_FOUND, self.search, "7 zebra")
+        self.stops(EXIT_USAGE, self.search, "zebra")
 
 
 class Rules(unittest.TestCase):

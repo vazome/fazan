@@ -237,6 +237,15 @@ STATES = {
                 rf"Me\. (?:Rev\. )?Stat\.(?: Ann\.)?,? tit\. (?P<act>\d{{1,2}}(?:-[A-C])?),? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
             ),
         ),
+        State(
+            "us-mt", "Montana", "editions", "20110101", r"\d{1,2}", r"\d{1,2}-\d{1,2}-\d{3,4}", "Montana Code § {section}", "us-mt/39", "39-3-409", (".legmt.gov",),
+            "Montana Code Annotated, Montana Legislative Services Division (https://mca.legmt.gov). If it differs from the printed version, the printed version prevails.", 2.0,
+            (
+                rf"(?:Mont\. Code(?: Ann(?:\.|otated))?|Montana Code(?: Ann(?:\.|otated))?|MCA|M\.C\.A\.),? (?:{_SECTION_SIGN})?(?P<section>[^\s(,]+)",
+                rf"(?:{_SECTION_SIGN})?(?P<section>[^\s(,]+)(?:\([\w.-]+\))*,? (?:MCA|M\.C\.A\.)",
+            ),
+            act_of_section=r"\d+",
+        ),
     )
 }
 

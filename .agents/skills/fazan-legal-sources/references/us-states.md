@@ -35,6 +35,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | West Virginia | `us-wv/21` + `21-5C-2`: the chapter | today's text, found again in the bill that made it, from the first day of this bill only |
 | Oklahoma | `us-ok/41` + `115`: the title | today's text and its dated history, back to the last change only |
 | Maine | `us-me/26` + `664`: the title | today's text and the acts in its history, back to the last change only |
+| Montana | `us-mt/39` + `39-3-409`: the title | editions after each regular session, and the first day of each act; from 1 January 2011 |
 
 ## What stops you, and why
 
@@ -225,3 +226,15 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - The site says up to which day it is current. A later date has an open point.
 - The text is not certified: Maine Revised Statutes Annotated has the certified one.
 - The Constitution, the private and special laws and the agency rules are not read.
+
+## Montana
+
+- The legislature meets in odd years, and an edition of the code follows each session. The first day of each act comes from "History and Final Status", a book of some hundred pages for each session: the first comparison fetches up to 4 MB for each one it needs, and keeps it.
+- When one act changed a section in two steps, no edition may have the words between them. Then these days are "not proven". The newest edition can also have the words of a step that is still to come: then today is not proven either, and the open point names the act.
+- "(Temporary)" and "(Effective January 1, 2027)" mark two texts side by side. Each is shown only for its own days. "On occurrence of contingency" and a mark on a single paragraph leave the section open.
+- Laws made by vote (I.M., I.R.), those of special sessions and orders of the court have no first day there. They leave the three years after them open.
+- The acts are printed only in large volumes and are not read. The open point gives the number of the bill: ask the person to look in it for "Applicability".
+- The site changes its newest edition between sessions and gives the day of the last change. A later date has an open point.
+- If the site differs from the printed code, the printed one prevails.
+- Search goes by the names of titles, chapters, parts and sections, not by the text. Name the title first: `fazan search --in us-mt 39 wages overtime`.
+- The Constitution, the rules of court and the Administrative Rules are not read.

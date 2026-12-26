@@ -276,6 +276,11 @@ names = ["Maine State Legislature", "Maine", "Maine Revised Statutes", "Maine Of
 homepage = "https://legislature.maine.gov"
 
 [[body]]
+id = "us-mt-legislature"
+names = ["Montana Legislature", "Montana", "Montana Code Annotated", "Montana Legislative Services Division"]
+homepage = "https://www.legmt.gov"
+
+[[body]]
 id = "us-wv-legislature"
 names = ["West Virginia Legislature", "West Virginia", "West Virginia Code", "W. Va. Code"]
 homepage = "https://www.wvlegislature.gov"
@@ -1264,6 +1269,16 @@ bodies = ["us-me-legislature"]
 url = "https://legislature.maine.gov/statutes/"
 command = "fazan search --in us-me <words>, then fazan compare <number> <section>"
 holds = "Maine Revised Statutes: today's words, proven back to the last change of the section and no further. A text that starts later is not shown before its day. No court rulings, no agency rules, no city rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/mt-code"
+bodies = ["us-mt-legislature"]
+url = "https://mca.legmt.gov/bills/mca/index.html"
+command = "fazan search --in us-mt <words>, then fazan compare <number> <section>"
+holds = "Montana Code Annotated: a section on a date since 1 January 2011, from the editions after each session and the first day of each act. Days between two steps of one act can stay open. No court rulings, no administrative rules, no city or county rules"
 law = true
 automation = "allowed"
 checked = 2026-12-26
