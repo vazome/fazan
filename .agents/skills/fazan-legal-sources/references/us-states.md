@@ -17,6 +17,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | Texas | `us-tx/PR` + `92.019`: two letters for the code | the state's own text for any day since 1 January 2004 |
 | Florida | `us-fl/83` + `83.57`: the chapter | yearly editions, and the act that made a change; from 1 January 1998 |
 | Pennsylvania | `us-pa/68` + `5105`: the title | today's text and its dated history, back to the last change only |
+| California | `us-ca/CIV` + `1950.5`: three or four letters for the code | archives of the codes, one for each two-year session since 2011 |
 
 ## What stops you, and why
 
@@ -47,3 +48,11 @@ Under RULES stand the sections of the acts that say when a change starts and for
 
 - Only the Consolidated Statutes (`Pa.C.S.`) are here. Much law, among it the Landlord and Tenant Act, stands outside them and is cited as `P.S.`: the search does not find it, and that does not mean there is none.
 - A first day such as "eff. 60 days" was counted by program from the day of the act. The comparison says so when the day of the case lies beside it.
+
+## California
+
+- The first question fetches up to 25 MB for each session it needs, and keeps it.
+- A text that began after one archive and was replaced before the next stands in neither. Section 1950.5 of the Civil Code between April and December 2025 is such a case: it is told as not proven.
+- The newest archive is some days or weeks old: the open point gives the day.
+- The acts are not read, so every change has an open point with the address of its bill. **Never open leginfo.legislature.ca.gov with a program:** it asks for a human check. The addresses are for the person.
+- `in force since` is the operative day when the history gives one, else the effective day.

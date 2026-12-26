@@ -36,6 +36,15 @@ _TX_CODES = {
     "SD": ("Special District Local Laws Code", "Spec. Dists."), "TX": ("Tax Code", "Tax"), "TN": ("Transportation Code", "Transp."), "UT": ("Utilities Code", "Util."), "WA": ("Water Code", "Water"),
 }
 
+_CA_CODES = {
+    "BPC": ("Business and Professions Code", "Bus. & Prof."), "CCP": ("Code of Civil Procedure", "Civ. Proc."), "CIV": ("Civil Code", "Civ."), "COM": ("Commercial Code", "Com."), "CORP": ("Corporations Code", "Corp."),
+    "EDC": ("Education Code", "Educ.", "Ed."), "ELEC": ("Elections Code", "Elec."), "EVID": ("Evidence Code", "Evid."), "FAM": ("Family Code", "Fam."), "FIN": ("Financial Code", "Fin."), "FGC": ("Fish and Game Code", "Fish & Game"),
+    "FAC": ("Food and Agricultural Code", "Food & Agric.", "Food & Agr."), "GOV": ("Government Code", "Gov't", "Gov."), "HNC": ("Harbors and Navigation Code", "Harb. & Nav."), "HSC": ("Health and Safety Code", "Health & Saf."),
+    "INS": ("Insurance Code", "Ins."), "LAB": ("Labor Code", "Lab."), "MVC": ("Military and Veterans Code", "Mil. & Vet."), "PEN": ("Penal Code", "Pen."), "PROB": ("Probate Code", "Prob."), "PCC": ("Public Contract Code", "Pub. Cont."),
+    "PRC": ("Public Resources Code", "Pub. Res."), "PUC": ("Public Utilities Code", "Pub. Util."), "RTC": ("Revenue and Taxation Code", "Rev. & Tax."), "SHC": ("Streets and Highways Code", "Sts. & High."),
+    "UIC": ("Unemployment Insurance Code", "Unemp. Ins."), "VEH": ("Vehicle Code", "Veh."), "WAT": ("Water Code", "Wat."), "WIC": ("Welfare and Institutions Code", "Welf. & Inst."),
+}
+
 STATES = {
     s.code: s
     for s in (
@@ -61,6 +70,15 @@ STATES = {
             "us-pa", "Pennsylvania", "notes", "", r"\d{1,2}", r"\d+[A-Z]?\d\d(?:\.\d+)?", "{act} Pa.C.S. § {section}", "us-pa/68", "5105", (".palegis.us",),
             "Pennsylvania Consolidated Statutes, Legislative Data Processing Center (https://www.palegis.us/statutes/consolidated). The site says that it is not intended to replace official versions.", 5.0,
             (r"(?P<act>\d{1,2}) Pa\. ?(?:C\. ?S\.|Cons\. Stat\.)(?: Ann\.)?(?:A\.)? (?:§+|[Ss]ection|[Ss]ec\.) ?(?P<section>[^\s(]+)",),
+        ),
+        State(
+            "us-ca", "California", "archives", "", r"[A-Z]{3,4}", r"\d+(?:\.\d+)*[a-z]*", "California {name} § {section}", "us-ca/CIV", "1950.5", (".downloads.leginfo.legislature.ca.gov", ".leginfo.legislature.ca.gov"),
+            "California Legislative Information, Legislative Counsel of California (https://downloads.leginfo.legislature.ca.gov): in the public domain by Government Code § 10248.5.", 1.0,
+            (
+                rf"Cal(?:ifornia|\.)?,? (?P<name>[A-Z][\w.,&' ]+?) Code(?: Ann\.)?,? {_SECTION_SIGN}(?P<section>[^\s(]+)",
+                rf"Cal(?:ifornia|\.)?,? Code (?:of )?(?P<name>Civ(?:il|\.) Proc(?:edure|\.))(?: Ann\.)?,? {_SECTION_SIGN}(?P<section>[^\s(]+)",
+            ),
+            _CA_CODES,
         ),
     )
 }

@@ -5,11 +5,13 @@ import contextlib
 import io
 import json
 import re
+import struct
 import unittest
 from unittest import mock
+import zipfile
 
 from fazan import us_states
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT
 from fazan._law import _iso_date
 from fazan.act import recognise
 from fazan.applicable import gap_id
@@ -57,6 +59,7 @@ class Numbers(unittest.TestCase):
             ("Tex. Health & Safety Code § 481.115", "us-tx/HS", "/481.115"),
             ("us-fl/83.57", "us-fl/83", "/83.57"), ("us-fl/83", "us-fl/83", ""), ("Fla. Stat. § 83.57(3)", "us-fl/83", "/83.57"), ("section 83.57(3), Florida Statutes", "us-fl/83", "/83.57"),
             ("68 Pa.C.S. § 5105", "us-pa/68", "/5105"), ("42 Pa. Cons. Stat. § 62A03", "us-pa/42", "/62A03"), ("us-pa/18/2709.1", "us-pa/18", "/2709.1"),
+            ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
         ):
             with self.subTest(said):
                 named = recognise(said)
@@ -468,6 +471,171 @@ class Pennsylvania(StateCase):
         link = '<a href="/statutes/consolidated/view-statute?txtType=HTM&ttl=3">Section 2105.0 - Title 3 - AGRICULTURE</a>'
         self.site[f"{PA}consolidated/keyword-search-results?keywords=%22water%22"] = f"<p>Your search within consolidated statutes returned 1 results</p>{link}{link}".encode()
         self.assertEqual([(r["id"], r["title"]) for r in self.search("water")], [("us-pa/3/2105", "3 Pa.C.S. § 2105 (Agriculture)")])
+
+
+# ---------------- California ----------------
+
+
+DOWNLOADS = "https://downloads.leginfo.legislature.ca.gov/"
+STALL = "A stall shall measure ten feet."
+WIDE = "A stall shall measure twelve feet."
+
+
+class California(StateCase):
+    """The archives are real zip files made here; the site answers with the part asked for."""
+
+    state = "us-ca"
+    act = "us-ca/CIV"
+    article = "77.5"
+    seen = {2021: "2022-09-20", 2023: "2024-09-28", 2025: "2026-10-02", 2027: "2026-12-05"}
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.spans: list[tuple[int | None, int]] = []
+        self.zips: dict[str, bytes] = {}
+        self.site[DOWNLOADS] = "".join(f'<a href="pubinfo_{y}.zip">pubinfo_{y}.zip</a>' for y in (2009, *self.seen)).encode()
+        self.archives({}, {}, {}, {})
+
+    def get(self, url: str, **how: object) -> tuple[int, bytes, dict[str, str], str]:
+        if (body := self.zips.get(url)) is None:
+            return super().get(url, **how)
+        first, last = how["span"]
+        self.spans.append((first, last))
+        self.asked.append(url)
+        start, end = (max(len(body) - last, 0), len(body) - 1) if first is None else (first, min(last, len(body) - 1))
+        return 206, body[start : end + 1], {RETRIEVED_AT: "2026-12-25T00:00:00Z", "content-range": f"bytes {start}-{end}/{len(body)}", "last-modified": "x"}, url
+
+    def archives(self, *held: dict[str, tuple[str, str]]) -> None:
+        """For each archive: version id -> (the history of the text, its words)."""
+        for (year, seen), rows in zip(self.seen.items(), held):
+            lines, files = [], {}
+            for n, (version, (history, words)) in enumerate([("id_other", ("Enacted 1872.", "Other.")), *rows.items()]):
+                number = "1." if version == "id_other" else "77.5."
+                act = re.search(r"Stats\. (\d{4}), Ch\. (\d+)(?!.*Stats)", history)
+                cells = [f"`{version}`", "`CIV`", f"`{number}`", *((f"`{act[1]}`", f"`{act[2]}`") if act else ("NULL", "NULL")), "NULL", "NULL", f"`{version}`", *["NULL"] * 5, f"`{history}`", f"LAW_SECTION_TBL_{n}.lob", "`Y`", "`LEG`", f"{seen} 01:00:00"]
+                lines.append("\t".join(cells))
+                files[f"LAW_SECTION_TBL_{n}.lob"] = f'<caml:Content xmlns:caml="http://lc.ca.gov/x#"><p>(a)<span class="EnSpace"/>{words}</p></caml:Content>'
+            made = io.BytesIO()
+            with zipfile.ZipFile(made, "w", zipfile.ZIP_DEFLATED) as z:
+                heading = "`CIV`\t`1.`" + "\tNULL" * 4 + "\t`CHAPTER 2. Stalls and Stables [70. - 79.]`\t`Y`\t`LEG`\t2026-12-05 01:00:05\t1\t1\t1\t`1`\t`Y`\t`x`\tNULL\tNULL\tNULL"
+                for name, words in {"LAW_SECTION_TBL.dat": "\n".join(lines) + "\n", "LAW_TOC_TBL.dat": heading, **files}.items():
+                    z.writestr(name, words)
+            self.zips[f"{DOWNLOADS}pubinfo_{year}.zip"] = made.getvalue()
+
+    OLD = {"id_1": ("Added by Stats. 2010, Ch. 5, Sec. 1.   (AB 9)   Effective January 1, 2011.", STALL)}
+    NEW = {"id_3": ("Amended by Stats. 2025, Ch. 340, Sec. 1.   (AB 414)   Effective January 1, 2026.", WIDE)}
+
+    def test_a_text_between_two_archives_is_not_proven(self) -> None:
+        self.archives(self.OLD, self.OLD, self.NEW, self.NEW)
+        record, text = self.compare("2024-08-01", "2025-06-01", "2026-02-01")
+        self.assertEqual(record["act_status"], {"day1": "in_force", "day2": "unknown", "day3": "in_force", "today": "in_force"})
+        self.assertEqual(record["decision"], "incomplete")
+        self.assertIn(f"## In force on 20240801 (day1)\n\n### 77.5 — § 77.5 [in force since 20110101]\n(a) {STALL}", text)
+        self.assertIn("[in force since 20260101]\n(a) " + WIDE, text)
+        self.assertNotRegex(text.partition("## In force on 20250601")[2].partition("## In force on")[0], "feet")
+        self.assertIn("a text that began on 2026-01-01, and the archive of the session 2023 knows the law up to 2024-09-28", self.gaps(record))
+        self.assertIn("bill_id=202520260AB414", self.gaps(record))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ca/CIV/77.5", "--as-of", "20250601")
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ca/CIV/77.5", "--as-of", "20241001")  # after the last look into the code
+
+    def test_words_and_days_are_checked(self) -> None:
+        self.archives(self.OLD, self.OLD, self.NEW, self.NEW)
+        record, _ = self.compare("2024-08-01")
+        self.assertEqual(record["decision"], "choose")
+        rest, file = self.told(record), self.file(record)
+        self.assertEqual(self.check(f'"{STALL}" [§ 77.5]({file}#day1). {rest}', "2024-08-01"), "passed ")
+        self.assertTrue(self.check(f'"{WIDE}" [§ 77.5]({file}#day1). {rest}', "2024-08-01").startswith("blocked"))
+        self.assertTrue(self.check(f'"{STALL.replace("ten", "nine")}" [§ 77.5]({file}#day1). {rest}', "2024-08-01").startswith("blocked"))
+
+    def test_one_archive_proves_a_text_that_never_changed(self) -> None:
+        self.archives({}, {}, {}, self.OLD)
+        self.assertEqual(self.compare("2012-05-05", "2020-01-01")[0]["decision"], "same")
+        self.assertEqual({a for a in self.asked if a.endswith(".zip")}, {f"{DOWNLOADS}pubinfo_2027.zip"})
+
+    def test_effective_and_operative_are_two_days(self) -> None:
+        text = {"id_2": ("Repealed (in Sec. 1) and added by Stats. 2023, Ch. 733, Sec. 2.   (AB 12)   Effective January 1, 2024.   Operative July 1, 2024, by its own provisions.", WIDE)}
+        self.archives(self.OLD, text, text, text)
+        self.assertIn("[in force since 20240701]", self.compare("2024-08-01")[1])
+        self.assertEqual(self.compare("2024-03-01")[0]["act_status"]["day1"], "unknown")
+
+    def test_two_texts_side_by_side_and_one_to_come(self) -> None:
+        both = {
+            "id_5": ("Amended by Stats. 2025, Ch. 9, Sec. 1.   (AB 1)   Effective January 1, 2026.   Repealed as of January 1, 2027, by its own provisions.   See later operative version added by Sec. 2 of Stats. 2025, Ch. 9.", STALL),
+            "id_6": ("Repealed (in Sec. 1) and added by Stats. 2025, Ch. 9, Sec. 2.   (AB 1)   Effective January 1, 2026.   Operative January 1, 2027, by its own provisions.", WIDE),
+        }
+        self.archives({}, {}, both, both)
+        _, text = self.run_law("text", "us-ca/CIV/77.5")
+        self.assertIn(STALL, text)
+        self.assertNotIn(WIDE, text)
+        both["id_6"] = (both["id_6"][0].replace("January 1, 2027", "March 1, 2026"), WIDE)
+        self.archives({}, {}, both, both)
+        self.assertIn("more than one text", self.gaps(self.compare("2026-05-01")[0]))
+
+    def test_a_condition_for_the_start_or_the_end(self) -> None:
+        self.archives({}, {}, {}, {"id_7": ("Added by Stats. 2020, Ch. 9, Sec. 1.   (AB 1)   Effective January 1, 2021.   Conditionally operative pursuant to Section 78.", STALL)})
+        self.assertEqual(self.compare("2026-11-01")[0]["decision"], "incomplete")
+        self.archives({}, {}, {}, {"id_7": ("Added by Stats. 2020, Ch. 9, Sec. 1.   (AB 1)   Effective January 1, 2021.   Conditionally inoperative as provided in Section 78.", STALL)})
+        self.assertIn("a condition for its end", self.gaps(self.compare("2026-11-01")[0]))
+
+    def test_an_old_text_without_a_day(self) -> None:
+        self.archives({}, {}, {}, {"id_8": ("Added by Stats. 1957, Ch. 1019.", STALL)})
+        self.assertIn("[text of the act since 19590101]", self.compare("1990-01-01")[1])
+        self.assertEqual(self.compare("1958-01-01")[0]["act_status"]["day1"], "unknown")
+
+    def test_before_the_first_archive_absence_proves_nothing(self) -> None:
+        self.seen = {2011: "2012-10-02", **self.seen}
+        self.site[DOWNLOADS] += b'<a href="pubinfo_2011.zip">'
+        self.archives({}, {}, self.OLD, self.OLD, self.OLD)
+        self.assertEqual(self.compare("2005-01-01")[0]["act_status"]["day1"], "unknown")
+
+    def test_not_yet_over_and_never_there(self) -> None:
+        added = {"id_9": ("Added by Stats. 2023, Ch. 4, Sec. 1.   (AB 3)   Effective January 1, 2024.   Repealed as of January 1, 2026, by its own provisions.", STALL)}
+        self.archives({}, added, {}, {})
+        record, _ = self.compare("2023-05-05", "2024-05-05", "2026-05-05")
+        self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "in_force", "day3": "not_in_force", "today": "not_in_force"})
+        self.archives({}, self.OLD, {}, {})
+        self.assertIn("do not tell the day of its repeal", self.gaps(self.compare("2025-06-01")[0]))
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-ca/CIV/77.6")
+
+    def test_the_age_of_the_newest_archive(self) -> None:
+        self.archives({}, {}, {}, self.NEW)
+        record, _ = self.run_law("text", "us-ca/CIV/77.5")
+        self.assertEqual(record["unmerged_changes"], [])
+        self.assertIn("as of 2026-12-05", "".join(record["gaps"]))
+        with mock.patch.dict(self.seen, {2027: "2026-09-01"}):
+            self.archives({}, {}, {}, self.NEW)
+        self.assertIsNone(self.run_law("text", "us-ca/CIV/77.5")[0]["unmerged_changes"])
+
+    def test_a_broken_archive_is_a_failure(self) -> None:
+        self.archives({}, {}, {}, self.NEW)
+        url = f"{DOWNLOADS}pubinfo_2027.zip"
+        whole = self.zips[url]
+        self.zips[url] = whole.replace(b"PK\x03\x04", b"PK\x03\x05")
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ca/CIV/77.5")
+        self.zips[url] = whole.replace(b"PK\x05\x06", b"PK\x05\x05")
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ca/CIV/77.5")
+        self.site[DOWNLOADS] = b"<html>Maintenance</html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ca/CIV/77.5")
+
+    def test_more_files_than_a_plain_zip_can_count(self) -> None:
+        self.archives({}, {}, {}, self.NEW)
+        url = f"{DOWNLOADS}pubinfo_2027.zip"
+        body = self.zips[url]
+        end = body.rfind(b"PK\x05\x06")
+        length, start = struct.unpack("<2L", body[end + 12 : end + 20])
+        more = struct.pack("<4sQ2H2L4Q", b"PK\x06\x06", 44, 45, 45, 0, 0, 70000, 70000, length, start) + struct.pack("<4sLQL", b"PK\x06\x07", 0, end, 1)
+        self.zips[url] = body[:end] + more + body[end : end + 8] + b"\xff" * 12 + body[end + 20 :]
+        self.assertIn(WIDE, self.run_law("text", "us-ca/CIV/77.5")[1])
+
+    def test_only_parts_are_fetched_and_never_the_site_for_readers(self) -> None:
+        self.archives(self.OLD, self.OLD, self.NEW, self.NEW)
+        self.compare("2024-08-01", "2025-06-01")
+        self.assertTrue(all(last - (first or 0) <= 12 << 20 for first, last in self.spans))
+        self.assertFalse([a for a in self.asked if "//leginfo" in a])
+
+    def test_search_finds_chapters(self) -> None:
+        self.assertEqual([(r["id"], r["title"]) for r in self.search("stables stalls")], [("us-ca/CIV/70", "California Civil Code, CHAPTER 2. Stalls and Stables (sections 70 to 79)")])
+        self.stops(EXIT_NOT_FOUND, self.search, "zebra")
 
 
 class Rules(unittest.TestCase):

@@ -66,6 +66,7 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | Texas | per section, any day since 2004 | not found | JSON without documentation | compare by date | built: compare by date |
 | Florida | yearly editions from 1997, and the acts | not found | HTML, PDF | compare by date, with days that stay open | built: compare by date from 1998 |
 | Pennsylvania | today's text with a dated history | not found | HTML, 5 seconds between requests | today's text, proven back to the last change | built: proven back to the last change |
+| California | archives of each session, with the first day of each text | public domain | parts of large zip files; the site for readers asks for a human check | compare by date, with holes between archives | built: compare by date from 2011, and earlier where the text has not changed since |
 | Missouri, Utah | per section, with its days | Missouri "TBD"; Utah personal use, or with attribution | HTML | compare by date | later |
 | District of Columbia | snapshots since October 2021 | public domain | XML on GitHub | compare by date | later |
 | Minnesota, Iowa, Indiana, Connecticut, Washington | yearly editions | Minnesota claims no copyright, Washington does; the others silent | HTML, PDF | yearly editions | later |

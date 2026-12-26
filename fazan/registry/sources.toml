@@ -231,6 +231,11 @@ names = ["Pennsylvania General Assembly", "Pennsylvania", "Pennsylvania Consolid
 homepage = "https://www.palegis.us"
 
 [[body]]
+id = "us-ca-legislature"
+names = ["California State Legislature", "California", "Legislative Counsel of California", "California Codes"]
+homepage = "https://leginfo.legislature.ca.gov"
+
+[[body]]
 id = "us-federal-register"
 names = ["Federal Register", "Office of the Federal Register", "US executive orders", "Executive Order"]
 homepage = "https://www.federalregister.gov"
@@ -1095,6 +1100,17 @@ command = "fazan search --in us-pa <words>, then fazan compare <number> <section
 holds = "Pennsylvania Consolidated Statutes: today's words, proven back to the last change of the section and no further. Not the older acts cited as P.S., among them the Landlord and Tenant Act. No court rulings, no regulations, no city or county rules"
 law = true
 automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/ca-statutes"
+bodies = ["us-ca-legislature"]
+url = "https://leginfo.legislature.ca.gov/"
+command = "fazan search --in us-ca <words>, then fazan compare <number> <section>"
+holds = "The codes of California from the archives of the Legislative Counsel, one for each session since 2011. A text that began and ended between two archives is told as not proven. The acts are not read, so whom a change covers stays an open point. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "person_only"
+reason = "the site for readers asks for a human check; the command reads the archives that the Legislative Counsel offers for download instead"
 checked = 2026-12-26
 
 [[source]]
