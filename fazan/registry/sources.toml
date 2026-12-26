@@ -231,6 +231,16 @@ names = ["Basiswettenbestand", "Wettenbank", "Netherlands", "Dutch", "Nederland"
 homepage = "https://wetten.overheid.nl"
 
 [[body]]
+id = "at-courts"
+names = ["Austrian courts", "OGH", "VfGH", "VwGH", "Oberster Gerichtshof", "Austrian Supreme Court", "Verfassungsgerichtshof Österreich", "Austrian Constitutional Court", "Verwaltungsgerichtshof Österreich", "Austrian Supreme Administrative Court", "Österreichisches Bundesverwaltungsgericht", "Austrian Federal Administrative Court", "Landesverwaltungsgerichte"]
+homepage = "https://www.ris.bka.gv.at/Judikatur/"
+
+[[body]]
+id = "at-dsb"
+names = ["Datenschutzbehörde", "Austrian Data Protection Authority", "Österreichische Datenschutzbehörde", "Datenschutzkommission"]
+homepage = "https://www.dsb.gv.at"
+
+[[body]]
 id = "at-law"
 names = ["Rechtsinformationssystem des Bundes", "Austria", "Austrian", "Österreich"]
 homepage = "https://www.ris.bka.gv.at"
@@ -924,6 +934,26 @@ url = "https://wetten.overheid.nl/"
 command = "fazan search --in nl <words>, then fazan compare <number> <article>"
 holds = "acts, decrees and ministerial rules of the Netherlands with their earlier wordings, for most acts from 2002 on; no treaties, no local rules"
 law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "at/courts"
+bodies = ["at-courts"]
+url = "https://www.ris.bka.gv.at/Judikatur/"
+shared_host = true
+command = "fazan law at-courts search \"<words>\""
+holds = "decisions of the Supreme Court, the Constitutional Court, the administrative courts and older tribunals of Austria; of the lower civil and criminal courts only a few. The headnotes of the editors are never saved as a decision"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "at/dsb"
+bodies = ["at-dsb"]
+url = "https://www.ris.bka.gv.at/Dsk/"
+shared_host = true
+command = "fazan law at-courts search \"<words>\" --court dsk"
+holds = "decisions of the Austrian data protection authority, and of the commission before it. They are no judgments, and a court may have changed them"
 automation = "allowed"
 checked = 2026-12-26
 

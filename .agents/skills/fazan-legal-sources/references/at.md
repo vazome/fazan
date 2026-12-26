@@ -1,4 +1,4 @@
-# Austrian federal law (RIS)
+# Austrian federal law and court decisions (RIS)
 
 Acts, constitutional laws and regulations of the Bund, from the legal information system of the Federal Chancellery.
 
@@ -31,5 +31,23 @@ fazan law at text at/10002531 --article 16 --as-of 20230701
 ## What it does not cover
 
 - **State law** (Landesrecht), such as building, nature protection or youth protection: RIS has it under "Landesrecht". Save the page with `fazan sources get`; its dates are then not checked.
-- **Court decisions**, also those of the VfGH that annul a provision: RIS ends the wording on the day, but the reasons are not fetched. Say in the answer that decisions were not searched.
+- **What courts did to a provision:** RIS ends a wording on the day the VfGH annuls it, but `compare` does not fetch the reasons. Search the decisions yourself (below), or say in the answer that they were not searched.
 - The head of a law (its preamble and list of contents).
+
+## Decisions of courts, tribunals and the data protection authority
+
+```bash
+fazan law at-courts search "Schneeballsystem" --from 20220101 --to 20221231
+fazan law at-courts search "Löschung" --court dsk
+fazan law at-courts text "10 Ob 23/21m"                 # or an ECLI:AT:..., or the document number of RIS
+```
+
+- **Search** looks in the full text of decisions, the newest first. All words must be there; a phrase in quotes is kept together. Without `--court` it asks the three supreme courts (`justiz`, `vfgh`, `vwgh`). `--help` lists the others.
+- **One number, several decisions:** a case can be decided in steps. The tool lists them with their days; ask again with the document number under `fetch`.
+- **Several cases decided together:** RIS may list only the first number, with "ua". The others are then not found.
+- **Headnotes (Rechtssätze)**, such as RS0128703, are written by editors and rest on many decisions. They are never saved: the tool names the decisions behind them, and you read one. "RIS has only a headnote" means that the text of the decision is not there.
+- **`RIS note, not law`** marks what stands around a decision, such as the Leitsatz. Do not quote it as the court's words.
+- **`Text (before the court's own assessment)`** in decisions of the civil and criminal courts tells the facts, the claims and what the courts below said. The court's own view stands under "Rechtliche Beurteilung".
+- **No judgments:** `dsk` (data protection authority), `dok` (civil servants' discipline), `pvak` and `gbk` are saved as documents. For an order of the data protection authority, look at the note on "Anfechtung": a court may have changed it.
+- **The day** is that of the decision. If RIS gives one that cannot be right, the tool leaves it out and says so.
+- RIS does not publish every decision, and few of the lower civil and criminal courts.

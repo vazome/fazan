@@ -139,21 +139,27 @@ def _list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else [] if value is None else [value]
 
 
+def answer(application: str, page: int, *, api: str = API, **asked: str) -> tuple[list[dict[str, Any]], int, int, str]:
+    """(the hits on one page of a search, how many there are in all, the page RIS says it gave, the address asked).
+
+    RIS says nothing of a parameter it does not know, so the callers look at what came back."""
+    status, body, _, url = _get(api, params={"Applikation": application, **asked, "DokumenteProSeite": "OneHundred", "Seitennummer": str(page)})
+    try:
+        result = json.loads(body)["OgdSearchResult"] if status == 200 else {}
+        if "Error" in result:
+            die(f"RIS refused the search {url}: {result['Error'].get('Message', '')[:300]}", EXIT_UPSTREAM, tool=TOOL)
+        found = result["OgdDocumentResults"]
+        return [hit["Data"] for hit in _list(found.get("OgdDocumentReference"))], int(found["Hits"]["#text"]), int(found["Hits"]["@pageNumber"]), url
+    except (ValueError, KeyError, TypeError, AttributeError):
+        die(f"RIS gave no list for {url} (HTTP {status}); try again later", EXIT_UPSTREAM, tool=TOOL)
+    raise AssertionError("unreachable")
+
+
 def _ask(application: str, *, pages: int = 0, **asked: str) -> list[dict[str, Any]]:
-    """Every hit of a search, or those of its first pages. RIS says nothing of a parameter it does not know, so the callers look at what came back."""
+    """Every hit of a search, or those of its first pages."""
     out: list[dict[str, Any]] = []
     for page in range(1, 100):
-        params = {"Applikation": application, **asked, "DokumenteProSeite": "OneHundred", "Seitennummer": str(page)}
-        status, body, _, url = _get(API, params=params)
-        try:
-            result = json.loads(body)["OgdSearchResult"] if status == 200 else {}
-            if "Error" in result:
-                die(f"RIS refused the search {url}: {result['Error'].get('Message', '')[:300]}", EXIT_UPSTREAM, tool=TOOL)
-            found = result["OgdDocumentResults"]
-            total, at = int(found["Hits"]["#text"]), int(found["Hits"]["@pageNumber"])
-            hits = [hit["Data"] for hit in _list(found.get("OgdDocumentReference"))]
-        except (ValueError, KeyError, TypeError, AttributeError):
-            die(f"RIS gave no list for {url} (HTTP {status}); try again later", EXIT_UPSTREAM, tool=TOOL)
+        hits, total, at, url = answer(application, page, **asked)
         out += hits
         if at == page and (len(out) >= total or page == pages):
             if len(out) < total:
@@ -283,7 +289,7 @@ def _wordings(law: Law, article: str) -> list[Norm]:
 
 # Both forms of a text, the XML of one provision and the page of a whole act, are first turned into lines with these signs.
 _GLUE, _HEAD, _CELL, _SLANT, _UPRIGHT = "\x00", "\x01", "\x02", "\x03", "\x04"
-_SIGNS = {"nbsp": " ", "tab": " ", "br": " ", "gdash": "–", "abstand": "\n", "binary": f" {IMAGE} ", "img": f" {IMAGE} ", "inhaltsvz": "", "col": "", "hr": "\n", "a": "", "colgroup": ""}
+_SIGNS = {"nbsp": " ", "tab": " ", "br": " ", "gdash": "–", "abstand": "\n", "binary": f" {IMAGE} ", "img": f" {IMAGE} ", "inhaltsvz": "", "col": "", "hr": "\n", "a": "", "colgroup": "", "amp": "&", "aw": "", "wechsel": ""}
 _LINES = {"absatz", "listelem", "schlussteil", "tr", "li", "p", "div", "table", "liste", "ol", "ul", "h5"}
 
 

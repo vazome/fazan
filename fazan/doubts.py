@@ -30,7 +30,7 @@ _PARTY_LINE = re.compile(
 _COURT_LINE = re.compile(
     rf"^\W*{_NUMBER}(?:(?:the |my |our |(?:the )?(?:upper )?tribunal['’]s )?(?:discussion|analysis|reasoning|conclusions?|findings(?: of fact)?|decision|disposal|introduction|reasons(?: for (?:the )?decision)?)(?: and (?:conclusions?|analysis|decision))?|(?-i:[^a-z]*\b(?:JUDGE|JUSTICE)\b[^a-z]*)|tenor|(?:entscheidungs)?gründe)\W*$", re.I
 )
-_SAID_BY = re.compile(r"\b(?:argu|claim(?:s|ed) |submi|contend|alleg|aleg|dissent|minority|voto|opinion|antecedente|recurrente|demandante|according to the (?!court)|tatbestand|sondervotum|abweichende|vorgetragen|geltend)", re.I)
+_SAID_BY = re.compile(r"\b(?:argu|claim(?:s|ed) |submi|contend|alleg|aleg|dissent|minority|voto|opinion|antecedente|recurrente|demandante|according to the (?!court)|tatbestand|sondervotum|abweichende|vorgetragen|geltend|vorbring|vorgebracht|br(?:ingt|achte) vor\b)", re.I)
 # German judgments report the parties and the court below among their own reasons, without a heading, often in the subjunctive of reported speech.
 _GERMAN = re.compile(r"^## (?:Entscheidungsgründe|Gründe)$", re.M)
 _OTHERS = r"(?:(?:Berufungs|Beschwerde|Land|Oberland|Amts|Arbeits|Landesarbeits|Finanz|Sozial|Landessozial|Verwaltungs|Oberverwaltungs|Vorder)(?:es)?gerichts?|Verwaltungsgerichtshofs?|LSG|LAG|FG|OVG|VGH|Vorinstanz|Revision|Kläger(?:in(?:nen)?|n|s)?|Beklagten?|Antragstell\w+|Antragsgegner\w*|Beschwerdeführ\w+|Beteiligten?|Finanzamts?|Anmelder\w*)"
@@ -38,6 +38,13 @@ _VIEW = r"(?:mein(?:t|en)|rüg(?:t|en)|(?:mach(?:t|en)|gemacht)\b.{0,200}?\bgelt
 _REPORTED = re.compile(rf"\b{_OTHERS}\b.{{0,250}}?\b{_VIEW}\b|\b{_VIEW}\b.{{0,60}}?\b{_OTHERS}\b|\b[Nn]ach (?:Ansicht|Auffassung|Meinung) (?:de[rs] )?{_OTHERS}\b")
 _SUBJUNCTIVE = re.compile(r"\b(?:(?<!\bes )sei(?! es\b)|seien|habe|könne|dürfe|müsse|werde|solle|wolle|gelte|liege|bestehe|stehe|komme|ergebe)\b")
 _NAMED = re.compile(rf"\b{_OTHERS}\b|\b(?:lower courts?|courts? below|appeals? court|court of appeal|regional court|applicant|claimant|defendant|appellant)", re.I)
+# Austrian decisions. The names of the parts come from RIS, or from the court with a number before them. "Begründung" opens the claims as well as the court's reasons, so it tells nothing.
+_NUMBERED = r"^\W*(?:[IVXLC]+\.|[A-Z]\)?\.?|\d{1,2}(?:\.\d{1,2})*\.?)?\W*"
+_PARTY_DE = re.compile(rf"{_NUMBERED}(?:Text \(before the court's own assessment\)|(?:\w+(?:, | und ))*\w*vorbringen\b[^.]*|(?:bisheriger )?verfahrens(?:gang|ablauf)\b[^.]*|antrag)\W*$", re.I)
+_COURT_DE = re.compile(
+    rf"{_NUMBERED}(?:spruch|\w*feststellungen\b[^.]*|beweiswürdigung\b[^.]*|(?:rechtliche |in )?(?:beurteilung|erwägungen|würdigung)|rechtslage|ergebnis|(?:zur )?zulässigkeit\b[^.]*"
+    r"|(?:zu|in) der sache|kosten\w*|in rechtlicher hinsicht\b[^.]*|(?:der|das|die) [\w ]{3,80} hat [\w ,/§]{0,60}erwogen)\W*$", re.I
+)
 _WEEKDAYS = {name: n % 7 for n, name in enumerate("monday tuesday wednesday thursday friday saturday sunday lunes martes miércoles jueves viernes sábado domingo lunes martes miercoles jueves viernes sabado domingo lundi mardi mercredi jeudi vendredi samedi dimanche".split())}
 _DAY = re.compile(rf"\b(?:({'|'.join(_WEEKDAYS)}),?\s+)?(?:the |el |le )?(\d{{1,2}})(?:st|nd|rd|th|er|º)?\s+(?:de\s+)?({'|'.join(MONTHS)})\b(?:,?\s+(?:del?\s+)?(\d{{4}}))?", re.I)
 _DEADLINE_CUE = re.compile(
@@ -79,11 +86,11 @@ def of_label(label: str, body: str, line: int, quote: str) -> str:
 
 
 def _by_party(line: str) -> bool:
-    return bool(_PARTY.match(line) or _PARTY_LINE.match(line))
+    return bool(_PARTY.match(line) or _PARTY_LINE.match(line) or _PARTY_DE.match(line))
 
 
 def _by_court(line: str) -> bool:
-    return bool(_COURT.match(line) or _COURT_LINE.match(line))
+    return bool(_COURT.match(line) or _COURT_LINE.match(line) or _COURT_DE.match(line))
 
 
 def _reported(lines: list[str], line: int, quote: str) -> bool:

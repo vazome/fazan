@@ -25,7 +25,7 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, de_courts, eu, legalize, run_cli, uk_tribunals
+from fazan import _law, at_courts, de_courts, eu, legalize, run_cli, uk_tribunals
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.act import BOE, recognise
 
@@ -58,7 +58,10 @@ IDENTIFIERS = [
     ("ECLI", de_courts.ECLI, "ECLI:DE:BFH:2020:U.120220.IR5.18.0", "TOOL", "fazan law de-courts text {id}"),
     # file numbers that only the German federal courts have; those of the Federal Administrative Court look like any administrative court's
     ("German federal court", r"(?:[IVX]+[A-Z]? Z[RBA]|[1-6] StR|[12] Bv[A-Z]|[1-9]\d? A(?:ZR|ZB|BR|ZN)|B \d+ [A-Z]{1,3}|\d+ (?:W|Ni) \((?:pat|EP)\)) \d+/\d\d(?: \(EP\)| [A-Z]{1,2})?", "VIII ZR 220/10", "TOOL", 'fazan law de-courts text "{id}"'),
-    ("ECLI", r"ECLI:[A-Z]{2}:[A-Z0-9.]+:\d{4}:[A-Z0-9.]+", "ECLI:AT:OGH0002:2020:0010OB00001.20X.0101.000", "PERSON", "https://e-justice.europa.eu/ecli/{id}"),
+    ("ECLI", r"ECLI:AT:[A-Z0-9]+:\d{4}:[A-Z0-9.]+", "ECLI:AT:OGH0002:2022:0100OB00023.21M.0329.000", "TOOL", "fazan law at-courts text {id}"),
+    # the supreme courts and the federal administrative court of Austria
+    ("Austrian court", r"\d{1,2} ?O[BS](?:A|S)? ?\d{1,5}/\d\d ?[a-z]?|R[ao] ?\d{4}/\d\d/\d{4}|[GILW]\d{3} \d{7}-\d+(?:/\d+[EZ])?", "W101 2345895-1", "TOOL", 'fazan law at-courts text "{id}"'),
+    ("ECLI", r"ECLI:[A-Z]{2}:[A-Z0-9.]+:\d{4}:[A-Z0-9.]+", "ECLI:CZ:NS:2020:21.CDO.1.2020.1", "PERSON", "https://e-justice.europa.eu/ecli/{id}"),
 ]
 
 
@@ -112,6 +115,8 @@ def _is_official(url: str) -> bool:
 
 def is_national_law(url: str) -> bool:
     """Whether this address belongs to a collection of a country's laws that no command reads with its dates."""
+    if re.match(at_courts.ADDRESS, url):  # RIS keeps the decisions of Austrian courts beside the laws
+        return False
     return bool((_source_for_url(url) or {}).get("law"))
 
 
@@ -208,6 +213,7 @@ def find(query: str) -> list[dict[str, Any]]:
             (r"^(https://www\.aepd\.es/\S+\.pdf)$", 'fazan law es aepd text "{}"'),
             (rf"^https?://(?:www\.)?gov\.uk({uk_tribunals.ADDRESS})", "fazan law uk-tribunals text {}"),
             (de_courts.ADDRESS, "fazan law de-courts text {}"),
+            (rf"^{at_courts.ADDRESS}", "fazan law at-courts text {}"),
             (r"//(?:www\.)?ecoi\.net/(?:.*/)?(?:document|dokument|doc|local)/(\d+)\b", "fazan coi ecoi text {}"),
         ):
             m = re.search(pattern, unquote(query), re.I)
