@@ -6,7 +6,9 @@
 [![MIT licence](https://img.shields.io/github/license/vazome/fazan?label=licence)](https://github.com/vazome/fazan/blob/main/LICENSE)
 [![3 agent skills](https://img.shields.io/badge/agent_skills-3-blue)](#skills)
 
-**Fazan is a command-line law checker, with three [skills](#skills) that let your AI agent work a whole case with it.** It finds official law, shows what it said on the dates of your case, and blocks an answer that misquotes it.
+**Context7/RTK for law. Blocks made-up or outdated law.**
+
+Fazan is a command-line law checker, with three [skills](#skills) that let your AI agent work a whole case with it. It finds official law, shows what it said on the dates of your case, and blocks an answer that misquotes it.
 
 <picture><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film-dark.png"><source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film.png"><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film-dark.avif"><source type="image/avif" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film.avif"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/film.png" alt="You ask: I rented in February 2019. I can stay 5 years, right? My landlord says 3. The agent answers that your landlord is wrong: you can stay 5 years. fazan check says BLOCKED, wrong date. fazan compare turns article 9 back, page by page, from today, cinco años, to February 2019, tres años. The agent corrects itself: your landlord is right, you can stay 3 years. QUOTATIONS MATCH. This law, in tokens: 5,795 with Fazan, 51,648 for the full law. Fazan: legal research for AI agents, beside the flags of the places whose law it finds." width="840"></picture>
 
