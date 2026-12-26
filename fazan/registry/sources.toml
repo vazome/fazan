@@ -181,6 +181,11 @@ names = ["GovInfo", "US Government Publishing Office", "United States", "USA"]
 homepage = "https://www.govinfo.gov"
 
 [[body]]
+id = "ca-justice"
+names = ["Department of Justice Canada", "Justice Laws Website", "Canada", "Ministère de la Justice du Canada"]
+homepage = "https://laws-lois.justice.gc.ca"
+
+[[body]]
 id = "us-regulations"
 names = ["eCFR", "Code of Federal Regulations", "CFR", "Federal Register", "US federal regulations"]
 homepage = "https://www.ecfr.gov"
@@ -828,6 +833,17 @@ command = "fazan search --in ch <words>, then fazan compare <number> <article>"
 holds = "Swiss federal acts, ordinances and treaties in German, French and Italian; wordings can be compared from about 2021 on, older ones are PDF only. No cantonal law, no judgments"
 law = true
 automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "ca/justice-laws"
+bodies = ["ca-justice"]
+url = "https://laws-lois.justice.gc.ca/"
+command = "fazan search --in ca <words>, then fazan compare <number> <section>"
+holds = "Canadian federal acts and regulations in English and French, from the files that the Department of Justice puts on GitHub; wordings can be compared from about 2021 on. No provincial law and no court rulings"
+law = true
+automation = "person_only"
+reason = "the site shows a browser check to programs and refuses AI agents; the command reads the department's own files instead"
 checked = 2026-12-26
 
 [[source]]
