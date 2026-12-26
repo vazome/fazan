@@ -74,14 +74,11 @@ function Command({ from, answer, to, y, children }: { from: number; answer: numb
 // The logo is drawn in units. Its red line is at 288, 18 wide; the bird and its frame stand left of it, and the beak crosses it.
 const TILE = 7 / 18;
 const FRAME = "M6 82.5H276V429.5H6ZM21 97.5V414.5H261V97.5Z";
-// A person, in the frame of the bird: head and shoulders.
-const YOU = "M6 82.5H276V429.5H6ZM21 97.5V414.5H261V97.5ZM141 146a54 54 0 1 0 .1 0ZM45 414.5C45 330 85 290 141 290S237 330 237 414.5Z";
 const MARK = { size: 90, step: 54 };
 
-/** Who is speaking, as a picture in the margin: you, the agent (any of the three, so their marks overlap), or Fazan. Fazan's is the logo itself: the margin line is the line that its beak crosses. */
-function Icon({ who, logo, clear = true }: { who: "you" | "agent" | "fazan"; logo: string; clear?: boolean }) {
+/** Who is speaking, as a picture in the margin: the agent (any of the three, so their marks overlap), or Fazan. Fazan's is the logo itself: the margin line is the line that its beak crosses. */
+function Icon({ who, logo, clear = true }: { who: "agent" | "fazan"; logo: string; clear?: boolean }) {
   const box: CSSProperties = { position: "absolute", left: 0, top: 0, width: 340 * TILE, height: 360 * TILE };
-  if (who === "you") return <svg viewBox="0 76 340 360" style={box}><path d={YOU} fill="var(--ink)" fillRule="evenodd" /></svg>;
   if (who === "agent") {
     return (
       <div data-colors="" style={{ position: "absolute", left: 0, top: ICON.middle - MARK.size / 2, width: MARK.size + 2 * MARK.step, height: MARK.size }}>
@@ -187,8 +184,9 @@ function Law({ soft, logo }: { soft: string; logo: string }) {
         return (
           <div key={date} style={{ position: "absolute", inset: 0, zIndex: PAGES.length - i, padding: "34px 56px", background: "var(--ground)", border: `4px solid ${soft}`, borderRadius: 6, transformOrigin: "50% 0", opacity: Math.max(UNSEEN, Math.min(1, (2.5 - behind) / 1.5)), transform: `translateY(${past ** 1.3 * 640 - behind * 26}px) scale(${1 - behind * 0.045 + past * 0.05})` }}>
             <div style={{ position: "relative", height: 108, fontSize: 64, fontWeight: 800, lineHeight: "108px", whiteSpace: "nowrap" }}>
-              {(i === 0 || mine) && <div style={{ position: "absolute", left: 0, top: -4, width: 110, height: 120, transform: "scale(0.82)", transformOrigin: "0 50%" }}><Icon who={mine ? "you" : "agent"} logo={logo} /></div>}
-              <span style={{ position: "absolute", left: i === 0 ? 188 : mine ? 116 : 0 }}>{date}</span>
+              {i === 0 && <div style={{ position: "absolute", left: 0, top: -4, width: 110, height: 120, transform: "scale(0.82)", transformOrigin: "0 50%" }}><Icon who="agent" logo={logo} /></div>}
+              {mine && <span style={{ position: "absolute", left: 0, fontWeight: 400 }}>You</span>}
+              <span style={{ position: "absolute", left: i === 0 ? 188 : mine ? 150 : 0 }}>{date}</span>
               <span style={{ position: "absolute", right: 0, fontSize: 46, fontWeight: 400, color: soft }}>{date && "Article 9"}</span>
             </div>
             <div style={{ marginTop: 26 }}><Lines lengths={[1, 0.94]} thick={14} gap={24} color={`color-mix(in srgb, ${soft} 32%, var(--ground))`} /></div>
@@ -306,7 +304,8 @@ export function Film({ dark, logo, colors }: { dark: boolean; logo: string; colo
       {page < 1 && (
         <AbsoluteFill style={{ transform: `translateY(${-page * 900 - lift}px)`, filter: smear }}>
             <div style={{ position: "absolute", left: TEXT, top: 0, transform: `translateY(${mix(300, 46, small)}px)`}}>
-              <div style={{ position: "absolute", left: ICON.x - TEXT, top: 0, opacity: Math.max(UNSEEN, line(0)), transform: `translateY(${mix(49, 86, small) - ICON.middle}px)` }}><Icon who="you" logo={svg} /></div>
+              {/* The word stands on the line of the first sentence, which shrinks. */}
+              <div style={{ position: "absolute", right: "100%", marginRight: TEXT - 208, top: 0, fontSize: 38, lineHeight: "73px", opacity: Math.max(UNSEEN, line(0)), transform: `translateY(${size * 80.8 - 52.2}px)` }}>You</div>
               <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.3, whiteSpace: "nowrap", transform: `scale(${size})`, transformOrigin: "0 0" }}>
                 {["I rented in February 2019.", "I can stay 5 years, right?", "My landlord says 3."].map((words, i) => (
                   <div key={words} style={{ opacity: Math.max(UNSEEN, line(i)), transform: `translateY(${(1 - line(i)) * 44}px)` }}>{words}</div>
