@@ -36,6 +36,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | Oklahoma | `us-ok/41` + `115`: the title | today's text and its dated history, back to the last change only |
 | Maine | `us-me/26` + `664`: the title | today's text and the acts in its history, back to the last change only |
 | Montana | `us-mt/39` + `39-3-409`: the title | editions after each regular session, and the first day of each act; from 1 January 2011 |
+| Vermont | `us-vt/21` + `384`: the title | today's text and the acts in its history, back to the last change only |
 
 ## What stops you, and why
 
@@ -238,3 +239,15 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - If the site differs from the printed code, the printed one prevails.
 - Search goes by the names of titles, chapters, parts and sections, not by the text. Name the title first: `fazan search --in us-mt 39 wages overtime`.
 - The Constitution, the rules of court and the Administrative Rules are not read.
+
+## Vermont
+
+- The site asks for 30 seconds between two requests. The first section of a title takes about a minute, and each act that has to be read half a minute more. Do not run two commands for Vermont side by side: they wait for each other.
+- The history gives the first day of an act as "eff. April 30, 2026". Without it an act starts on 1 July after it was passed (1 V.S.A. § 212). Fazan reads such an act when it is less than three years older than the day asked for, and shows the day as "not proven" if its clause is not plain.
+- "2023, No. 181 (Adj. Sess.)" was made in 2024: the adjourned session is held in the year after the one it is named by.
+- "[Effective until January 1, 2027]" and "[Effective January 1, 2027]" mark two texts side by side, of a section or of a subsection. Each is shown only for its own days. "or on effective date of rules" and "when contingency met" leave the section open.
+- Only the newest two acts, and those read for their start, are searched for rules on older cases. The comparison names the others.
+- The site says up to which session it is current. A date in a later year has an open point.
+- It is an unofficial copy. Vermont Statutes Annotated is the one that the site copies.
+- Search looks through the text, in one title when its number comes first: `fazan search --in us-vt 9 security deposit`.
+- Title 9A (the Uniform Commercial Code), the appendices with the charters of towns, the Constitution and the rules of agencies are not read.

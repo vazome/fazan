@@ -281,6 +281,11 @@ names = ["Montana Legislature", "Montana", "Montana Code Annotated", "Montana Le
 homepage = "https://www.legmt.gov"
 
 [[body]]
+id = "us-vt-legislature"
+names = ["Vermont General Assembly", "Vermont Legislature", "Vermont", "Vermont Statutes Online", "Vermont Statutes Annotated"]
+homepage = "https://legislature.vermont.gov"
+
+[[body]]
 id = "us-wv-legislature"
 names = ["West Virginia Legislature", "West Virginia", "West Virginia Code", "W. Va. Code"]
 homepage = "https://www.wvlegislature.gov"
@@ -1279,6 +1284,16 @@ bodies = ["us-mt-legislature"]
 url = "https://mca.legmt.gov/bills/mca/index.html"
 command = "fazan search --in us-mt <words>, then fazan compare <number> <section>"
 holds = "Montana Code Annotated: a section on a date since 1 January 2011, from the editions after each session and the first day of each act. Days between two steps of one act can stay open. No court rulings, no administrative rules, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/vt-statutes"
+bodies = ["us-vt-legislature"]
+url = "https://legislature.vermont.gov/statutes/"
+command = "fazan search --in us-vt <words>, then fazan compare <number> <section>"
+holds = "Vermont Statutes: today's words, proven back to the last change of the section and no further. A text that starts later is not shown before its day. Half a minute between requests. No Uniform Commercial Code, no court rulings, no agency rules, no town charters"
 law = true
 automation = "allowed"
 checked = 2026-12-26

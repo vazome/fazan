@@ -12,7 +12,7 @@ from unittest import mock
 from urllib.parse import parse_qsl
 import zipfile
 
-from fazan import law, us_states, us_states_mo, us_states_mt, us_states_ok, us_states_wv
+from fazan import law, us_states, us_states_mo, us_states_mt, us_states_ok, us_states_vt, us_states_wv
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT
 from fazan._law import _iso_date
 from fazan.act import recognise
@@ -84,6 +84,7 @@ class Numbers(unittest.TestCase):
             ("S.C. Code Ann. § 27-40-210(1)", "us-sc/27", "/27-40-210"), ("us-sc/36-2A-101", "us-sc/36", "/36-2A-101"),
             ("26 M.R.S. § 664(1)", "us-me/26", "/664"), ("17-A M.R.S.A. § 207-A", "us-me/17-A", "/207-A"), ("Me. Rev. Stat. tit. 14, § 6033", "us-me/14", "/6033"), ("us-me/18-c/5-101", "us-me/18-C", "/5-101"),
             ("Mont. Code Ann. § 39-3-409(1)", "us-mt/39", "/39-3-409"), ("61-8-1002, MCA", "us-mt/61", "/61-8-1002"), ("MCA § 45-9-102", "us-mt/45", "/45-9-102"),
+            ("21 V.S.A. § 384(a)", "us-vt/21", "/384"), ("Vt. Stat. Ann. tit. 9, § 4461a", "us-vt/9", "/4461a"), ("us-vt/32/5930II", "us-vt/32", "/5930ii"),
             ("25 Del. C. § 5514(a)", "us-de/25", "/5514"), ("Del. Code Ann. tit. 11, § 1447A", "us-de/11", "/1447A"),
             ("K.S.A. 58-2550(b)", "us-ks/58", "/58-2550"), ("K.S.A. 2025 Supp. 79-32,110", "us-ks/79", "/79-32,110"), ("Kan. Stat. Ann. § 16a-1-101", "us-ks/16a", "/16a-1-101"), ("us-ks/74-99B01", "us-ks/74", "/74-99b01"), ("us-ks/16A", "us-ks/16a", ""),
             ("SDCL 43-32-24", "us-sd/43", "/43-32-24"), ("S.D. Codified Laws § 57A-2A-101(1)", "us-sd/57A", "/57A-2A-101"), ("SDCL § 60-11-3.1", "us-sd/60", "/60-11-3.1"), ("us-sd/57a", "us-sd/57A", ""),
@@ -2890,6 +2891,170 @@ class Montana(StateCase):
         self.assertEqual(self.search("7 feed beets"), [{"id": "us-mt/7-9-405", "title": "Mont. Code § 7-9-405: Beets (Part 4. Roots)", "citation_url": f"{root}chapter_0090/part_0040/a.html"}])
         self.stops(EXIT_NOT_FOUND, self.search, "7 zebra")
         self.stops(EXIT_USAGE, self.search, "zebra")
+
+
+# ---------------- Vermont ----------------
+
+
+VERMONT = "https://legislature.vermont.gov/"
+VERMONT_ACT = VERMONT + "Documents/{0}/Docs/ACTS/ACT{1:03d}/ACT{1:03d}%20As%20Enacted.pdf"
+VERMONT_OATS = "A stable shall give a horse oats on Sunday."
+VERMONT_RYE = "A stable shall give a horse rye on Sunday."
+
+
+class Vermont(StateCase):
+    state = "us-vt"
+    act = "us-vt/6"
+    article = "977"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.site[f"{VERMONT}statutes/title/06"] = self.html(
+            '<ul><li><a href="/statutes/chapter/06/005">Chapter 005: Hay</a> <span>Contains: §§ 501 - 978</span></li><li><a href="/statutes/chapter/06/009">Chapter 009: Feed</a> <span>Contains: §§ 950 - 990a</span></li>'
+            '<li><a href="/statutes/chapter/06/011">Chapter 011: Stalls</a> <span>Contains: §§ 1101 - 1120</span></li></ul>'
+        )
+        self.site[f"{VERMONT}statutes/section/06/009/00977"] = self.html("<b>(Cite as: V.S.A. )</b>")
+        patch = mock.patch("fazan._law.pdf_text", lambda body: body.decode().partition("\n")[2])
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    @staticmethod
+    def html(body: str) -> bytes:
+        return f'<html><body><div id="main-content"><p>The Statutes below now include the actions of the 2026 session of the General Assembly.</p>{body}</div></body></html>'.encode()
+
+    @staticmethod
+    def item(history: str, *lines: str, title: str = "Oats", name: str = "§ 977") -> str:
+        words = "".join(x if x.startswith("<") else f'<p style="text-indent:19.2px">{x}</p>' for x in (*lines, f"({history})"))
+        return f"<li><p><b>{name}. {title}</b></p>{words}</li>"
+
+    def page(self, *items: str, section: str = "977") -> None:
+        number = section.rstrip("abcdefghijklmnopqrstuvwxyz")
+        self.site[f"{VERMONT}statutes/section/06/005/{int(number):05d}{section[len(number):]}"] = self.html(f'<ul class="item-list statutes-detail">{"".join(items)}</ul><b>(Cite as: 6 V.S.A. § {section})</b>')
+
+    def law(self, folder: int, number: int, passed: str, *clauses: str, heading: str = "EFFECTIVE DATE") -> None:
+        last = "".join(f"{c}\n" for c in clauses)
+        self.site[VERMONT_ACT.format(folder, number)] = (
+            f"%PDF\nNo. {number}\nPage 1 of 1\nNo. {number}. An act relating to horses.\nSec. 1. 6 V.S.A. § 977 is amended to read:\n§ 977. OATS\nThis applies.\n"
+            + (f"Sec. 9. {heading}\n{last}" if clauses else "") + f"Date Governor signed bill: {passed}\n"
+        ).encode()
+
+    def test_the_days_in_the_history(self) -> None:
+        self.page(self.item("Added 1995, No. 5, § 1; amended 2023, No. 44 (Adj. Sess.), § 1, eff. May 2, 2024.", VERMONT_OATS))
+        self.law(2024, 44, "May 2, 2024", "This act shall take effect on passage and shall apply only to a horse sold after 2020.")
+        record, text = self.compare("1990-01-01", "2024-05-01", "2024-05-02")
+        self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "unknown", "day3": "in_force", "today": "in_force"})
+        self.assertIn(f"### 977 — § 977: Oats [in force since 20240502]\n{VERMONT_OATS}\n\n> [Vermont note, not law] Added 1995, No. 5, § 1; amended 2023, No. 44 (Adj. Sess.), § 1, eff. May 2, 2024.", text)
+        self.assertIn("shall apply only to a horse sold after 2020", text.partition(RULES)[2])
+        self.assertNotIn("Page 1 of 1", text)
+        record, _ = self.compare("2024-05-02")
+        file, rest = self.file(record), self.told(record) + f' "shall apply only to a horse sold after 2020" [rule]({self.file(record)}#rule)'
+        self.assertEqual(self.check(f'"{VERMONT_OATS}" [§ 977]({file}#day1). {rest}', "2024-05-02"), "passed ")
+        self.assertTrue(self.check(f'"{VERMONT_RYE}" [§ 977]({file}#day1). {rest}', "2024-05-02").startswith("blocked"))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-vt/6/977", "--as-of", "20240501")
+
+    def test_an_act_without_a_day_is_read(self) -> None:
+        self.page(self.item("Added 1995, No. 5, § 1; amended 2023, No. 44 (Adj. Sess.), § 1.", VERMONT_OATS))
+        for clauses, before, first in (
+            (("This act shall take effect on July 1, 2024.",), "2024-06-30", "2024-07-01"), ((), "2024-06-30", "2024-07-01"), (("This act shall take effect on passage.",), "2024-05-01", "2024-05-02"),
+            (("(a) This section and Secs. 2 and 3 (6 V.S.A. § 980(b); hay) shall take effect on", "passage.", "(b) Secs. 1, 4–6 shall take effect on January 1, 2025."), "2024-12-31", "2025-01-01"),
+            (("(a) Secs. 2–8 shall take effect on January 1,", "VT LEG #377 v.1", "No. 44", "2024", "Page 2 of 2", "2025.", "(b) All other sections shall take effect on July 1, 2024."), "2024-06-30", "2024-07-01"),
+        ):
+            self.law(2024, 44, "May 2, 2024", *clauses)
+            self.assertEqual(self.compare(before, first)[0]["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"}, clauses)
+        for clauses in (
+            ("This act shall take effect on July 1, 2024, except that Sec. 1 shall take effect on January 1, 2025.",), ("This act shall take effect when the horses agree.",), ("(a) Sec. 1(b) shall take effect on passage.", "(b) The remaining sections shall take effect on July 1, 2024."),
+            ("Sec. 2 shall take effect on July 1, 2024.",), ("(a) This act shall take effect on passage.", "(b) This act shall take effect on July 1, 2024 for stalls."),
+        ):
+            self.law(2024, 44, "May 2, 2024", *clauses)
+            self.assertEqual(self.compare("2025-08-08")[0]["act_status"], {"day1": "unknown", "today": "in_force"}, clauses)
+        self.law(2024, 44, "May 2, 2024", "This act shall take effect on passage.", heading="FINDINGS")  # no clause that the program knows
+        self.assertEqual(self.compare("2025-08-08")[0]["act_status"]["day1"], "unknown")
+        del self.site[VERMONT_ACT.format(2024, 44)]
+        self.assertEqual(self.compare("2025-08-08")[0]["act_status"], {"day1": "unknown", "today": "in_force"})
+
+    def test_an_old_act_need_not_be_read(self) -> None:
+        self.page(self.item("Added 1995, No. 5, § 1; amended 2019, No. 131 (Adj. Sess.), § 1.", VERMONT_OATS))
+        self.assertEqual(self.compare("2023-12-30", "2024-01-01")[0]["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"})
+
+    def test_a_start_that_is_no_plain_day(self) -> None:
+        self.page(self.item("Added 1995, No. 5, § 1; amended 2023, No. 44 (Adj. Sess.), § 1, eff. for tax years beginning on and after January 1, 2024.", VERMONT_OATS))
+        self.law(2024, 44, "May 2, 2024")
+        self.assertEqual(self.compare("2025-08-08")[0]["act_status"], {"day1": "unknown", "today": "in_force"})
+
+    def test_the_sessions(self) -> None:
+        acts = us_states_vt.changes("Added 1971, No. 184 (Adj. Sess.), § 1; amended 2009, No. 1 (Sp. Sess.), § 2; 2019, No. 131 (Adj. Sess.), § 4; 2025, No. 7, § 1, eff. April 3, 2025.")
+        self.assertEqual([(c.made, c.starts, c.text) for c in acts], [("1972", "", ""), ("2009", "", ""), ("2020", "", VERMONT_ACT.format(2020, 131)), ("2025", "20250403", VERMONT_ACT.format(2026, 7))])
+        self.assertEqual(us_states_vt.start_of("Sec. 1. X\nDate Governor signed bill: July 1, 2024\n", ["1"]), ("20240701", "20250701"))
+        self.assertEqual(us_states_vt.start_of("Sec. 9. EFFECTIVE DATE\nThis act shall take effect on July 1, 2020.\nBecame law by the July 9, 2020 legislative override of Governor’s veto.\n", ["1"]), ("20200709", "20200709"))
+
+    def test_two_texts_with_their_days(self) -> None:
+        old = "Added 1995, No. 5, § 1."
+        self.page(
+            self.item(old, VERMONT_OATS, title="Oats [Effective until March 9, 2027; see also§ 977 effective March 9, 2027, set out below]"),
+            self.item("Added 1995, No. 5, § 1; amended 2025, No. 40 (Adj. Sess.), § 1, eff. March 9, 2027.", VERMONT_RYE, title="Oats [Effective March 9, 2027; see also § 977 effective until March 9, 2027, set out above]"),
+        )
+        self.law(2026, 40, "May 2, 2026", "This act shall take effect on March 9, 2027.")
+        record, text = self.compare("2024-01-01")
+        self.assertEqual(record["decision"], "same")
+        self.assertNotIn(VERMONT_RYE, text)
+        with mock.patch("fazan._law._today8", lambda: "20270401"):
+            self.assertIn(f"[in force since 20270309]\n{VERMONT_RYE}", self.run_law("text", "us-vt/6/977")[1])
+        self.page(self.item("Added 2025, No. 40 (Adj. Sess.), § 1, eff. March 9, 2027.", VERMONT_RYE, title="Oats [Effective March 9, 2027]"))
+        self.assertEqual(self.compare("2024-01-01")[0]["act_status"], {"day1": "not_yet_in_force", "today": "not_yet_in_force"})
+        self.page(self.item(old, VERMONT_OATS, title="Oats [Effective March 9, 2027 or on effective date of rules]"))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-vt/6/977")
+        self.page(self.item(old, VERMONT_OATS), self.item(old, VERMONT_RYE))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-vt/6/977")
+
+    def marked(self, first: str, second: str) -> str:
+        return self.item(
+            "Added 1995, No. 5, § 1; amended 2025, No. 40 (Adj. Sess.), § 1, eff. March 9, 2027.", "(a) Hay is dry.",
+            f"<center>[Subsection (b) {first}]</center>", "(b) Oats:", '<p style="text-indent:38.4px">(1) on Sunday.</p>', f"<center>[Subsection (b) {second}]</center>", "(b) Rye:", '<p style="text-indent:38.4px">(1) on Monday.</p>', "(c) Straw is not feed.",
+        )
+
+    def test_a_subsection_in_two_texts(self) -> None:
+        self.page(self.marked("effective until March 9, 2027; see also subsection (b) effective March 9, 2027, set out below.", "effective March 9, 2027; see also subsection (b) effective until March 9, 2027, set out above."))
+        self.law(2026, 40, "May 2, 2026", "This act shall take effect on March 9, 2027.")
+        self.assertIn("Oats [in force since", self.run_law("text", "us-vt/6/977")[1].replace("text of the act since 20261225", "in force since"))
+        self.assertIn("\n(a) Hay is dry.\n(b) Oats:\n(1) on Sunday.\n(c) Straw is not feed.\n", self.compare("2024-01-01")[1])
+        with mock.patch("fazan._law._today8", lambda: "20270401"):
+            self.assertIn("[in force since 20270309]\n(a) Hay is dry.\n(b) Rye:\n(1) on Monday.\n(c) Straw is not feed.\n", self.run_law("text", "us-vt/6/977")[1])
+        self.page(self.marked("effective until contingency met.", "effective when contingency met."))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-vt/6/977")
+
+    def test_an_older_act_that_set_a_later_day(self) -> None:
+        self.page(self.marked("effective until March 9, 2027.", "effective March 9, 2027.").replace("2025, No. 40 (Adj. Sess.), § 1, eff. March 9, 2027", "2009, No. 40, § 1, eff. June 1, 2009"))
+        with mock.patch("fazan._law._today8", lambda: "20270401"):
+            self.assertIn("[in force since 20270309]\n(a) Hay is dry.\n(b) Rye:", self.run_law("text", "us-vt/6/977")[1])
+
+    def test_repealed_and_missing(self) -> None:
+        self.page("<li><p><b>§§ 977, 978. Repealed. 2023, No. 44 (Adj. Sess.), § 1, eff. May 2, 2024.</b></p></li>")
+        self.assertEqual(self.compare("2024-05-01", "2024-05-02")[0]["act_status"], {"day1": "unknown", "day2": "not_in_force", "today": "not_in_force"})
+        self.page("<li><p><b>§ 977. Repealed. 1987, No. 74, § 2(b).</b></p></li>", self.item("Added 2023, No. 44 (Adj. Sess.), § 1, eff. June 17, 2024.", VERMONT_RYE))
+        self.assertIn(VERMONT_RYE, self.run_law("text", "us-vt/6/977")[1])
+        self.assertEqual(self.compare("1985-01-01", "1990-01-01", "2024-06-17")[0]["act_status"], {"day1": "unknown", "day2": "not_yet_in_force", "day3": "in_force", "today": "in_force"})
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-vt/6/3000")
+        self.site[f"{VERMONT}statutes/section/06/005/00979"] = self.html("<b>(Cite as: V.S.A. )</b>")
+        self.site[f"{VERMONT}statutes/section/06/009/00979"] = self.html("<b>(Cite as: V.S.A. )</b>")
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-vt/6/979")
+        self.site[f"{VERMONT}statutes/title/06"] = b"<html><body>Busy</body></html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-vt/6/977")
+
+    def test_a_day_after_the_last_session(self) -> None:
+        self.page(self.item("Added 1995, No. 5, § 1.", VERMONT_OATS))
+        with mock.patch("fazan._law._today8", lambda: "20270401"):
+            self.assertIn("session of 2026: a later act can be missing", self.gaps(self.compare("2026-12-01")[0]))
+        self.assertNotIn("later act can be missing", self.gaps(self.compare("2026-12-01")[0]))
+
+    def test_search(self) -> None:
+        row = {"Chapter": "Hay", "Section": "6 V.S.A. § 977a. Oats [Effective March 9, 2027]", "Parent": "06", "ChapterId": "005", "Name": "00977a"}
+        address = f"{VERMONT}statutes/loadStatuteSearchResults/"
+        self.site[f"{address}?Keywords=oats&Title=06"] = json.dumps({"data": [row, row | {"Section": "9A V.S.A. § 2-105. Goods", "Parent": "09A"}]}).encode()
+        self.assertEqual(self.search("6 oats"), [{"id": "us-vt/6/977a", "title": "6 V.S.A. § 977a: Oats [Effective March 9, 2027] (Hay)", "citation_url": f"{VERMONT}statutes/section/06/005/00977a"}])
+        self.site[f"{address}?Keywords=zebra&Title="] = b'{"data":[]}'
+        self.stops(EXIT_NOT_FOUND, self.search, "zebra")
+        self.site[f"{address}?Keywords=zebra&Title="] = b"<html>Error</html>"
+        self.stops(EXIT_UPSTREAM, self.search, "zebra")
 
 
 class Rules(unittest.TestCase):

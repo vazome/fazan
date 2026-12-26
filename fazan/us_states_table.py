@@ -246,6 +246,15 @@ STATES = {
             ),
             act_of_section=r"\d+",
         ),
+        State(
+            "us-vt", "Vermont", "notes", "", r"\d{1,2}[A-C]?", r"\d{1,5}[a-z]{0,3}", "{act} V.S.A. § {section}", "us-vt/21", "384", (".legislature.vermont.gov",),
+            "Vermont Statutes Online, Vermont General Assembly (https://legislature.vermont.gov/statutes/). It is an unofficial copy of the Vermont Statutes Annotated that is provided as a convenience.", 30.0,
+            (
+                rf"(?P<act>\d{{1,2}}[A-C]?) V\. ?S\. ?A\.,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
+                rf"(?P<act>\d{{1,2}}[A-C]?) VSA,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
+                rf"Vt\. Stat\.(?: Ann\.)?,? tit\. (?P<act>\d{{1,2}}[A-C]?),? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
+            ),
+        ),
     )
 }
 
