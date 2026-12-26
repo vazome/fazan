@@ -156,6 +156,11 @@ names = ["legislation.gov.uk", "UK legislation", "United Kingdom", "UK", "Englan
 homepage = "https://www.legislation.gov.uk"
 
 [[body]]
+id = "ch-law"
+names = ["Fedlex", "Switzerland", "Swiss", "Swiss law", "Schweiz", "Suisse", "Svizzera", "Swiss Federal Chancellery", "Bundeskanzlei"]
+homepage = "https://www.fedlex.admin.ch"
+
+[[body]]
 id = "uk-courts"
 names = ["Find Case Law", "UK Supreme Court", "UK case law", "High Court of England and Wales", "Upper Tribunal"]
 homepage = "https://caselaw.nationalarchives.gov.uk"
@@ -809,6 +814,16 @@ holds = "acts and instruments of the UK, Scotland, Wales and Northern Ireland, m
 law = true
 automation = "allowed"
 checked = 2026-12-25
+
+[[source]]
+id = "ch/fedlex"
+bodies = ["ch-law"]
+url = "https://www.fedlex.admin.ch/"
+command = "fazan search --in ch <words>, then fazan compare <number> <article>"
+holds = "Swiss federal acts, ordinances and treaties in German, French and Italian; wordings can be compared from about 2021 on, older ones are PDF only. No cantonal law, no judgments"
+law = true
+automation = "allowed"
+checked = 2026-12-26
 
 [[source]]
 id = "us/govinfo"

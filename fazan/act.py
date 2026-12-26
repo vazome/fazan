@@ -30,6 +30,10 @@ COUNTRIES = {
     c.code: c
     for c in (
         Country(
+            "ch", "Switzerland", "ch/220", "329g", (".fedlex.admin.ch", ".fedlex.data.admin.ch"),
+            "Fedlex, Federal Chancellery of Switzerland (https://www.fedlex.admin.ch). Dies ist keine amtliche Veröffentlichung. Massgebend ist allein die Veröffentlichung durch die Bundeskanzlei.", "German, French or Italian",
+        ),
+        Country(
             "uk", "United Kingdom", "ukpga/2015/15", "9", (".legislation.gov.uk",),
             "Contains public sector information licensed under the Open Government Licence v3.0 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)", "English",
         ),
@@ -41,6 +45,10 @@ _FORMS = (
     ("eu", "eu", _ALL, re.compile(rf"(?P<id>[234]{_CELEX})", re.I)),  # an act as it was published
     # consolidated texts, corrigenda, judgments, proposals
     ("eu", "eu", _READ, re.compile(rf"(?P<id>0{_CELEX}(?:-\d{{8}})?|[1-9]\d{{4}}[A-Z]{{1,2}}\d{{3,4}}(?:\(\d+\))?(?:R\(\d+\))?)", re.I)),
+    ("ch", "ch", _ALL, re.compile(
+        r"(?:ch/(?P<id>\d+(?:\.\d+)*|cc/\d+/[\w-]+)"
+        r"|(?:https?://)?(?:www\.fedlex|fedlex\.data)\.admin\.ch/eli/(?P<address>cc/\d+/[\w-]+)(?:/\d{8})?(?:/(?:de|fr|it|rm|en))?/?)(?P<provision>#[\w/-]+)?"
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -62,11 +70,14 @@ def recognise(text: str) -> Act | None:
     """The act that a number, or an address of legislation.gov.uk, names. None: no form known here."""
     for jurisdiction, source, commands, form in _FORMS:
         if found := form.fullmatch(text.strip()):
-            return Act(jurisdiction, source, commands, _written(source, found["id"]), found.groupdict().get("provision") or "")
+            named = found.groupdict()
+            return Act(jurisdiction, source, commands, _written(source, named["id"] or named["address"]), named.get("provision") or "")
     return None
 
 
 def _written(source: str, number: str) -> str:
+    if source == "ch":  # by its number in the Swiss collection, or by its address when another act has taken the number over
+        return f"ch/{number}"
     if source not in ("boe", "eu"):
         return number  # a form that knows several ways to write a number gives the usual one in the module of the country
     number = number.upper()

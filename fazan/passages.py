@@ -45,7 +45,8 @@ _ANNULS = re.compile(r"\s*(?:\d+\.\s*\(?)?(?:atenci[oó]n|t[eé]ngase en cuenta|
 _EFFECT = re.compile(r"declara|anula|nul[oa]s?\b|nulidad|inconstitucional|interpret|suspen|sentido|inaplicable", re.I)
 # Marks a writer puts in a heading. Such a wording is not, or not certainly, the one in force on the date asked.
 _MARKED = re.compile(r"(?<!ACT )NOT IN FORCE|NOT YET IN FORCE|CHECK:")
-_SINCE = re.compile(r"(?:vigente desde|in force since)(?: (?P<day>\d{8})| unknown)?")
+# "text of the act since": the source dates only the whole act, so nothing is said about the days before that.
+_SINCE = re.compile(r"(?:vigente desde|in force since|text of the act since)(?: (?P<day>\d{8})| unknown)?")
 # The other marks. They say nothing against the wording, or `act_over` and `annulled` read them.
 _KNOWN = re.compile(
     rf"{_SINCE.pattern}|norma \S+|new wording from \d{{8}}|act as a whole starts .+|ACT NOT IN FORCE.*|ACT NOT YET PUBLISHED.*|{ANNULLED}.*|no effective date in BOE data.*"

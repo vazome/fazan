@@ -27,6 +27,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | EU law and EU Court | `fazan law eu search "<words>" [--sector 6]`, `fazan law eu text <CELEX> --as-of YYYYMMDD --lang ENG` | [eu.md](references/eu.md) |
 | UK acts and instruments | `fazan search --uk <words>`, `fazan law uk text ukpga/2015/15 --article 9 --as-of YYYYMMDD` | [uk.md](references/uk.md) |
 | UK tribunals (employment, benefits, tax, asylum support, rents) and CMA cases; no courts | `fazan law uk-tribunals search "<words>" [--kind KIND]`, `fazan law uk-tribunals text "[2023] UKUT 104 (AAC)"` | [uk.md](references/uk.md) |
+| Swiss federal law | `fazan search --in ch <words>`, `fazan law ch text ch/220 --article 329g --as-of YYYYMMDD --lang de\|fr\|it` | [ch.md](references/ch.md) |
 | The law of another country | `fazan sources find "<country>" [--law "<words of the title, or number>"]`, then `fazan sources get`; `check` compares the words, never the dates | the entry's `holds` |
 | European Parliament, infringement procedures | `fazan law eu ep`, `fazan law eu infringements` | [eu.md](references/eu.md) |
 | Strasbourg court, anti-torture committee, Social Charter | `fazan law hudoc search "<words>" [--site cpt\|exec\|esc]`, `fazan law hudoc text <itemid>` | [international.md](references/international.md) |

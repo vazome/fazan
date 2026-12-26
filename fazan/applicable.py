@@ -171,7 +171,7 @@ def _save(out: str, events: dict[str, str], days: dict[str, str], c: Comparison)
         "---",
         "",
     ]
-    key = hashlib.sha256(repr((sorted(days.items()), c.article, c.own.get("lang", ""))).encode()).hexdigest()[:8]
+    key = hashlib.sha256(repr((sorted(days.items()), c.article, c.own.get("lang") or c.own.get("text_language", ""))).encode()).hexdigest()[:8]
     for gap in gaps:
         info(f"WARNING: {c.act}: {gap_id(gap)}: {gap}", tool=_law.TOOL)
     write_artifact(
