@@ -4,7 +4,7 @@ The table `us_states_table.STATES` names the states. Here stands what they share
 proven, the comparison, and the rules in the acts that changed a section. A state has a reader of its own in a module named in
 `READERS`. The readers prove the wording of a day in one of these ways:
 
-  by_date   the source gives the text of any day (Texas), or each version with its first and last day (Missouri)
+  by_date   the source gives the text of any day (Texas), or each version with its first and last day (Missouri, Utah)
   editions  the source has an edition a year, and the acts tell when a change between two started (Florida)
   notes     the source has today's text, and a dated history proves it back to the last change (Pennsylvania)
   archives  the source has copies taken on known days, with the start of each text; one between two copies is missing (California)
@@ -29,7 +29,7 @@ from fazan.us import us_dates
 from fazan.us_states_table import STATES, State, written
 
 TOOL = "law"
-READERS = {"us-tx": "us_states_tx", "us-fl": "us_states_fl", "us-pa": "us_states_pa", "us-ca": "us_states_ca", "us-mo": "us_states_mo"}
+READERS = {"us-tx": "us_states_tx", "us-fl": "us_states_fl", "us-pa": "us_states_pa", "us-ca": "us_states_ca", "us-mo": "us_states_mo", "us-ut": "us_states_ut"}
 LIMITS = (
     "court rulings, federal law that goes before the law of a state, and the rules of cities and counties are not shown here. "
     "Say in the answer whether you looked for them"

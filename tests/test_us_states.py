@@ -17,6 +17,7 @@ from fazan._law import _iso_date
 from fazan.act import recognise
 from fazan.applicable import gap_id
 from fazan.passages import RULES
+from fazan.us_states_table import STATES
 from tests.country import TODAY, CountryCase
 
 
@@ -70,6 +71,7 @@ class Numbers(unittest.TestCase):
             ("68 Pa.C.S. § 5105", "us-pa/68", "/5105"), ("42 Pa. Cons. Stat. § 62A03", "us-pa/42", "/62A03"), ("us-pa/18/2709.1", "us-pa/18", "/2709.1"),
             ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
             ("us-mo/290/290.502", "us-mo/290", "/290.502"), ("Mo. Rev. Stat. § 290.502(3) (2016)", "us-mo/290", "/290.502"), ("§ 290.502, RSMo 2016", "us-mo/290", "/290.502"), ("RSMo Section 400.9a-101", "us-mo/400", "/400.9A-101"),
+            ("us-ut/41-6A-502", "us-ut/41", "/41-6a-502"), ("Utah Code Ann. § 63g-2-103(1)(a) (2020)", "us-ut/63G", "/63G-2-103"), ("Utah Code Section 76-5-102.4", "us-ut/76", "/76-5-102.4"),
         ):
             with self.subTest(said):
                 named = recognise(said)
@@ -814,6 +816,149 @@ class Missouri(StateCase):
         self.assertEqual([r["id"] for r in self.search("oats")], ["us-mo/290/290.910", "us-mo/290/290.911"])
         self.assertEqual([r["id"] for r in self.search("oats soaked")], ["us-mo/290/290.911"])
         self.assertIn("text of the sections is not searched", self.refused(EXIT_NOT_FOUND, "search", "zebra"))
+
+
+# ---------------- Utah ----------------
+
+
+LE = "https://le.utah.gov/"
+SWEPT = "A stall shall be cleaned once a day."
+SWEPT_TWICE = "A stall shall be cleaned twice a day."
+
+
+class Utah(StateCase):
+    state = "us-ut"
+    act = "us-ut/4"
+    article = "4-6a-502"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.pages(
+            now=[self.file_of("2020070120200501", "7/1/2020", "", SWEPT_TWICE, "2020GS", "44", "Amended by Chapter 44, 2020 General Session")],
+            old=[(self.file_of("1800010118000101", "", "7/1/2020", SWEPT), "Superseded 7/1/2020")],
+        )
+
+    def file_of(self, name: str, begins: str, ends: str, words: str, session: str = "", chapter: str = "", history: str = "", number: str = "4-6a-502") -> str:
+        told = f'<histories><history>{history.replace(chapter, f"<modchap sess=\'{session}\'>{chapter}</modchap>", 1)}</history><modyear>{session[:4]}</modyear></histories>' if history else ""
+        title, chap, n = number.split("-")
+        path = f"xcode/Title{title}/Chapter{chap}/C{title}-{chap}-S{n}_{name}"
+        self.site[f"{LE}{path}.xml"] = (
+            f'<section number="{number}">' + (f"<effdate>{begins}</effdate>" if begins else "") + (f'<enddate type="SC">{ends}</enddate>' if ends else "")
+            + f'{told}<catchline>Clean stalls.</catchline><subsection number="{number}(1)">\n{words}<subsection number="{number}(1)(a)"><tab/>Straw is <xref refnumber="4-1-1">dry</xref>.</subsection></subsection></section>'
+        ).encode()
+        return path
+
+    def pages(self, now: list[str], old: list[tuple[str, str]], number: str = "4-6a-502", coming: str = "") -> None:
+        title, chap, n = number.split("-")
+        rows = "\r\n,".join(f"['{p.rpartition('/')[2]}.html','{'Current Version' if not i or not coming else 'Effective ' + coming}','{p.rpartition('/')[2]}']" for i, p in enumerate(now))
+        self.site[f"{LE}xcode/Title{title}/Chapter{chap}/{title}-{chap}-S{n}.html"] = f'<html><script>var versionArr = [\r\n{rows}\r\n];\r\nvar versionDefault="";</script></html>'.encode()
+        listed = "".join(f'<li><a href="/xcode/historical.html?date=12/25/2026&oc=/{p}.html" target="_blank"> ({how}) </a>{after}</li>\n' for p, how, after in ((*o, "")[:3] for o in old))
+        self.site[f"{LE}UtahCode/historicalajax.jsp?section={number}&date="] = f"<hr />\nResults for {number}:<br /><ul>\n{listed or '<li>No historical versions found.</li>'}\n</ul>".encode()
+
+    def test_two_versions_with_their_days(self) -> None:
+        record, text = self.compare("2020-06-30", "2020-07-01")
+        self.assertEqual((record["decision"], record["id"], record["article"]), ("choose", "us-ut/4", "§ 4-6a-502"))
+        self.assertIn(f"### 4-6a-502 — § 4-6a-502: Clean stalls [text of the act since 20140101]\n(1) {SWEPT}\n(a) Straw is dry.", text)
+        self.assertIn(f"[in force since 20200701]\n(1) {SWEPT_TWICE}\n(a) Straw is dry.\n\n> [Utah note, not law] Amended by Chapter 44, 2020 General Session", text)
+        self.assertIn("Laws of Utah 2020, amended by Chapter 44, 2020 General Session, in effect from 2020-07-01", self.gaps(record))
+        rest, days = self.told(record), ("2020-06-30", "2020-07-01")
+        self.assertEqual(self.check(f'"{SWEPT}" [§ 4-6a-502]({self.file(record)}#day1). {rest}', *days), "passed ")
+        self.assertTrue(self.check(f'"{SWEPT}" [§ 4-6a-502]({self.file(record)}#day2). {rest}', *days).startswith("blocked"))
+        self.assertTrue(self.check(f'"{SWEPT.replace("once", "six times")}" [§ 4-6a-502]({self.file(record)}#day1). {rest}', *days).startswith("blocked"))
+
+    def test_a_text_can_be_quoted_for_its_day(self) -> None:
+        record, _ = self.run_law("text", "Utah Code Ann. § 4-6A-502(1)", "--as-of", "20190101")
+        self.assertEqual((record["act_status"], record["unmerged_changes"], record["article"]), ("in_force", [], "§ 4-6a-502"))
+        rest = self.told(self.compare("2019-01-01")[0])
+        self.assertEqual(self.check(f'"{SWEPT}" [§ 4-6a-502]({self.file(record)}#day1). {rest}', "2019-01-01"), "passed ")
+
+    def test_a_version_that_never_took_effect(self) -> None:
+        """It was replaced before its first day, and the days in the names of the files come in no fixed order."""
+        never = self.file_of("2026070120250507", "7/1/2026", "1/1/2026", "A stall is never cleaned.")
+        now = self.file_of("2026010120250507", "1/1/2026", "", SWEPT_TWICE, "2025GS", "9", "Amended by Chapter 9, 2025 General Session")
+        self.pages(now=[now], old=[(never, "Superseded 1/1/2026"), (self.file_of("1800010118000101", "", "1/1/2026", SWEPT), "Superseded 1/1/2026")])
+        for day, words in (("20250601", SWEPT), ("20251231", SWEPT), ("20260101", SWEPT_TWICE), ("20260801", SWEPT_TWICE)):
+            text = self.run_law("text", "us-ut/4-6a-502", "--as-of", day)[1]
+            self.assertIn(words, text)
+            self.assertNotIn("never cleaned", text)
+
+    def test_a_version_to_come(self) -> None:
+        now = self.file_of("2020070120200501", "7/1/2020", "", SWEPT_TWICE)
+        self.pages(now=[now, self.file_of("2026050620270101", "1/1/2027", "", "A robot cleans.")], old=[], coming="1/1/2027")
+        text = self.run_law("text", "us-ut/4-6a-502")[1]
+        self.assertIn(SWEPT_TWICE, text)
+        self.assertNotIn("robot", text)
+
+    def test_repealed_renumbered_and_not_there_yet(self) -> None:
+        first = self.file_of("2017050920170509", "5/9/2017", "5/6/2026", SWEPT)
+        self.pages(now=[], old=[(first, "Repealed 5/6/2026")])
+        record, text = self.compare("2016-01-01", "2020-01-01")
+        self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "in_force", "today": "not_in_force"})
+        self.assertIn("[NOT IN FORCE on this date: repealed on 20260506]\n[no words on this date]", text)
+        self.assertIn("stood under another number before, the site does not say", self.gaps(record))
+        self.pages(now=[], old=[(first, "Renumbered 5/6/2026", 'Renumbered to <a href="/x?section=4-20-102">4-20-102</a>')])
+        record, text = self.run_law("text", "us-ut/4-6a-502")
+        self.assertIn("NOT IN FORCE on this date: renumbered on 20260506, now § 4-20-102", text)
+        self.assertIn("compare the new number too", " ".join(record["gaps"]))
+
+    def test_a_number_that_the_rule_got_later(self) -> None:
+        for history, known in (("Renumbered and Amended by Chapter 9, 2025 General Session", False), ("Enacted by Chapter 9, 2025 General Session", True)):
+            self.pages(now=[self.file_of("2025050720250507", "5/7/2025", "", SWEPT, "2025GS", "9", history)], old=[])
+            record, _ = self.compare("2020-01-01")
+            self.assertEqual(record["act_status"]["day1"], "not_yet_in_force" if known else "unknown")
+            self.assertNotIn("another number before", self.gaps(record))
+
+    def test_missing_and_broken(self) -> None:
+        self.site[f"{LE}UtahCode/historicalajax.jsp?section=4-6a-999&date="] = b"Results for 4-6a-999:<br /><ul>\n<li>No historical versions found.</li></ul>"
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-ut/4-6a-999")
+        page, listed = f"{LE}xcode/Title4/Chapter6a/4-6a-S502.html", f"{LE}UtahCode/historicalajax.jsp?section=4-6a-502&date="
+        for address, bad in (
+            (page, b"<html>Maintenance</html>"), (page, self.site[page].replace(b"','Current Version", b"'|'Current Version")), (listed, b"<html>Maintenance</html>"), (listed, b""),
+            (listed, self.site[listed].replace(b"Superseded 7/1/2020", b"Superseded in July")), (f"{LE}xcode/Title4/Chapter6a/C4-6a-S502_2020070120200501.xml", b"<section number='4-6a-503'></section>"),
+            (f"{LE}xcode/Title4/Chapter6a/C4-6a-S502_2020070120200501.xml", b"<section number="),
+        ):
+            with self.subTest(address=address, bad=bad[:40]):
+                good = self.site[address]
+                self.site[address] = bad
+                self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ut/4-6a-502")
+                self.site[address] = good
+        del self.site[listed]  # a 404 of the list is no proof of absence
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ut/4-6a-502")
+
+    def test_a_first_day_that_the_source_does_not_give(self) -> None:
+        old = self.file_of("1800010118000101", "", "5/6/2026", SWEPT)
+        now = self.file_of("2026050620260506", "", "", SWEPT_TWICE, "2026GS", "3", "Amended by Chapter 3, 2026 General Session")
+        self.pages(now=[now], old=[(old, "Superseded 5/6/2026")])
+        self.assertIn(SWEPT_TWICE, self.run_law("text", "us-ut/4-6a-502")[1])  # the page calls it the current one
+        self.assertEqual(self.compare("2026-06-01")[0]["decision"], "incomplete")
+
+    def test_what_the_list_leaves_open(self) -> None:
+        now = self.file_of("2020070120200501", "7/1/2020", "", SWEPT_TWICE)
+        self.pages(now=[now], old=[(self.file_of("1800010118000101", "", "5/1/2019", SWEPT), "Superseded 5/1/2019")])
+        self.assertEqual(self.compare("2020-01-01")[0]["act_status"]["day1"], "unknown")  # a hole between two versions
+        self.pages(now=[now], old=[(self.file_of("2015051220150512", "5/12/2015", "5/1/2021", SWEPT), "Superseded 5/1/2021")])
+        self.assertEqual(self.compare("2020-08-01")[0]["act_status"]["day1"], "unknown")  # two at once
+        self.pages(now=[now], old=[(self.file_of("1800010118000101", "", "7/1/2020", SWEPT), "Superseded 5/1/2020")])
+        self.assertEqual(self.compare("2020-04-01")[0]["act_status"]["day1"], "unknown")  # two last days
+
+    def test_the_days_before_2014(self) -> None:
+        self.assertEqual(self.compare("2013-12-31")[0]["decision"], "incomplete")
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ut/4-6a-502", "--as-of", "20131231")
+
+    def test_files_of_later_days_are_not_opened(self) -> None:
+        self.run_law("text", "us-ut/4-6a-502", "--as-of", "20190101")
+        self.assertFalse([a for a in self.asked if "2020070120200501.xml" in a])
+        self.assertEqual(STATES["us-ut"].pace, 10.0)
+
+    def test_search(self) -> None:
+        with mock.patch.object(self, "get", lambda url, **how: (200, self.found, {RETRIEVED_AT: "2026-12-25T00:00:00Z"}, url)), mock.patch.object(us_states, "cached_get", lambda url, **how: self.get(url, **how)):
+            docs = [{"title": "4-6a-502 Clean stalls.", "url": f"{LE}xcode/Title4/Chapter6a/4-6a-S502.html"}, {"title": "Title 4 Animals", "url": f"{LE}xcode/Title4/4.html"}]
+            self.found = json.dumps({"response": {"numFound": 2, "docs": docs}}).encode()
+            self.assertEqual([(r["id"], r["title"]) for r in self.search("clean stall")], [("us-ut/4/4-6a-502", "Utah Code § 4-6a-502. Clean stalls.")])
+            self.found = b'{"response": {"numFound": 0, "docs": []}}'
+            self.stops(EXIT_NOT_FOUND, self.search, "zebra")
+            self.found = b"Server returned HTTP response code: 400"
+            self.stops(EXIT_UPSTREAM, self.search, "zebra")
 
 
 class Rules(unittest.TestCase):

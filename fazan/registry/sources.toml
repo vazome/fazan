@@ -251,6 +251,11 @@ names = ["Missouri Revisor of Statutes", "Missouri", "Missouri General Assembly"
 homepage = "https://revisor.mo.gov"
 
 [[body]]
+id = "us-ut-legislature"
+names = ["Utah State Legislature", "Utah", "Utah Code"]
+homepage = "https://le.utah.gov"
+
+[[body]]
 id = "us-federal-register"
 names = ["Federal Register", "Office of the Federal Register", "US executive orders", "Executive Order"]
 homepage = "https://www.federalregister.gov"
@@ -1134,6 +1139,16 @@ bodies = ["us-mo-revisor"]
 url = "https://revisor.mo.gov/main/Home.aspx"
 command = "fazan search --in us-mo <words>, then fazan compare <number> <section>"
 holds = "Revised Statutes of Missouri, each version of a section with its first and last day since 1940. Some old versions are missing, and their days are told as not proven. The search covers headnotes only. The acts are not read, so whom a change covers stays an open point. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/ut-statutes"
+bodies = ["us-ut-legislature"]
+url = "https://le.utah.gov/xcode/code.html"
+command = "fazan search --in us-ut <words>, then fazan compare <number> <section>"
+holds = "Utah Code, each version of a section with its first and last day since 1 January 2014. Ten seconds between two requests. The acts are not read, so whom a change covers stays an open point. No court rulings, no regulations, no city or county rules"
 law = true
 automation = "allowed"
 checked = 2026-12-26

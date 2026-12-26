@@ -89,6 +89,12 @@ STATES = {
             ),
             act_of_section=r"\d+",
         ),
+        State(
+            "us-ut", "Utah", "by_date", "20140101", r"\d{1,2}[A-Z]?", r"\d{1,2}[A-Z]?-\d+[a-z]?-\d+(?:\.\d+)?", "Utah Code § {section}", "us-ut/41", "41-6a-502", (".le.utah.gov",),
+            "Utah Code, Utah State Legislature (https://le.utah.gov), given as it is and without warranty. Free for personal use; name the source in anything commercial.", 10.0,
+            (rf"Utah Code(?: Ann(?:\.|otated))?,? {_SECTION_SIGN}(?P<section>[^\s(,]+)(?:\([\w.-]+\))*(?: \(\d{{4}}\))?",),
+            act_of_section=r"\d+[A-Z]?",
+        ),
     )
 }
 
@@ -125,5 +131,8 @@ def _whole(s: State, act: str, section: str) -> tuple[str, str]:
 
 
 def written(s: State, section: str) -> str:
-    """The number of a section with its letters as the state writes them: 42A.053 in Texas, 273a in California."""
+    """The number of a section with its letters as the state writes them: 42A.053 in Texas, 273a in California, 63G-6a-102 in Utah."""
+    if "[A-Z]" in s.section and "[a-z]" in s.section:  # capitals in the title, small letters behind it
+        title, dash, rest = section.partition("-")
+        return title.upper() + dash + rest.lower()
     return section.upper() if "[A-Z]" in s.section else section.lower()

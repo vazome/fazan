@@ -19,6 +19,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | Pennsylvania | `us-pa/68` + `5105`: the title | today's text and its dated history, back to the last change only |
 | California | `us-ca/CIV` + `1950.5`: three or four letters for the code | archives of the codes, one for each two-year session since 2011 |
 | Missouri | `us-mo/290` + `290.502`: the chapter | versions with their first and last day, since 1940 where the site has them |
+| Utah | `us-ut/41` + `41-6a-502`: the title | versions with their first and last day, since 1 January 2014 |
 
 ## What stops you, and why
 
@@ -66,3 +67,11 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - The acts are not read. The open point gives the session laws of the year, one large file: ask the person to look in it for the bill.
 - **"NO FISHING!"** is the site's answer to a wrong address and to too many requests. It does not say that a section is missing. Wait, and try once more.
 - The words can name a later day of their own, such as a rate "effective January 1". `in force since` is the day the version began.
+
+## Utah
+
+- The site asks for ten seconds between two requests, so a comparison can take a minute or two. Let it run.
+- Only the version of today names its act. For an older change the open point gives the first day and the page with the session laws of each year.
+- `text of the act since 2014-01-01` means that the version is older than the records: how much older, the site does not say.
+- A renumbered section is told as not in force, with its new number: compare that one too. When a section begins late, the rule can have stood under another number before.
+- The site also lists versions that were replaced before their first day. They were never law and are left out.
