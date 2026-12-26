@@ -145,7 +145,7 @@ class Yearly(Reader):
             if t.gone:
                 out.append(absent("not_in_force", t.gone, title=t.title, notes=t.notes, part=part, **more))
                 continue
-            late = tuple(f"a note of the {e.year} edition says when a change of {self.label} starts: {x[:400]!r}. Read it" for x in t.notes if re.search(r"\bamendment\b.*\beffective\b|\btakes? effect\b", x, re.I))
+            late = tuple(f"a note of the {e.year} edition says when a change of {self.label} starts: {x[:400]!r}. Read it" for x in t.notes if not x.startswith("History") and re.search(r"\bamendment\b.*\beffective\b|\btakes? effect\b", x, re.I))
             mark = f"in force since {t.since or since}" if t.since or since else f"text of the act since {self._stands(e.year)}"
             out.append(Wording("in_force", (mark,), t.title, t.lines, t.notes, open=(*late, *told), part=part, **more))
         return out
@@ -189,7 +189,9 @@ class Yearly(Reader):
         changes = self._changes(a, b)
         if left := [k for k, s in starts.items() if not s.early]:
             return [unknown(f"{apart}. The day on which the change started is open: {'; '.join(f'{self.change(k).name}: {starts[k].told}' for k in left)}. {look}", changes=changes)]
-        first, last = min(s.early for s in starts.values()), max(s.late for s in starts.values())
+        # A text that the earlier edition already had for a later day of this time is a change too, by an act that is not new.
+        known = [d for t in (a.texts if a else ()) for d in (t.since, t.until) if self._stands(year) < d <= self._stands(year + 1)]
+        first, last = min([s.early for s in starts.values()] + known), max([s.late for s in starts.values()] + known)
         told = tuple(dict.fromkeys(f"{self.change(k).name}: {s.told}" for k, s in starts.items() if s.told and s.early == s.late))
         if first <= self._stands(year) or last > self._stands(year + 1):
             return [unknown(f"{apart}. By its acts the change started on {_law._iso_date(first)}{f' to {_law._iso_date(last)}' if last != first else ''}, which does not fit these editions. {look}", changes=changes)]
@@ -197,7 +199,7 @@ class Yearly(Reader):
             return self._shown(b, day, last if first == last else "", told, changes)
         if day < first:
             return self._shown(a, day, "", told, changes) if a else [absent("not_yet_in_force", f"the edition of {year} does not have it, and it starts later", title=b.texts[0].title, changes=changes, page=b.page)]
-        why = "; ".join(dict.fromkeys(f"{self.change(k).name}: {s.told or f'from {_law._iso_date(s.early)}'}" for k, s in starts.items()))
+        why = "; ".join([*dict.fromkeys(f"{self.change(k).name}: {s.told or f'from {_law._iso_date(s.early)}'}" for k, s in starts.items()), *(f"a text that the edition of {year} has from {_law._iso_date(d)}" for d in dict.fromkeys(known))])
         return [unknown(f"{apart}. The day lies in the time in which the change started: {why}. {look}", changes=changes)]
 
     def read(self, days: list[str]) -> dict[str, list[Wording]]:

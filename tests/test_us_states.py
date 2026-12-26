@@ -71,6 +71,7 @@ class Numbers(unittest.TestCase):
             ("68 Pa.C.S. § 5105", "us-pa/68", "/5105"), ("42 Pa. Cons. Stat. § 62A03", "us-pa/42", "/62A03"), ("us-pa/18/2709.1", "us-pa/18", "/2709.1"),
             ("Iowa Code § 562A.12(3)(a)", "us-ia/562A", "/562A.12"), ("Iowa Code Ann. § 92.7", "us-ia/92", "/92.7"), ("us-ia/562a.12", "us-ia/562A", "/562A.12"), ("us-ia/92", "us-ia/92", ""),
             ("Ind. Code § 22-2-2-4(b)", "us-in/22", "/22-2-2-4"), ("IC 7.1-5-7-8", "us-in/7.1", "/7.1-5-7-8"), ("I.C. § 22-2-18.1-2", "us-in/22", "/22-2-18.1-2"), ("us-in/22/22-2-2-10.5", "us-in/22", "/22-2-2-10.5"),
+            ("Conn. Gen. Stat. § 47a-21(b)", "us-ct/47a", "/47a-21"), ("C.G.S. § 31-58", "us-ct/31", "/31-58"), ("us-ct/42A-2-302", "us-ct/42a", "/42a-2-302"), ("us-ct/47a", "us-ct/47a", ""),
             ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
             ("us-mo/290/290.502", "us-mo/290", "/290.502"), ("Mo. Rev. Stat. § 290.502(3) (2016)", "us-mo/290", "/290.502"), ("§ 290.502, RSMo 2016", "us-mo/290", "/290.502"), ("RSMo Section 400.9a-101", "us-mo/400", "/400.9A-101"),
             ("us-ut/41-6A-502", "us-ut/41", "/41-6a-502"), ("Utah Code Ann. § 63g-2-103(1)(a) (2020)", "us-ut/63G", "/63G-2-103"), ("Utah Code Section 76-5-102.4", "us-ut/76", "/76-5-102.4"),
@@ -1260,6 +1261,182 @@ class Indiana(StateCase):
         self.stops(EXIT_NOT_FOUND, self.search, "labor zebra")
         self.stops(EXIT_USAGE, self.search, "mills")
         self.stops(EXIT_UPSTREAM, self.search, "elections mills")
+
+# ---------------- Connecticut ----------------
+
+
+CGA = "https://www.cga.ct.gov"
+FIND = "https://search.cga.state.ct.us/r/statute/dtsearch.asp"
+BARN = "A barn shall have one door."
+MORE_BARN = "A barn shall have two doors."
+
+
+class Connecticut(StateCase):
+    state = "us-ct"
+    act = "us-ct/22a"
+    article = "22a-15b"
+    first = "(P.A. 05-3, S. 1.)"
+    amended = "(P.A. 05-3, S. 1; P.A. 21-9, S. 2.)"
+
+    def setUp(self) -> None:
+        super().setUp()
+        patch = mock.patch("fazan._law.pdftotext", lambda source, *options, body: (body.decode().removeprefix("%PDF"), ""))
+        patch.start()
+        self.addCleanup(patch.stop)
+        for year in range(2019, 2027):
+            self.out(year)
+        self.indexed("22a-15b")
+
+    def folder(self, year: int) -> str:
+        return f"{CGA}/{year}/{'pub' if year % 2 else 'sup'}"
+
+    def out(self, year: int, *sections: str) -> None:
+        """An edition: a revision lists the span of each chapter, a supplement only its own sections."""
+        self.site[f"{self.folder(year)}/titles.htm"] = f"<html><body>Revised to January 1, {year}<a href='title_22a.htm'>Title 22a</a></body></html>".encode()
+        listed = "Secs. 22a-1 to 22a-27<i>l</i>" if year % 2 else f"Secs. {', '.join(sections)} & 22a-1"
+        self.site[f"{self.folder(year)}/title_22a.htm"] = f'<html><table><tr><td><a class="toc_ch_link" href="chap_439.htm">Chapter 439</a> <span>{listed}</span></td><td><a class="toc_ch_link" href="chap_439.htm">Barns</a></td></tr></table></html>'.encode()
+
+    def edition(self, words: str, *years: int, source: str = first, history: str = "", more: str = "", head: str = "Sec. 22a-15b. Doors of barns.", at: str = "sec_22a-15b") -> None:
+        for year in years:
+            self.out(year, "22a-15b")
+            told = f'<p class="history-first">History: {history}</p>' if history else ""
+            body = f'<p><span class="catchln" id="{at}">{head}</span> {words}</p><p>(b) Doors are of wood.</p><p class="source-first">{source}</p>{told}{more}<p class="annotation-first">Cited. 1 C. 1.</p><table class="nav_tbl"><tr><td>(Return)</td></tr></table>'
+            self.site[f"{self.folder(year)}/chap_439.htm"] = f'<html><body><p><span class="toc_catchln"><a>Sec. 22a-15b. Doors.</a></span></p><p><span class="catchln" id="sec_22a-1">Sec. 22a-1. Name.</span> This is the barn law.</p><p class="source-first">(P.A. 05-3, S. 9.)</p>{body}</body></html>'.encode()
+
+    def indexed(self, number: str, *acts: str, year: int = 2027) -> None:
+        """What the search of the legislature says of the source of a section."""
+        for request, there in (("", True), ("P.A.%2026", bool(acts))):
+            row = "<tr>" + "".join(f"<td>{c}</td>" for c in ("", "1", year, "SURL", number, "22A.DOC", "Source of section text", "2")) + "</tr>"
+            other = row.replace(f"<td>{number}</td>", f"<td>{number}a</td>")  # it finds longer numbers too
+            self.site[f"{FIND}?posted=posted&name=&requestopt=phrase&sort=name&sortorder=ascend&db=SURL&number={number}&request={request}"] = f"<html><h4>Showing 1 to 2 of 2 document(s) retrieved</h4><table>{other}{row if there else ''}</table></html>".encode()
+
+    def acted(self, *sections: str, number: str = "9", year: str = "2021") -> None:
+        page = f"{CGA}/asp/cgabillstatus/cgabillstatus.asp?selBillType=Public+Act&which_year={year}&bill_num={number}"
+        file = f"{year}PA-{number:0>5}-R00HB-05004-PA"
+        self.site[page] = f'<html><form action="cgabillstatus.asp"></form><a href="https://search.cga.state.ct.us/dl{year}/pa/doc/{file}.docx">Act</a></html>'.encode()
+        text = "\n".join(f"  {'Section 1.' if n == 1 else f'Sec. {n}.'} {s}" for n, s in enumerate(sections, 1))
+        self.site[f"{CGA}/{year}/ACT/pa/pdf/{file}.pdf"] = f"%PDF   House Bill No. 5004\n   Public Act No. {year[2:]}-{number}\nBe it enacted:\n{text}\n".encode()
+
+    def changed(self, history: str = "", clause: str = "(Effective\nOctober 1, 2021)", *more: str) -> None:
+        self.edition(BARN, 2019, 2021)
+        self.edition(MORE_BARN, 2022, 2023, 2025, source=self.amended, history=history)
+        self.acted("Section 22a-1 of the general statutes is repealed (Effective July 1, 2021).", f"Section 22a-15b of the general statutes is repealed and the following is substituted in lieu thereof {clause}:\n (a) {MORE_BARN}", *more)
+
+    def test_the_act_tells_the_day_between_two_editions(self) -> None:
+        self.changed("", "(Effective\nOctober 1, 2021, and applicable to barns built on or after said date)")
+        record, text = self.compare("2021-09-30", "2021-10-01")
+        self.assertEqual((record["decision"], record["id"], record["article"], record["rules_found"]), ("choose", "us-ct/22a", "§ 22a-15b", 1))
+        self.assertIn(f"## In force on 20210930 (day1)\n\n### 22a-15b — § 22a-15b: Doors of barns [text of the act since 20210101]\n{BARN}\n(b) Doors are of wood.\n\n> [Connecticut note, not law] (P.A. 05-3", text)
+        self.assertIn(f"## In force on 20211001 (day2)\n\n### 22a-15b — § 22a-15b: Doors of barns [in force since 20211001]\n{MORE_BARN}", text)
+        self.assertIn("(Effective October 1, 2021, and applicable to barns built on or after said date)", text.partition(RULES)[2])
+        self.assertNotIn("Cited", text)
+        self.assertIn("names no act of 2026 for § 22a-15b", self.gaps(record))
+        rule = f' "applicable to barns built on or after said date" [rule]({self.file(record)}#rule) '
+        rest, days = rule + self.told(record), ("2021-09-30", "2021-10-01")
+        self.assertEqual(self.check(f'"{BARN}" [§ 22a-15b]({self.file(record)}#day1). {rest}', *days), "passed ")
+        self.assertTrue(self.check(f'"{BARN}" [§ 22a-15b]({self.file(record)}#day2). {rest}', *days).startswith("blocked"))
+        self.assertTrue(self.check(f'"{BARN.replace("one", "ten")}" [§ 22a-15b]({self.file(record)}#day1). {rest}', *days).startswith("blocked"))
+
+    def test_the_history_gives_a_day(self) -> None:
+        self.changed("P.A. 07-1 made a change, effective June 1, 2007; P.A. 21-9 required two doors, effective July 1, 2021.")
+        self.assertIn("in force since 20210701", self.run_law("text", "us-ct/22a-15b", "--as-of", "20210801")[1])
+        self.assertFalse([a for a in self.asked if "/ACT/" in a])
+
+    def test_no_day_leaves_the_words_open(self) -> None:
+        self.changed("", "(Effective from passage)")
+        record, text = self.compare("2021-11-01")
+        self.assertEqual((record["decision"], record["act_status"]["day1"]), ("incomplete", "unknown"))
+        self.assertIn("(Effective from passage)", self.gaps(record))
+        self.assertNotIn("one door", text)
+        self.site = {k: v for k, v in self.site.items() if "/ACT/" not in k}
+        self.assertEqual(self.compare("2021-11-01")[0]["decision"], "incomplete")
+        self.changed("P.A. 21-9 changed Subsec. (a), effective July 1, 2021, and Subsec. (b), effective October 1, 2021.")
+        self.assertEqual(self.compare("2021-11-01")[0]["decision"], "incomplete")
+
+    later = '<p><b>*Note:</b> On and after January 1, 2022, this section, as amended by section 2 of public act 21-9, is to read as follows:</p><p>“<b>Sec. 22a-15b. Doors of barns.</b> ' + MORE_BARN + '</p><p>(b) Doors are of wood.”</p><p class="source-first">(P.A. 05-3, S. 1; P.A. 21-9, S. 2.)</p>'
+
+    def test_a_text_that_starts_later_stands_behind_the_other(self) -> None:
+        self.edition(BARN, 2021, more=self.later)
+        self.edition(MORE_BARN, 2022, 2023, 2025, source=self.amended)
+        record, text = self.compare("2021-12-31", "2022-01-01")
+        self.assertIn(f"[text of the act since 20210101]\n{BARN}\n(b) Doors are of wood.\n", text.partition("20220101 (day2)")[0])
+        self.assertNotIn("two doors", text.partition("## In force on 20220101")[0])
+        self.assertEqual(record["act_status"], {"day1": "in_force", "day2": "in_force", "today": "in_force"})
+        self.edition(BARN, 2025, more=self.later.replace("January 1, 2022", "January 1, 2027"))
+        self.edition(BARN, 2026, more=self.later.replace("January 1, 2022", "January 1, 2027"))
+        self.assertNotIn("two doors", self.run_law("text", "us-ct/22a-15b")[1].partition("[Connecticut note")[0])
+
+    def test_a_later_text_that_was_changed_before_it_started(self) -> None:
+        """Another act came between: its own day says nothing about the day of the text that it touched."""
+        self.edition(BARN, 2021, more=self.later)
+        self.edition(MORE_BARN.replace("two", "three"), 2022, 2023, 2025, source="(P.A. 05-3, S. 1; P.A. 21-9, S. 2; June Sp. Sess. P.A. 21-2, S. 7.)", history="June Sp. Sess. P.A. 21-2 required three doors, effective June 23, 2021.")
+        record, text = self.compare("2021-05-01", "2021-12-31", "2022-01-01")
+        self.assertEqual(record["act_status"], {"day1": "in_force", "day2": "unknown", "day3": "in_force", "today": "in_force"})
+        self.assertIn("a text that the edition of 2021 has from 2022-01-01", self.gaps(record))
+
+    def test_a_note_in_another_form_stops_the_run(self) -> None:
+        self.edition(BARN, 2025, more="<p><b>*Note:</b> On and after a day that the commissioner sets, one door is enough.</p>")
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ct/22a-15b")
+
+    def test_what_a_supplement_does_not_list_is_unchanged(self) -> None:
+        self.edition(BARN, 2019, 2021, 2023, 2025)
+        record, _ = self.compare("2020-05-01", "2022-05-01")
+        self.assertEqual((record["decision"], set(record["act_status"].values())), ("same", {"in_force"}))
+        self.out(2026, "22a-15b")
+        self.site[f"{self.folder(2026)}/chap_439.htm"] = b'<html><p><span class="catchln" id="sec_22a-1">Sec. 22a-1.</span> Name.</p></html>'
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ct/22a-15b")  # listed, but not there
+
+    def test_an_act_of_this_year_is_seen_before_its_words(self) -> None:
+        self.edition(BARN, 2025)
+        self.indexed("22a-15b", "P.A. 26-3")
+        record, text = self.compare("2025-05-01")
+        self.assertEqual(record["act_status"], {"day1": "in_force", "today": "unknown"})
+        self.assertIn("an act of 2026 changed the section", self.gaps(record))
+        self.assertNotIn("names no act", self.gaps(record))
+        self.assertEqual(self.run_law("text", "us-ct/22a-15b", "--as-of", "20260101")[0]["unmerged_changes"], [])
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ct/22a-15b")
+        self.indexed("22a-15b", year=2026)  # an index of the edition that is out says nothing about this year
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ct/22a-15b")
+        self.indexed("22a-15b")
+        self.assertIsNone(self.run_law("text", "us-ct/22a-15b")[0]["unmerged_changes"])
+        self.site = {k: v for k, v in self.site.items() if not k.startswith(FIND)}
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ct/22a-15b")
+
+    def test_repealed_reserved_and_never_there(self) -> None:
+        self.edition(BARN, 2021)
+        self.edition("Sections 22a-15a and 22a-15b are repealed, effective June 9, 2021.", 2022, 2023, 2025, source="(P.A. 05-3, S. 1; P.A. 21-9, S. 4.)", head="Secs. 22a-15a and 22a-15b. Doors. Windows.", at="secs_22a-15a_and_22a-15b")
+        for year in (2022, 2023, 2025):
+            page = f"{self.folder(year)}/chap_439.htm"
+            self.site[page] = self.site[page].replace(b"<p>(b) Doors are of wood.</p>", b"")
+        record, text = self.compare("2021-06-08", "2021-06-09")
+        self.assertEqual(record["act_status"], {"day1": "in_force", "day2": "not_in_force", "today": "not_in_force"})
+        self.indexed("22a-15h")
+        self.site[f"{FIND}?posted=posted&name=&requestopt=phrase&sort=name&sortorder=ascend&db=SURL&number=22a-15h&request="] = b"<html><h4>0 document(s) retrieved</h4></html>"
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-ct/22a-15h")
+        self.edition("Reserved for future use.", 2025, source="", head="Secs. 22a-15f to 22a-15k.", at="secs_22a-15f_to_22a-15k")
+        page = f"{self.folder(2025)}/chap_439.htm"
+        self.site[page] = self.site[page].replace(b"<p>(b) Doors are of wood.</p>", b"").replace(b'<p class="source-first"></p>', b"")
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-ct/22a-15h")
+
+    def test_a_broken_page_is_no_missing_section(self) -> None:
+        self.edition(BARN, 2025)
+        for address in ("titles.htm", "title_22a.htm", "chap_439.htm"):
+            kept = self.site.pop(f"{self.folder(2025)}/{address}") if address != "titles.htm" else self.site.pop(f"{self.folder(2026)}/titles.htm")
+            if address == "titles.htm":
+                self.site[f"{self.folder(2026)}/titles.htm"] = b"<html>Just a moment</html>"
+            self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ct/22a-15b")
+            self.site[f"{self.folder(2026)}/titles.htm" if address == "titles.htm" else f"{self.folder(2025)}/{address}"] = kept
+
+    def test_search(self) -> None:
+        ask = f"{FIND}?posted=posted&name=&number=&requestopt={{}}&sort=hits&sortorder=descend&db=SURK&request={{}}"
+        row = "<tr>" + "".join(f"<td>{c}</td>" for c in ("", "1", "2027", "SURK", "22a-15b", "22A.DOC", "Sec. 22a-15b. Doors of barns.", "9")) + "</tr>"
+        none = b"<html><h4>0 document(s) retrieved</h4></html>"
+        self.site[ask.format("phrase", "barn%20door")] = none
+        self.site[ask.format("all", "barn%20door")] = f"<html><h4>1 document(s) retrieved</h4><table>{row}</table></html>".encode()
+        self.assertEqual(self.search("barn door"), [{"id": "us-ct/22a-15b", "title": "Conn. Gen. Stat. Sec. 22a-15b. Doors of barns", "citation_url": f"{CGA}/current/pub/title_22a.htm"}])
+        self.site[ask.format("phrase", "zebra")] = self.site[ask.format("all", "zebra")] = none
+        self.stops(EXIT_NOT_FOUND, self.search, "zebra")
+        self.stops(EXIT_UPSTREAM, self.search, "hay")
 
 
 if __name__ == "__main__":

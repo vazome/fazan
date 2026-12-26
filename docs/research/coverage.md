@@ -71,9 +71,10 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | Utah | per section, each version with its days since 2014 | personal use, or with attribution | XML, 10 seconds between requests | compare by date | built: compare by date from 2014 |
 | Iowa | yearly editions, one file for each section, and the acts | not found | PDF | compare by date, with days that stay open | built: compare by date from 2011 |
 | Indiana | yearly editions, one file for each chapter; later starts are marked with their day | not found | PDF, JSON; the pages need JavaScript | compare by date, with days that stay open | built: compare by date from July 2017; the acts are not read |
+| Connecticut | a revision each odd year from 2019, a supplement each even year, with a history and often the day of a change | not found | HTML, PDF | compare by date, with days that stay open | built: compare by date from 2019 |
 | Missouri, Utah | per section, with its days | Missouri "TBD"; Utah personal use, or with attribution | HTML | compare by date | later |
 | District of Columbia | snapshots since October 2021 | public domain | XML on GitHub | compare by date | later |
-| Minnesota, Connecticut, Washington | yearly editions | Minnesota claims no copyright, Washington does; the others silent | HTML, PDF | yearly editions | later |
+| Minnesota, Washington | yearly editions | Minnesota claims no copyright, Washington does | HTML, PDF | yearly editions | later |
 | New York | weekly since 2014, by its documentation | any purpose | API with a free key | compare by date | waits for a key |
 | Ohio, Michigan | versions of a section or monthly files, by their documentation | Ohio not found; Michigan allows programs at 1 request a second | no connection from here | not tested | later |
 | Virginia | today's text and the next | not settled | JSON | today's text only | later |

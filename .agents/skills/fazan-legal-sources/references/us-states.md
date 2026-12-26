@@ -22,6 +22,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | Utah | `us-ut/41` + `41-6a-502`: the title | versions with their first and last day, since 1 January 2014 |
 | Iowa | `us-ia/92` + `92.7`: the chapter | yearly editions, each for its 1 January only, and the act that made a change; from 1 January 2011 |
 | Indiana | `us-in/22` + `22-2-2-4`: the title; the section has four parts | yearly editions, each for its 1 July, with the days that they print beside a text; from 1 July 2017 |
+| Connecticut | `us-ct/31` + `31-58`: the title | yearly editions, each for its 1 January, and the day in the history or in the act; from 1 January 2019 |
 
 ## What stops you, and why
 
@@ -92,3 +93,11 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - Two texts can stand side by side with their days. The one that starts later is not shown as law before its day.
 - The site has no plain address for an act: open its page of acts and choose the year and number.
 - A special session can change the law after the edition of the year came out: the comparison warns of that until the next edition.
+
+## Connecticut
+
+- The revision of an odd year has all sections. The supplement of an even year has only those that changed: one that it leaves out reads as before.
+- For the time after the newest edition the words come from that edition, and an open point says so. When the search of the legislature names an act of this year for the section, no words are shown for today: ask the person to open the search.
+- A text that starts later stands in the edition under "On and after ...". It is shown from its day on. When another act changed it before that day, the days between are not proven.
+- Under RULES stand the starts that the sections of an act give for themselves. They can also say whom the change covers: "(Effective October 1, 2021, and applicable to ...)".
+- Acts of special sessions are not read: the open point names them.

@@ -107,6 +107,12 @@ STATES = {
             (r"(?:Ind(?:iana|\.) Code(?: Ann\.)?|I\.? ?C\.?)(?: \(\d{4}\))?,? (?:(?:§+|[Ss]ections?|[Ss]ecs?\.|[Ss]\.)\s*)?(?P<section>[^\s(,]+)",),
             act_of_section=r"\d+(?:\.\d+)?",
         ),
+        State(
+            "us-ct", "Connecticut", "editions", "20190101", r"\d{1,2}[a-z]?", r"\d{1,2}[a-z]?-\d+[a-z]*(?:-\d+[a-z]*)?", "Connecticut General Statutes § {section}", "us-ct/31", "31-58", (".cga.ct.gov", ".search.cga.state.ct.us"),
+            "General Statutes of Connecticut, Legislative Commissioners' Office (https://www.cga.ct.gov/current/pub/titles.htm).", 2.0,
+            (r"(?:Conn(?:ecticut|\.) Gen(?:eral|\.) Stat(?:utes?|s?\.)(?: Ann\.)?|C\.?G\.?S\.?(?:A\.?)?)(?: \((?:Rev\. to )?\d{4}\))?,? (?:§+|[Ss]ections?|[Ss]ecs?\.|[Ss]\.)\s*(?P<section>[^\s(,]+)",),
+            act_of_section=r"\d{1,2}[a-z]?",
+        ),
     )
 }
 

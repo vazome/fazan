@@ -5,7 +5,7 @@ proven, the comparison, and the rules in the acts that changed a section. A stat
 `READERS`. The readers prove the wording of a day in one of these ways:
 
   by_date   the source gives the text of any day (Texas), or each version with its first and last day (Missouri, Utah)
-  editions  the source has an edition a year, and the acts tell when a change between two started (Florida; Iowa, by `us_states_editions`, Iowa and Indiana)
+  editions  the source has an edition a year, and the acts tell when a change between two started (Florida; Iowa, by `us_states_editions`, Iowa and Indiana, Indiana and Connecticut)
   notes     the source has today's text, and a dated history proves it back to the last change (Pennsylvania)
   archives  the source has copies taken on known days, with the start of each text; one between two copies is missing (California)
 
@@ -29,7 +29,7 @@ from fazan.us import us_dates
 from fazan.us_states_table import STATES, State, written
 
 TOOL = "law"
-READERS = {"us-tx": "us_states_tx", "us-fl": "us_states_fl", "us-pa": "us_states_pa", "us-ca": "us_states_ca", "us-mo": "us_states_mo", "us-ut": "us_states_ut", "us-ia": "us_states_ia", "us-in": "us_states_in"}
+READERS = {"us-tx": "us_states_tx", "us-fl": "us_states_fl", "us-pa": "us_states_pa", "us-ca": "us_states_ca", "us-mo": "us_states_mo", "us-ut": "us_states_ut", "us-ia": "us_states_ia", "us-in": "us_states_in", "us-ct": "us_states_ct"}
 LIMITS = (
     "court rulings, federal law that goes before the law of a state, and the rules of cities and counties are not shown here. "
     "Say in the answer whether you looked for them"
@@ -181,7 +181,7 @@ _SECTION_OF_ACT = re.compile(r"^\s*(SECTION|Section)\s+(\d+(?:\.\d+)*[A-Z]?)\.(?
 _SIGNED = re.compile(r"^\s*(?:_{6,}|Approved by the Governor|Became a law|APPROVED\s*--)", re.M)
 # A section that gives another law its words is not itself a rule: what stands in it is the text compared.
 _REWRITES = re.compile(r"\b(?:is|are) (?:hereby |further )?(?:amended|repealed|created|added|reenacted|enacted|renumbered|redesignated)\b|\bto read(?: as follows)?:", re.I)
-_TELLS = re.compile(r"\bappl(?:y|ies|icable|ication|icability)\b|\btakes? effect\b|\bgoverned by\b|\beffective date\b|\bretroactiv\w+|\bbefore, on,? (?:and|or) after\b", re.I)
+_TELLS = re.compile(r"\bappl(?:y|ies|icable|ication|icability)\b|\btakes? effect\b|\bgoverned by\b|\beffective date\b|\bretroactiv\w+|\bbefore, on,? (?:and|or) after\b|^\(Effective\b", re.I)
 _NUMBERS = re.compile(r"(?:\b[Ss]ections?|§+)\s+((?:\d[\w.]*\w|\d)(?:\([\w.-]+\))*(?:(?:,| and| or|, and|, or| to| through)\s+(?:\d[\w.]*\w|\d)(?:\([\w.-]+\))*)*)")
 
 

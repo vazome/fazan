@@ -256,6 +256,11 @@ names = ["Indiana General Assembly", "Indiana", "Indiana Code"]
 homepage = "https://iga.in.gov"
 
 [[body]]
+id = "us-ct-legislature"
+names = ["Connecticut General Assembly", "Connecticut", "General Statutes of Connecticut", "Legislative Commissioners' Office"]
+homepage = "https://www.cga.ct.gov"
+
+[[body]]
 id = "us-mo-revisor"
 names = ["Missouri Revisor of Statutes", "Missouri", "Missouri General Assembly", "Revised Statutes of Missouri", "RSMo"]
 homepage = "https://revisor.mo.gov"
@@ -1159,6 +1164,16 @@ bodies = ["us-in-legislature"]
 url = "https://iga.in.gov/laws"
 command = "fazan search --in us-in <words>, then fazan compare <number> <section>"
 holds = "Indiana Code compared by date since 1 July 2017, from yearly editions that stand for 1 July. The spring before a change is told as not proven. The acts are not read, so whom a change covers is an open point with their numbers. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/ct-statutes"
+bodies = ["us-ct-legislature"]
+url = "https://www.cga.ct.gov/current/pub/titles.htm"
+command = "fazan search --in us-ct <words>, then fazan compare <number> <section>"
+holds = "General Statutes of Connecticut compared by date since 1 January 2019, from the revision of each odd year, the supplement of each even year, and the days in the history and the acts. After the newest edition the search of the legislature tells whether an act changed the section: then its words of today are told as not proven. No court rulings, no regulations, no city rules"
 law = true
 automation = "allowed"
 checked = 2026-12-26
