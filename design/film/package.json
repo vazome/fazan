@@ -16,7 +16,6 @@
   },
   "devDependencies": {
     "@types/react": "19.3.4",
-    "flag-icons": "7.10.0",
     "typescript": "7.1.2"
   }
 }

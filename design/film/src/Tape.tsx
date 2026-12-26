@@ -270,7 +270,7 @@ export function Film({ dark, logo }: { dark: boolean; logo: string }) {
         <div style={{ position: "absolute", left: 0, top: y, width: W, height: h, overflow: "hidden", opacity: Math.max(UNSEEN, 1 - go(T.logo, 0.2)) }}>
           {FLAGS.map((flag, i) => {
             const x = 1700 + i * 236 - go(T.motto + 0.2, 3.6, Easing.bezier(0.2, 0.45, 0.4, 1)) * (1700 + FLAGS.length * 236 - W + 30);
-            return x > -220 && x < W && <Img key={flag} src={flag} style={{ position: "absolute", left: 0, top: (h - 144) / 2, width: 192, height: 144, transform: `translateX(${x}px)` }} />;
+            return x > -220 && x < W && <Img key={flag} src={flag} style={{ position: "absolute", left: 0, top: (h - 144) / 2, width: 216, height: 144, objectFit: "cover", transform: `translateX(${x}px)` }} />;
           })}
         </div>
       )}

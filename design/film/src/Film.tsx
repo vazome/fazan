@@ -18,13 +18,15 @@ export const DARK = { ground: "#0D1117", ink: "#F5F5F5", soft: "#A3A9B1", red: "
 // Every text stays for at least 0.25 seconds a word, the usual pace of silent reading (238 words a minute, Brysbaert 2019).
 export const T = {
   shrink: 3.8, agent: 4.35, draft: 5.2, check: 7.3, blocked: 7.85, strike: 8.7, compare: 9.6, time: 10.1, turn: 11.4, lands: 12.8, recheck: 14.9, match: 15.45,
-  facts: 17.1, tokens: 17.8, motto: 20.7, logo: 24.2, close: 27.3, again: 28.05, end: 28.55,
+  facts: 17.4, tokens: 18.1, motto: 21, logo: 24.5, close: 27.8, again: 28.55, end: 29.35,
 };
 // When the agent is at work: it thinks and answers until the check blocks it, looks the law up and puts the answer right, and checks again.
-const WORK = [[T.agent + 0.3, T.blocked], [T.compare, T.lands + 1], [T.recheck - 0.2, T.match + 0.1]];
+const WORK = [[T.agent + 0.3, T.blocked], [T.compare, T.lands + 1.4], [T.recheck - 0.2, T.match + 0.1]];
 export const STILL = 14.4; // shown to people who asked their system for less motion
 // What Fazan is, in the scene before the logo.
 const MOTTO = ["Legal research", "for AI agents."];
+// What the renter types, and when each line starts. The first line is there when the film starts, and is typed at its end.
+const QUESTION: [number, string][] = [[0, "I rented in February 2019."], [0.85, "I can stay 5 years, right?"], [1.9, "My landlord says 3."]];
 const TEXT = 300; // where text starts, right of the margin line
 
 // One curve for each kind of move: things arrive and settle, move across the page, or leave.
@@ -47,11 +49,11 @@ function useGo() {
 // Too faint to show, but painted: the browser then fixes the height of the text while it is on a whole pixel, and keeps it there.
 const UNSEEN = 0.0005;
 
-/** Arrives at `from`, and leaves upwards just before `to`. It rises into place, unless it is `typed`, which stays put. */
-function Part({ from, to = T.end, y, x = TEXT, how = "rise", style, children }: { from: number; to?: number; y: number; x?: number; how?: "rise" | "typed"; style?: CSSProperties; children: ReactNode }) {
+/** Arrives at `from`, and leaves upwards just before `to`. It rises into place or fades in there. What is `typed` comes letter by letter by itself. */
+function Part({ from, to = T.end, y, x = TEXT, how = "rise", style, children }: { from: number; to?: number; y: number; x?: number; how?: "rise" | "fade" | "typed"; style?: CSSProperties; children: ReactNode }) {
   const { now, go } = useGo();
   if (now < from || now >= to) return null;
-  const seen = go(from, how === "rise" ? 0.7 : 0.3);
+  const seen = how === "typed" ? 1 : go(from, how === "rise" ? 0.7 : 0.3);
   const gone = to < T.end ? go(to - 0.22, 0.22, LEAVE) : 0;
   const rise = how === "rise" ? (1 - seen) * 44 : 0;
   return (
@@ -62,13 +64,57 @@ function Part({ from, to = T.end, y, x = TEXT, how = "rise", style, children }: 
 }
 
 /** A command, typed by the agent. The cursor goes when the answer comes. */
-function Command({ from, answer, to, y, children }: { from: number; answer: number; to?: number; y: number; children: string }) {
+function Command({ from, answer, to, x, y, children }: { from: number; answer: number; to?: number; x?: number; y: number; children: string }) {
   const { now } = useGo();
-  const typed = Math.floor((now - from) * 70);
   return (
-    <Part from={from} to={to} y={y} how="typed" style={mono}>
-      {children.slice(0, typed)}
+    <Part from={from} to={to} x={x} y={y} how="typed" style={mono}>
+      {children.slice(0, letters(now, from, 70))}
       {now < answer && <span style={{ display: "inline-block", width: 24, height: 44, verticalAlign: -9, background: "var(--ink)" }} />}
+    </Part>
+  );
+}
+
+const letters = (now: number, from: number, pace: number) => Math.max(0, Math.floor((now - from) * pace + 0.001));
+
+/** What `fazan` prints, letter by letter. */
+function Print({ from, pace = 40, children }: { from: number; pace?: number; children: string }) {
+  return <>{children.slice(0, letters(useGo().now, from, pace))}</>;
+}
+
+/** The thin cursor of someone who writes. It takes no room, so the words around it stay where they are. */
+const Cursor = () => <span style={{ position: "relative", display: "inline-block", width: 0 }}><span style={{ position: "absolute", left: "0.05em", bottom: "-0.2em", width: "0.07em", height: "1.05em", background: "var(--ink)" }} /></span>;
+
+/** A word that the agent puts right: at `at` it takes the wrong one away, letter by letter, and types the right one. */
+type Edit = { wrong: string; right: string; at: number; red?: string };
+const ERASE = 45, RETYPE = 26;
+const edited = ({ wrong, right, at }: Edit) => at + wrong.length / ERASE + right.length / RETYPE;
+
+/** A line that the agent writes, and puts right later. */
+function Answer({ from, next, y, children }: { from: number; next: number; y: number; children: (string | Edit)[] }) {
+  const { now, go } = useGo();
+  let left = letters(now, from, 45);
+  return (
+    <Part from={from} y={y} how="typed">
+      {children.map((part, i) => {
+        if (typeof part === "string") {
+          const seen = part.slice(0, Math.max(0, left));
+          left -= part.length;
+          return <span key={i}>{seen}</span>;
+        }
+        const { wrong, right, at, red } = part;
+        const turned = at + wrong.length / ERASE;
+        const old = now < turned;
+        const word = !old ? right.slice(0, letters(now, turned, RETYPE)) : now < at ? wrong.slice(0, Math.max(0, left)) : wrong.slice(0, wrong.length - letters(now, at, ERASE));
+        left -= wrong.length;
+        return (
+          <span key={i} style={{ position: "relative", fontWeight: 700, color: old && red ? `color-mix(in srgb, ${red} ${go(T.blocked + 0.2, 0.2) * 100}%, var(--ink))` : undefined }}>
+            {word}
+            {old && red && now >= T.strike && <span style={{ position: "absolute", left: -4, right: -4, top: 40, height: 6, background: red, transformOrigin: "0 0", transform: `scaleX(${go(T.strike, 0.35, MOVE)})` }} />}
+            {now >= at - 0.1 && now < edited(part) + 0.03 && <Cursor />}
+          </span>
+        );
+      })}
+      {now < next && <Cursor />}
     </Part>
   );
 }
@@ -119,26 +165,6 @@ function Icon({ who, logo, clear = true, works = false }: { who: "agent" | "faza
 }
 const ICON = { x: 240 - 288 * TILE, middle: 180 * TILE }; // stands on the margin line
 
-/** A word that is put right: it rolls over to the right one at `at`. The one the check blocks (`red`) is struck out before. */
-function Swap({ wrong, right, widths, red, at }: { wrong: string; right: string; widths: [number, number]; red?: string; at: number }) {
-  const { go } = useGo();
-  const roll = go(at, 0.6, MOVE);
-  const word: CSSProperties = { position: "absolute", left: 10, top: 0, fontWeight: 700 };
-  const soft = roll > 0 && roll < 1 ? "linear-gradient(transparent, #000 22%, #000 78%, transparent)" : undefined;
-  return (
-    <span style={{ display: "inline-block", position: "relative", verticalAlign: "bottom", height: 73, width: mix(...widths, roll) }}>
-      {/* The window is wider than the word, so that only its upper and lower edges, which are soft, cut the roll. */}
-      <span style={{ position: "absolute", left: -10, top: 0, width: 360, height: 73, overflow: "hidden", maskImage: soft }}>
-        <span style={{ ...word, color: red && `color-mix(in srgb, ${red} ${go(T.blocked + 0.2, 0.2) * 100}%, var(--ink))`, transform: roll > 0 ? `translateY(${-roll * 100}%)` : undefined }}>
-          {wrong}
-          {red && <span style={{ position: "absolute", left: -4, right: -4, top: 40, height: 6, background: red, transformOrigin: "0 0", transform: `scaleX(${go(T.strike, 0.35, MOVE)})` }} />}
-        </span>
-        <span style={{ ...word, transform: roll < 1 ? `translateY(${(1 - roll) * 100}%)` : undefined }}>{right}</span>
-      </span>
-    </span>
-  );
-}
-
 /** Digits of one width, so that a running count does not shake. (The font has such digits, but its zero stays thin in bold.) */
 const Count = ({ children }: { children: string }) => (
   <>{children.split(/(\d)/).map((part, i) => (i % 2 ? <span key={i} style={{ display: "inline-block", width: "0.64em", textAlign: "center" }}>{part}</span> : part))}</>
@@ -182,6 +208,12 @@ function Tokens({ soft }: { soft: string }) {
 const PAGES = ["Today", "2025", "2024", "2023", "2022", "2021", "2020", "March 2019", "February 2019", ""];
 const YOURS = 8;
 const PAGE = { width: 1290, height: 700, top: 336 };
+// How the answer is put right, from what the law says up to who is right.
+const FIX: Record<"quote" | "years" | "who", Edit> = {
+  quote: { wrong: "cinco años", right: "tres años", at: T.lands + 0.15 },
+  years: { wrong: "5", right: "3", at: T.lands + 0.86 },
+  who: { wrong: "wrong", right: "right", at: T.lands + 1.08 },
+};
 // How far the page moves up to make room for the law.
 const LIFT = 220;
 
@@ -203,8 +235,7 @@ function Law({ soft, logo }: { soft: string; logo: string }) {
           <div key={date} style={{ position: "absolute", inset: 0, zIndex: PAGES.length - i, padding: "34px 56px", background: "var(--ground)", border: `4px solid ${soft}`, borderRadius: 6, transformOrigin: "50% 0", opacity: Math.max(UNSEEN, Math.min(1, (2.5 - behind) / 1.5)), transform: `translateY(${past ** 1.3 * 640 - behind * 26}px) scale(${1 - behind * 0.045 + past * 0.05})` }}>
             <div style={{ position: "relative", height: 108, fontSize: 64, fontWeight: 800, lineHeight: "108px", whiteSpace: "nowrap" }}>
               {i === 0 && <div style={{ position: "absolute", left: 0, top: -4, width: 110, height: 120, transform: "scale(0.82)", transformOrigin: "0 50%" }}><Icon who="agent" logo={logo} /></div>}
-              {mine && <span style={{ position: "absolute", left: 0, fontWeight: 400 }}>You</span>}
-              <span style={{ position: "absolute", left: i === 0 ? 188 : mine ? 150 : 0 }}>{date}</span>
+              <span style={{ position: "absolute", left: i === 0 ? 188 : 0 }}>{mine && <span style={{ marginRight: 28, fontWeight: 400 }}>Your case</span>}{date}</span>
               <span style={{ position: "absolute", right: 0, fontSize: 46, fontWeight: 400, color: soft }}>{date && "Article 9"}</span>
             </div>
             <div style={{ marginTop: 26 }}><Lines lengths={[1, 0.94]} thick={14} gap={24} color={`color-mix(in srgb, ${soft} 32%, var(--ground))`} /></div>
@@ -240,7 +271,7 @@ function Motto({ from, y, children }: { from: number; y: number; children: strin
   );
 }
 
-const FLAG = { width: 344, height: 258, step: 262 };
+const FLAG = { width: 390, step: 272 };
 
 /** Where the law comes from: one reel of flags that runs past, blurred by its own speed, and settles on one. */
 function Flags() {
@@ -260,7 +291,11 @@ function Flags() {
           const off = i - place;
           const far = Math.min(1, Math.abs(off));
           if (Math.abs(off) > 2.5) return null;
-          return <Img key={flag} src={flag} style={{ position: "absolute", left: 210 - FLAG.width / 2, top: 450 - FLAG.height / 2, width: FLAG.width, height: FLAG.height, borderRadius: 12, outline: "2px solid color-mix(in srgb, var(--ink) 14%, transparent)", outlineOffset: -2, opacity: 1 - far * 0.45, transform: `translateY(${off * FLAG.step}px) scale(${1 - far * 0.24})` }} />;
+          return (
+            <div key={flag} style={{ position: "absolute", left: 210 - FLAG.width / 2, top: 450 - FLAG.step / 2, width: FLAG.width, height: FLAG.step, display: "flex", alignItems: "center", opacity: 1 - far * 0.45, transform: `translateY(${off * FLAG.step}px) scale(${1 - far * 0.24})` }}>
+              <Img src={flag} style={{ width: FLAG.width, borderRadius: 6, outline: "2px solid color-mix(in srgb, var(--ink) 14%, transparent)", outlineOffset: -2 }} />
+            </div>
+          );
         })}
       </div>
     </div>
@@ -268,8 +303,6 @@ function Flags() {
 }
 
 const mono: CSSProperties = { fontFamily: "'DejaVu Sans Mono', monospace", fontSize: 42, fontWeight: 400, lineHeight: 1.4 };
-// Widths in Besley without ligatures, of the words that change, bold at 54 px.
-const WRONG: [number, number] = [186.3, 146.9], FIVE: [number, number] = [31.5, 31], CINCO: [number, number] = [306.1, 265.6];
 const LOGO = { left: 410, top: 250, width: 860, scale: 860 / 1632 };
 // Parts of the logo, in its own units: the bird ends at 332 with its beak across the line, the lines of text at 530, and the name follows.
 const LINE = 288, BEAK = 332, LINES = 530, NAME = 1632;
@@ -288,10 +321,9 @@ export function Film({ dark, logo, colors }: { dark: boolean; logo: string; colo
   const looping = now >= T.again;
   const svg = logo.replaceAll("#12382F", c.ink).replaceAll("#D92B2B", c.red);
 
-  // The question: its first line is there from the first frame, so the film never opens on an empty page.
+  // The question, typed. Its first line is typed at the end of the film, so that the film never opens on an empty page.
   const small = looping ? 0 : go(T.shrink, 0.75, MOVE);
   const size = 1 - 0.42 * small;
-  const line = (i: number) => (i ? (looping ? 0 : go(i * 1.1 - 0.2, 0.7)) : looping ? go(T.again, 0.5) : 1);
 
   // The page moves up from the case to the figures, past the margin line, which stays.
   const page = looping ? 0 : go(T.facts, 0.85, MOVE);
@@ -323,29 +355,33 @@ export function Film({ dark, logo, colors }: { dark: boolean; logo: string; colo
         <AbsoluteFill style={{ transform: `translateY(${-page * 900 - lift}px)`, filter: smear }}>
             <div style={{ position: "absolute", left: TEXT, top: 0, transform: `translateY(${mix(300, 46, small)}px)`}}>
               {/* The word stands on the line of the first sentence, which shrinks. */}
-              <div style={{ position: "absolute", right: "100%", marginRight: TEXT - 208, top: 0, fontSize: 38, lineHeight: "73px", opacity: Math.max(UNSEEN, line(0)), transform: `translateY(${size * 80.8 - 52.2}px)` }}>You</div>
+              <div style={{ position: "absolute", right: "100%", marginRight: TEXT - 208, top: 0, fontSize: 38, lineHeight: "73px", opacity: looping ? Math.max(UNSEEN, go(T.again, 0.3)) : 1, transform: `translateY(${size * 80.8 - 52.2}px)` }}>You</div>
               <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.3, whiteSpace: "nowrap", transform: `scale(${size})`, transformOrigin: "0 0" }}>
-                {["I rented in February 2019.", "I can stay 5 years, right?", "My landlord says 3."].map((words, i) => (
-                  <div key={words} style={{ opacity: Math.max(UNSEEN, line(i)), transform: `translateY(${(1 - line(i)) * 44}px)` }}>{words}</div>
-                ))}
+                {QUESTION.map(([from, words], i) => {
+                  const start = looping ? from + T.again : i ? from : -9;
+                  const next = QUESTION[i + 1]?.[0] ?? from + 1;
+                  return (looping ? i === 0 : now >= from || i === 0) && (
+                    <div key={words}>{words.slice(0, letters(now, start, 40))}{(looping || now < next) && <Cursor />}</div>
+                  );
+                })}
               </div>
             </div>
 
           {!looping && <>
           <Part from={T.agent} x={222 - MARK.size - 2 * MARK.step} y={332 - ICON.middle} style={{ width: 200, height: 140 }}><Icon who="agent" logo={svg} works /></Part>
-          <Part from={T.draft} y={256}>Your landlord is <Swap wrong="wrong" right="right" widths={WRONG} at={T.lands + 0.35} />.</Part>
-          <Part from={T.draft + 0.6} y={332}>You can stay <Swap wrong="5" right="3" widths={FIVE} at={T.lands} /> years: “<Swap wrong="cinco años" right="tres años" widths={CINCO} red={c.red} at={T.lands + 0.12} />”</Part>
+          <Answer from={T.draft} next={T.draft + 0.6} y={256}>{["Your landlord is ", FIX.who, "."]}</Answer>
+          <Answer from={T.draft + 0.6} next={T.check} y={332}>{["You can stay ", FIX.years, " years: “", { ...FIX.quote, red: c.red }, "”"]}</Answer>
           <Command from={T.check} answer={T.blocked} to={T.compare} y={452}>$ fazan check</Command>
           {band > 0 && (
-            <div style={{ position: "absolute", left: 240, top: 560, height: 126, padding: `0 48px 0 ${TEXT - 240}px`, background: c.red, color: c.ground, fontSize: 96, fontWeight: 800, lineHeight: 1.2, letterSpacing: 2, clipPath: `inset(0 ${(1 - band) * 100}% 0 0)` }}>BLOCKED</div>
+            <div style={{ position: "absolute", left: 240, top: 560, height: 126, padding: `0 48px 0 ${TEXT - 240}px`, background: c.red, color: c.ground, fontSize: 96, fontWeight: 800, lineHeight: 1.2, letterSpacing: 2, clipPath: `inset(0 ${(1 - band) * 100}% 0 0)` }}><Print from={T.blocked + 0.08} pace={30}>BLOCKED</Print></div>
           )}
-          <Part from={T.blocked} to={T.compare} x={ICON.x} y={623 - ICON.middle} how="typed" style={{ width: 140, height: 140 }}><Icon who="fazan" logo={svg} clear={false} /></Part>
-          <Part from={T.blocked + 0.25} to={T.compare} y={708}>Wrong date</Part>
+          <Part from={T.blocked} to={T.compare} x={ICON.x} y={623 - ICON.middle} how="fade" style={{ width: 140, height: 140 }}><Icon who="fazan" logo={svg} clear={false} /></Part>
+          <Part from={T.blocked + 0.25} to={T.compare} y={708} how="typed"><Print from={T.blocked + 0.4}>Wrong date</Print></Part>
           <Command from={T.compare} answer={T.time} to={T.recheck} y={430}>$ fazan compare BOE-A-1994-26003 9</Command>
           <Command from={T.recheck} answer={T.match} y={LIFT + 306}>$ fazan check</Command>
-          <Part from={T.match} x={ICON.x} y={LIFT + 482 - ICON.middle} how="typed" style={{ width: 140, height: 140 }}><Icon who="fazan" logo={svg} /></Part>
-          <Part from={T.match} y={LIFT + 424} style={{ fontSize: 96, fontWeight: 800, lineHeight: 1.2 }}>QUOTATIONS MATCH</Part>
-          <Part from={T.match + 0.12} y={LIFT + 578}>Source: boe.es</Part>
+          <Part from={T.match} x={ICON.x} y={LIFT + 482 - ICON.middle} how="fade" style={{ width: 140, height: 140 }}><Icon who="fazan" logo={svg} /></Part>
+          <Part from={T.match} y={LIFT + 424} how="typed" style={{ fontSize: 96, fontWeight: 800, lineHeight: 1.2 }}><Print from={T.match}>QUOTATIONS MATCH</Print></Part>
+          <Part from={T.match + 0.45} y={LIFT + 578} how="typed"><Print from={T.match + 0.45}>Source: boe.es</Print></Part>
           </>}
         </AbsoluteFill>
       )}
@@ -378,7 +414,7 @@ export function Film({ dark, logo, colors }: { dark: boolean; logo: string; colo
           </Part>
         </div>
       )}
-      <Part from={T.logo + 0.85} to={T.close + 0.1} x={547} y={610} style={mono}>$ uv tool install fazan</Part>
+      <Command from={T.logo + 0.95} answer={T.end} to={T.close + 0.1} x={547} y={610}>$ uv tool install fazan</Command>
     </AbsoluteFill>
   );
 }

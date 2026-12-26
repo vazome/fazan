@@ -155,7 +155,7 @@ export function Film({ dark, logo }: { dark: boolean; logo: string }) {
               <Words x={130} base={466} size={136} from={T.motto + 0.1}>that counts.</Words>
               {FLAGS.slice(-9).map((flag, i) => {
                 const k = go(T.motto + 0.35 + i * 0.06, 0.4, SPRING);
-                return k > 0 && <Img key={flag} src={flag} style={{ ...box(130 + i * 160, 600, 140, 105), transform: `scale(${mix(1.6, 1, k)})`, opacity: Math.min(1, k * 2), outline: `3px solid ${p.desk}`, outlineOffset: -3 }} />;
+                return k > 0 && <Img key={flag} src={flag} style={{ ...box(130 + i * 160, 600, 140, 93), objectFit: "cover", transform: `scale(${mix(1.6, 1, k)})`, opacity: Math.min(1, k * 2), outline: `3px solid ${p.desk}`, outlineOffset: -3 }} />;
               })}
             </>
           )}

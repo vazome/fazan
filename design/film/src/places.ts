@@ -1,22 +1,25 @@
-import adFlag from "flag-icons/flags/4x3/ad.svg";
-import atFlag from "flag-icons/flags/4x3/at.svg";
-import beFlag from "flag-icons/flags/4x3/be.svg";
-import deFlag from "flag-icons/flags/4x3/de.svg";
-import frFlag from "flag-icons/flags/4x3/fr.svg";
-import ieFlag from "flag-icons/flags/4x3/ie.svg";
-import itFlag from "flag-icons/flags/4x3/it.svg";
-import lvFlag from "flag-icons/flags/4x3/lv.svg";
-import nlFlag from "flag-icons/flags/4x3/nl.svg";
-import noFlag from "flag-icons/flags/4x3/no.svg";
-import ptFlag from "flag-icons/flags/4x3/pt.svg";
-import seFlag from "flag-icons/flags/4x3/se.svg";
-import uyFlag from "flag-icons/flags/4x3/uy.svg";
-import esctFlag from "flag-icons/flags/4x3/es-ct.svg";
-import gbFlag from "flag-icons/flags/4x3/gb.svg";
-import esFlag from "flag-icons/flags/4x3/es.svg";
-import euFlag from "flag-icons/flags/4x3/eu.svg";
-import unFlag from "flag-icons/flags/4x3/un.svg";
+import adFlag from "./flags/ad.svg";
+import atFlag from "./flags/at.svg";
+import beFlag from "./flags/be.svg";
+import deFlag from "./flags/de.svg";
+import frFlag from "./flags/fr.svg";
+import ieFlag from "./flags/ie.svg";
+import itFlag from "./flags/it.svg";
+import lvFlag from "./flags/lv.svg";
+import nlFlag from "./flags/nl.svg";
+import noFlag from "./flags/no.svg";
+import ptFlag from "./flags/pt.svg";
+import seFlag from "./flags/se.svg";
+import uyFlag from "./flags/uy.svg";
+import esctFlag from "./flags/es-ct.svg";
+import gbFlag from "./flags/gb.svg";
+import esFlag from "./flags/es.svg";
+import euFlag from "./flags/eu.svg";
+import unFlag from "./flags/un.svg";
 
 // Only places whose law Fazan finds: the 13 countries with `legalize` in fazan/registry/sources.toml, then Catalonia, the UK,
 // Spain, the EU and the UN. The reel stops on the last but one.
+//
+// The drawings have the proportions of the real flags. They are from github.com/hampusborgos/country-flags (public domain), except for
+// Belgium and Catalonia, drawn here, and the UN, whose emblem is from flag-icons (MIT).
 export const FLAGS = [adFlag, atFlag, beFlag, deFlag, frFlag, ieFlag, itFlag, lvFlag, nlFlag, noFlag, ptFlag, seFlag, uyFlag, esctFlag, gbFlag, esFlag, euFlag, unFlag];
