@@ -886,12 +886,11 @@ checked = 2026-12-25
 id = "at/laws"
 bodies = ["at-law"]
 url = "https://www.ris.bka.gv.at/"
-holds = "Austrian federal law with earlier wordings: https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10002531&FassungVom=2015-01-01"
+command = "fazan search --in at <words>, then fazan compare <number> <article>"
+holds = "Austrian federal law, each provision with its earlier wordings; of laws from before the 1990s often only those since RIS took them up. State law is on the site too, but the command does not read it"
 law = true
-legalize = "at"
-law_page = "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer={number}"
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-26
 
 [[source]]
 id = "ie/laws"

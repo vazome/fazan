@@ -34,6 +34,10 @@ COUNTRIES = {
             "Fedlex, Federal Chancellery of Switzerland (https://www.fedlex.admin.ch). Dies ist keine amtliche Veröffentlichung. Massgebend ist allein die Veröffentlichung durch die Bundeskanzlei.", "German, French or Italian",
         ),
         Country(
+            "at", "Austria", "at/10002531", "16", (".ris.bka.gv.at", ".data.bka.gv.at"),
+            "Rechtsinformationssystem des Bundes (RIS), Bundeskanzleramt der Republik Österreich (https://www.ris.bka.gv.at), CC BY 4.0. The consolidated text is informative: only the gazette is authentic.", "German",
+        ),
+        Country(
             "uk", "United Kingdom", "ukpga/2015/15", "9", (".legislation.gov.uk",),
             "Contains public sector information licensed under the Open Government Licence v3.0 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)", "English",
         ),
@@ -49,6 +53,7 @@ _FORMS = (
         r"(?:ch/(?P<id>\d+(?:\.\d+)*|cc/\d+/[\w-]+)"
         r"|(?:https?://)?(?:www\.fedlex|fedlex\.data)\.admin\.ch/eli/(?P<address>cc/\d+/[\w-]+)(?:/\d{8})?(?:/(?:de|fr|it|rm|en))?/?)(?P<provision>#[\w/-]+)?"
     )),
+    ("at", "at", _ALL, re.compile(r"(?:at/|https?://(?:www\.|ogd\.)?ris\.bka\.gv\.at/GeltendeFassung\.wxe\?(?:[^&#]*&)*Gesetzesnummer=)(?P<id>\d{8})(?:&[^#]*)?", re.I)),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -78,6 +83,8 @@ def recognise(text: str) -> Act | None:
 def _written(source: str, number: str) -> str:
     if source == "ch":  # by its number in the Swiss collection, or by its address when another act has taken the number over
         return f"ch/{number}"
+    if source == "at":
+        return f"at/{number}"
     if source not in ("boe", "eu"):
         return number  # a form that knows several ways to write a number gives the usual one in the module of the country
     number = number.upper()

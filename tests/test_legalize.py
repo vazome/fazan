@@ -86,7 +86,6 @@ class TestLegalize(unittest.TestCase):
     def test_the_registry_makes_the_address_where_the_one_of_the_dataset_does_not_open_the_law(self) -> None:
         for country, number, use in (
             ("Sweden", "SFS-1977-480", "fazan sources get https://data.riksdagen.se/dokument/sfs-1977-480.html"),
-            ("Austria", "AT-10002531", "fazan sources get 'https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10002531'"),
         ):
             _, rows, _ = self.run_find(country, "--law", number, pages=[[commit("bootstrap", "X", number, "2020-01-01", address="https://example.org/{}")], []])
             self.assertEqual(rows[0]["use"], use)
