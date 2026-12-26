@@ -31,6 +31,7 @@ import sys
 import tomllib
 from typing import Any
 
+from fazan import run_cli
 from fazan.act import recognise
 
 EXIT_OK = 0
@@ -494,7 +495,7 @@ def _cmd_review(a: argparse.Namespace) -> None:
     review.cmd_review(a)
 
 
-def main() -> None:
+def _main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] in MODULES:
         sys.argv = sys.argv[1:]  # the record of a saved file names the tool that made it
         return importlib.import_module(f"fazan.{MODULES[sys.argv[0]]}").main()
@@ -557,6 +558,10 @@ def main() -> None:
     p.set_defaults(fn=_cmd_doctor)
     a = ap.parse_args()
     a.fn(a)
+
+
+def main() -> None:
+    run_cli(_main)
 
 
 if __name__ == "__main__":

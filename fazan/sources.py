@@ -25,7 +25,7 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, eu, legalize
+from fazan import _law, eu, legalize, run_cli
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.act import BOE, recognise
 
@@ -530,7 +530,7 @@ def main() -> None:
     p = sub.add_parser("refresh", help="Import the current EU list of bodies into the registry")
     p.set_defaults(fn=cmd_refresh)
     a = ap.parse_args()
-    a.fn(a)
+    run_cli(lambda: a.fn(a))
 
 
 if __name__ == "__main__":

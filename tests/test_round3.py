@@ -1367,6 +1367,26 @@ class TestRound3(Case):
         told += [(f.name, a) for f in files if f.name in ("SKILL.md", "law.py", "evidence.py", "sources.py") for a in dated if a in f.read_text()]
         self.assertEqual([(f, a) for f, a in told if (f, a) != ("hudoc.py", "P-ESP-20200914-EN")], [])  # explains a pattern, in the source only
 
+    def test_dated_law_eval_keys_accept_q19_amending_act_and_q29_case_date_wording(self) -> None:
+        from evals.score import KEY, score
+
+        by_q = {k["q"]: k for k in KEY}
+        q19 = by_q[19]
+        q19_sentence = "Subject to paragraph 3 of this Article, Articles 3 to 13, Articles 16 to 24 and Articles 26, 31 and 32 shall apply from 30 December 2026."
+        q19_texts = {tuple(cmd): q19_sentence for r in q19["rules"] for cmd in r["texts"]}
+        for act in ("32023R1115", "32025R2650"):
+            res = score(q19, {"q": 19, "fields": {"already_apply": "no", "apply_from": "2026-12-30"}, "rule_act": act, "rule_quote": q19_sentence}, q19_texts)
+            self.assertEqual(res, {"q": 19, "fields": True, "rule_act": True, "sentence": True}, act)
+
+        q29 = by_q[29]
+        q29_2024 = "From 18 August 2024, portable batteries, whether or not incorporated into appliances, shall not contain more than 0,01 % of lead (expressed as lead metal) by weight."
+        q29_2026 = "From 18 August 2024, portable batteries, whether or not present in and incorporated into appliances, shall not contain more than 0,01 % of lead (expressed as lead metal) by weight."
+        q29_texts = {tuple(cmd): (q29_2024 if "2024-09-01" in cmd else q29_2026) for r in q29["rules"] for cmd in r["texts"]}
+        self.assertIn(("law", "eu", "text", "32023R1542", "--as-of", "2024-09-01", "--lang", "ENG"), q29_texts)
+        for quote in (q29_2024, q29_2026):
+            res = score(q29, {"q": 29, "fields": {"already_forbidden": "yes", "forbidden_from": "2024-08-18"}, "rule_act": "32023R1542", "rule_quote": quote}, q29_texts)
+            self.assertEqual(res, {"q": 29, "fields": True, "rule_act": True, "sentence": True}, quote)
+
 
 if __name__ == "__main__":
     unittest.main()

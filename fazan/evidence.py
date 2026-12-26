@@ -23,7 +23,7 @@ from pathlib import Path
 import re
 from typing import Any, Iterable
 
-from fazan import _law, doubts, passages
+from fazan import _law, doubts, passages, run_cli
 from fazan._http import EXIT_BLOCKED, EXIT_OK, EXIT_USAGE, die, now_iso
 from fazan.act import corrected
 from fazan.applicable import NO_RULE, gap_id, parse_events
@@ -1059,7 +1059,7 @@ def main() -> None:
     p.add_argument("target", help="checked Markdown answer (`answer.md`) or sources directory (`./sources`)")
     p.set_defaults(fn=cmd_recheck)
     a = ap.parse_args()
-    a.fn(a)
+    run_cli(lambda: a.fn(a))
 
 
 if __name__ == "__main__":

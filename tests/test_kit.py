@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -196,6 +197,34 @@ class Kit(unittest.TestCase):
                 kit.main()
                 self.assertEqual(sys.argv, ["law", "boe", "text", "BOE-A-2009-1"])
         law.assert_called_once()
+
+    def test_broken_pipe_exits_quietly_without_traceback(self) -> None:
+        """Piping CLI output to `head` must not emit a BrokenPipeError traceback or flush warning."""
+        root = Path(__file__).resolve().parent.parent
+        # Simulate a command that prints many flushed JSON lines (like `fazan law boe index | head -n 1`)
+        script = (
+            "import sys; from unittest import mock; from fazan import boe, kit; "
+            "blocks = [{'id': f'a{i}', 'titulo': f'Art {i}', 'fecha_actualizacion': '20260101'} for i in range(5000)]; "
+            "sys.argv = ['fazan', 'law', 'boe', 'index', 'BOE-A-2000-323', '--limit', '5000']; "
+            "mock.patch.object(boe, '_boe_index_blocks', return_value=blocks).start(); "
+            "kit.main()"
+        )
+        proc = subprocess.Popen(
+            [sys.executable, "-c", script],
+            cwd=root,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        assert proc.stdout is not None and proc.stderr is not None
+        first_line = proc.stdout.readline()
+        proc.stdout.close()
+        stderr = proc.stderr.read()
+        proc.stderr.close()
+        code = proc.wait(timeout=15)
+        self.assertIn('"block": "a0"', first_line)
+        self.assertEqual(code, EXIT_OK, stderr)
+        self.assertEqual(stderr, "")
 
 
 if __name__ == "__main__":

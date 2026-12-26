@@ -14,6 +14,7 @@ import re
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from fazan import run_cli
 from fazan._http import (
     RETRIEVED_AT,
     EXIT_NOT_FOUND,
@@ -454,9 +455,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
-    ap = build_parser()
-    a = ap.parse_args()
-    a.fn(a)
+    def _run() -> None:
+        ap = build_parser()
+        a = ap.parse_args()
+        a.fn(a)
+
+    run_cli(_run)
 
 
 if __name__ == "__main__":

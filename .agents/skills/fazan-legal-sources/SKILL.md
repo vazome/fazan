@@ -1,6 +1,6 @@
 ---
 name: fazan-legal-sources
-description: Official International, EU, Spanish, and UK legal, case-law, historical-archive, and statistics retrieval workflows. Load when researching Spanish (BOE/DOGC/CENDOJ/TC), EU (EUR-Lex/CELLAR/CJEU), UK (legislation.gov.uk), ECtHR (HUDOC), UN/international law, country information, trademark registers, or official statistics. It finds and saves documents. Not for deciding which law governs a dated case or counting a deadline (fazan-legal-research), or for old copies of ordinary web pages (fazan-web-archives).
+description: Find and save official legislation, codes, case law, historical law texts, trademark registers, country information, and official statistics. Load when looking up official law numbers, URLs, or texts for Spain (BOE/DOGC/CENDOJ/TC), the EU (EUR-Lex/CELLAR/CJEU), the UK (legislation.gov.uk), other countries (such as France, Germany, Italy, and national gazettes/codes via the source finder), ECtHR (HUDOC), or UN/international bodies. Not for deciding which law governs a dated case or counting a deadline (fazan-legal-research), or for old copies of ordinary web pages (fazan-web-archives).
 license: MIT
 metadata:
   source: https://github.com/vazome/fazan

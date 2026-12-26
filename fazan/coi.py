@@ -13,6 +13,7 @@ import re
 from typing import Any
 from urllib.parse import unquote, urljoin, urlsplit
 
+from fazan import run_cli
 from fazan._law import FRESH_S, _check_date8, _html_doc, _iso_date, pdf_text, told_scans
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, parse_json, safe_filename, write_artifact
 
@@ -250,7 +251,7 @@ def main() -> None:
     p.set_defaults(fn=cmd_ecoi_text)
 
     a = ap.parse_args()
-    a.fn(a)
+    run_cli(lambda: a.fn(a))
 
 
 if __name__ == "__main__":

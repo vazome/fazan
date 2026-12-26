@@ -198,6 +198,16 @@ class TestHonestMessages(Home):
                     self.assertIn(path.suffix, {".md", ".json"})
                     self.assertNotRegex(path.read_text(), r"uv tool install|uv run|pip install|curl -|fazan setup|install instructions")
 
+    def test_legal_sources_skill_description_covers_other_countries(self) -> None:
+        root = Path(__file__).resolve().parent.parent
+        skill = (root / ".agents/skills/fazan-legal-sources/SKILL.md").read_text(encoding="utf-8")
+        frontmatter = skill.split("---", 2)[1]
+        desc = next(line.removeprefix("description:").strip() for line in frontmatter.splitlines() if line.startswith("description:"))
+        self.assertLessEqual(len(desc), 1024)
+        self.assertIn("other countries", desc.lower())
+        for country in ("France", "Germany", "Italy"):
+            self.assertIn(country, desc)
+
 
 if __name__ == "__main__":
     unittest.main()
