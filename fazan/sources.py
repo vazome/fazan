@@ -25,7 +25,7 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, at_courts, de_courts, eu, legalize, run_cli, uk_tribunals
+from fazan import _law, at_courts, de_courts, eu, fr_courts, legalize, run_cli, uk_tribunals
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.act import BOE, recognise
 
@@ -61,6 +61,8 @@ IDENTIFIERS = [
     ("ECLI", r"ECLI:AT:[A-Z0-9]+:\d{4}:[A-Z0-9.]+", "ECLI:AT:OGH0002:2022:0100OB00023.21M.0329.000", "TOOL", "fazan law at-courts text {id}"),
     # the supreme courts and the federal administrative court of Austria
     ("Austrian court", r"\d{1,2} ?O[BS](?:A|S)? ?\d{1,5}/\d\d ?[a-z]?|R[ao] ?\d{4}/\d\d/\d{4}|[GILW]\d{3} \d{7}-\d+(?:/\d+[EZ])?", "W101 2345895-1", "TOOL", 'fazan law at-courts text "{id}"'),
+    ("ECLI", fr_courts.ECLI, "ECLI:FR:CECHR:2025:467982.20251024", "TOOL", "fazan law fr-courts text {id}"),
+    ("French appeal court", fr_courts.APPEAL_NUMBER, "22PA01234", "TOOL", "fazan law fr-courts text {id}"),
     ("ECLI", r"ECLI:[A-Z]{2}:[A-Z0-9.]+:\d{4}:[A-Z0-9.]+", "ECLI:CZ:NS:2020:21.CDO.1.2020.1", "PERSON", "https://e-justice.europa.eu/ecli/{id}"),
 ]
 
@@ -214,6 +216,7 @@ def find(query: str) -> list[dict[str, Any]]:
             (rf"^https?://(?:www\.)?gov\.uk({uk_tribunals.ADDRESS})", "fazan law uk-tribunals text {}"),
             (de_courts.ADDRESS, "fazan law de-courts text {}"),
             (rf"^{at_courts.ADDRESS}", "fazan law at-courts text {}"),
+            (fr_courts.ADDRESS, "fazan law fr-courts text {}"),
             (r"//(?:www\.)?ecoi\.net/(?:.*/)?(?:document|dokument|doc|local)/(\d+)\b", "fazan coi ecoi text {}"),
         ):
             m = re.search(pattern, unquote(query), re.I)

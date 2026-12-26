@@ -45,6 +45,20 @@ _COURT_DE = re.compile(
     rf"{_NUMBERED}(?:spruch|\w*feststellungen\b[^.]*|beweiswürdigung\b[^.]*|(?:rechtliche |in )?(?:beurteilung|erwägungen|würdigung)|rechtslage|ergebnis|(?:zur )?zulässigkeit\b[^.]*"
     r"|(?:zu|in) der sache|kosten\w*|in rechtlicher hinsicht\b[^.]*|(?:der|das|die) [\w ]{3,80} hat [\w ,/§]{0,60}erwogen)\W*$", re.I
 )
+# French administrative decisions first tell the procedure and what each side says, and give the court's own reasons from one line on. "Considérant que" opens the reasons in the older form.
+_REASONS_FR = re.compile(r"^\W*(?:considérant ce qui suit\W*$|considérant (?:que |qu'))", re.I)
+_CLAIM_FR = re.compile(
+    r"(?<!ce que )(?<!ce qu')(?<!que le )(?<!que la )(?<!que l')(?<!comme le )(?<!\bque )(?<!\bayant )\b(?:f(?:ait|ont|aisait|aisaient) (?:\w+ )?valoir\b|(?:soutien(?:t|nent)|soutenai(?:t|ent)|allègu(?:e|ent)|prétend(?:ent)?"
+    r"|(?:a|ont) (?:soutenu|fait valoir)|rapporteure? publi(?:c|que) (?:a |conclu)\w*)\b[^.;]{0,80}?(?:\bqu(?:e\b|')|:))", re.I
+)
+_REJECTED_FR = re.compile(r"\bn(?:e |')(?:est|sont|était|étaient|serait)\b[^.;]{0,60}?\bfondée?s? à (?:soutenir|prétendre)\b|\bmoyens?\b[^.;]{0,60}?\btirée?s? de ce qu", re.I)
+_BELOW_FR = re.compile(r"\b(?:tribunal administratif|premiers? juges?|juge des référés du tribunal|cour administrative d'appel|cour nationale du droit d'asile|la cour)\b[^.;]{0,200}?\b(?:a|ont|avait|avaient) (?:\w+ )?(?:jugé|estimé|considéré|relevé|retenu|déduit)\b", re.I)
+_CASSATION_FR = re.compile(r"\ben (?:jugeant|estimant|considérant|retenant|déduisant)\b[^.;]*$", re.I)
+_AGREES_FR = re.compile(r"\b(?:à bon droit|à juste titre|n'(?:a|ont) (?:pas|ni)|sans (?:commettre|entacher|dénaturer|erreur))\b", re.I)
+_JUDGED_FR = re.compile(r"\bà tort\b|\berreur\b|\bdénatur|\bentaché", re.I)
+# Here the court takes the word again, inside the sentence that began with the claim.
+_TURN_FR = re.compile(r"\b(?:il (?:ne )?(?:ressort|résulte)|(?:il|elle)s? n(?:e |')(?:établi|appor|assorti|produi|justifi)\w*|toutefois|cependant|(?:cette|ces|la seule) (?:circonstances?|allégations?)|(?:ce|ces|un tel|de tels) moyens?|doi(?:t|vent) être écarté)", re.I)
+_NAMED_FR = re.compile(r"\b(?:lower courts?|courts? below|first instance|applicant|claimant|appellant|defendant|requérant|premiers? juges|soutien|soutenu|fai(?:t|sait) valoir|font valoir|rapporteure? publi)", re.I)
 _WEEKDAYS = {name: n % 7 for n, name in enumerate("monday tuesday wednesday thursday friday saturday sunday lunes martes miércoles jueves viernes sábado domingo lunes martes miercoles jueves viernes sabado domingo lundi mardi mercredi jeudi vendredi samedi dimanche".split())}
 _DAY = re.compile(rf"\b(?:({'|'.join(_WEEKDAYS)}),?\s+)?(?:the |el |le )?(\d{{1,2}})(?:st|nd|rd|th|er|º)?\s+(?:de\s+)?({'|'.join(MONTHS)})\b(?:,?\s+(?:del?\s+)?(\d{{4}}))?", re.I)
 _DEADLINE_CUE = re.compile(
@@ -109,9 +123,39 @@ def _reported(lines: list[str], line: int, quote: str) -> bool:
     return bool(_SUBJUNCTIVE.search(quote)) or any(_REPORTED.search(p) and p.endswith(":") for p in lines[above:line])
 
 
+def _reported_fr(lines: list[str], line: int, quote: str) -> bool:
+    """Whether a paragraph of French reasons gives here what a party or the court below said, or a claim that the court rejects."""
+    text, quote = flat(lines[line]), flat(quote)
+    head, found, rest = text.partition(quote[:40])
+    before = re.split(r"(?<=[^\W\d_]{3})[.;] (?=[A-ZÀ-Ý])", head + quote[:1])[-1][:-1] if found else ""
+    after = re.split(r"[.;] ", rest)[0]
+    if claims := list(_CLAIM_FR.finditer(before + quote)):
+        return not _TURN_FR.search(before + quote, claims[-1].end())
+    if (rejected := list(_REJECTED_FR.finditer(before))) and not _TURN_FR.search(before + quote, rejected[-1].end()):
+        return True
+    if _BELOW_FR.search(before + quote):
+        return not (_AGREES_FR.search(before + quote) or _JUDGED_FR.search(quote))
+    if _CASSATION_FR.search(before) and not _JUDGED_FR.search(quote):
+        return not _AGREES_FR.search(quote + after)
+    # An entry of a list belongs to the line that opens the list.
+    opening = next((flat(above) for above in reversed(lines[:line]) if above.strip() and not re.match(r"\W*[-–•]", above)), "") if re.match(r"\W*[-–•]", text) else ""
+    return opening.endswith(":") and bool(_CLAIM_FR.search(opening))
+
+
+def _of_french(lines: list[str], reasons: int, places: list[int], quote: str, told: str) -> str:
+    """`of_speaker` for a French administrative decision, whose own reasons begin at the line `reasons`."""
+    if _SAID_BY.search(told) or _NAMED_FR.search(told) or any(n >= reasons and not _reported_fr(lines, n, quote) for n in places):
+        return ""
+    if min(places) < reasons:
+        return f"these words stand before \"{lines[reasons].strip()[:60]}\", where the decision tells the procedure and what the parties say, so they may not be the court's own: {cut(quote)}"
+    return f"the judgment seems to report here what a party or the court below said, and not its own view: {cut(quote)}"
+
+
 def of_speaker(body: str, places: list[int], quote: str, paragraph: str) -> str:
     """Whether words from a judgment are only those of a party, of a court below or of a dissent, and the answer does not say so."""
     whole, told = body.splitlines(), paragraph.replace(quote, " ")  # a speaker named inside the quotation is not named by the answer
+    if places and (reasons := next((n for n, line in enumerate(whole) if _REASONS_FR.match(line)), None)) is not None:
+        return _of_french(whole, reasons, places, quote, told)
     lines, under = [line if len(line) < 120 and not re.search(r"[a-z]{3}\.$", line) else "" for line in whole], ""  # headings only
     for line in places:
         under = next((above for above in reversed(lines[: line + 1]) if _by_court(above) or _by_party(above)), "")

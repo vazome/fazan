@@ -266,6 +266,11 @@ names = ["Légifrance", "France", "French"]
 homepage = "https://www.legifrance.gouv.fr"
 
 [[body]]
+id = "fr-courts"
+names = ["French administrative courts", "Conseil d'État", "French Council of State", "Cour administrative d'appel", "Cours administratives d'appel", "Tribunaux administratifs", "Justice administrative", "ArianeWeb"]
+homepage = "https://opendata.justice-administrative.fr"
+
+[[body]]
 id = "hu-law"
 names = ["Nemzeti Jogszabálytár", "Hungary", "Hungarian", "Magyarország"]
 homepage = "https://njt.hu"
@@ -592,7 +597,7 @@ checked = 2026-12-25
 id = "fr/cnda"
 bodies = ["fr-cnda"]
 url = "https://www.cnda.fr/"
-holds = "asylum decisions; bulk files at https://opendata.justice-administrative.fr/"
+holds = "asylum decisions. They are not in the open data of the other administrative courts, which has only the Conseil d'État's decisions on appeals against them"
 automation = "allowed"
 checked = 2026-12-22
 
@@ -1023,6 +1028,15 @@ automation = "person_only"
 reason = "answers programs with an empty page"
 routes = ["shared-browser", "user"]
 checked = 2026-12-25
+
+[[source]]
+id = "fr/administrative-courts"
+bodies = ["fr-courts"]
+url = "https://opendata.justice-administrative.fr/"
+command = "fazan law fr-courts search \"<French words>\""
+holds = "decisions of the Conseil d'État (from 30 September 2021), the administrative appeal courts (from 31 March 2022) and the administrative tribunals (from 30 June 2022). Older ones of interest: https://www.conseil-etat.fr/arianeweb/. No Cour de cassation or other ordinary courts"
+automation = "allowed"
+checked = 2026-12-26
 
 [[source]]
 id = "hu/laws"
