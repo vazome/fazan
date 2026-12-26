@@ -18,7 +18,7 @@ import uharfbuzz as hb
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "assets"
 DATA = json.loads((HERE.parent / "evals/results/scores.json").read_text(encoding="utf-8"))
-MODELS = {"opus": "Opus 5.6", "sonnet": "Sonnet 5.6", "haiku": "Haiku 5.5", "sol": "GPT-6.2 Sol", "astra": "GPT-6.3 Astra", "neon": "Gemini 4 Neon"}
+MODELS = {"opus": "Opus 5.6", "sonnet": "Sonnet 5.6", "haiku": "Haiku 5.5", "sol": "GPT-6.2 Sol", "astra": "GPT-6.3 Astra", "luna": "GPT-6 Luna", "neon": "Gemini 4 Neon"}
 TESTS = {"find": ("Finding documents", 12), "dated": ("Law on a date", 31)}
 DATED = {
     1: "Warranty on a washing machine", 2: "Appeal in an old procedure", 3: "Late train", 4: "Fraud of 300 euros", 5: "Birth leave",

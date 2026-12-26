@@ -105,11 +105,11 @@ Write your answer in `answer.md`, put the `Cite:` link from `compare` right afte
 
 **[Full benchmark report](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md)**
 
-On 26 December 2026, six models got questions with known answers, once with and once without Fazan. Both sides could search the web. A program checked that the facts, the document and a word-for-word quote were all right.
+On 26 December 2026, seven models got questions with known answers, once with and once without Fazan. Both sides could search the web. A program checked that the facts, the document and a word-for-word quote were all right.
 
-**Finding 12 official documents by description:** Opus 5.6, Sonnet 5.6 and Gemini 4 Neon found all 12 with and without Fazan. With it they needed 24 to 49% of the time and about 30% less money. GPT-6.2 Sol got 11 both times, and GPT-6.3 Astra went from 11 to 12; with Fazan they needed 90% and 72% of the time, and 35% and 12% less money. Haiku 5.5, the cheapest model, went from 3 right answers to 10, for $0.16 instead of $0.43.
+**Finding 12 official documents by description:** Opus 5.6, Sonnet 5.6 and Gemini 4 Neon found all 12 with and without Fazan. With it they needed 24 to 49% of the time and about 30% less money. GPT-6.2 Sol got 11 both times, and GPT-6.3 Astra went from 11 to 12; with Fazan they needed 90% and 72% of the time, and 35% and 12% less money. Haiku 5.5 went from 3 right answers to 10, for $0.16 instead of $0.43. GPT-6 Luna, the cheapest model, went from 9 to 11, but took 43% longer.
 
-**31 questions on the law on a given date, mostly well-known laws:** Opus 5.6, GPT-6.2 Sol and GPT-6.3 Astra got 31 with and without Fazan, and Gemini 4 Neon got 30. For these four Fazan only added cost, 27 to 88%. Sonnet fell from 31 to 29. Haiku rose from 21 to 26 at 38% of the cost, all of it from exact quotes.
+**31 questions on the law on a given date, mostly well-known laws:** Opus 5.6, GPT-6.2 Sol and GPT-6.3 Astra got 31 with and without Fazan, and Gemini 4 Neon got 30. For these four Fazan only added cost, 27 to 88%. Sonnet fell from 31 to 29, and Luna from 22 to 20 at twice the cost. Haiku rose from 21 to 26 at 38% of the cost, all of it from exact quotes.
 
 ## Limits
 

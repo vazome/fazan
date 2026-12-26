@@ -1,4 +1,4 @@
-"""Run both question sets on one model, with and without Fazan: `python evals/run_models.py OUT opus|sonnet|haiku|sol|astra|neon ...`.
+"""Run both question sets on one model, with and without Fazan: `python evals/run_models.py OUT opus|sonnet|haiku|sol|astra|luna|neon ...`.
 
 Each batch of four questions is a fresh headless agent in its own folder. The agents keep the user's own rules, hooks,
 settings, permission checks and session logs, the same on both sides. A bubblewrap sandbox hides the answer keys (this
@@ -25,9 +25,9 @@ HOME = Path.home()
 KIT = HOME / ".cache" / "fazan-kit"  # the version under test: made by kit(), outside every hidden folder
 SKILLS = ("fazan-legal-research", "fazan-legal-sources", "fazan-web-archives")
 EFFORT = "medium"
-CODEX = {"sol": "gpt-6.2-sol", "astra": "gpt-6.3-astra"}
+CODEX = {"sol": "gpt-6.2-sol", "astra": "gpt-6.3-astra", "luna": "gpt-6-luna"}
 # US dollars per million tokens, list price on 26 December 2026: fresh input, cached input, output. Claude reports its own cost.
-PRICES = {"sol": (2, .10, 10), "astra": (8, .40, 40), "neon": (3, .15, 15)}
+PRICES = {"sol": (2, .10, 10), "astra": (8, .40, 40), "luna": (.10, .01, .50), "neon": (3, .15, 15)}
 # For this session only: the network in its shell sandbox, as the other two have, and the fazan command, as Claude has.
 NEON = json.dumps({"permissions": {"allow": ["read_url(*)", "command(fazan)"]}})
 READING = ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch", "Skill"]
