@@ -26,7 +26,7 @@ fazan setup
 - **Links to the source.** Every checked quote leads to the official text, with a copy saved on your computer.
 - **No subscription.** The law comes free from official sites. Only trademark registers and saving web pages to the Internet Archive need a key, and those are free too.
 
-**Coverage:** law compared by date for Spain, Catalonia, the EU, the UK, Austria and Switzerland. Decisions of UK tribunals, the European Court of Human Rights and UN human rights committees, one at a time. For other jurisdictions, Fazan points to the official source and checks quotes against what you save, without checking which version applied on your dates. In 13 more countries, among them France, Germany, Italy and the Netherlands, it can also look up a law by its title or number, in an open dataset with gaps.
+**Coverage:** law compared by date for Spain, Catalonia, the EU, the UK, Austria, the Netherlands and Switzerland. Decisions of UK tribunals, the European Court of Human Rights and UN human rights committees, one at a time. For other jurisdictions, Fazan points to the official source and checks quotes against what you save, without checking which version applied on your dates. In 11 more countries, among them France, Germany and Italy, it can also look up a law by its title or number, in an open dataset with gaps.
 
 It also searches trademark registers, reports on countries of origin, official statistics and old copies of web pages.
 

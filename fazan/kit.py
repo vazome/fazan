@@ -284,7 +284,7 @@ def _rules(record: dict[str, Any], lines: list[str], parts: tuple[Any, ...], tol
         if british and _names(text, record["article"]):
             deciding = deciding or [text]
         elif jurisdiction(record) not in ("es", "eu", "uk"):  # in a language or a form in which no program here tells the deciding sentences apart
-            deciding = re.split(r"(?<=[.;:])(?<!\b\d\.)(?<!\b\d\d\.)(?<!BGBl\.)\s+(?=[^\W\d_])", text)  # not after the day of "17. März"
+            deciding = re.split(r"(?<=[.;:])(?<!\b\w\.)(?<!\b\d\d\.)(?<!BGBl\.)\s+(?=[^\W\d_])", text)  # not after the day of "17. März" or the "a." of a list
         if not deciding or british and not (LIMIT.search(text) or _names(text, record["article"])) or not british and _aside(p, text, record):
             aside.append(f"  line {p.start + 1}: {name}: {text[:110]}")
             continue

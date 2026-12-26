@@ -41,6 +41,10 @@ COUNTRIES = {
             "uk", "United Kingdom", "ukpga/2015/15", "9", (".legislation.gov.uk",),
             "Contains public sector information licensed under the Open Government Licence v3.0 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)", "English",
         ),
+        Country(
+            "nl", "Netherlands", "BWBR0005290", "7:668a", (".repository.officiele-overheidspublicaties.nl", ".wetten.overheid.nl"),
+            "Basiswettenbestand (https://wetten.overheid.nl), CC0 1.0. A consolidated text: the Staatsblad is the official publication.", "Dutch",
+        ),
     )
 }
 # (whose law, the subcommand of `fazan law`, what it can do with the act, the form of the number)
@@ -54,6 +58,7 @@ _FORMS = (
         r"|(?:https?://)?(?:www\.fedlex|fedlex\.data)\.admin\.ch/eli/(?P<address>cc/\d+/[\w-]+)(?:/\d{8})?(?:/(?:de|fr|it|rm|en))?/?)(?P<provision>#[\w/-]+)?"
     )),
     ("at", "at", _ALL, re.compile(r"(?:at/|https?://(?:www\.|ogd\.)?ris\.bka\.gv\.at/GeltendeFassung\.wxe\?(?:[^&#]*&)*Gesetzesnummer=)(?P<id>\d{8})(?:&[^#]*)?", re.I)),
+    ("nl", "nl", _ALL, re.compile(r"(?:https?://wetten\.overheid\.nl/)?(?P<id>BWBR\d{7})(?:/\d{4}-\d\d-\d\d(?:/\d+)?)?/?(?:\?[^#\s]*)?(?P<provision>#[\w.:-]+)?")),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -72,7 +77,7 @@ class Act:
 
 
 def recognise(text: str) -> Act | None:
-    """The act that a number, or an address of legislation.gov.uk, names. None: no form known here."""
+    """The act that a number, or an address of legislation.gov.uk or wetten.overheid.nl, names. None: no form known here."""
     for jurisdiction, source, commands, form in _FORMS:
         if found := form.fullmatch(text.strip()):
             named = found.groupdict()

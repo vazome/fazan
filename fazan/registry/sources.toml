@@ -212,7 +212,7 @@ homepage = "https://diariodarepublica.pt"
 
 [[body]]
 id = "nl-law"
-names = ["Wettenbank", "Netherlands", "Dutch", "Nederland"]
+names = ["Basiswettenbestand", "Wettenbank", "Netherlands", "Dutch", "Nederland"]
 homepage = "https://wetten.overheid.nl"
 
 [[body]]
@@ -876,11 +876,11 @@ checked = 2026-12-25
 id = "nl/laws"
 bodies = ["nl-law"]
 url = "https://wetten.overheid.nl/"
-holds = "Dutch law: https://wetten.overheid.nl/BWBR0005290/ is today's wording, and a date at the end gives the version that starts on that day"
+command = "fazan search --in nl <words>, then fazan compare <number> <article>"
+holds = "acts, decrees and ministerial rules of the Netherlands with their earlier wordings, for most acts from 2002 on; no treaties, no local rules"
 law = true
-legalize = "nl"
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-26
 
 [[source]]
 id = "at/laws"
