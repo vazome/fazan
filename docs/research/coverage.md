@@ -45,16 +45,15 @@ A `robots.txt` alone does not close a source. It is written for crawlers, and Fa
 | 14 | Slovakia (Slov-Lex) | per act, every version since publication | not found for these pages | HTML, JSON search | Slovak | compare by date | medium | built: compare by date, also Czechoslovak acts from 1945 |
 | 15 | Latvia (Likumi.lv) | per act | silent | HTML | Latvian | compare by date | medium | built: compare by date, with the versions the site keeps |
 | 16 | Japan (e-Gov) | per act, every version from April 2017 | PDL 1.0, also commercial | API | Japanese | compare by date | medium | built: compare by date from April 2017 |
-| 17 | Slovenia (PISRS) | per act; the dates are inside the texts | not found | JSON without documentation | Slovene | compare by date | medium | planned |
-| 18 | Hong Kong | per section, from 1997 | commercial use allowed; indemnity clause | parts of large zip files; the site itself sends programs to a browser check | English, Chinese | compare by date | medium | planned |
-| 19 | Lithuania (e-Seimas) | the site lists the editions of an act; texts not tested | CC BY 4.0 for the open data | HTML | Lithuanian | to be shown | large | later |
-| 20 | Ireland (Revised Acts) | dated PDFs of whole acts | CC BY 4.0 | HTML, PDF | English | find and read; compare later | large | later |
-| 21 | Germany | none: the new federal portal plans earlier versions for 2028 | licence not settled | API | German | find and read | small | later |
-| 22 | Poland | none: consolidated announcements | not found | API, PDF | Polish | find and read | medium | later |
-| 23 | Ukraine | listed; answered "too many requests" when tested | CC BY 4.0 | API | Ukrainian | to be shown | medium | later |
-| 24 | Brazil | every wording, but dated by the day the law was signed | CC BY 4.0 | API | Portuguese | find and read. By date it would be wrong: article 406 of the Civil Code is about two months early | small | later |
-| 25 | Romania | pages by date, but a new date can be only a note of the editors | none found | HTML, SOAP | Romanian | find and read | large | later |
-| 26 | Sweden, Denmark, Croatia, Malta, Uruguay, Argentina, Mexico, India, South Africa | today's text, or as published | differ | HTML or API | own | find and read; `fazan sources get` does this already for most | small to medium | later |
+| 17 | Hong Kong | per section, from 1997 | commercial use allowed; indemnity clause | parts of large zip files; the site itself sends programs to a browser check | English, Chinese | compare by date | medium | planned |
+| 18 | Lithuania (e-Seimas) | the site lists the editions of an act; texts not tested | CC BY 4.0 for the open data | HTML | Lithuanian | to be shown | large | later |
+| 19 | Ireland (Revised Acts) | dated PDFs of whole acts | CC BY 4.0 | HTML, PDF | English | find and read; compare later | large | later |
+| 20 | Germany | none: the new federal portal plans earlier versions for 2028 | licence not settled | API | German | find and read | small | later |
+| 21 | Poland | none: consolidated announcements | not found | API, PDF | Polish | find and read | medium | later |
+| 22 | Ukraine | listed; answered "too many requests" when tested | CC BY 4.0 | API | Ukrainian | to be shown | medium | later |
+| 23 | Brazil | every wording, but dated by the day the law was signed | CC BY 4.0 | API | Portuguese | find and read. By date it would be wrong: article 406 of the Civil Code is about two months early | small | later |
+| 24 | Romania | pages by date, but a new date can be only a note of the editors | none found | HTML, SOAP | Romanian | find and read | large | later |
+| 25 | Sweden, Denmark, Croatia, Malta, Uruguay, Argentina, Mexico, India, South Africa | today's text, or as published | differ | HTML or API | own | find and read; `fazan sources get` does this already for most | small to medium | later |
 
 ## Bodies, ranked the same way
 
@@ -65,7 +64,7 @@ A `robots.txt` alone does not close a source. It is written for crawlers, and Fa
 | 3 | UK tribunals and the CMA (GOV.UK) | Open Government Licence | API | find and read | small | built: find and read |
 | 4 | French administrative courts | Open Licence 2.0 | JSON without documentation, monthly files | find and read | medium | built: find and read, from the end of 2021 on |
 | 5 | Dutch courts (Rechtspraak) | public domain, by the record on data.overheid.nl | API: by ECLI, or by court and day; no search by words | read by ECLI | small | built: read by ECLI, list by court and day |
-| 6 | Polish courts (SAOS) | not read | API | find and read | small | later |
+| 6 | Polish courts (SAOS) | not read | API | find and read | small | later: a university runs the collection, not the courts, so it is no official source; the Supreme Administrative Court's own site cut the connection |
 | 7 | EFTA Court | not read | JSON, PDF | find and read | small | later |
 | 8 | European Banking Authority, questions and answers | reuse allowed | page by number | read by number | small | later |
 | 9 | EPO Boards of Appeal | site terms | page by number | read by number | small | later |
@@ -79,6 +78,7 @@ A `robots.txt` alone does not close a source. It is written for crawlers, and Fa
 | France, Légifrance | the site shows a human check. The official API wants a free key, the open data is a file of 1.2 GB | a free PISTE key from the user |
 | Chile, Ley Chile | the service now wants a key | a free key |
 | New Zealand | the API wants a personal key, the site a browser check | a free key |
+| Slovenia, PISRS | its interface for programs needs a permission and a key from the government's legislation office; the site then refused our requests | the permission |
 | South Korea | key and registered address | a key |
 | Hungary, njt.hu | ends the connection of programs | the publisher |
 | Iceland, Cyprus, Lithuania's e-tar.lt | a human check or a block page | the publisher |
