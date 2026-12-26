@@ -18,13 +18,17 @@ export const DARK = { ground: "#0D1117", ink: "#F5F5F5", soft: "#A3A9B1", red: "
 // Every text stays for at least 0.25 seconds a word, the usual pace of silent reading (238 words a minute, Brysbaert 2019).
 export const T = {
   shrink: 3.8, agent: 4.6, draft: 5.7, check: 9.3, blocked: 10.2, strike: 11.4, compare: 12.8, time: 14.2, turn: 15.6, lands: 17.7, recheck: 21.1, match: 22,
-  facts: 24.6, tokens: 25.6, motto: 29, logo: 33.4, close: 37, again: 38, end: 38.95,
+  facts: 24.6, tokens: 25.6, motto: 29, logo: 34.9, close: 39.3, again: 40.3, end: 41.25,
 };
 // When the agent is at work: it thinks and answers until the check blocks it, looks the law up and puts the answer right, and checks again.
 const WORK = [[T.agent + 0.4, T.blocked], [T.compare, T.lands + 2.6], [T.recheck - 0.3, T.match]];
 export const STILL = 20.5; // shown to people who asked their system for less motion
 // What Fazan is, in the scene before the logo.
-const MOTTO = ["Legal research", "for AI agents."];
+// Its lines, with their height on the page, their size, and when each one comes.
+const MOTTO: [string, number, number, number][] = [
+  ["Legal research", 212, 104, 0], ["for AI agents.", 354, 104, 0.45],
+  ["Context7/RTK for law.", 534, 50, 1.3], ["Blocks made-up or outdated law.", 606, 50, 1.75],
+];
 // What the renter types, and when each line starts. The first line is there when the film starts, and is typed at its end.
 const QUESTION: [number, string][] = [[0, "I rented in February 2019."], [0.85, "I can stay 5 years, right?"], [1.9, "My landlord says 3."]];
 const TEXT = 300; // where text starts, right of the margin line
@@ -260,12 +264,12 @@ const Smear = ({ id, by }: { id: string; by: number }) => (
 );
 
 /** A line of large type that comes out from behind the margin line, and goes back there. */
-function Motto({ from, y, children }: { from: number; y: number; children: string }) {
+function Motto({ from, y, size, children }: { from: number; y: number; size: number; children: string }) {
   const { now, go } = useGo();
   if (now < from || now >= T.logo) return null;
   const out = go(from, 1.1) - go(T.logo - 0.4, 0.4, LEAVE);
   return (
-    <div style={{ position: "absolute", left: 247, top: y, padding: `0 20px 30px ${TEXT - 247}px`, fontSize: 104, fontWeight: 800, lineHeight: 1.3, whiteSpace: "nowrap", maskImage: out < 1 ? `linear-gradient(90deg, #000 ${out * 125 - 25}%, transparent ${out * 125}%)` : undefined, overflow: "hidden" }}>
+    <div style={{ position: "absolute", left: 247, top: y, padding: `0 20px 30px ${TEXT - 247}px`, fontSize: size, fontWeight: size > 100 ? 800 : 600, lineHeight: 1.3, whiteSpace: "nowrap", maskImage: out < 1 ? `linear-gradient(90deg, #000 ${out * 125 - 25}%, transparent ${out * 125}%)` : undefined, overflow: "hidden" }}>
       <span style={{ display: "inline-block", transform: `translateX(${(out - 1) * 160}px)` }}>{children}</span>
     </div>
   );
@@ -302,10 +306,12 @@ function Flags() {
   );
 }
 
+// The mark of GitHub, from its own Octicons (MIT).
+const GITHUB = "M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656";
 const mono: CSSProperties = { fontFamily: "'DejaVu Sans Mono', monospace", fontSize: 42, fontWeight: 400, lineHeight: 1.4 };
 // Widths in Besley without ligatures, of the words that change, bold at 54 px.
 const WRONG: [number, number] = [186.3, 146.9], FIVE: [number, number] = [31.5, 31], CINCO: [number, number] = [306.1, 265.6];
-const LOGO = { left: 410, top: 250, width: 860, scale: 860 / 1632 };
+const LOGO = { left: 410, top: 208, width: 860, scale: 860 / 1632 };
 // Parts of the logo, in its own units: the bird ends at 332 with its beak across the line, the lines of text at 530, and the name follows.
 const LINE = 288, BEAK = 332, LINES = 530, NAME = 1632;
 /** The part of the logo between two of its x positions, moved by `shift` behind the window from `left` to `right`. */
@@ -395,7 +401,7 @@ export function Film({ dark, logo, colors }: { dark: boolean; logo: string; colo
         </AbsoluteFill>
       )}
 
-      {MOTTO.map((words, i) => <Motto key={words} from={T.motto + i * 0.45} y={308 + i * 142}>{words}</Motto>)}
+      {MOTTO.map(([words, y, size, wait]) => <Motto key={words} from={T.motto + wait} y={y} size={size}>{words}</Motto>)}
       <Flags />
 
       {open > 0 && (
@@ -414,7 +420,10 @@ export function Film({ dark, logo, colors }: { dark: boolean; logo: string; colo
           </Part>
         </div>
       )}
-      <Command from={T.logo + 1.4} answer={T.end} to={T.close + 0.1} x={547} y={610}>$ uv tool install fazan</Command>
+      <Command from={T.logo + 1.4} answer={T.end} to={T.close + 0.1} x={547} y={566}>$ uv tool install fazan</Command>
+      <Part from={T.logo + 2.5} to={T.close + 0.1} x={547} y={656} style={{ ...mono, display: "flex", alignItems: "center", gap: 24 }}>
+        <svg viewBox="0 0 16 16" style={{ width: 50, height: 50 }}><path fill="var(--ink)" d={GITHUB} /></svg>vazome/fazan
+      </Part>
     </AbsoluteFill>
   );
 }
