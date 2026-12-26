@@ -1,0 +1,38 @@
+# Czech law (e-Sbírka)
+
+Acts, decrees (`vyhláška`) and government orders (`nařízení vlády`), in Czech. Czechoslovak acts from 1918 on are there too.
+
+```bash
+fazan search --in cz občanský zákoník              # Czech words of the title, accents may be left out, or an abbreviation: LZPS
+fazan compare cz/2012/89 2235 "příloha 1"
+fazan law cz text "89/2012 Sb." --article "§ 2235" --as-of 20200115
+```
+
+- **The number** is the year, then the number: 89/2012 Sb. is `cz/2012/89`. The form people cite, `"89/2012 Sb."`, and an address on `e-sbirka.gov.cz` work too, and a date in the address counts. Treaties (`Sb. m. s.`) are `cz/sm/2012/89`.
+- **A provision** is `2235`, `"§ 2235"`, `10a`, `"čl. 10"` or `"příloha 1"`. A paragraph (`odst.`) gives the whole section. An annex often holds tables: each row is one line.
+- **These texts are informative** (`informativní znění`). Only the act as published binds. Say so where a word decides the case.
+- **Footnotes** and their marks are left out: they explain and are not law.
+
+## What stops you, and why
+
+- **`NOT YET IN FORCE`** with words under it: the act was published but had not started. The site counts a version from the day of publication, so its own dates look earlier than the start.
+- **"the act started in parts":** e-Sbírka does not date the single provisions. Read the provision on the start (`Účinnost`), mostly the last section, and see whether yours is named there.
+- **"NOT IN THIS TEXT":** a new act is in force, and the text does not have its changes yet. The ministry has up to 30 days to load them. Open the act named.
+- **"nothing shows whether ... was amended":** either a new act changes "some laws" that its title does not name, and it is not loaded yet, or the register does not show a change that a title names. The warning of `text` names the act. Open it, then use `fazan compare`, where the answer can tell this open point.
+- **"is not in the open data yet":** the act itself is that new. The page of e-Sbírka has the signed PDF.
+- **"incomplete or wrong text":** the server left rows out or mixed them. Try again; it says nothing about the law.
+- **`as first published`:** treaties, notices and the like have no later versions there.
+
+## Rules
+
+- They come from the acts that the register names beside your provision: their transitional provisions (`Přechodná ustanovení`) in the same part, and their provision on the start. For a repealed act they come from the act that repealed it.
+- The register does not hold every change. Where the words differ and it names no act, the tool says so: look at the history of the act on the official page.
+- "on the first day of the month after publication" gives no date. The date is the start of the version, in the heading of the wording.
+- "it got another number": the same rule can stand under another section on the other date. Compare that one too.
+- `Note` names judgments of the Constitutional Court on a request about your provision. Whether the court annulled it stands in the judgment.
+
+## What it does not cover
+
+- **Judgments**, except those titles. Say in the answer that courts were not searched, if they were not.
+- **Pictures**, such as road signs: the tool marks the place and does not read them.
+- **Orders of regions and towns.**

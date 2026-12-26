@@ -78,6 +78,10 @@ COUNTRIES = {
             "Riigi Teataja, Ministry of Justice and Digital Affairs of Estonia (https://www.riigiteataja.ee), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).", "Estonian",
         ),
         Country(
+            "cz", "Czechia", "cz/2012/89", "2235", (".opendata.eselpoint.gov.cz", ".e-sbirka.gov.cz"),
+            "e-Sbírka, Ministerstvo vnitra ČR (https://e-sbirka.gov.cz): free of copyright, by its record in the Czech catalogue of open data. The text for a day is informative (informativní znění): only the published act is binding.", "Czech",
+        ),
+        Country(
             "jp", "Japan", "jp/129AC0000000089", "4", (".laws.e-gov.go.jp",),
             "e-Gov法令検索, Digital Agency of Japan (https://laws.e-gov.go.jp), Public Data License 1.0 (https://www.digital.go.jp/resources/open_data/public_data_license_v1.0). A consolidated text, laid out again here: where it differs from the official gazette (官報), the gazette counts.", "Japanese",
         ),
@@ -136,6 +140,13 @@ _FORMS = (
     ("ee", "ee", _ALL, re.compile(
         r"(?:ee/|(?:https?://)?(?:www\.)?riigiteataja\.ee/(?:et/)?akt/)(?P<id>\d{4,12})(?:\.xml)?(?:[?&]leiaKehtiv)?(?P<provision>#para\d+(?:b\d+)?(?:lg[\db]+)?(?:p[\db]+)?)?", re.I
     )),
+    # A Czech act by year and number, cz/2012/89, as people cite it, "89/2012 Sb.", or its address. Without a collection it is one of the laws (sb).
+    ("cz", "cz", _ALL, re.compile(
+        r"(?:cz/(?P<id>(?:(?:sb|sm|ul0|ul1)/)?\d{4}/n?\d+)"
+        r"|(?:č\. ?)?(?P<cited>n?\d+/\d{4} Sb\.(?: ?m\. ?s\.)?)"
+        r"|https?://(?:(?:www\.)?e-sbirka\.gov\.cz/(?:eli/cz/)?|opendata\.eselpoint\.gov\.cz/esel-esb/eli/cz/)(?P<address>(?:sb|sm|ul0|ul1)/\d{4}/n?\d+)(?:/\d{4}-\d\d-\d\d)?/?(?:\?[^#\s]*)?)"
+        r"(?P<provision>(?:#|/dokument/)[\w/().-]+)?", re.I
+    )),
     # The number that e-Gov gives a law: the year of the era, the kind and the number of the act, always 15 characters.
     ("jp", "jp", _ALL, re.compile(
         r"(?:jp/|https?://laws\.e-gov\.go\.jp/law/)(?P<id>\d{3}[A-Z][A-Z0-9]{11})(?:/\d{8}_[A-Z0-9]{15})?/?(?:\?[^#\s]*)?(?P<provision>#[\w:-]+)?", re.I
@@ -166,7 +177,7 @@ def recognise(text: str) -> Act | None:
     for jurisdiction, source, commands, form in _FORMS:
         if found := form.fullmatch(text.strip()):
             named = found.groupdict()
-            return Act(jurisdiction, source, commands, _written(source, named["id"] or named.get("address") or named.get("eli") or ""), named.get("provision") or "")
+            return Act(jurisdiction, source, commands, _written(source, named["id"] or named.get("address") or named.get("eli") or named.get("cited") or ""), named.get("provision") or "")
     return None
 
 
@@ -177,6 +188,10 @@ def _written(source: str, number: str) -> str:
         return f"au/{number.upper()}"
     if source in ("at", "ee", "fi", "lu"):
         return f"{source}/{number}"
+    if source == "cz":
+        if cited := re.match(r"(n?\d+)/(\d{4}) Sb\.(.*)", number, re.I):
+            number = f"{'sm/' if cited[3] else ''}{cited[2]}/{cited[1]}"
+        return "cz/" + number.lower().removeprefix("sb/")
     if source == "jp":
         return f"jp/{number.upper()}"
     if source == "us":

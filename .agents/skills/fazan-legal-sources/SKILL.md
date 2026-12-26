@@ -36,6 +36,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Canadian federal acts and regulations (no provincial law or rulings) | `fazan search --in ca <words>`, `fazan law ca text ca/C-46 --article 737 --as-of YYYYMMDD` | [ca.md](references/ca.md) |
 | Australian federal acts and instruments (no state or territory law, no rulings) | `fazan search --in au <words>`, `fazan law au text au/C2004A03712 --article 6 --as-of YYYYMMDD` | [au.md](references/au.md) |
 | Luxembourg codes, and acts with a consolidated text | `fazan search --in lu <words>`, `fazan law lu text lu/code/travail --article "L. 121-6" --as-of YYYYMMDD` | [lu.md](references/lu.md) |
+| Czech acts, decrees and government orders | `fazan search --in cz <words>`, `fazan law cz text cz/2012/89 --article 2235 --as-of YYYYMMDD` | [cz.md](references/cz.md) |
 | Estonian laws and national regulations | `fazan search --in ee <words>`, `fazan law ee text ee/13198023 --article 29 --as-of YYYYMMDD` | [ee.md](references/ee.md) |
 | Japanese laws, cabinet orders, ordinances and rules | `fazan search --in jp <words>`, `fazan law jp text jp/129AC0000000089 --article 4 --as-of YYYYMMDD` | [jp.md](references/jp.md) |
 | Portuguese acts with a consolidated text | `fazan search --in pt <words>`, `fazan law pt text pt/lei/7/2009 --article 366 --as-of YYYYMMDD` | [pt.md](references/pt.md) |

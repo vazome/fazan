@@ -306,6 +306,11 @@ names = ["Finlex", "Finland", "Finnish", "Suomi"]
 homepage = "https://www.finlex.fi"
 
 [[body]]
+id = "cz-law"
+names = ["e-Sbírka", "Sbírka zákonů", "Czechia", "Czech Republic", "Czech", "Česko", "Česká republika"]
+homepage = "https://e-sbirka.gov.cz"
+
+[[body]]
 id = "ee-law"
 names = ["Riigi Teataja", "Estonia", "Estonian", "Eesti"]
 homepage = "https://www.riigiteataja.ee"
@@ -342,7 +347,7 @@ homepage = "https://lovdata.no"
 
 [[body]]
 id = "eu-n-lex"
-names = ["N-Lex", "Bulgaria", "Croatia", "Cyprus", "Czechia", "Czech Republic", "Czech", "Denmark", "Danish", "Greece", "Greek", "Lithuania", "Malta", "Romania", "Slovakia", "Slovenia"]
+names = ["N-Lex", "Bulgaria", "Croatia", "Cyprus", "Denmark", "Danish", "Greece", "Greek", "Lithuania", "Malta", "Romania", "Slovakia", "Slovenia"]
 homepage = "https://n-lex.europa.eu"
 
 # ---------------- EU ----------------
@@ -1066,6 +1071,16 @@ bodies = ["fi-law"]
 url = "https://www.finlex.fi/"
 command = "fazan search --in fi <words>, then fazan compare <number> <article>"
 holds = "Finnish acts and decrees in Finnish, compared by date from the versions Finlex keeps, for most acts from about 2015 on; older days only for provisions without a change since. The consolidated text is informative, the statute book has the authentic one; no judgments"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "cz/laws"
+bodies = ["cz-law"]
+url = "https://e-sbirka.gov.cz/"
+command = "fazan search --in cz <words>, then fazan compare <number> <article>"
+holds = "Czech acts, decrees and government orders in Czech, with each version since publication, also of Czechoslovak acts from 1918 on. New acts are loaded up to 30 days late: the tool names those in force that it cannot read. Treaties and notices only as published. Pictures are not read. Judgments of the Constitutional Court by title only"
 law = true
 automation = "allowed"
 checked = 2026-12-26
