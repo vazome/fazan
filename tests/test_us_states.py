@@ -75,6 +75,7 @@ class Numbers(unittest.TestCase):
             ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
             ("us-mo/290/290.502", "us-mo/290", "/290.502"), ("Mo. Rev. Stat. § 290.502(3) (2016)", "us-mo/290", "/290.502"), ("§ 290.502, RSMo 2016", "us-mo/290", "/290.502"), ("RSMo Section 400.9a-101", "us-mo/400", "/400.9A-101"),
             ("us-ut/41-6A-502", "us-ut/41", "/41-6a-502"), ("Utah Code Ann. § 63g-2-103(1)(a) (2020)", "us-ut/63G", "/63G-2-103"), ("Utah Code Section 76-5-102.4", "us-ut/76", "/76-5-102.4"),
+            ("D.C. Code § 32–1003(f)(2)", "us-dc/32", "/32-1003"), ("D.C. Official Code § 4-205.19k", "us-dc/4", "/4-205.19k"), ("us-dc/27a/27a-101", "us-dc/27A", "/27A-101"), ("us-dc/28:2a-101", "us-dc/28", "/28:2A-101"),
         ):
             with self.subTest(said):
                 named = recognise(said)
@@ -962,6 +963,209 @@ class Utah(StateCase):
             self.stops(EXIT_NOT_FOUND, self.search, "zebra")
             self.found = b"Server returned HTTP response code: 400"
             self.stops(EXIT_UPSTREAM, self.search, "zebra")
+# ---------------- District of Columbia ----------------
+
+
+DC_API = "https://api.github.com/repos/DCCouncil/law-xml-codified/"
+DC_CODE = "https://raw.githubusercontent.com/DCCouncil/law-xml-codified/"
+BRUSH = "A stable shall brush a horse every day."
+COMB = "A stable shall brush and comb a horse every day."
+
+
+def note_dc(doc: str, start: str, *, kind: str = "History", shown: bool = True, text: str = "", app: str = "") -> str:
+    return f'<annotation doc="{doc}" type="{kind}" eff="{start}" app="{app or start}"{"" if shown else " display=\'false\'"}>{text}</annotation>'
+
+
+class DistrictOfColumbia(StateCase):
+    """Each day of publication has a commit; the file of the section changes on some of them."""
+
+    state = "us-dc"
+    act = "us-dc/8"
+    article = "8-1801"
+    head = "f" * 40
+    FIRST = note_dc("D.C. Law 20-5", "2014-03-11")
+    CHANGE = note_dc("D.C. Law 25-9", "2024-03-01")
+
+    def setUp(self) -> None:
+        super().setUp()
+        refs = {"2021-10-18": "a" * 40, "2021-10-18.2026-05-19": "a" * 40, "2026-05-23": self.head, "2026-05-23.2026-12-20": self.head}
+        self.site[f"{DC_API}git/matching-refs/heads/publication/"] = json.dumps([{"ref": f"refs/heads/publication/{name}", "object": {"sha": sha}} for name, sha in refs.items()]).encode()
+        self.worked_in("2026-12-25")
+
+    def worked_in(self, day: str) -> None:
+        self.site[f"{DC_CODE}{self.head}/us/dc/council/code/index.xml"] = f'<document xmlns="https://code.dccouncil.us/schemas/dc-library"><meta><recency through="{day}"/></meta></document>'.encode()
+
+    def section(self, words: str, *notes: str, reason: str = "", banner: str = "", heading: str = "Brushing.") -> str:
+        body = f"<para><num>(a)</num><para><num>(1)</num><text>{words}</text></para></para><para><num>(b)</num><text>It keeps a book.</text></para>" if words else f"<text>{reason}.</text>"
+        return (
+            '<section xmlns="https://code.dccouncil.us/schemas/dc-library" xmlns:codify="https://code.dccouncil.us/schemas/codify"><num>8-1801</num>'
+            + (f"<text>\n *NOTE: This section includes amendments by {banner}.* </text>" if banner else "") + (f"<reason>{reason}</reason>" if reason else "")
+            + f"<heading>{heading}</heading>{body}<codify:annotation>Not for readers.</codify:annotation><annotations>{''.join(notes)}</annotations></section>"
+        )
+
+    def published(self, files: dict[str, str | None], number: str = "8-1801") -> None:
+        """What the file of the section was from each day on; None: taken out."""
+        path = f"us/dc/council/code/titles/8/sections/{number}.xml"
+        shas = {day: f"{n:040x}" for n, day in enumerate(files, 1)}
+        self.site[f"{DC_API}commits?sha={self.head}&path={path}&per_page=100&page=1"] = json.dumps([{"sha": shas[d], "commit": {"message": f"{d}/{d}"}} for d in sorted(files, reverse=True)]).encode()
+        for day, body in files.items():
+            self.site.pop(f"{DC_CODE}{shas[day]}/{path}", None)
+            if body is not None:
+                self.site[f"{DC_CODE}{shas[day]}/{path}"] = body.encode()
+
+    def law(self, number: str, *parts: str) -> None:
+        self.site[f"{DC_CODE}{self.head}/us/dc/council/periods/{number.partition('-')[0]}/laws/{number}.xml"] = (
+            f'<document xmlns="https://code.dccouncil.us/schemas/dc-library" xmlns:codify="https://code.dccouncil.us/schemas/codify" xmlns:codified="https://code.dccouncil.us/schemas/codified" id="D.C. Law {number}">{"".join(parts)}</document>'
+        ).encode()
+
+    def two(self) -> None:
+        self.published({"2021-10-18": self.section(BRUSH, self.FIRST), "2024-03-20": self.section(COMB, self.FIRST, self.CHANGE)})
+        self.law(
+            "25-9",
+            "<container><num>A</num><section><num>101</num><heading>Applicability.</heading><text>This subtitle shall apply as of July 1, 2030.</text></section></container>" * 30,
+            '<container><num>B</num><section><num>201</num><text>Section 5 is amended as follows:</text><para codify:path="§8-1801"><num>(a)</num><text>Strike the word.</text></para></section>'
+            "<section><num>202</num><heading>Applicability.</heading><text>Section 201 shall apply to horses bought after March 1, 2024.</text></section>"
+            "<section><num>203</num><heading>Stable board.</heading><text>This section shall apply as of May 5, 2025.</text></section></container>",
+            "<container><num>IX</num><heading>APPLICABILITY; EFFECTIVE DATE</heading><section><num>901</num><heading>Effective date.</heading><text>This act shall take effect following approval by the Mayor.</text></section></container>",
+        )
+
+    def test_the_words_follow_the_law_and_not_the_day_of_publication(self) -> None:
+        self.two()
+        record, text = self.compare("2024-02-29", "2024-03-01", "2024-04-01")
+        self.assertEqual((record["decision"], record["id"], record["article"], record["official"]), ("choose", "us-dc/8", "§ 8-1801", True))
+        self.assertIn(f"## In force on 20240229 (day1)\n\n### 8-1801 — § 8-1801: Brushing [text of the act since 20211018]\n(a)(1) {BRUSH}\n(b) It keeps a book.", text)
+        self.assertIn(f"## In force on 20240301 (day2)\n\n### 8-1801 — § 8-1801: Brushing [in force since 20240301]\n(a)(1) {COMB}", text)
+        self.assertNotIn("Not for readers", text)
+        rules = text.partition(RULES)[2]
+        self.assertIn("### D.C.-Law-25-9-s202 — Section 202 of D.C. Law 25-9\nApplicability. Section 201 shall apply to horses bought after March 1, 2024.", rules)
+        self.assertIn("take effect following approval", rules)
+        self.assertNotRegex(rules, "2030|2025")  # the rules of other parts of the act, and of a section about something else
+        self.assertEqual(self.gaps(record), "")
+        self.assertFalse([a for a in self.asked if "code.dccouncil.gov" in a])
+
+    def test_words_and_days_are_checked(self) -> None:
+        self.two()
+        days = ("2024-02-01", "2024-04-01")
+        record, _ = self.compare(*days)
+        file, rest = self.file(record), self.told(record) + f' "Section 201 shall apply to horses bought after March 1, 2024" [rule]({self.file(record)}#rule)'
+        self.assertEqual(self.check(f'"{BRUSH}" [§ 8-1801]({file}#day1). {rest}', *days), "passed ")
+        self.assertTrue(self.check(f'"{BRUSH}" [§ 8-1801]({file}#day2). {rest}', *days).startswith("blocked"))
+        self.assertTrue(self.check(f'"{BRUSH.replace("every", "each")}" [§ 8-1801]({file}#day1). {rest}', *days).startswith("blocked"))
+        record, text = self.run_law("text", "D.C. Code § 8–1801", "--as-of", "20240301")
+        self.assertEqual((record["act_status"], record["unmerged_changes"]), ("in_force", []))
+        self.assertIn(COMB, text)
+
+    def test_the_newest_publication_is_read_and_not_the_first_branch(self) -> None:
+        self.two()
+        self.run_law("text", "us-dc/8/8-1801")
+        self.assertFalse([a for a in self.asked if "a" * 40 in a])
+
+    def test_an_emergency_act_that_the_words_do_not_hold(self) -> None:
+        short = note_dc("D.C. Act 25-3", "2023-01-26", kind="Emergency Legislation", text="For temporary (90 days) amendment of this section, see &#167; 2 of D.C. Act 25-3.") + note_dc("D.C. Act 25-3", "2023-01-26", shown=False)
+        self.published({"2021-10-18": self.section(BRUSH, self.FIRST), "2023-03-08": self.section(BRUSH, self.FIRST, short)})
+        for day, status in (("2023-01-25", "in_force"), ("2023-01-26", "unknown"), ("2023-03-20", "unknown"), ("2023-04-26", "unknown"), ("2023-04-27", "in_force")):
+            record, text = self.compare(day)
+            self.assertEqual(record["act_status"]["day1"], status, day)
+        self.assertIn("council/acts/25-3", self.gaps(self.compare("2023-02-01")[0]))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-dc/8/8-1801", "--as-of", "20230201")
+
+    def test_a_short_act_about_something_else_is_only_told(self) -> None:
+        beside = note_dc("D.C. Law 25-4", "2023-01-26", kind="Temporary Legislation", text="For temporary (225 days) creation of &#167; 8-1801a, see &#167; 2 of D.C. Law 25-4.")
+        self.published({"2021-10-18": self.section(BRUSH, self.FIRST), "2023-02-08": self.section(BRUSH, self.FIRST, beside)})
+        record, _ = self.compare("2023-03-01")
+        self.assertEqual(record["act_status"]["day1"], "in_force")
+        self.assertIn("stands beside the section", self.gaps(record))
+
+    def test_an_emergency_act_in_the_words(self) -> None:
+        act = note_dc("D.C. Act 26-1", "2025-09-03") + note_dc("D.C. Act 26-1", "2025-09-03", kind="Emergency Legislation", text="For temporary (90 days) amendment of this section, see &#167; 2.")
+        self.published({
+            "2021-10-18": self.section(BRUSH, self.FIRST), "2025-09-10": self.section(COMB, self.FIRST, act, banner="emergency legislation that will expire on December 2, 2025"), "2025-12-20": self.section(BRUSH, self.FIRST),
+        })
+        record, text = self.compare("2025-09-02", "2025-09-05", "2025-12-02", "2025-12-10")
+        self.assertEqual(record["act_status"], {"day1": "in_force", "day2": "in_force", "day3": "in_force", "day4": "unknown", "today": "in_force"})
+        self.assertIn("[in force since 20250903]\n(a)(1) " + COMB, text)
+        self.assertIn("8-1801(Perm)", self.gaps(record))
+        self.assertIn("ended on 2025-12-02", self.gaps(record))
+        self.assertNotRegex(text.partition("---")[2], r"\n[^>\n]*NOTE: This section")  # the publisher's words above the law are no law
+
+    def test_a_law_that_waited_for_its_money(self) -> None:
+        waits, paid = note_dc("D.C. Law 24-8", "2023-03-10", app="notfunded"), note_dc("D.C. Law 24-8", "2023-03-10")
+        self.published({"2021-10-18": self.section(BRUSH, self.FIRST), "2023-03-20": self.section(BRUSH, self.FIRST, waits), "2025-03-06": self.section(COMB, self.FIRST, paid)})
+        record, text = self.compare("2024-01-01", "2025-03-03", "2025-03-10")
+        self.assertEqual(record["act_status"], {"day1": "in_force", "day2": "unknown", "day3": "in_force", "today": "in_force"})
+        self.assertIn(BRUSH, text.partition("## In force on 20250303")[0])
+        self.assertNotIn(COMB, text.partition("## In force on 20250303")[0])
+        self.assertNotIn("in force since 20230310", text)
+
+    def test_words_that_cannot_be_split_stay_open(self) -> None:
+        later = note_dc("D.C. Law 25-10", "2024-03-15")
+        self.published({"2021-10-18": self.section(BRUSH, self.FIRST), "2024-03-20": self.section(COMB, self.FIRST, self.CHANGE, later)})
+        self.assertIn("the same publication holds D.C. Law 25-10", self.gaps(self.compare("2024-03-05")[0]))
+        self.published({"2021-10-18": self.section(BRUSH, self.FIRST), "2024-09-20": self.section(COMB, self.FIRST, self.CHANGE)})
+        self.assertEqual(self.compare("2024-03-05")[0]["decision"], "incomplete")  # worked in more than half a year late
+        self.published({"2021-10-18": self.section(BRUSH, self.FIRST), "2022-02-01": self.section("Hay.", self.FIRST), "2024-03-20": self.section(COMB, self.FIRST, note_dc("D.C. Law 23-1", "2021-11-01"))})
+        self.assertEqual(self.compare("2021-11-20")[0]["act_status"]["day1"], "unknown")  # named only by a much later text
+
+    def test_days_before_the_first_publication(self) -> None:
+        self.published({"2021-10-18": self.section(BRUSH, "<annotation type='History' doc='D.C. Law 9-2'>Mar. 25, 1993, D.C. Law 9-2, &#167; 4, 40 DCR 7</annotation>", self.FIRST)})
+        record, text = self.compare("2014-03-10", "2014-03-11")
+        self.assertEqual((record["act_status"]["day1"], record["act_status"]["day2"]), ("unknown", "in_force"))
+        self.assertIn("taken from its history", self.gaps(record))
+        self.published({"2021-10-18": self.section(BRUSH, "<annotation type='History' doc='D.C. Law 9-2'>D.C. Law 9-2</annotation>")})
+        self.assertEqual(self.compare("2015-01-01")[0]["decision"], "incomplete")
+
+    def test_added_waiting_repealed_and_gone(self) -> None:
+        self.published({"2024-03-20": self.section(COMB, self.CHANGE), "2025-05-05": self.section("", self.CHANGE, note_dc("D.C. Law 26-1", "2025-05-01"), reason="Repealed"), "2026-01-10": None})
+        record, text = self.compare("2024-02-01", "2024-03-05", "2025-05-01", "2026-02-01")
+        self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "in_force", "day3": "not_in_force", "day4": "not_in_force", "today": "not_in_force"})
+        self.published({"2025-03-20": self.section("", self.CHANGE, reason="Applicable February 9, 2027")})
+        self.assertIn("NOT YET IN FORCE on this date: the code says 'Applicable February 9, 2027'", self.run_law("text", "us-dc/8/8-1801")[1])
+        self.published({"2025-03-20": self.section("", self.CHANGE, reason="Applicable December 1, 2026")})
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-dc/8/8-1801")  # that day had come
+
+    def test_missing_and_broken_are_two_things(self) -> None:
+        self.published({}, "8-9999")
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-dc/8/8-9999")
+        self.published({"2021-10-18": "<html>Oops</html>"})
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-dc/8/8-1801")
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-dc/8/8-1802")
+        self.site[f"{DC_API}git/matching-refs/heads/publication/"] = b"[]"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-dc/8/8-1801")
+
+    def test_a_capital_behind_the_number(self) -> None:
+        self.published({}, "8-908a")
+        self.published({"2021-10-18": self.section(BRUSH, self.FIRST).replace("8-1801", "8-908A")}, "8-908A")
+        self.assertEqual(self.run_law("text", "us-dc/8/8-908A")[0]["article"], "§ 8-908A")
+
+    def test_the_age_of_the_newest_publication(self) -> None:
+        self.two()
+        self.worked_in("2026-12-10")
+        record, _ = self.run_law("text", "us-dc/8/8-1801")
+        self.assertIn("worked in up to 2026-12-10", " ".join(record["gaps"]))
+        self.assertEqual(record["unmerged_changes"], [])
+        self.worked_in("2026-10-01")
+        self.assertIsNone(self.run_law("text", "us-dc/8/8-1801")[0]["unmerged_changes"])
+
+    def test_a_law_that_reaches_back(self) -> None:
+        when = note_dc("D.C. Law 25-9", "2024-03-01", kind="Applicability", text="Section 3 provided that the amendments shall apply as of January 1, 2024.")
+        self.published({"2021-10-18": self.section(BRUSH, self.FIRST), "2024-03-20": self.section(COMB, self.FIRST, self.CHANGE, when)})
+        self.assertIn("a law that started later can reach back", self.gaps(self.compare("2024-02-01")[0]))
+        self.assertNotIn("reach back", self.gaps(self.compare("2023-12-01")[0]))
+
+    def test_tables_and_images(self) -> None:
+        table = "<text>By size: <table><tbody><tr><th>Size</th><th>Fee</th></tr><tr><td>Small</td><td>$5</td></tr></tbody></table></text>"
+        self.published({"2021-10-18": self.section(BRUSH, self.FIRST).replace("<text>It keeps a book.</text>", table + '<img src="x.png"/>')})
+        self.assertIn("(b) By size:\nSize | Fee\nSmall | $5\n[IMAGE: see the page]", self.run_law("text", "us-dc/8/8-1801")[1])
+
+    def test_search(self) -> None:
+        contents = "https://raw.githubusercontent.com/DCCouncil/law-html-2026/publication/2026-05-23"
+        chapter = {"et": "container", "t": "Chapter 18. Care of Horses.", "j": "/us/dc/council/code/titles/8/chapters/18/index.json"}
+        self.site[f"{contents}/us/dc/council/code/index.json"] = json.dumps({"c": [{"et": "container", "t": "Title 8. Animals.", "c": [chapter, {"et": "container", "t": "Chapter 19. Dogs.", "j": "/x"}]}]}).encode()
+        self.site[f"{contents}{chapter['j']}"] = json.dumps({"c": [{"et": "section", "t": f"§ 8–{n}. {name}.", "sc": f"§ 8-{n}", "p": f"/us/dc/council/code/sections/8-{n}"} for n, name in ((1801, "Brushing"), (1802, "Horses in the street"), (1803, "Horses. [Repealed]"))]}).encode()
+        rows = self.search("horses")
+        self.assertEqual([r["id"] for r in rows], ["us-dc/8/8-1802", "us-dc/8/8-1801", "us-dc/8/8-1803"])
+        self.assertEqual(rows[0]["title"], "D.C. Code § 8-1802: Horses in the street (Title 8. Animals., Chapter 18. Care of Horses.)")
+        self.stops(EXIT_NOT_FOUND, self.search, "zebra")
 
 
 class Rules(unittest.TestCase):

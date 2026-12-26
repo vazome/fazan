@@ -7,7 +7,8 @@ proven, the comparison, and the rules in the acts that changed a section. A stat
   by_date   the source gives the text of any day (Texas), or each version with its first and last day (Missouri, Utah)
   editions  the source has an edition a year, and the acts tell when a change between two started (Florida; Iowa, by `us_states_editions`, Iowa and Indiana, Indiana and Connecticut)
   notes     the source has today's text, and a dated history proves it back to the last change (Pennsylvania)
-  archives  the source has copies taken on known days, with the start of each text; one between two copies is missing (California)
+  archives  the source has copies taken on known days, with the start of each text; one between two copies is missing (California).
+            Or a copy for each day of publication, with the days of the laws in it (District of Columbia)
 
 What is not proven is told as an open point that blocks, and no words are shown for that day. Whether a change covers a lease,
 an accident or a suit from before it often stands only in the act that made it. Such acts are read where the history of the
@@ -29,7 +30,7 @@ from fazan.us import us_dates
 from fazan.us_states_table import STATES, State, written
 
 TOOL = "law"
-READERS = {"us-tx": "us_states_tx", "us-fl": "us_states_fl", "us-pa": "us_states_pa", "us-ca": "us_states_ca", "us-mo": "us_states_mo", "us-ut": "us_states_ut", "us-ia": "us_states_ia", "us-in": "us_states_in", "us-ct": "us_states_ct"}
+READERS = {"us-tx": "us_states_tx", "us-fl": "us_states_fl", "us-pa": "us_states_pa", "us-ca": "us_states_ca", "us-mo": "us_states_mo", "us-ut": "us_states_ut", "us-ia": "us_states_ia", "us-in": "us_states_in", "us-ct": "us_states_ct", "us-dc": "us_states_dc"}
 LIMITS = (
     "court rulings, federal law that goes before the law of a state, and the rules of cities and counties are not shown here. "
     "Say in the answer whether you looked for them"
@@ -142,6 +143,10 @@ class Reader:
     def stale(self, day: str) -> str:
         """Why a change that already holds on a day can be missing from the source, "" when none can."""
         return ""
+
+    def rules(self, words: str) -> tuple[list[tuple[str, str]], list[str]]:
+        """What of `act_text` says when an act starts and for whom, as `rules_of` gives it."""
+        return rules_of(words, self.section, self.chapter)
 
     # what follows from it
 
@@ -353,7 +358,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         if words is None:
             closed.append(c)
             continue
-        told, others = rules_of(words, law.section, law.chapter)
+        told, others = law.rules(words)
         acts.append({"id": c.key, "rules": len(told[:MAX_RULES])})
         if len(told) > MAX_RULES or others and not told:
             more = [*(n for n, _ in told[MAX_RULES:]), *others]
@@ -384,6 +389,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         citation_url=law.link,
         notes=[f"its title changed too: {' / '.join(titles)}"] if len(titles) > 1 and len(found[last]) == 1 else [],
         recent=[act["id"] for act in acts],
+        own={"official": True},  # the readers ask nothing but the publisher of a state, also where its files lie on GitHub
     )
 
 

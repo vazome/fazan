@@ -23,6 +23,7 @@ class State:
     cited: tuple[str, ...] = ()  # the usual citations, as regular expressions with (?P<section>) and (?P<act>) or (?P<name>)
     codes: dict[str, tuple[str, ...]] = field(default_factory=dict)  # code -> its name, then the short forms in citations
     act_of_section: str = ""  # when the section alone tells its act: the form of that part, as chapter 83 in 83.57
+    capital_titles: bool = False  # 28:2A-101, 27A: the letter of a title is a capital, though people write it small
     language: str = "English"  # of the words that `fazan search --in` looks through
 
 
@@ -113,6 +114,16 @@ STATES = {
             (r"(?:Conn(?:ecticut|\.) Gen(?:eral|\.) Stat(?:utes?|s?\.)(?: Ann\.)?|C\.?G\.?S\.?(?:A\.?)?)(?: \((?:Rev\. to )?\d{4}\))?,? (?:§+|[Ss]ections?|[Ss]ecs?\.|[Ss]\.)\s*(?P<section>[^\s(,]+)",),
             act_of_section=r"\d{1,2}[a-z]?",
         ),
+        State(
+            "us-dc", "District of Columbia", "archives", "20211018", r"\d{1,2}[a-z]?", r"\d{1,2}[a-z]?(?::\d{1,2}[a-z]?)?[-–]\d+[a-z]?(?:\.\d+)*[a-z]*(?:-\d+)?", "D.C. Code § {section}", "us-dc/32", "32-1003", (".code.dccouncil.gov",),
+            "Code of the District of Columbia, Council of the District of Columbia (https://github.com/DCCouncil/law-xml-codified): in the public domain.", 2.0,
+            (
+                rf"(?:D\. ?C\.|DC|District of Columbia) (?:Official )?Code(?: Ann\.)?(?: \(?\d{{4}}\)?)?,? {_SECTION_SIGN}(?P<section>[^\s(]+)",
+                rf"{_SECTION_SIGN}(?P<section>[^\s(]+)(?:\([\w.-]+\))*,? (?:of the )?(?:D\. ?C\.|DC|District of Columbia) (?:Official )?Code",
+            ),
+            act_of_section=r"\d+[A-Za-z]?",
+            capital_titles=True,
+        ),
     )
 }
 
@@ -146,12 +157,16 @@ def named(text: str) -> tuple[str, str, str] | None:
 def _whole(s: State, act: str, section: str) -> tuple[str, str]:
     section = written(s, section)
     act = act or re.match(s.act_of_section, section)[0]
-    return act.upper() if "[a-z]" not in s.act else act.lower(), section
+    return act.upper() if "[a-z]" not in s.act or s.capital_titles else act.lower(), section
 
 
 def written(s: State, section: str) -> str:
-    """The number of a section with its letters as the state writes them: 42A.053 in Texas, 273a in California, 63G-6a-102 in Utah."""
+    """The number of a section with its letters as the state writes them: 42A.053 in Texas, 273a in California, 63G-6a-102 in Utah,
+    47a-1 in Connecticut, 28:2A-101 and 32-1003a in the District of Columbia, whose site writes a long dash."""
     if "[A-Z]" in s.section and "[a-z]" in s.section:  # capitals in the title, small letters behind it
         title, dash, rest = section.partition("-")
         return title.upper() + dash + rest.lower()
-    return section.upper() if "[A-Z]" in s.section else section.lower()
+    if "[A-Z]" in s.section:
+        return section.upper()
+    section = section.lower().replace("–", "-")
+    return re.sub(r"^\d+[a-z]?(?::\d+[a-z]?)?(?=-)", lambda m: m[0].upper(), section) if s.capital_titles else section

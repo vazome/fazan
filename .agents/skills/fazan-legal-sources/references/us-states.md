@@ -23,6 +23,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | Iowa | `us-ia/92` + `92.7`: the chapter | yearly editions, each for its 1 January only, and the act that made a change; from 1 January 2011 |
 | Indiana | `us-in/22` + `22-2-2-4`: the title; the section has four parts | yearly editions, each for its 1 July, with the days that they print beside a text; from 1 July 2017 |
 | Connecticut | `us-ct/31` + `31-58`: the title | yearly editions, each for its 1 January, and the day in the history or in the act; from 1 January 2019 |
+| District of Columbia | `us-dc/32` + `32-1003`: the title | the council's files of each day of publication since 18 October 2021, with the first day of each law |
 
 ## What stops you, and why
 
@@ -101,3 +102,12 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - A text that starts later stands in the edition under "On and after ...". It is shown from its day on. When another act changed it before that day, the days between are not proven.
 - Under RULES stand the starts that the sections of an act give for themselves. They can also say whom the change covers: "(Effective October 1, 2021, and applicable to ...)".
 - Acts of special sessions are not read: the open point names them.
+
+## District of Columbia
+
+- **Emergency acts (90 days) and temporary acts (225 days) change the code.** When the words hold one, the open point says so and links to the permanent text. When they do not, the day is not proven, and the open point names the act: ask the person to read it.
+- A law often waits until the budget has the money for it. Until then the code keeps the old words, and the notes say so. A comparison can stay open for the weeks before such a law was worked in.
+- A budget act can reach back ("shall apply as of ..."). The rules print what it says on that. Whether it reaches the case is for the reader.
+- Days before October 2021 are shown only when the history names no later change.
+- The files come from GitHub, which answers 60 questions an hour without a login. **Never read code.dccouncil.gov with a program:** the council asks for that. The addresses are for the person.
+- The search looks through headings only: use words of a chapter title, such as `minimum wage`.
