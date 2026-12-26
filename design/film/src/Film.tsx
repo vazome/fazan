@@ -17,10 +17,12 @@ export const DARK = { ground: "#0D1117", ink: "#F5F5F5", soft: "#A3A9B1", red: "
 // are in docs/research/measurements.md. What `fazan` prints is cut to a few easy words, because the film goes by once.
 // Every text stays for at least 0.25 seconds a word, the usual pace of silent reading (238 words a minute, Brysbaert 2019).
 export const T = {
-  shrink: 3.8, draft: 4.5, check: 6.6, blocked: 7.15, strike: 8, compare: 8.9, time: 9.4, turn: 10.7, lands: 12.1, recheck: 14.2, match: 14.75,
-  facts: 16.4, tokens: 17.1, motto: 20, logo: 23.5, close: 26.6, again: 27.35, end: 27.85,
+  shrink: 3.8, agent: 4.35, draft: 5.2, check: 7.3, blocked: 7.85, strike: 8.7, compare: 9.6, time: 10.1, turn: 11.4, lands: 12.8, recheck: 14.9, match: 15.45,
+  facts: 17.1, tokens: 17.8, motto: 20.7, logo: 24.2, close: 27.3, again: 28.05, end: 28.55,
 };
-export const STILL = 13.7; // shown to people who asked their system for less motion
+// When the agent is at work: it thinks and answers until the check blocks it, looks the law up and puts the answer right, and checks again.
+const WORK = [[T.agent + 0.3, T.blocked], [T.compare, T.lands + 1], [T.recheck - 0.2, T.match + 0.1]];
+export const STILL = 14.4; // shown to people who asked their system for less motion
 // What Fazan is, in the scene before the logo.
 const MOTTO = ["Legal research", "for AI agents."];
 const TEXT = 300; // where text starts, right of the margin line
@@ -75,19 +77,35 @@ function Command({ from, answer, to, y, children }: { from: number; answer: numb
 const TILE = 7 / 18;
 const FRAME = "M6 82.5H276V429.5H6ZM21 97.5V414.5H261V97.5Z";
 const MARK = { size: 90, step: 54 };
+const HOP = { height: 24, length: 0.5, next: 0.13, every: 0.98 };
+
+/** How high a mark is in the wave that runs through the three, from left to right, while the agent works. A wave that would not end in time does not start, so they always come to rest. */
+function hop(now: number, place: number) {
+  for (const [from, to] of WORK) {
+    const wave = Math.floor((now - from - place * HOP.next) / HOP.every);
+    const start = from + wave * HOP.every;
+    if (wave < 0 || start + 2 * HOP.next + HOP.length > to) continue;
+    const part = (now - start - place * HOP.next) / HOP.length;
+    if (part < 1) return HOP.height * Math.sin(Math.PI * part) ** 2;
+  }
+  return 0;
+}
 
 /** Who is speaking, as a picture in the margin: the agent (any of the three, so their marks overlap), or Fazan. Fazan's is the logo itself: the margin line is the line that its beak crosses. */
-function Icon({ who, logo, clear = true }: { who: "agent" | "fazan"; logo: string; clear?: boolean }) {
+function Icon({ who, logo, clear = true, works = false }: { who: "agent" | "fazan"; logo: string; clear?: boolean; works?: boolean }) {
+  const { now } = useGo();
   const box: CSSProperties = { position: "absolute", left: 0, top: 0, width: 340 * TILE, height: 360 * TILE };
   if (who === "agent") {
     return (
       <div data-colors="" style={{ position: "absolute", left: 0, top: ICON.middle - MARK.size / 2, width: MARK.size + 2 * MARK.step, height: MARK.size }}>
         {AGENTS.map(({ name, box, edge, art }, i) => (
-          <svg key={name} viewBox={box} style={{ position: "absolute", overflow: "visible", left: (2 - i) * MARK.step, top: 0, width: MARK.size, height: MARK.size }}>
-            {/* A rim in the colour of the page keeps each mark apart from the one behind it. */}
-            {i > 0 && <path d={edge} fill="var(--ground)" stroke="var(--ground)" strokeWidth={i === 2 ? 4 : 2.2} strokeLinejoin="round" />}
-            <g dangerouslySetInnerHTML={{ __html: art }} />
-          </svg>
+          <div key={name} style={{ position: "absolute", left: (2 - i) * MARK.step, top: 0, width: MARK.size, height: MARK.size, transform: `translateY(${works ? -hop(now, 2 - i) : 0}px)` }}>
+            <svg viewBox={box} style={{ position: "absolute", overflow: "visible", left: 0, top: 0, width: MARK.size, height: MARK.size }}>
+              {/* A rim in the colour of the page keeps each mark apart from the one behind it. */}
+              {i > 0 && <path d={edge} fill="var(--ground)" stroke="var(--ground)" strokeWidth={i === 2 ? 4 : 2.2} strokeLinejoin="round" />}
+              <g dangerouslySetInnerHTML={{ __html: art }} />
+            </svg>
+          </div>
         ))}
       </div>
     );
@@ -314,7 +332,7 @@ export function Film({ dark, logo, colors }: { dark: boolean; logo: string; colo
             </div>
 
           {!looping && <>
-          <Part from={T.draft} x={222 - MARK.size - 2 * MARK.step} y={332 - ICON.middle} style={{ width: 200, height: 140 }}><Icon who="agent" logo={svg} /></Part>
+          <Part from={T.agent} x={222 - MARK.size - 2 * MARK.step} y={332 - ICON.middle} style={{ width: 200, height: 140 }}><Icon who="agent" logo={svg} works /></Part>
           <Part from={T.draft} y={256}>Your landlord is <Swap wrong="wrong" right="right" widths={WRONG} at={T.lands + 0.35} />.</Part>
           <Part from={T.draft + 0.6} y={332}>You can stay <Swap wrong="5" right="3" widths={FIVE} at={T.lands} /> years: “<Swap wrong="cinco años" right="tres años" widths={CINCO} red={c.red} at={T.lands + 0.12} />”</Part>
           <Command from={T.check} answer={T.blocked} to={T.compare} y={452}>$ fazan check</Command>
