@@ -124,6 +124,14 @@ STATES = {
             act_of_section=r"\d+[A-Za-z]?",
             capital_titles=True,
         ),
+        State(
+            "us-mn", "Minnesota", "editions", "20090101", r"\d{1,3}[A-Z]?", r"\d{1,3}[A-Z]?\.\d+[A-Z]*(?:-\d+[A-Z]*)?", "Minnesota Statutes § {section}", "us-mn/504B", "504B.178", (".revisor.mn.gov",),
+            "Minnesota Statutes, Office of the Revisor of Statutes (https://www.revisor.mn.gov/statutes/): the official publication of the state. The revisor claims no copyright.", 3.0,
+            (
+                r"Minn(?:\.|esota) Stat(?:s?\.|utes?)(?: Ann\.)?(?:,? \(?\d{4}\)?)?,? (?:§+|[Ss]ections?|[Ss]ecs?\.) ?(?P<section>[^\s(,]+)(?:\([\w.-]+\))*(?: \(\d{4}\))?(?:,? (?:subd(?:ivision|\.)|para(?:graph|\.)|cl(?:ause|\.)) ?[\w.()-]*\w\)?)*",
+            ),
+            act_of_section=r"\d+[A-Za-z]?",
+        ),
     )
 }
 

@@ -24,6 +24,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | Indiana | `us-in/22` + `22-2-2-4`: the title; the section has four parts | yearly editions, each for its 1 July, with the days that they print beside a text; from 1 July 2017 |
 | Connecticut | `us-ct/31` + `31-58`: the title | yearly editions, each for its 1 January, and the day in the history or in the act; from 1 January 2019 |
 | District of Columbia | `us-dc/32` + `32-1003`: the title | the council's files of each day of publication since 18 October 2021, with the first day of each law |
+| Minnesota | `us-mn/504B` + `504B.178`: the chapter | yearly editions, and the act that made a change; from 1 January 2009 |
 
 ## What stops you, and why
 
@@ -111,3 +112,11 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - Days before October 2021 are shown only when the history names no later change.
 - The files come from GitHub, which answers 60 questions an hour without a login. **Never read code.dccouncil.gov with a program:** the council asks for that. The addresses are for the person.
 - The search looks through headings only: use words of a chapter title, such as `minimum wage`.
+
+## Minnesota
+
+- An edition comes out in autumn and also prints words that start later, not always with a note. The day comes from the "EFFECTIVE DATE" in the act.
+- When an act names no day, it started on 1 August by section 645.02 of the statutes, or on 1 July if it spends money. The comparison says when a day was counted this way.
+- "Upon federal approval", "whichever is later" and the like leave the day open for three years. So does a section with parts that start on two days, between these days.
+- Headings of sections and subdivisions are not law: do not rest an argument on them.
+- Until the edition of a year is out, a past day of that year is not proven.

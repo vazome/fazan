@@ -77,6 +77,8 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | Minnesota, Washington | yearly editions | Minnesota claims no copyright, Washington does | HTML, PDF | yearly editions | later |
 | District of Columbia | the files of each day of publication since 18 October 2021, with the first day of each law | public domain; no program on the site, by its own request | XML on GitHub | compare by date, with days that stay open while an emergency act is not in the words | built: compare by date from 18 October 2021, and earlier where the history names no later change |
 | Minnesota, Iowa, Indiana, Connecticut, Washington | yearly editions | Minnesota claims no copyright, Washington does; the others silent | HTML, PDF | yearly editions | later |
+| Minnesota | yearly editions, and the acts with a first day under each section | no copyright claimed | HTML | compare by date, with days that stay open | built: compare by date from 2009 |
+| Iowa, Indiana, Connecticut, Washington | yearly editions | Washington claims copyright; the others silent | HTML, PDF | yearly editions | later |
 | New York | weekly since 2014, by its documentation | any purpose | API with a free key | compare by date | waits for a key |
 | Ohio, Michigan | versions of a section or monthly files, by their documentation | Ohio not found; Michigan allows programs at 1 request a second | no connection from here | not tested | later |
 | Virginia | today's text and the next | not settled | JSON | today's text only | later |

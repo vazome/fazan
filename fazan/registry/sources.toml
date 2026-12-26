@@ -251,6 +251,11 @@ names = ["Council of the District of Columbia", "District of Columbia", "Washing
 homepage = "https://dccouncil.gov"
 
 [[body]]
+id = "us-mn-revisor"
+names = ["Minnesota Office of the Revisor of Statutes", "Minnesota", "Minnesota Statutes", "Minnesota Legislature"]
+homepage = "https://www.revisor.mn.gov"
+
+[[body]]
 id = "us-ia-legislature"
 names = ["Iowa Legislature", "Iowa", "Iowa General Assembly", "Iowa Code"]
 homepage = "https://www.legis.iowa.gov"
@@ -1162,6 +1167,16 @@ holds = "The D.C. Code as the council published it, day by day since 18 October 
 law = true
 automation = "person_only"
 reason = "the council asks programs not to read its site; the command reads single files that it publishes on GitHub instead"
+checked = 2026-12-26
+
+[[source]]
+id = "us/mn-statutes"
+bodies = ["us-mn-revisor"]
+url = "https://www.revisor.mn.gov/statutes/"
+command = "fazan search --in us-mn <words>, then fazan compare <number> <section>"
+holds = "Minnesota Statutes by yearly edition since 2008, with the session laws that say when a change started and for whom. Days on which the act leaves its start open are told as not proven. No court rulings, no administrative rules, no city or county rules"
+law = true
+automation = "allowed"
 checked = 2026-12-26
 
 [[source]]

@@ -76,6 +76,7 @@ class Numbers(unittest.TestCase):
             ("us-mo/290/290.502", "us-mo/290", "/290.502"), ("Mo. Rev. Stat. § 290.502(3) (2016)", "us-mo/290", "/290.502"), ("§ 290.502, RSMo 2016", "us-mo/290", "/290.502"), ("RSMo Section 400.9a-101", "us-mo/400", "/400.9A-101"),
             ("us-ut/41-6A-502", "us-ut/41", "/41-6a-502"), ("Utah Code Ann. § 63g-2-103(1)(a) (2020)", "us-ut/63G", "/63G-2-103"), ("Utah Code Section 76-5-102.4", "us-ut/76", "/76-5-102.4"),
             ("D.C. Code § 32–1003(f)(2)", "us-dc/32", "/32-1003"), ("D.C. Official Code § 4-205.19k", "us-dc/4", "/4-205.19k"), ("us-dc/27a/27a-101", "us-dc/27A", "/27A-101"), ("us-dc/28:2a-101", "us-dc/28", "/28:2A-101"),
+            ("Minn. Stat. § 504B.178, subd. 2", "us-mn/504B", "/504B.178"), ("Minnesota Statutes 2022, section 177.24, subdivision 1, paragraph (a)", "us-mn/177", "/177.24"), ("us-mn/336.2a-101", "us-mn/336", "/336.2A-101"),
         ):
             with self.subTest(said):
                 named = recognise(said)
@@ -1166,6 +1167,218 @@ class DistrictOfColumbia(StateCase):
         self.assertEqual([r["id"] for r in rows], ["us-dc/8/8-1802", "us-dc/8/8-1801", "us-dc/8/8-1803"])
         self.assertEqual(rows[0]["title"], "D.C. Code § 8-1802: Horses in the street (Title 8. Animals., Chapter 18. Care of Horses.)")
         self.stops(EXIT_NOT_FOUND, self.search, "zebra")
+
+
+# ---------------- Minnesota ----------------
+
+
+MINNESOTA_REVISOR = "https://www.revisor.mn.gov"
+MINNESOTA_OATS = "A stable shall give a horse oats once a day."
+MORE_MINNESOTA_OATS = "A stable shall give a horse oats twice a day."
+MANY_OATS = "A stable shall give a horse oats three times a day."
+
+
+class Minnesota(StateCase):
+    state = "us-mn"
+    act = "us-mn/19B"
+    article = "19B.12"
+
+    def versions(self, kinds: dict[int, str], number: str = "19B.12") -> None:
+        rows = "".join(f'<tr><td><a href="/x">10/20/{y}</a></td><td>{y}</td><td></td><td>{kinds[y]}</td></tr>' for y in sorted(kinds, reverse=True))
+        self.site[f"{MINNESOTA_REVISOR}/statutes/cite/{number}/versions"] = f"<html><h2>Section {number} Versions</h2><table><thead><tr><th>Date</th></tr></thead><tbody>{rows}</tbody></table></html>".encode()
+
+    def edition(self, year: int, words: str, history: str, note: str = "", number: str = "19B.12") -> None:
+        body = (
+            f'<div class="section" id="stat.{number}"><h1 class="shn">{number} MINNESOTA_OATS.</h1><div class="subd"><a class="permalink" href="#x">§</a>\n<h2 class="subd_no">Subdivision 1.<span class="headnote">Horses.</span></h2>\n<p>{words}</p></div>'
+            f'<div class="subd"><h2 class="subd_no">Subd. 2.</h2><p>[Repealed, 1995 c 9 s 1]</p></div></div><div class="history"><h2>History: </h2><p>{history}</p></div>' if words else f'<div class="sr"><b>{number}</b> {history}</div>'
+        )
+        self.site[f"{MINNESOTA_REVISOR}/statutes/{year}/cite/{number}"] = f'<html><h1>\n{year} Minnesota Statutes </h1><div id="xtend" class="statute">{body}{f"<p><b>NOTE: </b>{note}</p>" if note else ""}</div></html>'.encode()
+
+    def session_law(self, year: int, number: int, *sections: tuple[str, str, str], signed: str = "", kind: str = "am_cite") -> None:
+        """Each section: its name in the page, its words, and what stands under it on its first day."""
+        def ins(words: str) -> str:
+            return f'<span class="sr-only">new text begin </span><ins style="text-decoration: underline">{words}</ins><span class="sr-only">new text end </span>'
+
+        body = "".join(
+            f'<div class="bill_section {kind}" id="laws.{name}.0"><h1 class="bill_sec_no">Sec. {name.rpartition(".")[2]}. </h1>{ins(words)}<span style="text-decoration: line-through" class="del">effective May 9, 1999</span>'
+            + (f'<div class="sec_eff_date"><h2>{ins("EFFECTIVE DATE.")}</h2><p>{ins(when)}</p></div>' if when else "") + "</div>" for name, words, when in sections
+        )
+        self.site[f"{MINNESOTA_REVISOR}/laws/{year}/0/{number}/"] = f'<html><div id="xtend">CHAPTER {number}--H.F.No. 1 {body}<div id="actions"><p>Presented to the governor May 1, {year}</p><p>Signed by the governor {signed or f"May 17, {year}"}, 4:27 p.m.</p></div></div></html>'.encode()
+
+    def changed(self, when: str = "This section is effective January 1, 2025, and applies to horses bought on or after that date.") -> None:
+        self.versions({2008: "Electronically Published", 2024: "Legislative Action", 2026: "Annual Publish"})
+        self.edition(2008, MINNESOTA_OATS, "1990 c 5 s 1,2")
+        for year in (2024, 2026):
+            self.edition(year, MORE_MINNESOTA_OATS, "1990 c 5 s 1,2; 2024 c 110 art 6 s 3")
+        self.session_law(2024, 110, ("6.2", "Something else.", "This section is effective July 4, 2024."), ("6.3", "Minnesota Statutes 2022, section 19B.12, is amended to read:", when))
+
+    def test_an_edition_holds_words_that_start_later(self) -> None:
+        self.changed()
+        record, text = self.compare("2024-12-31", "2025-01-01")
+        self.assertEqual((record["decision"], record["id"], record["article"], record["rules_found"]), ("choose", "us-mn/19B", "§ 19B.12", 1))
+        self.assertIn(f"### 19B.12 — § 19B.12: MINNESOTA_OATS [text of the act since 20240101]\nSubdivision 1. Horses. {MINNESOTA_OATS}\nSubd. 2. [Repealed, 1995 c 9 s 1]", text)
+        self.assertIn(f"[in force since 20250101]\nSubdivision 1. Horses. {MORE_MINNESOTA_OATS}", text)
+        self.assertIn("-s3-of-article-6 — Section 3-of-article-6 of Laws 2024, chapter 110\nEFFECTIVE DATE. This section is effective January 1, 2025, and applies to horses bought on or after that date.", text.partition(RULES)[2])
+        self.assertNotIn("July 4", text)
+        self.assertEqual(self.gaps(record), "")
+
+    def test_words_and_days_are_checked(self) -> None:
+        self.changed()
+        days = ("2024-12-31", "2025-01-01")
+        record, _ = self.compare(*days)
+        file = self.file(record)
+        rest = self.told(record) + f' "applies to horses bought on or after that date" [rule]({file}#rule)'
+        self.assertEqual(self.check(f'"{MINNESOTA_OATS}" [§ 19B.12]({file}#day1). {rest}', *days), "passed ")
+        self.assertTrue(self.check(f'"{MINNESOTA_OATS}" [§ 19B.12]({file}#day2). {rest}', *days).startswith("blocked"))
+        self.assertTrue(self.check(f'"{MINNESOTA_OATS.replace("once", "twice")}" [§ 19B.12]({file}#day1). {rest}', *days).startswith("blocked"))
+        record, text = self.run_law("text", "Minn. Stat. § 19B.12, subd. 1", "--as-of", "20241231")
+        self.assertEqual((record["act_status"], record["unmerged_changes"]), ("in_force", []))
+        self.assertIn(MINNESOTA_OATS, text)
+
+    def status(self, day: str) -> str:
+        return str(self.compare(day)[0]["act_status"]["day1"])
+
+    def test_the_first_day_that_an_act_does_not_give(self) -> None:
+        self.changed("")
+        record, text = self.compare("2024-07-31", "2024-08-01")
+        self.assertIn(MINNESOTA_OATS, text.partition("## In force on 20240801")[0])
+        self.assertIn("[in force since 20240801]", text)
+        self.assertIn("By section 645.02", self.gaps(record))
+        self.session_law(2024, 110, ("6.3", "Section 19B.12 is amended. $5 is appropriated for oats.", ""))
+        self.assertEqual([self.status(d) for d in ("2024-06-30", "2024-07-15", "2024-08-01")], ["in_force", "unknown", "in_force"])  # 1 July for an act that spends money
+        self.session_law(2024, 110, ("6.3", "Section 19B.12 is amended.", ""), signed="September 2, 2024")
+        self.assertIn(MINNESOTA_OATS, self.run_law("text", "us-mn/19B.12", "--as-of", "20241001")[1])
+
+    def test_the_words_of_the_acts_on_their_first_day(self) -> None:
+        for said, day, status, words in (
+            ("This section is effective the day following final enactment.", "2024-05-17", "in_force", MINNESOTA_OATS),
+            ("This section is effective the day following final enactment.", "2024-05-18", "in_force", MORE_MINNESOTA_OATS),
+            ("This section is effective retroactively from January 1, 2023.", "2024-03-01", "unknown", ""),
+            ("This section is effective January 1, 2024, and applies to horses.", "2024-03-01", "unknown", ""),  # signed after that day
+            ("This section is effective January 1, 2025, except that paragraph (c) is effective August 1, 2024.", "2024-07-31", "in_force", MINNESOTA_OATS),
+            ("This section is effective January 1, 2025, except that paragraph (c) is effective August 1, 2024.", "2024-09-01", "unknown", ""),
+            ("This section is effective January 1, 2025, except that paragraph (c) is effective August 1, 2024.", "2025-01-01", "in_force", MORE_MINNESOTA_OATS),
+            ("This section is effective July 1, 2024, or upon federal approval, whichever is later.", "2025-06-01", "unknown", ""),
+        ):
+            with self.subTest(said, day=day):
+                self.changed(said)
+                record, text = self.compare(day)
+                self.assertEqual(record["act_status"]["day1"], status)
+                shown = re.search(r"\(day1\)\n(?:## [^\n]*\n)*\n(.*?)\n\n(?:## |>)", text, re.S)[1]
+                self.assertIn(words, shown)
+                if status == "unknown":
+                    self.assertNotIn("oats", shown)
+
+    def test_one_section_gives_the_day_of_several(self) -> None:
+        self.changed("")
+        for listed, day in (("Sections 1 to 4 are effective October 1, 2024.", "20241001"), ("Sections 1, 2, and 4 are effective October 1, 2024.", "20240801"), ("This article is effective October 1, 2024.", "20241001")):
+            self.session_law(2024, 110, ("6.3", "Section 19B.12 is amended.", ""), ("6.9", f"EFFECTIVE DATE. {listed}", ""), ("7.9", "EFFECTIVE DATE. Sections 1 to 9 are effective May 5, 2030.", ""))
+            self.assertIn(f"[in force since {day}]", self.compare("2024-11-11")[1])
+
+    def test_two_acts_that_start_on_two_days(self) -> None:
+        self.changed()
+        for year in (2024, 2026):
+            self.edition(year, MANY_OATS, "1990 c 5 s 1; 2024 c 110 art 6 s 3; 2024 c 111 s 1")
+        self.session_law(2024, 111, ("0.1", "Section 19B.12 is amended.", "This section is effective August 1, 2024."))
+        self.assertEqual([self.status(d) for d in ("2024-07-01", "2024-09-01", "2025-02-01")], ["in_force", "unknown", "in_force"])
+        self.assertIn("started on different days", self.gaps(self.compare("2024-09-01")[0]))
+
+    def test_an_act_after_the_edition(self) -> None:
+        self.changed()
+        self.versions({2008: "x", 2024: "Legislative Action", 2025: "Legislative Action", 2026: "Annual Publish"})
+        for year in (2025, 2026):
+            self.edition(year, MANY_OATS, "1990 c 5 s 1; 2024 c 110 art 6 s 3; 1Sp2024 c 2 s 1")
+        self.site[f"{MINNESOTA_REVISOR}/laws/2024/1/2/"] = b'<html><div id="xtend">CHAPTER 2--S.F.No. 1 <div class="bill_section am" id="laws.0.1.0">Sec. 1. <div class="sec_eff_date">EFFECTIVE DATE. This section is effective December 1, 2024.</div></div><div id="actions"><p>Signed by the governor November 20, 2024, 1 p.m.</p></div></div></html>'
+        self.assertEqual([self.status(d) for d in ("2024-11-30", "2024-12-15")], ["in_force", "unknown"])
+        self.assertIn("Laws 2024, First Special Session, chapter 2, section 1 came after the edition of 2024", self.gaps(self.compare("2024-12-15")[0]))
+
+    def test_words_that_change_without_an_act(self) -> None:
+        self.changed()
+        self.edition(2026, MANY_OATS, "1990 c 5 s 1,2; 2024 c 110 art 6 s 3")
+        self.versions({2008: "x", 2024: "Legislative Action", 2026: "Legislative Action"})
+        self.assertIn("names no act that changed them", self.gaps(self.compare("2026-02-02")[0]))
+        self.versions({2008: "x", 2024: "Legislative Action", 2026: "Editorial Update"})
+        record, _ = self.compare("2026-02-02")
+        self.assertEqual(record["act_status"]["day1"], "in_force")
+        self.assertIn("the editors changed the words", self.gaps(record))
+
+    def test_a_repeal_with_a_later_day(self) -> None:
+        self.versions({2008: "x", 2024: "Legislative Action", 2025: "Legislative Action", 2026: "Annual Publish"})
+        self.edition(2008, MINNESOTA_OATS, "1990 c 5 s 1")
+        self.edition(2024, MINNESOTA_OATS, "1990 c 5 s 1", note="This section is repealed by Laws 2023, chapter 63, section 7, effective December 1, 2025. Laws 2023, chapter 63, section 7, the effective date, as amended by Laws 2024, chapter 121, section 9.")
+        for year in (2025, 2026):
+            self.edition(year, "", 'MS 2024 [Repealed, <a href="/x">2023 c 63 s 7</a>; 2024 c 121 s 9]')
+        self.session_law(2023, 63, ("0.7", "Section 19B.12 is repealed.", "This section is effective March 1, 2025."))
+        self.session_law(2024, 121, ("0.9", "The effective date is amended.", "This section is effective the day following final enactment."))
+        record, text = self.compare("2024-11-15", "2025-04-01", "2025-11-30", "2025-12-01")
+        self.assertEqual(record["act_status"], {"day1": "in_force", "day2": "in_force", "day3": "in_force", "day4": "not_in_force", "today": "not_in_force"})
+        self.assertIn("NOT IN FORCE on this date: repealed from 20251201", text)
+        self.assertIn("effective December 1, 2025", self.gaps(record))
+
+    def test_a_repeal_dated_by_its_act(self) -> None:
+        self.versions({2008: "x", 2024: "Legislative Action", 2026: "Annual Publish"})
+        self.edition(2008, MINNESOTA_OATS, "1990 c 5 s 1")
+        for year in (2024, 2026):
+            self.edition(year, "", "MS 2022 [Repealed, 2024 c 107 s 9]")
+        self.session_law(2024, 107, ("0.9", "Section 19B.12 is repealed.", "This section is effective August 1, 2024."))
+        self.assertEqual([self.status(d) for d in ("2024-07-31", "2024-08-01")], ["in_force", "not_in_force"])
+
+    def test_a_number_that_was_used_before(self) -> None:
+        self.changed()
+        page = self.site[f"{MINNESOTA_REVISOR}/statutes/2026/cite/19B.12"]
+        old = b'<div id="xtend" class="statute"><div class="sr" id="stat.19B.12"><b>19B.12</b> MS 1998 [Repealed, 2000 c 399 art 1 s 140]</div>'
+        self.site[f"{MINNESOTA_REVISOR}/statutes/2026/cite/19B.12"] = page.replace(b'<div id="xtend" class="statute">', old)
+        record, text = self.run_law("text", "us-mn/19B.12")
+        self.assertEqual(record["act_status"], "in_force")
+        self.assertIn(MORE_MINNESOTA_OATS, text)
+        self.assertIn("> [Minnesota note, not law] The number was used before: 19B.12 MS 1998 [Repealed", text)
+
+    def test_notes_that_date_a_part_apart(self) -> None:
+        self.changed()
+        self.edition(2024, MORE_MINNESOTA_OATS, "1990 c 5 s 1; 2019 c 3 s 1", note="The amendment to subdivision 1 by Laws 2019, chapter 3, section 1, is effective June 1, 2025.")
+        self.assertEqual(self.status("2025-05-01"), "unknown")
+        self.edition(2024, MORE_MINNESOTA_OATS, "1990 c 5 s 1; 2019 c 3 s 1", note="Subdivision 2 is repealed by Laws 2019, chapter 3, section 1, effective June 1, 2025.")
+        self.assertEqual([self.status(d) for d in ("2025-05-01", "2025-06-01")], ["in_force", "unknown"])
+
+    def test_new_and_never_there(self) -> None:
+        self.versions({2024: "Legislative Action", 2026: "Annual Publish"})
+        for year in (2024, 2026):
+            self.edition(year, MINNESOTA_OATS, "2024 c 110 art 6 s 3")
+        self.session_law(2024, 110, ("6.3", "[19B.12] MINNESOTA_OATS.", "This section is effective July 1, 2024."))
+        record, text = self.compare("2020-01-01", "2024-06-30", "2024-07-01")
+        self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "not_yet_in_force", "day3": "in_force", "today": "in_force"})
+        self.assertIn("it starts on 20240701", text)
+        self.assertEqual(self.status("2008-05-05"), "unknown")
+        self.site[f"{MINNESOTA_REVISOR}/statutes/cite/19B.13/versions"] = b""
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-mn/19B.13")
+        with mock.patch.object(us_states, "cached_get", lambda url, **how: (404, b"<h1>Minnesota Statutes</h1><p>Statute could not be found.</p>", {RETRIEVED_AT: "2026-12-25T00:00:00Z"}, url)):
+            self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-mn/19B.13")
+
+    def test_an_edition_that_is_not_out_and_a_broken_page(self) -> None:
+        self.changed()
+        self.versions({2008: "x", 2024: "Legislative Action", 2025: "Annual Publish"})
+        self.edition(2025, MORE_MINNESOTA_OATS, "1990 c 5 s 1,2; 2024 c 110 art 6 s 3")
+        record, _ = self.compare("2026-03-03")
+        self.assertEqual((record["act_status"]["day1"], record["act_status"]["today"]), ("unknown", "in_force"))
+        self.assertIsNone(self.run_law("text", "us-mn/19B.12")[0]["unmerged_changes"])
+        for broken in (b"<html>Just a moment</html>", self.site[f"{MINNESOTA_REVISOR}/statutes/2024/cite/19B.12"]):  # the second is another edition
+            self.site[f"{MINNESOTA_REVISOR}/statutes/2025/cite/19B.12"] = broken
+            self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-mn/19B.12")
+        self.changed()
+        del self.site[f"{MINNESOTA_REVISOR}/laws/2024/0/110/"]
+        self.assertEqual(self.status("2025-02-02"), "unknown")  # the act cannot be read, so its day is not known
+
+    def test_search(self) -> None:
+        def row(number: str, title: str, hits: int) -> dict[str, object]:
+            return {"documentName": number, "hitCount": hits, "details": {"type": "Section", "sectionTitle": title, "chapterTitle": "ANIMALS"}}
+
+        asked = "https://api.revisor.mn.gov/search-services/api/search"
+        self.site[asked] = json.dumps({"results": [row("19B.40", "DOGS.", 90), row("19B.12", "MINNESOTA_OATS FOR HORSES.", 3)]}).encode()
+        self.assertEqual(self.search("horses oats")[0], {"id": "us-mn/19B.12", "title": "Minn. Stat. § 19B.12: MINNESOTA_OATS FOR HORSES (ANIMALS)", "citation_url": f"{MINNESOTA_REVISOR}/statutes/cite/19B.12"})
+        self.site[asked] = b'{"results": []}'
+        self.stops(EXIT_NOT_FOUND, self.search, "zebra")
+        self.site[asked] = b"### Error querying database"
+        self.stops(EXIT_UPSTREAM, self.search, "zebra")
 
 
 class Rules(unittest.TestCase):
