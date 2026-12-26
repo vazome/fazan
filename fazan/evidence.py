@@ -511,6 +511,8 @@ class _Check:
             self.problem(c.rel, f"{c.rel} is a copy ({copy}), not the live official page: disclose that it is a copy or add `#copy`")
         if record.get("publication"):  # a document as published: what it cannot show of today's law
             self.warnings += [f"{c.rel}: {gap}" for gap in record.get("gaps") or []]
+        if record.get("machine_read"):
+            self.warnings.append(f"{c.rel}: these words were read by a machine from pictures of the pages, with some letters wrong; compare each quotation with the PDF")
         if record.get("identity") == "unconfirmed":
             self.warnings.append(f"{c.rel}: the document does not clearly name itself; check its title")
         if "corrigendum" in c.roles and c.source.kind != "corrigendum":

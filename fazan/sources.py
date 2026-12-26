@@ -25,7 +25,7 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, at_courts, de_courts, eu, fr_courts, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs
+from fazan import _law, at_courts, de_courts, eu, fr_courts, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.act import BOE, recognise
 
@@ -52,6 +52,9 @@ IDENTIFIERS = [
     # cases of the employment, employment appeal, administrative appeals, asylum support and residential property tribunals
     ("UK tribunal", r"(?:S/)?\d{7}/20\d\d|UKEAT(?:PA)?S?/\d{4}/\d\d(?:/\w{2,4})?|UA-\d{4}-(?:[A-Z]{2,3}-)?\d{6}-[A-Z]{1,5}|AS/\d\d/\d\d/\d{4,6}|[A-Z]{3}/\d\d[A-Z]{2}/[A-Z0-9]{3}/\d{4}/\d{4}", "2401491/2024", "TOOL", "fazan law uk-tribunals text {id}"),
     ("UK judgment", r"\[\d{4}\] (?:UKSC|UKPC|UKFTT|UKUT|EWCA|EWHC|EWCOP|EWFC)\b[\w ()]*", "[2019] UKSC 5", "PERSON", "https://caselaw.nationalarchives.gov.uk/"),
+    # a page of the United States Reports, the only report whose cases an official source finds by citation
+    ("US Supreme Court", rf"{us_scotus.CITATION}(?: \(\d{{4}}\))?", "576 U.S. 644", "TOOL", 'fazan law us-courts text "{id}"'),
+    ("US federal court", r"USCOURTS-[A-Z]+\d*-[\w-]+|(?:ca\d{1,2}|cadc|\d{1,2}(?:st|nd|rd|th) Cir\.|(?:D\.C\.|Fed\.) Cir\.),? (?:No\. ?)?\d\d-\d{1,5}|(?:[NSEWMC]\. ?)?D\. ?[A-Z][A-Z.' ]*\d{1,2}:\d\d-[A-Z]{2}-\d{1,6}", "N.D. CAL. 5:22-CV-08861", "TOOL", 'fazan law us-courts text "{id}"'),
     ("ECLI", nl_courts.ECLI, "ECLI:NL:RVS:2022:93", "TOOL", "fazan law nl-courts text {id}"),
     # series that only US reports have. The United States Reports have an official source of their own; "10 F. 5" or "3 Wash. 7" could be something else.
     ("US case", r"\d{1,4} (?:(?:P|A|N\. ?E|N\. ?W|S\. ?E|S\. ?W|F|N\. ?Y)\. ?[23]d|(?:So|Cal|Ill|Wis|Wash|F\. ?Supp|Cal\. ?App|Ill\. ?App|Ohio St)\. ?[23]d|Cal\. ?(?:App\. ?)?4th|N\. ?Y\.|Cal\.) \d{1,5}", "443 P.2d 131", "TOOL", 'fazan law us-cases text "{id}"'),
@@ -126,7 +129,7 @@ def _is_official(url: str) -> bool:
 
 def is_national_law(url: str) -> bool:
     """Whether this address belongs to a collection of a country's laws that no command reads with its dates."""
-    if re.match(at_courts.ADDRESS, url):  # RIS keeps the decisions of Austrian courts beside the laws
+    if re.match(at_courts.ADDRESS, url) or re.search(r"//www\.govinfo\.gov/\S*\b(?:USREPORTS|USCOURTS|usreports|uscourts)\b", url):  # RIS and GovInfo keep decisions of courts beside the laws
         return False
     return bool((_source_for_url(url) or {}).get("law"))
 
@@ -229,6 +232,9 @@ def find(query: str) -> list[dict[str, Any]]:
             (nl_courts.ADDRESS, "fazan law nl-courts text {}"),
             (rf"^({us_docs.ADDRESS})$", 'fazan law us-docs text "{}"'),
             (us_cases.ADDRESS, "fazan law us-cases text {}"),
+            (r"//www\.govinfo\.gov/(link/usreports/\d+/\d+|\S*?\bUSREPORTS-\d+-\d+(?:-\d+)?\b)", "fazan law us-courts text {}"),
+            (r"//www\.govinfo\.gov/\S*\b(USCOURTS-[A-Za-z]+\d*-[\w-]+)", "fazan law us-courts text {}"),
+            (rf"^{us_scotus.FILE}$", "fazan law us-courts text {}"),
             (r"//(?:www\.)?ecoi\.net/(?:.*/)?(?:document|dokument|doc|local)/(\d+)\b", "fazan coi ecoi text {}"),
         ):
             m = re.search(pattern, unquote(query), re.I)

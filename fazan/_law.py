@@ -224,18 +224,19 @@ def told_scans(body: bytes, name: str) -> dict[str, list[int]]:
 
 def save_document(
     out: str, base: str, ext: str, body: bytes, text: str, *, kind: str, title: str, fields: dict[str, Any], source_url: str, retrieved_at: str, citation_url: str,
-    min_text: int = MIN_TEXT,
+    min_text: int = MIN_TEXT, scans: bool = True,
 ) -> None:
     """Save a file as it came, and its text as Markdown. fields are recorded, `version_or_as_of` among them; with `official` False the text does not call itself official.
 
-    min_text: fewer characters mean a scan; 0 for text that was made from data."""
+    min_text: fewer characters mean a scan; 0 for text that was made from data. scans: False when the text is only a part of the file, so that
+    its other pages say nothing."""
     fmt = ext[1:]
     common = {"kind": kind, "source_url": source_url, "retrieved_at": retrieved_at, "citation_url": citation_url, "version_or_as_of": fields.pop("version_or_as_of", None)}
     write_artifact(out, base + ext, body, **common, extra={**fields, "format": fmt})
     if len(text) < min_text:
         info(f"WARNING: {base}{ext} has almost no readable text (a scan?): read it with OCR", tool=TOOL)
         return
-    if fmt == "pdf":
+    if fmt == "pdf" and scans:
         fields = {**fields, **told_scans(body, base + ext)}
     told = {**fields, "official": "NO"} if fields.get("official") is False else fields
     head = "".join(f"- **{k}:** {'; '.join(map(str, v)) if isinstance(v, list) else v}\n" for k, v in told.items() if v)

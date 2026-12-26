@@ -5,7 +5,7 @@ from datetime import date, timedelta
 import re
 from typing import Any
 
-from fazan import japanese, passages
+from fazan import japanese, passages, us_reports
 from fazan._law import DAY, MONTHS, _iso_date, dates_in
 from fazan.deadline import REGIMES
 from fazan.quotes import LINK, around, cut, flat
@@ -103,6 +103,22 @@ _ADVICE_TOLD = re.compile(r"\b(?:advocates?[- ]general|advoca(?:at|ten)[- ]gener
 _US_PART = re.compile(r"^## (?P<part>Opinion of the court|Plurality opinion|Concurrence in part and dissent in part|Concurrence|Dissent|Other part \([^)\n]*\))(?P<who>: [^\n]*)? \[part marked by Caselaw Access Project\]$")
 _US_TOLD = {"Plurality opinion": r"\bplurality\b", "Concurrence": r"\bconcur", "Dissent": r"\bdissent", "Concurrence in part and dissent in part": r"\b(?:dissent|concur)"}
 _US_HELD = re.compile(r"\b(?:court|majority|judges|justices)\b(?: \w+){0,2}? (?:held|holds?|said|says?|ruled|rules?|found|finds?|decided|decides?|concluded|concludes?|stated|states?|explained|explains?|wrote|writes?|reasoned)\b", re.I)
+# Decisions of US courts, laid out by `us_reports`: each opinion under a heading of its own, and what an answer has to call it.
+_US_COURT_PART = re.compile(rf"^## (?P<who>{'|'.join(re.escape(x) for x in us_reports.SPEAKERS.values())})(?= —|:|$)", re.M)
+_US_SAID = {
+    "syllabus": re.compile(r"\bsyllabus|\bheadnote|\bcounsel\b|\breporter of decisions", re.I),
+    "front": re.compile(r"\bsummary\b|\bsyllabus\b|\bcounsel\b|\bcaption\b", re.I),
+    "argument": re.compile(r"\bargu(?:ed|es|ment)|\bcounsel\b|\bstatement of (?:the case|facts)", re.I),
+    "plurality": re.compile(r"\bplurality|\bjoint opinion", re.I),
+    "concurrence": re.compile(r"\bconcurr", re.I),
+    "judgment": re.compile(r"\bconcurr", re.I),
+    "partly": re.compile(r"\bconcurr|\bdissent", re.I),
+    "dissent": re.compile(r"\bdissent", re.I),
+    "statement": re.compile(r"\bstatement\b|\bstatement of justice", re.I),
+    "separate": re.compile(r"\bseparate(?:ly)?\b|\bconcurr|\bdissent|\bplurality", re.I),
+    "chambers": re.compile(r"\bin chambers\b|\bcircuit justice\b|\bsingle justice\b", re.I),
+}
+_US_COURT_SAID = re.compile(r"\b(?:court|majority|justices|judges|panel)\b(?: \w+){0,3}? (?:held|holds|ruled|rules|said|says|found|finds|concluded|concludes|decided|decides|explained|explains|wrote|writes|stated|states|reasoned|recognized|recognised)\b", re.I)
 _WEEKDAYS = {name: n % 7 for n, name in enumerate("monday tuesday wednesday thursday friday saturday sunday lunes martes miércoles jueves viernes sábado domingo lunes martes miercoles jueves viernes sabado domingo lundi mardi mercredi jeudi vendredi samedi dimanche".split())}
 _DAY = re.compile(rf"\b(?:({'|'.join(_WEEKDAYS)}),?\s+)?(?:the |el |le )?(\d{{1,2}})(?:st|nd|rd|th|er|º)?\s+(?:de\s+)?({'|'.join(MONTHS)})\b(?:,?\s+(?:del?\s+)?(\d{{4}}))?", re.I)
 _DEADLINE_CUE = re.compile(
@@ -292,6 +308,23 @@ def _of_us(parts: dict[int, re.Match[str]], places: list[int], quote: str, told:
     if any(re.search(_US_TOLD[part["part"]], told, re.I) for part in under) and not _US_HELD.search(told):
         return ""
     return f"these words stand under \"{named['part']}{named['who'] or ''}\", so they are not the court's own: say in the answer whose they are: {cut(quote)}"
+def _of_us_court(lines: list[str], places: list[int], quote: str, paragraph: str) -> str:
+    """`of_speaker` for a decision that `us_reports` or `us_courts` laid out: a heading before each opinion says whose it is, and the answer has to say it too."""
+    told, found = flat(paragraph), ""
+    before = told.partition(flat(quote)[:40])[0] if flat(quote)[:40] in told else told
+    for line in places:
+        named = next((m for x in reversed(lines[: line + 1]) if (m := _US_COURT_PART.match(x))), None)
+        kind = next((k for k, name in us_reports.SPEAKERS.items() if named and name == named["who"]), "")
+        if kind in us_reports.THE_COURT:
+            return ""
+        speaker = list(_US_SAID[kind].finditer(told.replace(flat(quote), " "))) if kind in _US_SAID else []
+        # "The dissent warns of kites. The Court held: ..." names the dissent, and gives its words to the Court.
+        court = list(_US_COURT_SAID.finditer(before))
+        near = [m for m in _US_SAID[kind].finditer(before)] if kind in _US_SAID else []
+        if speaker and not (court and (not near or near[-1].start() < court[-1].start()) and not _US_SAID[kind].search(told[len(before) + len(flat(quote)) :][:120])):
+            return ""
+        found = found or (named.string.strip().removeprefix("## ").removesuffix(": footnotes") if named else "no heading that names a speaker")
+    return f"these words stand under \"{found[:110]}\", so they are not, or not certainly, those of the Court: say in the answer whose they are: {cut(quote)}" if found else ""
 
 
 def of_speaker(body: str, places: list[int], quote: str, paragraph: str) -> str:
@@ -299,6 +332,8 @@ def of_speaker(body: str, places: list[int], quote: str, paragraph: str) -> str:
     whole, told = body.splitlines(), paragraph.replace(quote, " ")  # a speaker named inside the quotation is not named by the answer
     if places and (parts := {n: part for n, line in enumerate(whole) if (part := _US_PART.match(line))}):
         return _of_us(parts, places, quote, told)
+    if places and _US_COURT_PART.search(body):
+        return _of_us_court(whole, places, quote, paragraph)
     if places and (named := _DUTCH.search(body)):
         return _of_dutch(whole, named, places, quote, told)
     if places and (reasons := next((n for n, line in enumerate(whole) if _REASONS_FR.match(line)), None)) is not None:

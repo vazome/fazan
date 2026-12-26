@@ -86,12 +86,14 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | 4 | French administrative courts | Open Licence 2.0 | JSON without documentation, monthly files | find and read | medium | built: find and read, from the end of 2021 on |
 | 5 | Dutch courts (Rechtspraak) | public domain, by the record on data.overheid.nl | API: by ECLI, or by court and day; no search by words | read by ECLI | small | built: read by ECLI, list by court and day |
 | 5 | Older US cases, state and federal (Caselaw Access Project, Harvard) | CC0 1.0 | plain JSON and HTML files: by reporter citation; no search | read by citation | small | built: read by citation, to about 2011 to 2020 and with gaps. No official source, so `check` does not accept its text for a judgment; later history is not known |
-| 6 | Polish courts (SAOS) | not read | API | find and read | small | later: a university runs the collection, not the courts, so it is no official source; the Supreme Administrative Court's own site cut the connection |
-| 7 | EFTA Court | not read | JSON, PDF | find and read | small | later |
-| 8 | European Banking Authority, questions and answers | reuse allowed | page by number | read by number | small | later |
-| 9 | EPO Boards of Appeal | site terms | page by number | read by number | small | later |
-| 10 | Constitutional courts of Czechia, Portugal, France, Italy | differ; Portuguese not found | page by number, or one large file | read by number | small each | later |
-| 11 | Status of Hague and UN treaties | not commercial | HTML | find and read | medium | later |
+| 6 | US Supreme Court (GovInfo, supremecourt.gov) | works of the US government | PDF by citation, lists since 2018 | find and read | medium | built: read by citation from 1791 on, by docket number and name since October 2018 |
+| 7 | Lower US federal courts (GovInfo) | works of the US government | PDF by court and docket number; search with a free key | find and read | medium | built: 19 of 94 district courts have nothing there |
+| 8 | Polish courts (SAOS) | not read | API | find and read | small | later: a university runs the collection, not the courts, so it is no official source; the Supreme Administrative Court's own site cut the connection |
+| 9 | EFTA Court | not read | JSON, PDF | find and read | small | later |
+| 10 | European Banking Authority, questions and answers | reuse allowed | page by number | read by number | small | later |
+| 11 | EPO Boards of Appeal | site terms | page by number | read by number | small | later |
+| 12 | Constitutional courts of Czechia, Portugal, France, Italy | differ; Portuguese not found | page by number, or one large file | read by number | small each | later |
+| 13 | Status of Hague and UN treaties | not commercial | HTML | find and read | medium | later |
 
 ## Not possible now, and why
 

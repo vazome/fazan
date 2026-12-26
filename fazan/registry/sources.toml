@@ -191,6 +191,16 @@ names = ["GovInfo", "US Government Publishing Office", "United States", "USA"]
 homepage = "https://www.govinfo.gov"
 
 [[body]]
+id = "us-scotus"
+names = ["US Supreme Court", "Supreme Court of the United States", "United States Supreme Court", "SCOTUS", "United States Reports"]
+homepage = "https://www.supremecourt.gov"
+
+[[body]]
+id = "us-courts"
+names = ["US federal courts", "United States Courts of Appeals", "US Court of Appeals", "US District Courts", "US Court of Federal Claims", "US Court of International Trade", "Ninth Circuit", "D.C. Circuit", "Federal Circuit"]
+homepage = "https://www.uscourts.gov"
+
+[[body]]
 id = "us-cases"
 names = ["Caselaw Access Project", "US case law", "US state courts", "US state cases", "Harvard Law School Library"]
 homepage = "https://case.law"
@@ -1136,10 +1146,29 @@ checked = 2026-12-26
 id = "us/govinfo"
 bodies = ["us-gpo"]
 url = "https://www.govinfo.gov/"
-holds = "US federal statutes, the printed yearly editions of the regulations, and court opinions"
+holds = "US federal statutes and the printed yearly editions of the regulations; also court opinions, for which there is fazan law us-courts"
 law = true
 automation = "allowed"
 checked = 2026-12-25
+
+[[source]]
+id = "us/scotus"
+bodies = ["us-scotus"]
+url = "https://www.supremecourt.gov/opinions/"
+command = "fazan law us-courts text \"<576 U.S. 644 or docket number>\", or fazan law us-courts search \"<name or words>\""
+holds = "opinions of the US Supreme Court: by citation from volume 2 of the United States Reports (1791) on, by docket number and name since October 2018. No order lists, and nothing that tells whether a decision was later overruled"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/courts"
+bodies = ["us-courts"]
+url = "https://www.govinfo.gov/app/collection/uscourts"
+shared_host = true
+command = "fazan law us-courts text \"<ca7 20-1411>\", or with a free key fazan law us-courts search \"<words>\" --court <ca9, cand, all>"
+holds = "a part of the decisions of the lower US federal courts, for most from about 2004 on, by court and docket number. Nothing from 19 of the 94 district courts, among them S.D.N.Y. and C.D. Cal., and nothing from the Tax Court or state courts. Nothing tells whether a decision was later reversed"
+automation = "allowed"
+checked = 2026-12-26
 
 [[source]]
 id = "us/federal-register"

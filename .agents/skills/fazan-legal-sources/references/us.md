@@ -1,6 +1,6 @@
 # US federal law: statutes (US Code) and regulations (eCFR)
 
-**Not here: state law, court rulings, laws outside the Code, rules of courts.** The statutes of some states are in [us-states.md](us-states.md). A question often needs the statute, the regulation made under it and rulings: say in the answer what you did not look into.
+**Not here: state law, court rulings (for federal courts see the end of this page), laws outside the Code, rules of courts.** The statutes of some states are in [us-states.md](us-states.md). A question often needs the statute, the regulation made under it and rulings: say in the answer what you did not look into.
 
 ```bash
 fazan search --in us gun control act              # an act by its popular name, with the sections beside it
@@ -94,3 +94,39 @@ fazan law us-docs text "Pub. L. 118-2" --section 3    # or "78 Stat. 241"
 - Texts begin with the 104th Congress (1995). For an older law give its page: "78 Stat. 241".
 - **Volumes up to 116 (2002) are scans** with reading errors: compare each quotation with the page of the PDF.
 - Some acts use one section number in several divisions: `--section` then prints them all. Name the division.
+
+# US federal courts
+
+## Supreme Court
+
+```bash
+fazan law us-courts text "576 U.S. 644"     # also a page inside the case, or an address on govinfo.gov or supremecourt.gov
+fazan law us-courts text 22-451             # docket number, for cases since October 2018
+fazan law us-courts search "loper bright"
+```
+
+- **What there is:** volumes 2 to 587 of the United States Reports (1791 to 2018) from GovInfo, and the cases since October 2018 from supremecourt.gov. The newest cases have no page yet: ask with the docket number.
+- **Not here:** order lists, briefs, and denials of certiorari without an opinion. No list, and no hit, does not show that there is no decision.
+- **"NOT KNOWN: ... reversed, vacated or overruled"** stands in every result. No official source tells it. Say it in the answer, and send the reader to a citator or a law library.
+- **Whose words:** each opinion stands under a heading with its author. The syllabus is written by the Reporter of Decisions and is no part of the opinion: never quote it as the Court. `check` warns when an answer gives the Court words from a dissent, a concurrence, a plurality or the syllabus. "Two opinions on one page" and "Speaker not told" mean that you have to look in the PDF.
+- **`print`** tells which print was saved. A slip opinion and a preliminary print can still be corrected: name the print and the day you read it.
+- **`decision_date`** is the day the case itself prints. The data of GovInfo is sometimes wrong, and the year in its titles is that of the term. Empty means that no day could be read: look in the PDF.
+- **"read by a machine":** volumes up to about 1990 are pictures with words read by a program. Compare every quotation with the PDF.
+- **Pin cites:** the list at the end of the text says where each printed page begins.
+
+## Lower federal courts
+
+```bash
+fazan law us-courts text "ca7 20-1411"                    # court and docket number, no key needed
+fazan law us-courts text "N.D. Cal. 5:22-cv-08861"         # a district court: the office (5:) belongs to the number
+fazan law us-courts search "geofence warrant" --court ca4 --from 20230101    # needs a key
+```
+
+- **What there is:** papers that the courts of appeals, 75 of the 94 district courts, bankruptcy courts, the Court of Federal Claims, the Court of International Trade and the panel on multidistrict litigation gave to GovInfo, for most from about 2004 on. It is a part, never the whole.
+- **Nothing from 19 district courts,** among them S.D.N.Y. and C.D. Cal., and nothing from the Tax Court or state courts. The message of an empty search names them all: say in the answer that the search could not see these courts.
+- **The key** is free and belongs to the user: `GOVINFO_API_KEY`, from https://api.data.gov/signup/. Never ask for it in the chat. Without it, find the docket number elsewhere and read the decision by it.
+- **No reporter citations:** "15 F.4th 200" finds nothing here. Use the docket number.
+- **One docket, many papers:** all are listed, and you choose by day and docket entry. That entry is a note of the clerk: never quote it. A later paper can amend or replace an earlier one, and the result tells of later ones.
+- **Whose words:** the line "KITE, Circuit Judge, dissenting:" begins a part of its own. When a paper holds a dissent that could not be placed, everything stands under "Speaker not told by the print", and you have to look in the PDF.
+- **`publication`** repeats what the paper says about its use ("not for publication", "nonprecedential"): tell it in the answer.
+- **`doubts`** can tell of a later step written on the paper ("VACATED BY ..."). When it is silent, that shows nothing: "NOT KNOWN" stands there too.
