@@ -1,4 +1,4 @@
-"""What states share whose site has only today's text, with the acts that changed a section: Virginia, Louisiana, South Carolina, Delaware.
+"""What states share whose site has only today's text, with the acts that changed a section: Virginia, Louisiana, South Carolina, Delaware, Kansas.
 
 Today's words are proven for a day when every act that changed them had started by then. So each act needs a day of its start: from
 the history, from the act itself, or from a page of the state on the act. An act without one is after the day when it was made after
@@ -11,7 +11,7 @@ import re
 from typing import Any
 
 from fazan import _law
-from fazan.us_states import Change, Page, Reader, Wording, absent, unknown
+from fazan.us_states import Change, Page, Reader, Wording, absent, flat, unknown
 
 OLD = 30000  # three years, for YYYYMMDD
 MAX_NAMED = 4
@@ -94,3 +94,24 @@ def fits(words: list[str], name: str) -> int:
     """How many of the words asked for stand in a name, by their first letters."""
     held = {w[:6] for w in re.findall(r"[a-z]{3,}", name.lower())}
     return len({w.lower()[:6] for w in words if len(w) > 2 and w.lower() not in ("and", "the", "for")} & held)
+
+
+def lines_of(markup: str) -> list[str]:
+    """All words of a piece of a page, a line for each paragraph, line break or row of a table. Nothing is left out: a page can hold
+    its words in paragraphs, in bare divisions or between line breaks."""
+    markup = re.sub(r"(?is)<head\b.*?</head>|<!--.*?-->", "", re.sub(r"\s+", " ", markup))
+    # A paragraph in a cell of a table does not end the row.
+    markup = re.sub(r"(?is)<t([dh])\b[^>]*>.*?</t\1>", lambda m: re.sub(r"(?i)<(?:br|/?p|/?div)\b[^>]*>", " ", m[0]) + " | ", markup)
+    markup = re.sub(r"(?i)<img\b[^>]*>", "\n[IMAGE: see the page]\n", markup)
+    markup = re.sub(r"(?i)<(?:br|/?p|/?div|/tr|/?li|/?table|/h\d)\b", r"\n\g<0>", markup)
+    root = _law._html_doc(f"<div>{markup}</div>".encode(), {})
+    return [line for x in (root.text_content().split("\n") if root is not None else ()) if (line := flat(x).strip("| "))]
+
+
+def within(number: str, first: str, last: str) -> bool:
+    """Whether a section stands in a range that a site shows under its first number, as 44-121 in 44-120 to 44-123."""
+    def parts(n: str) -> list[tuple[int, str]]:
+        return [(int(d or 0), w) for d, w in re.findall(r"(\d+)|([a-z]+)", n.lower())]
+
+    (chapter, _, low), (mine, _, asked), (other, _, high) = (n.lower().rpartition("-") for n in (first, number, last))
+    return chapter == mine == other and parts(low) <= parts(asked) <= parts(high)

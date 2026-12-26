@@ -191,6 +191,15 @@ STATES = {
                 rf"Del(?:\.|aware) Code(?: Ann\.)?,? (?:tit\.|[Tt]itle) (?P<act>\d{{1,2}}),? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
             ),
         ),
+        State(
+            "us-ks", "Kansas", "notes", "", r"\d{1,2}[a-z]?", r"\d{1,2}[a-z]?-\d+[a-z]{0,2}\d*[a-z]*(?:[,-]\d+[a-z]*)?", "K.S.A. {section}", "us-ks/58", "58-2550", (".ksrevisor.gov",),
+            "Kansas Statutes, Office of Revisor of Statutes (https://ksrevisor.gov/ksa.html). The version on the site is not official: the printed Kansas Statutes Annotated are.", 2.0,
+            (
+                rf"K\. ?S\. ?A\.(?: \d{{4}} Supp\.)?,? (?:{_SECTION_SIGN})?(?P<section>[^\s(]+)",
+                rf"(?:Kan\.|Kansas) Stat(?:\.|utes)(?: Ann(?:\.|otated))?,? {_SECTION_SIGN}(?P<section>[^\s(]+)",
+            ),
+            act_of_section=r"\d+[a-z]?",
+        ),
     )
 }
 

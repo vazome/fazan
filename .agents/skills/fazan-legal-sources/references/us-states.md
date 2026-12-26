@@ -30,6 +30,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | Louisiana | `us-la/RS` + `14:19`: `RS`, or `CC`, `CCP`, `CCRP`, `CE`, `CHC` for the codes | today's text and the acts in its history, back to the last change only |
 | South Carolina | `us-sc/41` + `41-10-30`: the title | today's text and its dated history, back to the last change only |
 | Delaware | `us-de/25` + `5514`: the title | today's text and the acts in its history, back to the last change only |
+| Kansas | `us-ks/58` + `58-2550`: the chapter | today's text and the first day of the last act, back to that act only |
 
 ## What stops you, and why
 
@@ -169,3 +170,12 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - The site says up to which day its code has the acts. A later date has an open point.
 - Sections with a dash in the number (the Uniform Commercial Code in Title 6) are not read, nor the constitution, the regulations and the charters of cities.
 - Search goes by the names of titles, chapters and sections, not by the text. Name the title first: `fazan search --in us-de 25 landlord obligations`.
+
+## Kansas
+
+- Numbers can have a comma or small letters: `79-32,110`, `16a-1-101`, `74-99b01`. Write them as they are.
+- The history ends with the first day of the last act ("L. 2009, ch. 115, § 1; July 1."). An act must contain the whole section that it amends (article 2, § 16 of the constitution), so that day proves the words.
+- "CAUTION: Section was amended by ..., to be effective on July 1, 2028" is a note of the revisor. From that day on the words are not shown. "Section was amended multiple times ..., see also 40-3403c" means that a second text is law under another number: compare that one too.
+- The acts are not read. The session laws are on the site of the secretary of state: ask the person to look there for a rule on older cases.
+- The site says up to which session it goes. It calls its version unofficial: the printed one counts.
+- The constitution and the regulations are not read.

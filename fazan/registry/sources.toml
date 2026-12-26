@@ -271,6 +271,11 @@ names = ["Delaware General Assembly", "Delaware", "Delaware Code", "Laws of Dela
 homepage = "https://legis.delaware.gov"
 
 [[body]]
+id = "us-ks-revisor"
+names = ["Kansas Office of Revisor of Statutes", "Kansas", "Kansas Statutes Annotated", "Kansas Legislature"]
+homepage = "https://ksrevisor.gov"
+
+[[body]]
 id = "us-dc-council"
 names = ["Council of the District of Columbia", "District of Columbia", "Washington DC", "Washington, D.C.", "D.C. Code"]
 homepage = "https://dccouncil.gov"
@@ -1229,6 +1234,16 @@ bodies = ["us-de-legislature"]
 url = "https://delcode.delaware.gov/"
 command = "fazan search --in us-de <words>, then fazan compare <number> <section>"
 holds = "Delaware Code: today's words, proven back to the last change of the section and no further. A version that starts later is not shown before its day. Not the Uniform Commercial Code. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/ks-statutes"
+bodies = ["us-ks-revisor"]
+url = "https://ksrevisor.gov/ksa.html"
+command = "fazan search --in us-ks <words>, then fazan compare <number> <section>"
+holds = "Kansas Statutes: today's words, proven back to the first day of the last act on the section and no further. The acts themselves are not read. No court rulings, no regulations, no city or county rules"
 law = true
 automation = "allowed"
 checked = 2026-12-26

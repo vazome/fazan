@@ -83,6 +83,7 @@ class Numbers(unittest.TestCase):
             ("La. R.S. 14:19(A)", "us-la/RS", "/14:19"), ("La. Rev. Stat. Ann. § 9:3251", "us-la/RS", "/9:3251"), ("La. Civ. Code Ann. art. 2315.4", "us-la/CC", "/2315.4"), ("La. Code Civ. Proc. art. 1702", "us-la/CCP", "/1702"), ("La. C.Cr.P. art. 701", "us-la/CCRP", "/701"),
             ("S.C. Code Ann. § 27-40-210(1)", "us-sc/27", "/27-40-210"), ("us-sc/36-2A-101", "us-sc/36", "/36-2A-101"),
             ("25 Del. C. § 5514(a)", "us-de/25", "/5514"), ("Del. Code Ann. tit. 11, § 1447A", "us-de/11", "/1447A"),
+            ("K.S.A. 58-2550(b)", "us-ks/58", "/58-2550"), ("K.S.A. 2025 Supp. 79-32,110", "us-ks/79", "/79-32,110"), ("Kan. Stat. Ann. § 16a-1-101", "us-ks/16a", "/16a-1-101"), ("us-ks/74-99B01", "us-ks/74", "/74-99b01"), ("us-ks/16A", "us-ks/16a", ""),
         ):
             with self.subTest(said):
                 named = recognise(said)
@@ -1997,6 +1998,126 @@ class Delaware(StateCase):
         self.assertEqual((rows[0]["id"], rows[0]["title"]), ("us-de/3/1102", "3 Del. C. § 1102: Doors of stalls (Chapter 11. Stalls)"))
         self.stops(EXIT_NOT_FOUND, self.search, "3 zebra")
         self.stops(EXIT_USAGE, self.search, "zebra")
+
+
+# ---------------- Kansas ----------------
+
+
+KANSAS = "https://ksrevisor.gov/"
+KANSAS_OATS = "(a) A stable shall give each horse a bucket of oats."
+KANSAS_HISTORY = "L. 1977, ch. 179, § 5; L. 2020, ch. 9, § 1; L. 2020, ch. 15, § 2; April 23."
+
+
+class Kansas(StateCase):
+    state = "us-ks"
+    act = "us-ks/47"
+    article = "47-3,101"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.current("2026")
+        self.site[f"{KANSAS}statutes/ksa_ch47.html"] = b"""<ul><li><a class="collapsed" role="button">Article 3.</a><ul>
+            <li>\n 47-3,101\n <a href="/statutes/chapters/ch47/047_003_0101.html">\n Oats.\n </a></li>
+            <li>\n 47-3,120 through 47-3,123\n <a href="/statutes/chapters/ch47/047_003_0120.html">\n Repealed.\n </a></li></ul></li></ul>"""
+
+    def current(self, year: str) -> None:
+        self.site[f"{KANSAS}ksa.html"] = f"<p>These statutes include amendments and new laws enacted during the {year} legislative session.</p>".encode()
+
+    def section(self, *lines: str, history: str = KANSAS_HISTORY, number: str = "47-3,101", title: str = "Oats of a horse.", notes: tuple[str, ...] = (), more: str = "", file: str = "047_003_0101") -> None:
+        first, *rest = lines or ("",)
+        named = "".join(f'<p class="ksa_8pt_body">\n {n}\n</p>' for n in notes)
+        self.site[f"{KANSAS}statutes/chapters/ch47/{file}.html"] = f"""<html><body><div class="ksa"><div id="print"><div>
+            <p class="ksa_stat"><span class="stat_number">\n {number}.\n </span><span class="stat_caption">\n {title}\n </span>\n {first}\n</p>
+            {''.join(f'<p class="ksa_stat">{x}</p>' for x in rest)}{more}
+            <p class="ksa_stat_hist"><span class="history">\n History:\n </span>\n {history}\n</p></div></div>
+            {f'<p class="ksa_8pt_title">Revisor&#8217;s Note:</p>{named}' if notes else ''}
+            <p class="ksa_8pt_ca">CASE ANNOTATIONS</p><p class="ksa_8pt_body">1. Oats cited. State v. Nag, 1 Kan. 1.</p></div></body></html>""".encode()
+
+    def test_the_last_act_alone_proves_the_words(self) -> None:
+        self.section(KANSAS_OATS, "(b) Hay is no oats.")
+        record, text = self.compare("1970-01-01", "2020-04-22", "2020-04-23")
+        self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "unknown", "day3": "in_force", "today": "in_force"})
+        self.assertIn(f"### 47-3,101 — § 47-3,101: Oats of a horse [in force since 20200423]\n{KANSAS_OATS}\n(b) Hay is no oats.\n\n> [Kansas note, not law] History: L. 1977", text)
+        self.assertNotIn("CASE ANNOTATIONS", text)
+        self.assertNotIn("State v. Nag", text)
+        self.assertIn("L. 2020, ch. 15, in effect from 2020-04-23 (https://www.sos.ks.gov/publications/session-laws.html)", self.gaps(record))
+        record, _ = self.compare("2020-04-23")
+        rest, file = self.told(record), self.file(record)
+        self.assertEqual(self.check(f'"{KANSAS_OATS}" [K.S.A. 47-3,101]({file}#day1). {rest}', "2020-04-23"), "passed ")
+        self.assertTrue(self.check(f'"{KANSAS_OATS.replace("bucket", "barrel")}" [K.S.A. 47-3,101]({file}#day1). {rest}', "2020-04-23").startswith("blocked"))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ks/47-3,101", "--as-of", "20200422")
+
+    def test_the_days_in_a_history(self) -> None:
+        for history, before, first in (
+            ("L. 1977, ch. 179, § 5; L. 2019, ch. 9, § 1; January 1, 2020.", "2019-12-31", "2020-01-01"),
+            ("R.S. 1923, 47-301; L. 2018, ch. 9, § 1; July 1.", "2018-06-30", "2018-07-01"),
+        ):
+            self.section(KANSAS_OATS, history=history)
+            self.assertEqual(self.compare(before, first)[0]["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"}, history)
+        for history in ("L. 1977, ch. 179, § 5; L. 2026, ch. 9, § 1.", "L. 2026, ch. 9, § 1; July 1; something else."):
+            self.section(KANSAS_OATS, history=history)
+            self.assertEqual(self.compare("2026-12-01")[0]["act_status"]["day1"], "unknown", history)
+        self.section(KANSAS_OATS, history="L. 1977, ch. 179, § 5; L. 2026, ch. 9, § 1; July 1, 2027.")  # shown before its day
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ks/47-3,101")
+        self.section(KANSAS_OATS, history="G.S. 1868, ch. 7, § 1; R.S. 1923, 47-301.")
+        record, _ = self.compare("1900-01-01", "2000-01-01")
+        self.assertEqual((record["act_status"]["day1"], record["act_status"]["day2"]), ("unknown", "in_force"))
+
+    def test_what_the_revisor_notes_on_the_versions(self) -> None:
+        over = "Section was also amended by L. 2020, ch. 8, § 2, but that version was repealed by L. 2020, ch. 15, § 26."
+        self.section(KANSAS_OATS, notes=(over,))
+        self.assertNotIn("the revisor notes", self.gaps(self.compare("2021-01-01")[0]))
+        self.section(KANSAS_OATS, notes=("Section was amended multiple times in the 2020 session, see also 47-3,101a.",))
+        self.assertIn("see also 47-3,101a", self.gaps(self.compare("2021-01-01")[0]))
+        self.section(KANSAS_OATS, notes=("CAUTION: Section was amended by L. 2025, ch. 105, § 5, to be effective on July 1, 2026.",))
+        self.assertEqual(self.compare("2026-06-30", "2026-07-01")[0]["act_status"], {"day1": "in_force", "day2": "unknown", "today": "unknown"})
+
+    def test_a_table_keeps_its_columns(self) -> None:
+        self.section(KANSAS_OATS, more='<ul class="leaders"><li><span class="ksa_stat_8pt_left">Not over 30,000</span><span class="ksa_stat_8pt_right">3.1%&nbsp;&nbsp;</span></li></ul><table><tr><td><p>Horse</p></td><td><p>2</p></td></tr></table>Loose words.')
+        self.assertIn("\nNot over 30,000 | 3.1%\nHorse | 2\nLoose words.\n", self.run_law("text", "us-ks/47-3,101")[1])
+
+    def test_a_repealed_range_has_one_page(self) -> None:
+        self.section(history="L. 1972, ch. 330, §§ 1 to 4; Repealed, L. 1976, ch. 370, § 104; July 1.", number="47-3,120 through 47-3,123", title="", file="047_003_0120")
+        for number in ("47-3,120", "47-3,122"):
+            self.assertEqual(self.compare("1976-06-30", "1976-07-01", article=number)[0]["act_status"], {"day1": "unknown", "day2": "not_in_force", "today": "not_in_force"})
+        for number in ("47-3,124", "47-4,121"):
+            self.stops(EXIT_NOT_FOUND, self.run_law, "text", f"us-ks/{number}")
+
+    def test_how_far_the_statutes_go(self) -> None:
+        self.section(KANSAS_OATS)
+        self.assertEqual(self.run_law("text", "us-ks/47-3,101")[0]["unmerged_changes"], [])
+        self.current("2025")
+        self.assertIsNone(self.run_law("text", "us-ks/47-3,101")[0]["unmerged_changes"])
+        self.assertIn("the acts of the 2025 session", self.gaps(self.compare("2021-01-01")[0]))
+
+    def test_missing_and_broken(self) -> None:
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-ks/48-101")
+        for page in (b"<html>Maintenance</html>", self.page_of("47-3,102")):
+            self.site[f"{KANSAS}statutes/chapters/ch47/047_003_0101.html"] = page
+            self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ks/47-3,101")
+        self.section()  # no words, and not repealed
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ks/47-3,101")
+        self.section(KANSAS_OATS)
+        for address in ("statutes/ksa_ch47.html", "ksa.html"):
+            self.site[f"{KANSAS}{address}"] = b"<html>Maintenance</html>"
+            self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-ks/47-3,101")
+
+    def page_of(self, number: str) -> bytes:
+        self.section(KANSAS_OATS, number=number)
+        return self.site[f"{KANSAS}statutes/chapters/ch47/047_003_0101.html"]
+
+    def test_search(self) -> None:
+        address = "https://api.ksrevisor.gov/api/statutes/search?query={}&limit=100&offset=0"
+        rows = [{"statute_number": n, "title": t, "url": f"https://www.ksrevisor.gov/statutes/{n}.html"} for n, t in (("47-101", "Hay."), ("47-3,101", "Bucket of oats."))]
+        self.site[address.format("%22bucket%20oats%22")] = b'{"results": [], "total_count": 0}'
+        self.site[address.format("bucket%20oats")] = json.dumps({"results": rows}).encode()
+        found = self.search("bucket oats")
+        self.assertEqual([r["id"] for r in found], ["us-ks/47-3,101", "us-ks/47-101"])
+        self.assertEqual(found[0]["title"], "K.S.A. 47-3,101: Bucket of oats")
+        self.site[address.format("%22zebra%22")] = self.site[address.format("zebra")] = b'{"results": [], "total_count": 0}'
+        self.stops(EXIT_NOT_FOUND, self.search, "zebra")
+        self.site[address.format("%22zebra%22")] = b"<html>Maintenance</html>"
+        self.stops(EXIT_UPSTREAM, self.search, "zebra")
 
 
 class Rules(unittest.TestCase):

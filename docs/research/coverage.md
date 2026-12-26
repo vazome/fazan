@@ -81,6 +81,7 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | Louisiana | today's text; the pages of the acts tell when they started | not found; the site calls its text not official | HTML forms | today's text, proven back to the last change | built: proven back to the last change |
 | South Carolina | today's text with a dated history | copying allowed without permission; the site speaks of personal use | HTML | today's text, proven back to the last change | built: proven back to the last change |
 | Delaware | today's text and the next; the session laws tell when they started | "All Rights Reserved", no other terms found | HTML | today's text, proven back to the last change | built: proven back to the last change; not the Uniform Commercial Code |
+| Kansas | today's text; the history gives the first day of the last act | not found; the site calls its text not official | HTML, JSON for the search | today's text, proven back to the last change | built: proven back to the last change; the acts are not read |
 | New York | weekly since 2014, by its documentation | any purpose | API with a free key | compare by date | waits for a key |
 | Ohio, Michigan | versions of a section or monthly files, by their documentation | Ohio not found; Michigan allows programs at 1 request a second | no connection from here | not tested | later |
 | Illinois, New Jersey | today's text, by their documentation | not found | no connection from here | not tested | later |
