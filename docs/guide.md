@@ -117,9 +117,9 @@ fazan check --require-review   # blocks if review.md is missing, stale, or has u
 fazan sources find Germany --law Arbeitszeitgesetz
 ```
 
-This looks for the words of the title, or the number, in the open dataset [legalize](https://github.com/legalize-dev), through GitHub's search. It works for Andorra, Belgium, France, Germany, Ireland, Italy, Latvia, Norway, Portugal, Sweden and Uruguay. For other countries you get only the address of the official collection. The answer is a lead: the number of the law, the days on which the dataset lists a change, and the official address.
+This looks for the words of the title, or the number, in the open dataset [legalize](https://github.com/legalize-dev), through GitHub's search. It works for Andorra, France, Germany, Ireland, Italy, Latvia, Norway, Portugal, Sweden and Uruguay. For other countries you get only the address of the official collection. The answer is a lead: the number of the law, the days on which the dataset lists a change, and the official address.
 
-The dataset has gaps and wrong dates, so read the official text and take the dates from there. `fazan check` blocks a quotation from the dataset itself. For the official text it compares the words and says that it did not check the dates. For Belgium, France and Norway you open the official page yourself.
+The dataset has gaps and wrong dates, so read the official text and take the dates from there. `fazan check` blocks a quotation from the dataset itself. For the official text it compares the words and says that it did not check the dates. For France and Norway you open the official page yourself.
 
 ### Audit an existing draft
 

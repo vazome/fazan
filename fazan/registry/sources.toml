@@ -1003,12 +1003,11 @@ checked = 2026-12-25
 id = "be/laws"
 bodies = ["be-law"]
 url = "https://www.ejustice.just.fgov.be/"
-holds = "Belgian law in today's wording"
+command = "fazan search --in be <words>, then fazan compare <number> <article>"
+holds = "Belgian federal, regional and community acts in French and Dutch, compared by date from the versions Justel keeps, for most acts from the middle of the 1990s on. Not the authentic text, which is the Moniteur belge; no judgments"
 law = true
-legalize = "be"
-automation = "person_only"
-reason = "robots.txt closes the pages of the laws to programs"
-checked = 2026-12-25
+automation = "allowed"
+checked = 2026-12-26
 
 [[source]]
 id = "no/laws"

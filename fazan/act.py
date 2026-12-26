@@ -31,6 +31,10 @@ COUNTRIES = {
     c.code: c
     for c in (
         Country(
+            "be", "Belgium", "be/2013A11134", "VI.47", (".ejustice.just.fgov.be",),
+            "Justel, Service public fédéral Justice of Belgium (https://www.ejustice.just.fgov.be). Consolidated text for information: only the Moniteur belge is authentic.", "French or Dutch",
+        ),
+        Country(
             "ch", "Switzerland", "ch/220", "329g", (".fedlex.admin.ch", ".fedlex.data.admin.ch"),
             "Fedlex, Federal Chancellery of Switzerland (https://www.fedlex.admin.ch). Dies ist keine amtliche Veröffentlichung. Massgebend ist allein die Veröffentlichung durch die Bundeskanzlei.", "German, French or Italian",
         ),
@@ -58,6 +62,11 @@ _FORMS = (
     ("eu", "eu", _ALL, re.compile(rf"(?P<id>[234]{_CELEX})", re.I)),  # an act as it was published
     # consolidated texts, corrigenda, judgments, proposals
     ("eu", "eu", _READ, re.compile(rf"(?P<id>0{_CELEX}(?:-\d{{8}})?|[1-9]\d{{4}}[A-Z]{{1,2}}\d{{3,4}}(?:\(\d+\))?(?:R\(\d+\))?)", re.I)),
+    # Its numac (2013A11134), or the number of its file with its signs (2013-02-28/19): without them the two cannot be told apart.
+    ("be", "be", _ALL, re.compile(
+        r"(?:be/(?P<id>\d{4}[\dA-Z]\d{5}|\d{4}-\d\d-\d\d/\d\d)"
+        r"|(?:https?://)?(?:www\.)?ejustice\.just\.fgov\.be/(?:eli/[\w-]+/\d{4}/\d\d/\d\d/|cgi_loi/article\.pl\?(?:[^#\s]*&)?numac_search=)(?P<address>\d{4}[\dA-Z]\d{5})(?:/(?:justel|moniteur|staatsblad))?(?:&[^#\s]*)?)(?P<provision>#[\w./:-]+)?", re.I
+    )),
     ("ch", "ch", _ALL, re.compile(
         r"(?:ch/(?P<id>\d+(?:\.\d+)*|cc/\d+/[\w-]+)"
         r"|(?:https?://)?(?:www\.fedlex|fedlex\.data)\.admin\.ch/eli/(?P<address>cc/\d+/[\w-]+)(?:/\d{8})?(?:/(?:de|fr|it|rm|en))?/?)(?P<provision>#[\w/-]+)?"
@@ -102,6 +111,8 @@ def _written(source: str, number: str) -> str:
         return f"at/{number}"
     if source == "us":
         return "us/" + "/".join(re.fullmatch(rf"\D*(\d{{1,2}})\b.*?({_CFR_PART})", number, re.I).groups())
+    if source == "be":
+        return f"be/{number.upper()}"
     if source not in ("boe", "eu"):
         return number  # a form that knows several ways to write a number gives the usual one in the module of the country
     number = number.upper()

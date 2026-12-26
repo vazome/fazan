@@ -68,7 +68,7 @@ class TestLegalize(unittest.TestCase):
     def test_a_long_note_in_the_title_does_not_push_the_law_down(self) -> None:
         law = commit("bootstrap", "3 MAI 1978. - Loi relative aux vélos (NOTE : art. 3 modifié avec effet à une date indéterminée ; mise à jour au 30-12-2025)", "1978050303", "1978-08-22")
         others = [commit("bootstrap", f"{n} MAI 2001. - Loi modifiant la loi du 3 mai 1978 relative aux vélos", f"20010{n}", "2001-01-01") for n in range(10, 25)]
-        _, rows, _ = self.run_find("Belgium", "--law", "loi 1978 vélos", pages=[[*others, law]])
+        _, rows, _ = self.run_find("France", "--law", "loi 1978 vélos", pages=[[*others, law]])
         self.assertEqual((rows[0]["title"], rows[0]["number"]), ("3 MAI 1978. - Loi relative aux vélos", "1978050303"))
 
     def test_words_cannot_command_the_search(self) -> None:

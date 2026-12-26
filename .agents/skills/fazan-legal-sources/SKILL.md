@@ -31,6 +31,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Austrian federal law | `fazan search --in at <words>`, `fazan law at text at/10002531 --article 16 --as-of YYYYMMDD` | [at.md](references/at.md) |
 | Dutch acts, decrees and ministerial rules | `fazan search --in nl <words>`, `fazan law nl text BWBR0005290 --article 7:668a --as-of YYYYMMDD` | [nl.md](references/nl.md) |
 | US federal regulations (CFR; no statutes, state law or rulings) | `fazan search --in us <words>`, `fazan law us text us/29/541 --article 541.600 --as-of YYYYMMDD` | [us.md](references/us.md) |
+| Belgian law, federal and regional | `fazan search --in be <words>`, `fazan law be text be/2013A11134 --article VI.47 --as-of YYYYMMDD --lang fr\|nl` | [be.md](references/be.md) |
 | The law of another country | `fazan sources find "<country>" [--law "<words of the title, or number>"]`, then `fazan sources get`; `check` compares the words, never the dates | the entry's `holds` |
 | European Parliament, infringement procedures | `fazan law eu ep`, `fazan law eu infringements` | [eu.md](references/eu.md) |
 | Strasbourg court, anti-torture committee, Social Charter | `fazan law hudoc search "<words>" [--site cpt\|exec\|esc]`, `fazan law hudoc text <itemid>` | [international.md](references/international.md) |
