@@ -271,6 +271,11 @@ names = ["Delaware General Assembly", "Delaware", "Delaware Code", "Laws of Dela
 homepage = "https://legis.delaware.gov"
 
 [[body]]
+id = "us-wv-legislature"
+names = ["West Virginia Legislature", "West Virginia", "West Virginia Code", "W. Va. Code"]
+homepage = "https://www.wvlegislature.gov"
+
+[[body]]
 id = "us-ks-revisor"
 names = ["Kansas Office of Revisor of Statutes", "Kansas", "Kansas Statutes Annotated", "Kansas Legislature"]
 homepage = "https://ksrevisor.gov"
@@ -1239,6 +1244,16 @@ bodies = ["us-de-legislature"]
 url = "https://delcode.delaware.gov/"
 command = "fazan search --in us-de <words>, then fazan compare <number> <section>"
 holds = "Delaware Code: today's words, proven back to the last change of the section and no further. A version that starts later is not shown before its day. Not the Uniform Commercial Code. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/wv-statutes"
+bodies = ["us-wv-legislature"]
+url = "https://code.wvlegislature.gov/"
+command = "fazan search --in us-wv <words>, then fazan compare <number> <section>"
+holds = "West Virginia Code: today's words, proven from the first day of the bill that holds them and no further back. Where the site and the last bill listed differ, no words are shown. No court rulings, no legislative rules, no city or county rules"
 law = true
 automation = "allowed"
 checked = 2026-12-26

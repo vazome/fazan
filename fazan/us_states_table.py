@@ -24,6 +24,7 @@ class State:
     codes: dict[str, tuple[str, ...]] = field(default_factory=dict)  # code -> its name, then the short forms in citations
     act_of_section: str = ""  # when the section alone tells its act: the form of that part, as chapter 83 in 83.57
     capital_titles: bool = False  # 28:2A-101, 27A: the letter of a title is a capital, though people write it small
+    capital_parts: bool = False  # 17C-5A-1a: only the letters behind the last number are small
     language: str = "English"  # of the words that `fazan search --in` looks through
 
 
@@ -209,6 +210,16 @@ STATES = {
             ),
             act_of_section=r"\d+[A-Z]?",
         ),
+        State(
+            "us-wv", "West Virginia", "notes", "", r"\d{1,2}[A-Z]?", r"\d{1,2}[A-Z]?-\d+[A-Z]{0,2}-\d+[a-z]*", "West Virginia Code § {section}", "us-wv/21", "21-5C-2", (".code.wvlegislature.gov", ".wvlegislature.gov"),
+            "West Virginia Code, West Virginia Legislature (https://code.wvlegislature.gov), without warranty for its accuracy.", 2.0,
+            (
+                rf"(?:W\. ?Va\.|West Virginia) Code(?: Ann\.)?,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
+                rf"{_SECTION_SIGN}(?P<section>[^\s(,]+)(?:\([\w.-]+\))*,? of the (?:W\. ?Va\.|West Virginia) Code",
+            ),
+            act_of_section=r"\d{1,2}[A-Z]?",
+            capital_parts=True,
+        ),
     )
 }
 
@@ -248,6 +259,9 @@ def _whole(s: State, act: str, section: str) -> tuple[str, str]:
 def written(s: State, section: str) -> str:
     """The number of a section with its letters as the state writes them: 42A.053 in Texas, 273a in California, 63G-6a-102 in Utah,
     47a-1 in Connecticut, 28:2A-101 and 32-1003a in the District of Columbia, whose site writes a long dash."""
+    if s.capital_parts:
+        parts, dash, last = section.rpartition("-")
+        return parts.upper() + dash + last.lower()
     if "[A-Z]" in s.section and "[a-z]" in s.section:  # capitals in the title, small letters behind it
         title, dash, rest = section.partition("-")
         return title.upper() + dash + rest.lower()

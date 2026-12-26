@@ -12,7 +12,7 @@ from unittest import mock
 from urllib.parse import parse_qsl
 import zipfile
 
-from fazan import law, us_states, us_states_mo
+from fazan import law, us_states, us_states_mo, us_states_wv
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT
 from fazan._law import _iso_date
 from fazan.act import recognise
@@ -85,6 +85,7 @@ class Numbers(unittest.TestCase):
             ("25 Del. C. § 5514(a)", "us-de/25", "/5514"), ("Del. Code Ann. tit. 11, § 1447A", "us-de/11", "/1447A"),
             ("K.S.A. 58-2550(b)", "us-ks/58", "/58-2550"), ("K.S.A. 2025 Supp. 79-32,110", "us-ks/79", "/79-32,110"), ("Kan. Stat. Ann. § 16a-1-101", "us-ks/16a", "/16a-1-101"), ("us-ks/74-99B01", "us-ks/74", "/74-99b01"), ("us-ks/16A", "us-ks/16a", ""),
             ("SDCL 43-32-24", "us-sd/43", "/43-32-24"), ("S.D. Codified Laws § 57A-2A-101(1)", "us-sd/57A", "/57A-2A-101"), ("SDCL § 60-11-3.1", "us-sd/60", "/60-11-3.1"), ("us-sd/57a", "us-sd/57A", ""),
+            ("W. Va. Code § 17C-5A-1a(b)", "us-wv/17C", "/17C-5A-1a"), ("us-wv/11-13gg-3", "us-wv/11", "/11-13GG-3"), ("section 21-5C-2 of the West Virginia Code", "us-wv/21", "/21-5C-2"),
         ):
             with self.subTest(said):
                 named = recognise(said)
@@ -2274,6 +2275,122 @@ class SouthDakota(StateCase):
         self.assertEqual(self.search("animals barley")[0]["id"], "us-sd/40-32A-24")
         self.stops(EXIT_NOT_FOUND, self.search, "40 zebra")
         self.stops(EXIT_USAGE, self.search, "zebra")
+# ---------------- West Virginia ----------------
+
+
+WV = "https://code.wvlegislature.gov/"
+WV_BILLS = "https://www.wvlegislature.gov/bill_status/"
+CLOVER = "A stable shall give a horse clover worth $1,000 a year."
+
+
+class WestVirginia(StateCase):
+    state = "us-wv"
+    act = "us-wv/19"
+    article = "19-9A-7b"
+
+    def page(self, words: str = f"<p>(a) {CLOVER}</p>", title: str = "Clover.", signed: tuple[tuple[int, int], ...] = ((2024, 41),), listed: tuple[tuple[int, int], ...] = ()) -> None:
+        bills = "".join(f"<a href='//www.wvlegislature.gov/bill_status/bills_history.cfm?input={n}&year={y}&sessiontype=RS&btype=bill'><div>{y} Regular Session</div><div>HB{n}</div></a>" for y, n in (*signed, *listed))
+        acts = "".join(f"<a href='//code.wvlegislature.gov/signed_bills/{y}\\{y}-RS-HB{n}-SUB ENR_signed.pdf'>{y}</a>" for y, n in signed)
+        self.site[f"{WV}19-9A-7B/"] = f"""<html><div id='chpsel-container' data-c='19' data-a='9A' data-s='7b'></div><div class='sectiontext hid'><h4>§19-9A-7b. {title}</h4>{words}</div>
+            <div id='codeaffected'>{bills}</div><div id='codebills'>{acts}</div></html>""".encode()
+
+    def bill(self, year: int, number: int, words: str = CLOVER, passed: str = "March 9, 2024; in effect 90 days from passage (June 7, 2024)", told: str = "Effective Ninety Days from Passage - (June 7, 2024)", law: bool = True, text: bool = True) -> None:
+        link = f"bills_text.cfm?billdoc=hb{number}%20sub%20enr.htm&yr={year}&sesstype=RS&i={number}"
+        address = f"{WV_BILLS}bills_history.cfm?input={number}&year={year}&sessiontype=RS&btype=bill"
+        self.site[address] = f"<html><h1>House Bill {number}</h1> Legislative Session: {year}(RS) <p>LAST ACTION: {told}</p>{f'<a href="{link}">html</a>' if text else ''}{f'<p>Chapter 12, Acts, Regular Session, {year}</p>' if law else ''}</html>".encode()
+        self.site[WV_BILLS + link] = f"<html><p>ENROLLED</p><p>[Passed {passed}]</p><p>§19-9A-7b. Clover.</p><p>(a) {words}</p><p>The Clerk of the House</p></html>".encode()
+
+    def test_the_bill_with_the_words_proves_them(self) -> None:
+        self.page()
+        self.bill(2024, 41)
+        record, text = self.compare("2024-06-06", "2024-06-07")
+        self.assertEqual(record["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"})
+        self.assertIn(f"### 19-9A-7b — § 19-9A-7b: Clover [in force since 20240607]\n(a) {CLOVER}\n\n> [West Virginia note, not law] Bills listed for the section: House Bill 41 of the regular session 2024", text)
+        record, _ = self.compare("2024-06-07")
+        rest, file = self.told(record), self.file(record)
+        self.assertEqual(self.check(f'"{CLOVER}" [§ 19-9A-7b]({file}#day1). {rest}', "2024-06-07"), "passed ")
+        self.assertTrue(self.check(f'"{CLOVER.replace("clover", "straw")}" [§ 19-9A-7b]({file}#day1). {rest}', "2024-06-07").startswith("blocked"))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-wv/19-9A-7b", "--as-of", "20240606")
+
+    def test_words_of_no_bill_are_not_shown(self) -> None:
+        """The list of bills can miss one: then the site has a paragraph that the last bill does not have."""
+        self.page(f"<p>(a) {CLOVER}</p><p>(b) And salt.</p>")
+        self.bill(2024, 41)
+        self.assertEqual(self.compare("2024-08-08")[0]["act_status"], {"day1": "unknown", "today": "unknown"})
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-wv/19-9A-7b")
+
+    def test_a_bill_that_the_site_has_not_worked_in(self) -> None:
+        self.page(signed=((2026, 50), (2024, 41)))
+        self.bill(2024, 41)
+        self.bill(2026, 50, CLOVER.replace("1,000", "2,000"), "March 14, 2026; in effect from passage", "Effective from passage - (March 14, 2026)")
+        self.assertEqual(self.compare("2026-03-13", "2026-03-14")[0]["act_status"], {"day1": "in_force", "day2": "unknown", "today": "unknown"})
+
+    def test_a_bill_that_only_the_longer_list_has(self) -> None:
+        self.page(listed=((2025, 60), (2025, 61)))
+        self.bill(2024, 41)
+        self.bill(2025, 60, law=False, text=False, told="H To Judiciary 02/12/25")
+        self.bill(2025, 61, law=False, text=False, told="H To Judiciary 02/12/25")
+        self.assertEqual(self.compare("2025-08-08")[0]["act_status"], {"day1": "in_force", "today": "in_force"})
+        self.bill(2025, 61, "Other words.", "April 12, 2025; in effect July 1, 2025", "Effective July 1, 2025 - (July 1, 2025)")
+        self.assertEqual(self.compare("2025-06-30", "2025-07-01")[0]["act_status"], {"day1": "in_force", "day2": "unknown", "today": "unknown"})
+
+    def test_a_start_to_come_or_not_plain(self) -> None:
+        self.page()
+        self.bill(2024, 41, passed="March 9, 2024; in effect January 1, 2027", told="Effective January 1, 2027 - (January 1, 2027)")
+        self.assertIn("already shows the words of", self.gaps(self.compare("2026-01-01")[0]))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-wv/19-9A-7b")
+        self.bill(2024, 41, told="Effective July 1, 2024 - (July 1, 2024)")  # the bill itself says 7 June
+        self.assertEqual(self.compare("2025-01-01")[0]["act_status"]["day1"], "unknown")
+
+    def test_the_head_of_a_bill(self) -> None:
+        for head, days in (
+            ("[Passed March 14, 2026; in effect 90 days from\npassage (June 12, 2026)]", ("20260314", "20260612")), ("[Passed May 21, 2014; in effect from passage.]", ("20140521", "20140521")),
+            ("[Passed March 11, 2006; in effect ninety days from passage.]", ("20060311", "20060609")), ("[Passed March 9, 2019; in effect July 1, 2019]", ("20190309", "20190701")),
+            ("[Passed March 14, 2026; in effect 90 days from passage (June 13, 2026)]", ("20260314", "")), ("[Passed March 9, 2019; in effect upon approval of the voters]", ("20190309", "")), ("No head", ("", "")),
+        ):
+            self.assertEqual(us_states_wv.start_of(head), days, head)
+
+    def test_cells_of_a_table_are_words_apart(self) -> None:
+        self.page("<p>(a) Clover:</p><table><tr><td>$1,000</td><td>over 3 years</td></tr></table><p>Taken <em>et</em> given.</p>")
+        self.bill(2024, 41, "Clover:</p><table><tr><td>$1,000</td><td>over 3 years</td></tr></table><p>Taken et given.")
+        _, text = self.compare("2024-08-08")
+        self.assertIn("$1,000 | over 3 years\nTaken et given.", text)
+
+    def test_a_bill_without_its_text(self) -> None:
+        self.page(signed=((1965, 9),))
+        self.bill(1965, 9, text=False, told="")
+        record, _ = self.compare("2020-01-01")
+        self.assertEqual(record["act_status"], {"day1": "unknown", "today": "in_force"})
+        self.assertIn("rest on the site alone", self.gaps(record))
+
+    def test_how_far_the_code_goes(self) -> None:
+        self.page()
+        self.bill(2024, 41)
+        self.assertIsNone(self.run_law("text", "us-wv/19-9A-7b")[0]["unmerged_changes"])
+        self.assertEqual(self.run_law("text", "us-wv/19-9A-7b", "--as-of", "20240808")[0]["unmerged_changes"], [])
+
+    def test_repealed_missing_and_broken(self) -> None:
+        self.page("<p>Acts, 2020 Reg. Sess., Ch. 159.</p>", "Repealed.", ())
+        self.assertEqual(self.compare("2019-01-01", "2021-01-01", "2024-01-01")[0]["act_status"], {"day1": "unknown", "day2": "unknown", "day3": "not_in_force", "today": "not_in_force"})
+        self.site[f"{WV}19-9A-8/"] = b"<html><div id='chpsel-container' data-c='1' data-a='' data-s=''></div>CHAPTER 1.</html>"  # what the site shows for a wrong number
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-wv/19-9A-8")
+        self.site[f"{WV}19-9A-7B/"] = b"<html>Maintenance</html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-wv/19-9A-7b")
+        self.page()
+        self.bill(2024, 41)
+        self.site[f"{WV_BILLS}bills_history.cfm?input=41&year=2024&sessiontype=RS&btype=bill"] = b"<html>House Bill 42 Legislative Session: 2024(RS)</html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-wv/19-9A-7b")
+        self.page(f"Loose words. <p>{CLOVER}</p>")
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-wv/19-9A-7b")
+
+    def test_search(self) -> None:
+        row = "<div class='search-row'><div class='search-ref'>§19-9A-{}</div></div>"
+        self.site[f"{WV}?q=19&s=clover"] = f"<h3 id='search-heading'>Search for 'clover' yielded 3 results in chapter 19:</h3><div class='search-row'><div class='search-ref'>CHAPTER 19, ARTICLE 9A.</div></div>{row.format('1. Hay.')}{row.format('7b. Clover.')}".encode()
+        self.assertEqual(self.search("19 clover")[0], {"id": "us-wv/19-9A-7b", "title": "W. Va. Code § 19-9A-7b: Clover.", "citation_url": f"{WV}19-9A-7B/"})
+        self.site[f"{WV}?q=all&s=zebra"] = b"<h3 id='search-heading'>Search for 'zebra' yielded 0 results in all chapters:</h3>"
+        self.stops(EXIT_NOT_FOUND, self.search, "zebra")
+        self.site[f"{WV}?q=all&s=oats"] = b"<html>Maintenance</html>"
+        self.stops(EXIT_UPSTREAM, self.search, "oats")
 
 
 class Rules(unittest.TestCase):

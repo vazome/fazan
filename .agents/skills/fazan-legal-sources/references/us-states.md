@@ -32,6 +32,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | Delaware | `us-de/25` + `5514`: the title | today's text and the acts in its history, back to the last change only |
 | Kansas | `us-ks/58` + `58-2550`: the chapter | today's text and the first day of the last act, back to that act only |
 | South Dakota | `us-sd/43` + `43-32-24`: the title | today's text and the acts in its history, back to the last change only |
+| West Virginia | `us-wv/21` + `21-5C-2`: the chapter | today's text, found again in the bill that made it, from the first day of this bill only |
 
 ## What stops you, and why
 
@@ -189,3 +190,14 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - The site says for which day its laws stand. A later date has an open point.
 - In the rules of court (chapter 15-6) paragraphs such as `15-6-12(b)` are sections of their own. They are not read here, nor are the constitution and the administrative rules.
 - Search goes by the names of titles, chapters and sections, not by the text. Name the title first: `fazan search --in us-sd 43 lease security deposit`.
+
+## West Virginia
+
+- The site names no day for its words, and its list of bills can miss one. So Fazan looks for the words in the bills as they were passed. The bill that holds them all proves them from its first day on.
+- **"the words on the site are not those of the bills listed there"** blocks today too. The code can have a change from a bill that is not listed, or lack one that is. Compare the page with the bill at the address, together with the person.
+- For the last twelve months an open point says that a change can be missing. Look in the Bill Status database for newer bills on the section.
+- Bills from before the 1990s are scans and are not read. Then today's words are shown, resting on the site alone, and every past day stays open.
+- A repealed section has only the year of its repeal, so the three years after it stay open.
+- The rules in a bill on older cases are not read: the comparison gives the address of the bill.
+- The search looks through the text of the sections. Name the chapter first to stay in it: `fazan search --in us-wv 37 security deposit`.
+- The constitution, the legislative rules (CSR) and city ordinances are not read.

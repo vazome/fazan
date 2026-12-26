@@ -1,4 +1,5 @@
 """What states share whose site has only today's text, with the acts that changed a section: Virginia, Louisiana, South Carolina, Delaware, Kansas, South Dakota.
+West Virginia proves its words in another way, from the bills themselves, and takes only the constants from here.
 
 Today's words are proven for a day when every act that changed them had started by then. So each act needs a day of its start: from
 the history, from the act itself, or from a page of the state on the act. An act without one is after the day when it was made after
