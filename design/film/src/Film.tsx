@@ -26,7 +26,7 @@ export const STILL = 20.5; // shown to people who asked their system for less mo
 // What Fazan is, in the scene before the logo.
 // Its lines, with their height on the page, their size, and when each one comes.
 const MOTTO: [string, number, number, number][] = [
-  ["Context7 for law.", 298, 92, 0], ["Blocks made-up or outdated info.", 442, 50, 0.7], ["Saves tokens.", 514, 50, 1.3],
+  ["Law for AI agents.", 312, 84, 0], ["Blocks made-up law and wrong dates.", 442, 44, 0.7], ["Saves tokens.", 508, 44, 1.3],
 ];
 // What the renter types, and when each line starts. The first line is there when the film starts, and is typed at its end.
 const QUESTION: [number, string][] = [[0, "I rented in February 2019."], [0.85, "I can stay 5 years, right?"], [1.9, "My landlord says 3."]];
