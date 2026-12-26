@@ -81,13 +81,14 @@ def helpers(rows: list[dict], sessions: Path = HOME / ".codex/sessions") -> list
     """Tokens of the helper agents a Codex run started: its own log leaves them out, Claude's total has them in."""
     family, found = {r["thread_id"] for r in rows if r.get("type") == "thread.started"}, []
     for file in sorted(sessions.rglob("rollout-*.jsonl")):  # by time: a helper comes after the run that started it
-        lines = file.read_text(encoding="utf-8", errors="replace").splitlines()
-        head = json.loads(lines[0])["payload"] if lines else {}
+        with file.open(encoding="utf-8", errors="replace") as log:
+            first = log.readline()
+        head = json.loads(first)["payload"] if first else {}
         source = head.get("source")
         spawn = (source.get("subagent") or {}) if isinstance(source, dict) else {}
         if isinstance(spawn, dict) and (spawn.get("thread_spawn") or {}).get("parent_thread_id") in family:
             family.add(head["id"])
-            totals = [json.loads(ln)["payload"]["info"]["total_token_usage"] for ln in lines if '"total_token_usage"' in ln]
+            totals = [json.loads(ln)["payload"]["info"]["total_token_usage"] for ln in file.read_text(encoding="utf-8", errors="replace").splitlines() if '"total_token_usage"' in ln]
             found += totals[-1:]
     return found
 

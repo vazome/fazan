@@ -1410,6 +1410,12 @@ class TestRound3(Case):
             self.assertEqual(score(key, {"q": q, "fields": fields, "rule_act": act, "rule_quote": sentence}, texts), {"q": q, "fields": True, "rule_act": True, "sentence": True})
         self.assertTrue(quoted("| 8. Utilizar, sujetando con la mano, dispositivos de telefonía móvil. | 6 | | 9. Arrojar |", "Utilizar, sujetando con la mano, dispositivos de telefonía móvil.\t6", "mano"))
         self.assertTrue(quoted("el anexo I bis , parte I, punto 1.13.", "el anexo I bis, parte I, punto 1.13.", "anexo"))
+        for mark in ("[…]", "[...]", "(…)", "…", "..."):  # words left out, however they are marked
+            self.assertTrue(quoted("The tenant is obliged to leave the flat within three months.", f"{mark} obliged to leave the flat {mark} three months", "obliged"), mark)
+            self.assertFalse(quoted("The tenant is obliged to leave the flat within three months.", f"{mark} obliged to leave the flat {mark} four months", "obliged"), mark)
+        noted = "1. Adopts its position as set out3; 2. Asks for an answer within 30 days."  # a footnote number stuck to the word
+        self.assertTrue(quoted(noted, "Adopts its position as set out;", "position"))
+        self.assertFalse(quoted(noted, "Asks for an answer within days.", "answer"))
         self.assertTrue(quoted("y por ello su duración no podrá ser superior a seis meses.", "Su duración no podrá ser superior a seis meses", "seis"))
         self.assertFalse(quoted("y por ello su duración no podrá ser superior a seis meses.", "Su Duración no podrá ser superior a seis meses", "seis"))
         self.assertTrue(quoted("Holds, by sixteen votes to one, that", "7. Holds, by sixteen votes to one", "sixteen"))

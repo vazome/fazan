@@ -18,7 +18,7 @@ import uharfbuzz as hb
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "assets"
 DATA = json.loads((HERE.parent / "evals/results/scores.json").read_text(encoding="utf-8"))
-MODELS = {"opus": "Opus 5.6", "sonnet": "Sonnet 5.6", "haiku": "Haiku 5.5", "sol": "GPT-6.2 Sol", "neon": "Gemini 4 Neon"}
+MODELS = {"opus": "Opus 5.6", "sonnet": "Sonnet 5.6", "haiku": "Haiku 5.5", "sol": "GPT-6.2 Sol", "astra": "GPT-6.3 Astra", "neon": "Gemini 4 Neon"}
 TESTS = {"find": ("Finding documents", 12), "dated": ("Law on a date", 31)}
 DATED = {
     1: "Warranty on a washing machine", 2: "Appeal in an old procedure", 3: "Late train", 4: "Fraud of 300 euros", 5: "Birth leave",
@@ -197,6 +197,7 @@ def ratio(p):
     ticks = ((.125, "1/8"), (.5, "1/2"), (1, "1×"), (2, "2×"))
     rows = {(test, key, model): row(test, model, 1)[key] / row(test, model, 0)[key] for test in TESTS for key in ("sec", "out", "usd") for model in measured(test)}
     assert all(.08 < v < 2.9 for v in rows.values()), rows
+    tall = 43 + 29 * len(MODELS)
     for g, (test, (name, _)) in enumerate(TESTS.items()):
         def x(r):
             return 322 + g * 304 + log2(r) * 44
@@ -204,11 +205,11 @@ def ratio(p):
         for r, words in ticks:
             t(x(r), 52, words, 17, "ink" if r == 1 else "sub", align="mid")
         for j, (key, metric) in enumerate((("sec", "Time"), ("out", "Output"), ("usd", "Cost"))):
-            top = 92 + j * 188
+            top = 92 + j * tall
             if not g:
                 t(0, top, metric, 21, bold=True)
             for r, _ in ticks:
-                p.line(x(r), top - 20, x(r), top + 146, "sub" if r == 1 else "rule", 1.5 if r == 1 else 1)
+                p.line(x(r), top - 20, x(r), top + tall - 42, "sub" if r == 1 else "rule", 1.5 if r == 1 else 1)
             for i, (model, who) in enumerate(MODELS.items()):
                 y = top + 6 + i * 29
                 if not g:
@@ -221,7 +222,7 @@ def ratio(p):
                 p.box(x(v) - 6, y + 15, 12, 12, color)
                 t(438 + g * 304 + 40, y + 28, f"{v:.2f}×", 18, bold=v > 1.005, align="end")
                 about.append(f"{name}, {metric.lower()}, {who}: {v:.2f} times.")
-    p.save("bench-cost", 92 + 3 * 188 - 26, "Time, output and cost with Fazan, compared with the same model without it.", " ".join(about))
+    p.save("bench-cost", 92 + 3 * tall - 26, "Time, output and cost with Fazan, compared with the same model without it.", " ".join(about))
 
 
 def intervals(p):
