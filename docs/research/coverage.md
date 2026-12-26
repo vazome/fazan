@@ -1,0 +1,93 @@
+# Which countries and bodies Fazan covers, and what is missing
+
+Checked on 26 December 2026 by asking the official sources a few slow questions, without a key. "Tested" means that a request was sent and the answer read.
+
+## How a source is judged
+
+- **Compare by date:** the official source gives the wording of a provision on a past date, so `fazan compare` can set the dates of a case side by side.
+- **Find and read:** a law or decision can be found and saved, without its earlier wordings. A court decision has one text and one date, so this is the most a court can have.
+- **Address only:** `fazan sources find` names the official site, and a person opens it.
+- **Not possible:** the terms forbid it, a human check stands in front, the site refuses the connection, or it wants a key that nobody has given.
+
+A `robots.txt` alone does not close a source. It is written for crawlers, and Fazan asks one question for one person. Its pace is kept. Several sources first put down as closed for that reason were opened again and tested: the Dutch search, the German and Polish court decisions, the US regulations by day, and the laws of Belgium, Latvia and Lithuania.
+
+## What the code covered before this work
+
+| Whose law | Level | Command |
+|---|---|---|
+| Spain (state law, and regional acts that the BOE consolidates) | compare by date | `fazan law boe` |
+| European Union | compare by date | `fazan law eu` |
+| United Kingdom | compare by date | `fazan law uk` |
+| Spanish Constitutional Court, Catalan gazette, Spanish data protection agency | find and read | `fazan law es` |
+| Court of Justice of the EU, European Parliament, Commission infringement cases | find and read | `fazan law eu` |
+| European Court of Human Rights, its executed judgments, anti-torture committee, Social Charter | find and read | `fazan law hudoc` |
+| UN treaty bodies | find and read | `fazan law un` |
+| Trademark registers of the EU, Spain, France and the US | find and read, with a free key | `fazan law trademark` |
+| 13 more countries, by a title or number in an open dataset | a lead to the official address | `fazan sources find COUNTRY --law` |
+
+## Countries, ranked by use against effort and permission
+
+| # | Country | Dated wording | Terms | Access | Language | Level it can reach | Effort | Status |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Austria (RIS) | per section, with begin and end | CC BY 4.0; one request in two seconds | API | German | compare by date | small | in work |
+| 2 | Italy (Normattiva) | per article, with begin and end | CC BY 4.0; say that it is not authentic and free | API | Italian | compare by date | medium | in work |
+| 3 | Netherlands (BWB) | per act; begin date on each article | CC0 | XML files, search | Dutch | compare by date | medium | in work |
+| 4 | Switzerland (Fedlex) | per act; readable files from 2021 in the act tested | free to download for own use; commercial use not found | SPARQL, XML | German, French, Italian | compare by date from the first readable file | medium | in work |
+| 5 | US federal regulations (eCFR) | per section and day, from about January 2017 | public domain | API | English | compare by date; court rulings are not shown | medium | planned |
+| 6 | Belgium (Justel) | per act: every archived version | free reuse, also commercial; name source and date | HTML | French, Dutch | compare by date | medium | planned |
+| 7 | Portugal (Diário da República) | per article, through the services behind its page | not found yet | JSON without documentation | Portuguese | to be shown | large | planned |
+| 8 | Luxembourg (Legilux) | per act, for 1,431 consolidated acts | CC BY | SPARQL, XML | French | compare by date where consolidated | small after Switzerland | planned |
+| 9 | Canada, federal | per act, from February 2021 | Open Government Licence | XML that the Justice Department publishes on GitHub | English, French | compare by date from 2021 | medium | planned |
+| 10 | Australia, federal | per act, from about 1997 in the act tested | CC BY 4.0 | API, ePub | English | compare by date | medium | planned |
+| 11 | Finland (Finlex) | per version, with traps | CC BY 4.0 | API, XML | Finnish, Swedish | compare by date | medium | planned |
+| 12 | Estonia (Riigi Teataja) | per act | licence not found | JSON search, XML | Estonian | compare by date | small | planned |
+| 13 | Czechia (e-Sbírka) | per section | stated in a record that would not open | SPARQL | Czech | compare by date | medium | planned |
+| 14 | Slovakia (Slov-Lex) | per act | not found for these pages | HTML | Slovak | compare by date | medium | planned |
+| 15 | Latvia (Likumi.lv) | per act | silent | HTML | Latvian | compare by date | medium | planned |
+| 16 | Japan (e-Gov) | per article, from April 2017 | PDL 1.0, also commercial | API | Japanese | compare by date | medium | planned |
+| 17 | Slovenia (PISRS) | per act; the dates are inside the texts | not found | JSON without documentation | Slovene | compare by date | medium | planned |
+| 18 | Hong Kong | per section, from 1997 | commercial use allowed; indemnity clause | parts of large zip files; the site itself sends programs to a browser check | English, Chinese | compare by date | medium | planned |
+| 19 | Lithuania (e-Seimas) | the site lists the editions of an act; texts not tested | CC BY 4.0 for the open data | HTML | Lithuanian | to be shown | large | later |
+| 20 | Ireland (Revised Acts) | dated PDFs of whole acts | CC BY 4.0 | HTML, PDF | English | find and read; compare later | large | later |
+| 21 | Germany | none: the new federal portal plans earlier versions for 2028 | licence not settled | API | German | find and read | small | later |
+| 22 | Poland | none: consolidated announcements | not found | API, PDF | Polish | find and read | medium | later |
+| 23 | Ukraine | listed; answered "too many requests" when tested | CC BY 4.0 | API | Ukrainian | to be shown | medium | later |
+| 24 | Brazil | every wording, but dated by the day the law was signed | CC BY 4.0 | API | Portuguese | find and read. By date it would be wrong: article 406 of the Civil Code is about two months early | small | later |
+| 25 | Romania | pages by date, but a new date can be only a note of the editors | none found | HTML, SOAP | Romanian | find and read | large | later |
+| 26 | Sweden, Denmark, Croatia, Malta, Uruguay, Argentina, Mexico, India, South Africa | today's text, or as published | differ | HTML or API | own | find and read; `fazan sources get` does this already for most | small to medium | later |
+
+## Bodies, ranked the same way
+
+| # | Body | Terms | Access | Level | Effort | Status |
+|---|---|---|---|---|---|---|
+| 1 | Austrian courts (RIS) | CC BY 4.0 | API: number, ECLI, words, dates | find and read | small after Austrian law | planned |
+| 2 | German federal courts (rechtsinformationen.bund.de) | meant for reuse; licence not settled | API, trial service | find and read | small | planned |
+| 3 | UK tribunals and the CMA (GOV.UK) | Open Government Licence | API | find and read | small | in work |
+| 4 | French administrative courts | Open Licence 2.0 | JSON without documentation, monthly files | find and read | medium | planned |
+| 5 | Dutch courts (Rechtspraak) | free service; licence not found | API: by ECLI, no search by words | read by ECLI | small | planned |
+| 6 | Polish courts (SAOS) | not read | API | find and read | small | later |
+| 7 | EFTA Court | not read | JSON, PDF | find and read | small | later |
+| 8 | European Banking Authority, questions and answers | reuse allowed | page by number | read by number | small | later |
+| 9 | EPO Boards of Appeal | site terms | page by number | read by number | small | later |
+| 10 | Constitutional courts of Czechia, Portugal, France, Italy | differ; Portuguese not found | page by number, or one large file | read by number | small each | later |
+| 11 | Status of Hague and UN treaties | not commercial | HTML | find and read | medium | later |
+
+## Not possible now, and why
+
+| Source | Reason | What would open it |
+|---|---|---|
+| France, Légifrance | the site shows a human check. The official API wants a free key, the open data is a file of 1.2 GB | a free PISTE key from the user |
+| Chile, Ley Chile | the service now wants a key | a free key |
+| New Zealand | the API wants a personal key, the site a browser check | a free key |
+| South Korea | key and registered address | a key |
+| Hungary, njt.hu | ends the connection of programs | the publisher |
+| Iceland, Cyprus, Lithuania's e-tar.lt | a human check or a block page | the publisher |
+| Canada, laws-lois.justice.gc.ca | a browser check | not needed: the same department publishes the data |
+| Peru | did not answer | another try |
+| Colombia | the terms forbid reproduction | permission |
+| Singapore | the terms let programs in only from 3 to 7 in the morning, local time | a decision on waiting |
+| Norway, Lovdata | earlier wordings are a paid service | a subscription |
+| Bulgaria, Greece | only the gazette is free | - |
+| UK Find Case Law | the licence lets a person read and download single judgments, but counts services built with AI as a use that needs a licence | a free licence from The National Archives |
+| Spanish CENDOJ | human check, and the terms forbid bulk download | a person opens each judgment |
+| CNMC, International Criminal Court | their sites refuse AI agents or programs | the publisher |
