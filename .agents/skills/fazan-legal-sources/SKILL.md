@@ -34,6 +34,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | US federal regulations (CFR; no statutes, state law or rulings) | `fazan search --in us <words>`, `fazan law us text us/29/541 --article 541.600 --as-of YYYYMMDD` | [us.md](references/us.md) |
 | Belgian law, federal and regional | `fazan search --in be <words>`, `fazan law be text be/2013A11134 --article VI.47 --as-of YYYYMMDD --lang fr\|nl` | [be.md](references/be.md) |
 | Canadian federal acts and regulations (no provincial law or rulings) | `fazan search --in ca <words>`, `fazan law ca text ca/C-46 --article 737 --as-of YYYYMMDD` | [ca.md](references/ca.md) |
+| Australian federal acts and instruments (no state or territory law, no rulings) | `fazan search --in au <words>`, `fazan law au text au/C2004A03712 --article 6 --as-of YYYYMMDD` | [au.md](references/au.md) |
 | Luxembourg codes, and acts with a consolidated text | `fazan search --in lu <words>`, `fazan law lu text lu/code/travail --article "L. 121-6" --as-of YYYYMMDD` | [lu.md](references/lu.md) |
 | Estonian laws and national regulations | `fazan search --in ee <words>`, `fazan law ee text ee/13198023 --article 29 --as-of YYYYMMDD` | [ee.md](references/ee.md) |
 | Japanese laws, cabinet orders, ordinances and rules | `fazan search --in jp <words>`, `fazan law jp text jp/129AC0000000089 --article 4 --as-of YYYYMMDD` | [jp.md](references/jp.md) |

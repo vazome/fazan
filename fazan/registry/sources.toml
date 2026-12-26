@@ -196,6 +196,11 @@ names = ["Department of Justice Canada", "Justice Laws Website", "Canada", "Mini
 homepage = "https://laws-lois.justice.gc.ca"
 
 [[body]]
+id = "au-register"
+names = ["Federal Register of Legislation", "Australia", "Office of Parliamentary Counsel (Australia)", "Commonwealth of Australia"]
+homepage = "https://www.legislation.gov.au"
+
+[[body]]
 id = "us-regulations"
 names = ["eCFR", "Code of Federal Regulations", "CFR", "Federal Register", "US federal regulations"]
 homepage = "https://www.ecfr.gov"
@@ -875,6 +880,16 @@ bodies = ["lu-law"]
 url = "https://legilux.public.lu/"
 command = "fazan search --in lu <words>, then fazan compare <number> <article>"
 holds = "Luxembourg codes, laws and grand-ducal regulations in French. Wordings can be compared for about 1,400 acts with a consolidated text, the codes from about 2016 to 2020 on; every other act has its first wording only. Some collections are PDF only. No judgments"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "au/federal-register"
+bodies = ["au-register"]
+url = "https://www.legislation.gov.au/"
+command = "fazan search --in au <words>, then fazan compare <number> <section>"
+holds = "Australian federal acts and instruments with every version since they were made. Many versions before about 1997 have no text, and some later ones too: the register says so. Only the PDF is the authorised version. No state or territory law, and no judgments"
 law = true
 automation = "allowed"
 checked = 2026-12-26

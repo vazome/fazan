@@ -81,6 +81,10 @@ COUNTRIES = {
             "jp", "Japan", "jp/129AC0000000089", "4", (".laws.e-gov.go.jp",),
             "e-Gov法令検索, Digital Agency of Japan (https://laws.e-gov.go.jp), Public Data License 1.0 (https://www.digital.go.jp/resources/open_data/public_data_license_v1.0). A consolidated text, laid out again here: where it differs from the official gazette (官報), the gazette counts.", "Japanese",
         ),
+        Country(
+            "au", "Australia", "au/C2009A00028", "333E", (".legislation.gov.au",),
+            "Based on content from the Federal Register of Legislation, CC BY 4.0. For the latest information on Australian Government law please go to https://www.legislation.gov.au. Only the PDF there is the authorised version. Federal law only.", "English",
+        ),
     )
 }
 # (whose law, the subcommand of `fazan law`, what it can do with the act, the form of the number)
@@ -136,6 +140,10 @@ _FORMS = (
     ("jp", "jp", _ALL, re.compile(
         r"(?:jp/|https?://laws\.e-gov\.go\.jp/law/)(?P<id>\d{3}[A-Z][A-Z0-9]{11})(?:/\d{8}_[A-Z0-9]{15})?/?(?:\?[^#\s]*)?(?P<provision>#[\w:-]+)?", re.I
     )),
+    # The id of a law on the federal register, which its later versions share, or its address there. au/C2022C00321 is one version.
+    ("au", "au", _ALL, re.compile(
+        r"(?:au/|https?://(?:www\.)?legislation\.gov\.au/(?:(?:Details|Series|Latest)/)?)(?P<id>[CF]\d{4}[A-Z]\d{5})(?:/[^?#\s]*)?(?:[?#].*)?", re.I
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -165,6 +173,8 @@ def recognise(text: str) -> Act | None:
 def _written(source: str, number: str) -> str:
     if source == "ch":  # by its number in the Swiss collection, or by its address when another act has taken the number over
         return f"ch/{number}"
+    if source == "au":
+        return f"au/{number.upper()}"
     if source in ("at", "ee", "fi", "lu"):
         return f"{source}/{number}"
     if source == "jp":
