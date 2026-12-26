@@ -6,6 +6,7 @@ proven, the comparison, and the rules in the acts that changed a section. A stat
 
   by_date   the source gives the text of any day (Texas)
   editions  the source has an edition a year, and the acts tell when a change between two started (Florida)
+  notes     the source has today's text, and a dated history proves it back to the last change (Pennsylvania)
 
 What is not proven is told as an open point that blocks, and no words are shown for that day. Whether a change covers a lease,
 an accident or a suit from before it often stands only in the act that made it. Such acts are read where the history of the
@@ -27,7 +28,7 @@ from fazan.us import us_dates
 from fazan.us_states_table import STATES, State, written
 
 TOOL = "law"
-READERS = {"us-tx": "us_states_tx", "us-fl": "us_states_fl"}
+READERS = {"us-tx": "us_states_tx", "us-fl": "us_states_fl", "us-pa": "us_states_pa"}
 LIMITS = (
     "court rulings, federal law that goes before the law of a state, and the rules of cities and counties are not shown here. "
     "Say in the answer whether you looked for them"

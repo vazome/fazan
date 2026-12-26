@@ -56,6 +56,7 @@ class Numbers(unittest.TestCase):
             ("Tex. Prop. Code Ann. § 24.005", "us-tx/PR", "/24.005"), ("Tex. Gov't Code § 411.0765", "us-tx/GV", "/411.0765"), ("Tex. Code Crim. Proc. art. 42A.053", "us-tx/CR", "/42A.053"),
             ("Tex. Health & Safety Code § 481.115", "us-tx/HS", "/481.115"),
             ("us-fl/83.57", "us-fl/83", "/83.57"), ("us-fl/83", "us-fl/83", ""), ("Fla. Stat. § 83.57(3)", "us-fl/83", "/83.57"), ("section 83.57(3), Florida Statutes", "us-fl/83", "/83.57"),
+            ("68 Pa.C.S. § 5105", "us-pa/68", "/5105"), ("42 Pa. Cons. Stat. § 62A03", "us-pa/42", "/62A03"), ("us-pa/18/2709.1", "us-pa/18", "/2709.1"),
         ):
             with self.subTest(said):
                 named = recognise(said)
@@ -375,6 +376,98 @@ class Florida(StateCase):
             self.site[f"{STATUTES}/2026?query={asked}"] = b"<html><h2>2026 Florida Statutes</h2></html>"
         self.stops(EXIT_NOT_FOUND, self.search, "zebra")
         self.stops(EXIT_USAGE, self.run_law, "text", "us-fl/90", "--article", "83.57")
+
+
+# ---------------- Pennsylvania ----------------
+
+
+PA = "https://www.palegis.us/statutes/"
+WATER = "Each stall shall have water."
+
+
+class Pennsylvania(StateCase):
+    state = "us-pa"
+    act = "us-pa/3"
+    article = "2105"
+
+    def at(self, chapter: str, section: str = "", subsection: str = "0") -> str:
+        return f"{PA}consolidated/view-statute?iFrame=true&txtType=HTM&ttl=3&div=0&chpt={chapter}" + (f"&sctn={section}&subsctn={subsection}" if section else "")
+
+    def page(self, history: str = "", *notes: str, words: str = WATER, title: str = "Water", number: str = "2105") -> None:
+        end = f'<div class="Comment">3c{number}v</div><p>{history}</p>' + "".join(f"<p>{n}</p>" for n in notes) if history or notes else ""
+        body = f"<p><b>(a) &nbsp;Rule.--</b>{words}</p>" * bool(words)
+        self.site[self.at("21", "5")] = f'<html><body><div class="BodyContainer"><div class="Comment">3c{number}s</div><p><b>&#167; {number}. &nbsp;{title}.</b></p>{body}{end}</div></body></html>'.encode()
+
+    def act_page(self, year: str, number: str, *sections: str) -> None:
+        text = "".join(f"<p>Section {n}. {x}</p>" for n, x in enumerate(sections, 1))
+        self.site[f"{PA}unconsolidated/law-information/view-statute?iFrame=true&txtType=HTM&SessYr={year}&ActNum={number}.&SessInd=0"] = f'<html><body><div class="BodyContainer"><p>AN ACT</p>{text}<p>APPROVED--The 1st day of March, A.D. {year}.</p></div></body></html>'.encode()
+
+    def test_the_words_are_proven_back_to_the_last_change(self) -> None:
+        self.page("(Mar. 1, 2010, P.L.10, No.4, eff. imd.; Mar. 1, 2020, P.L.50, No.7, eff. 60 days)", "<b>2020 Amendment.</b> Act 7 amended subsec. (a).", "<b>2010 Amendment.</b> Act 4 added section 2105.")
+        self.act_page("2020", "0007", "Section 2105 of Title 3 is amended to read: § 2105. Water.", "The amendment of 3 Pa.C.S. § 2105 shall apply to stalls built after the effective date of this section.", "This act shall take effect in 60 days.")
+        record, text = self.compare("2009-01-01", "2015-01-01", "2021-01-01")
+        self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "unknown", "day3": "in_force", "today": "in_force"})
+        self.assertEqual((record["decision"], record["rules_found"]), ("incomplete", 2))
+        self.assertIn("Act 7 of 2020 (in effect from 2020-04-30): Act 7 amended subsec. (a)", self.gaps(record))
+        self.assertIn(f"### 2105 — § 2105: Water [in force since 20200430]\n(a) Rule.--{WATER}", text)
+        self.assertNotIn(WATER, text.partition("## In force on 20210101")[0])
+        record, _ = self.compare("2021-01-01")
+        rest = self.told(record)
+        self.assertEqual(self.check(f'"{WATER}" [§ 2105]({self.file(record)}#day1). {rest}', "2021-01-01"), "passed ")
+        self.assertTrue(self.check(f'"{WATER.replace("water", "hay")}" [§ 2105]({self.file(record)}#day1). {rest}', "2021-01-01").startswith("blocked"))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-pa/3/2105", "--as-of", "20150101")
+
+    def test_a_change_that_has_not_started(self) -> None:
+        self.page("(Mar. 1, 2010, P.L.10, No.4, eff. imd.; Oct. 1, 2026, P.L.50, No.7, eff. 16 months)")
+        record, text = self.compare("2015-01-01")
+        self.assertEqual((record["decision"], record["act_status"]["today"]), ("incomplete", "unknown"))
+        self.assertNotIn(WATER, text)
+
+    def test_a_start_that_the_history_leaves_out(self) -> None:
+        self.page("(Mar. 1, 2010, P.L.10, No.4, eff. imd.; Mar. 1, 2025, P.L.50, No.7)")
+        self.assertEqual(self.compare("2026-01-01")[0]["decision"], "incomplete")
+        self.page("(Mar. 1, 2010, P.L.10, No.4; Mar. 1, 2012, P.L.50, No.7, eff. imd.)")
+        self.assertIn("no day for the start of Act 4 of 2010", self.gaps(self.compare("2026-01-01")[0]))
+
+    def test_a_day_beside_a_start_counted_here(self) -> None:
+        self.page("(Mar. 1, 2010, P.L.10, No.4, eff. 60 days)")
+        self.assertIn("count it again", self.gaps(self.compare("2010-05-01")[0]))
+        self.assertNotIn("count it again", self.gaps(self.compare("2010-05-03")[0]))
+
+    def test_a_section_as_old_as_its_chapter(self) -> None:
+        self.page("", "Cross References. Section 2105 is referred to in section 2106 of this title.")
+        self.site[self.at("21")] = b'<html><div class="BodyContainer"><p>Enactment. Chapter 21 was added December 19, 1996, P.L.1336, No.180, effective in 45 days.</p></div></html>'
+        record, text = self.compare("1997-02-01", "1998-01-01")
+        self.assertEqual((record["act_status"]["day1"], record["act_status"]["day2"]), ("not_yet_in_force", "in_force"))
+        self.assertIn("[in force since 19970202]", text)
+        self.site[self.at("21")] = b'<html><div class="BodyContainer"><p>CHAPTER 21</p></div></html>'
+        self.assertEqual(self.compare("1998-01-01")[0]["decision"], "incomplete")
+
+    def test_repealed_missing_and_broken(self) -> None:
+        self.page("(Mar. 1, 2020, P.L.50, No.7, eff. imd.)", "2020 Repeal. Act 7 repealed section 2105.", words="", title="Water (Repealed)")
+        record, text = self.run_law("text", "us-pa/3/2105", "--as-of", "20210101")
+        self.assertEqual(record["act_status"], "not_in_force")
+        self.assertIn("NOT IN FORCE on this date: repealed or taken out from 20200301", text)
+        self.site[self.at("21", "5")] = b"<html><body><p>The document you have requested could not be found.</p></body></html>"
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-pa/3/2105")
+        self.site[self.at("21", "5")] = b"<html><body><p>Maintenance</p></body></html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-pa/3/2105")
+        self.page("(Mar. 1, 2020, P.L.50, No.7, eff. imd.)", number="2106")
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-pa/3/2105")
+
+    def test_a_ruling_told_by_a_note_is_an_open_point(self) -> None:
+        self.page("(Mar. 1, 2010, P.L.10, No.4, eff. imd.)", "2012 Unconstitutionality. Act 4 of 2010 was declared unconstitutional. Hay v. Barn, 1 A.3d 1.")
+        self.assertIn("speaks of a ruling", self.gaps(self.compare("2015-01-01")[0]))
+
+    def test_the_place_of_a_section(self) -> None:
+        for number, place in (("106", ("1", "6", "0")), ("2709.1", ("27", "9", "1")), ("62A03", ("62A", "3", "0")), ("9799.10", ("97", "99", "10"))):
+            held = us_states._reader(us_states.STATES["us-pa"])(us_states.STATES["us-pa"], "42", number).place
+            self.assertEqual((held["chpt"], held["sctn"], held["subsctn"]), place)
+
+    def test_search(self) -> None:
+        link = '<a href="/statutes/consolidated/view-statute?txtType=HTM&ttl=3">Section 2105.0 - Title 3 - AGRICULTURE</a>'
+        self.site[f"{PA}consolidated/keyword-search-results?keywords=%22water%22"] = f"<p>Your search within consolidated statutes returned 1 results</p>{link}{link}".encode()
+        self.assertEqual([(r["id"], r["title"]) for r in self.search("water")], [("us-pa/3/2105", "3 Pa.C.S. § 2105 (Agriculture)")])
 
 
 class Rules(unittest.TestCase):

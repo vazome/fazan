@@ -16,6 +16,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 |---|---|---|
 | Texas | `us-tx/PR` + `92.019`: two letters for the code | the state's own text for any day since 1 January 2004 |
 | Florida | `us-fl/83` + `83.57`: the chapter | yearly editions, and the act that made a change; from 1 January 1998 |
+| Pennsylvania | `us-pa/68` + `5105`: the title | today's text and its dated history, back to the last change only |
 
 ## What stops you, and why
 
@@ -41,3 +42,8 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - An edition comes out in the summer or later. Until it does, the comparison warns that changes of this year can be missing.
 - The notes of the editors give acts and their first days. They are not law: quote the act.
 - When neither the edition nor a plain sentence of the act gives the first day, the day stays open.
+
+## Pennsylvania
+
+- Only the Consolidated Statutes (`Pa.C.S.`) are here. Much law, among it the Landlord and Tenant Act, stands outside them and is cited as `P.S.`: the search does not find it, and that does not mean there is none.
+- A first day such as "eff. 60 days" was counted by program from the day of the act. The comparison says so when the day of the case lies beside it.

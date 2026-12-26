@@ -226,6 +226,11 @@ names = ["Florida Legislature", "Florida", "Florida Senate", "Florida Statutes"]
 homepage = "https://www.flsenate.gov"
 
 [[body]]
+id = "us-pa-legislature"
+names = ["Pennsylvania General Assembly", "Pennsylvania", "Pennsylvania Consolidated Statutes"]
+homepage = "https://www.palegis.us"
+
+[[body]]
 id = "us-federal-register"
 names = ["Federal Register", "Office of the Federal Register", "US executive orders", "Executive Order"]
 homepage = "https://www.federalregister.gov"
@@ -1078,6 +1083,16 @@ bodies = ["us-fl-legislature"]
 url = "https://www.flsenate.gov/Laws/Statutes"
 command = "fazan search --in us-fl <words>, then fazan compare <number> <section>"
 holds = "Florida Statutes by yearly editions, compared by date from 1 January 1998 with the acts that made the changes. A day that the editions and acts do not settle is told as not proven. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/pa-statutes"
+bodies = ["us-pa-legislature"]
+url = "https://www.palegis.us/statutes/consolidated"
+command = "fazan search --in us-pa <words>, then fazan compare <number> <section>"
+holds = "Pennsylvania Consolidated Statutes: today's words, proven back to the last change of the section and no further. Not the older acts cited as P.S., among them the Landlord and Tenant Act. No court rulings, no regulations, no city or county rules"
 law = true
 automation = "allowed"
 checked = 2026-12-26

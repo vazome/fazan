@@ -57,6 +57,11 @@ STATES = {
             ),
             act_of_section=r"\d+",
         ),
+        State(
+            "us-pa", "Pennsylvania", "notes", "", r"\d{1,2}", r"\d+[A-Z]?\d\d(?:\.\d+)?", "{act} Pa.C.S. § {section}", "us-pa/68", "5105", (".palegis.us",),
+            "Pennsylvania Consolidated Statutes, Legislative Data Processing Center (https://www.palegis.us/statutes/consolidated). The site says that it is not intended to replace official versions.", 5.0,
+            (r"(?P<act>\d{1,2}) Pa\. ?(?:C\. ?S\.|Cons\. Stat\.)(?: Ann\.)?(?:A\.)? (?:§+|[Ss]ection|[Ss]ec\.) ?(?P<section>[^\s(]+)",),
+        ),
     )
 }
 
