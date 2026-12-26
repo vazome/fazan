@@ -283,6 +283,14 @@ _SINGLE = re.compile(r"(?<!\w)'(?=[^\s'])((?:(?!(?<!\w)'(?=\w)).)+)'(?!\w)", re.
 _CORNERS = re.compile(r"「((?:[^「」]|「(?:[^「」]|「[^「」]*」)*」)+)」|『([^『』]+)』")
 
 
+# A quotation with quotation marks in its own words, as in a definition: "“Landlord” means ...", “"Landlord" means ...” or ""Landlord" means ...".
+_NESTED = (
+    re.compile(r"“((?:[^“”]|“[^“”]*”)*)”"),
+    re.compile(r'(?<![^\s(\[*_])"(?=\S)((?:[^"“”]|“[^"“”]*”)*)(?<=\S)"(?!\w)'),
+    re.compile(r'(?<![^\s(\[*_])"("\w[^"]*"[^"]+)(?<=\S)"(?!\w)'),
+)
+
+
 def _distance(between: str) -> int:
     words = re.findall(r"[^\W_]+", between)
     return len(words) + 3 * sum(bool(_CLAUSE.match(w)) for w in words) + between.count(",") + 2 * between.count(";") + bool(re.search(r"\(\s*\w", between))
@@ -321,7 +329,12 @@ def _read_quotes(text: str) -> list[tuple[int, int, str, bool]]:
 
     for block in re.finditer(r"(?:^[ \t]*>.*(?:\n|$))+", text, re.M):
         collect(block.start(), block.end(), "\n".join(line.lstrip("> \t") for line in block[0].splitlines()))
-    prose = re.sub(r"(?:^[ \t]*>.*(?:\n|$))+", blank, text, flags=re.M).translate(_OUTER_QUOTES)
+    prose = re.sub(r"(?:^[ \t]*>.*(?:\n|$))+", blank, text, flags=re.M)
+    for pattern in _NESTED:
+        for found in [m for m in pattern.finditer(prose) if '"' in m[1] or "“" in m[1]]:
+            collect(found.start(), found.end(), found[1])
+            prose = prose[: found.start()] + blank(found) + prose[found.end() :]
+    prose = prose.translate(_OUTER_QUOTES)
     # Double quotes first, with any «...» inside them, then «...», then single quotes outside both.
     for pattern in (re.compile(r'"([^"]+)"'), re.compile(r"«([^»]+)»"), re.compile(r"»([^«]+)«"), _CORNERS, _SINGLE):
         if pattern is _SINGLE:
