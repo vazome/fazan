@@ -78,6 +78,7 @@ class Numbers(unittest.TestCase):
             ("D.C. Code § 32–1003(f)(2)", "us-dc/32", "/32-1003"), ("D.C. Official Code § 4-205.19k", "us-dc/4", "/4-205.19k"), ("us-dc/27a/27a-101", "us-dc/27A", "/27A-101"), ("us-dc/28:2a-101", "us-dc/28", "/28:2A-101"),
             ("Minn. Stat. § 504B.178, subd. 2", "us-mn/504B", "/504B.178"), ("Minnesota Statutes 2022, section 177.24, subdivision 1, paragraph (a)", "us-mn/177", "/177.24"), ("us-mn/336.2a-101", "us-mn/336", "/336.2A-101"),
             ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-va/55.1-1204", "us-va/55.1", "/55.1-1204"), ("Va. Code Ann. § 18.2-308.2:1(A)", "us-va/18.2", "/18.2-308.2:1"), ("§ 8.9A-102 of the Code of Virginia", "us-va/8.9A", "/8.9A-102"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
+            ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-va/55.1-1204", "us-va/55.1", "/55.1-1204"), ("Va. Code Ann. § 18.2-308.2:1(A)", "us-va/18.2", "/18.2-308.2:1"), ("§ 8.9A-102 of the Code of Virginia", "us-va/8.9A", "/8.9A-102"), ("Md. Code Ann., Real Prop. § 8-203(b)", "us-md/GRP", "/8-203"), ("Md. Code, Lab. & Empl. § 3-413", "us-md/GLE", "/3-413"), ("Maryland Code, Health - General § 19-2A-01", "us-md/GHG", "/19-2A-01"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
         ):
             with self.subTest(said):
                 named = recognise(said)
@@ -1507,6 +1508,157 @@ class Virginia(StateCase):
             self.assertEqual([(r["id"], r["title"]) for r in self.search(asked)][0], ("us-va/3.2-77.1", "Va. Code § 3.2-77.1: Oats (Stables)"))
         self.stops(EXIT_NOT_FOUND, self.search, "3.2 zebra")
         self.stops(EXIT_USAGE, self.search, "zebra")
+
+
+# ---------------- Maryland ----------------
+
+
+MD = "https://mgaleg.maryland.gov/"
+BRAN = "A stable shall give a foal bran every day."
+MORE_BRAN = "A stable shall give a foal bran every hour."
+
+
+class Maryland(StateCase):
+    """The files of the editions and acts are text here; the program that reads PDF files is not run."""
+
+    state = "us-md"
+    act = "us-md/GAG"
+    article = "2-105"
+
+    def setUp(self) -> None:
+        super().setUp()
+        patch = mock.patch("fazan._law.pdftotext", lambda source, *how, body: (body.decode().removeprefix("%PDF"), ""))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.sessions = {f"{y}rs": [] for y in range(2019, 2028)}
+        self.site[f"{MD}mgawebsite/Laws/About"] = "".join(f'<a href="/{code}/misc/billsmasterlist/legislation.json">JSON</a>' for code in self.sessions).encode()
+        for year in range(2019, 2028):
+            self.site[f"{MD}{year}RS/Statute_Web/ggp/1-101.pdf"] = b"%PDF"
+            self.bills(year)
+
+    def edition(self, words: str | None, *years: int, mark: str = "", more: str = "") -> None:
+        for year in years:
+            address = f"{MD}{year}RS/Statute_Web/gag/2-105.pdf"
+            if words is None:
+                self.site.pop(address, None)
+            else:
+                half = len(words) // 2 + words[len(words) // 2 :].index(" ")
+                self.site[address] = f"%PDF                Article - Agriculture\n\n[Previous][Next]\n\n§2–105.{mark}\n\n       (a)    {words[:half]}\n\n\n                  -1-\n{words[half + 1 :]}\n\n       (b)    Bran is dry.\n{more}\n[Previous][Next]\n".encode()
+
+    def bills(self, year: int, *acts: tuple[int, str, str]) -> None:
+        """(number of the chapter, the section it touched, its own rules)."""
+        rows = [{"BillNumber": "HB0900", "ChapterNumber": "", "Statutes": None}]
+        for number, section, rules in acts:
+            rows.append({"BillNumber": f"HB{number:04d}", "ChapterNumber": f"CH{number:04d}", "Statutes": [{"Article": {"Code": "gag", "Title": "Agriculture"}, "Sections": [{"Section": section}]}]})
+            self.site[f"{MD}{year}RS/Chapters_noln/CH_{number}_hb{number:04d}e.pdf"] = f"AN ACT concerning Bran\nBY repealing and reenacting, with amendments,\nArticle – Agriculture\nSection 2–105\nSECTION 1. BE IT ENACTED BY THE GENERAL ASSEMBLY OF MARYLAND,\nThat the Laws of Maryland read as follows:\n2–105. This applies to foals.\n{rules}\nApproved by the Governor, May 2, {year}.\n– 3 –\n".encode()
+        self.site[f"{MD}{year}rs/misc/billsmasterlist/legislation.json"] = json.dumps(rows).encode()
+
+    def changed(self, rules: str = "SECTION 2. AND BE IT FURTHER ENACTED, That this Act shall apply only to a foal born on or after the effective date of this Act.\nSECTION 3. AND BE IT FURTHER ENACTED, That this Act shall take effect\nOctober 1, 2023.") -> None:
+        self.edition(BRAN, *range(2019, 2024))
+        self.edition(MORE_BRAN, *range(2024, 2028))
+        self.bills(2023, (7, "2-105", rules), (8, "2-106", rules))
+
+    def test_the_act_tells_the_day_between_two_editions(self) -> None:
+        self.changed()
+        record, text = self.compare("2023-09-30", "2023-10-01")
+        self.assertEqual((record["decision"], record["article"], record["rules_found"]), ("choose", "§ 2-105", 2))
+        self.assertIn(f"## In force on 20230930 (day1)\n\n### 2-105 — § 2-105 [text of the act since 20230101]\n(a) {BRAN}\n(b) Bran is dry.", text)
+        self.assertIn(f"### 2-105 — § 2-105 [in force since 20231001]\n(a) {MORE_BRAN}\n(b) Bran is dry.", text)
+        rules = text.partition(RULES)[2]
+        self.assertIn("That this Act shall apply only to a foal born on or after", rules)
+        self.assertNotIn("This applies to foals", rules)
+        self.assertNotIn("chapter-8", rules)
+        self.assertIn("struck", self.gaps(record))
+        rest, file = f'"this Act shall apply only to a foal born on or after the effective date" [rule]({self.file(record)}#rule) ' + self.told(record), self.file(record)
+        days = ("2023-09-30", "2023-10-01")
+        self.assertEqual(self.check(f'"{BRAN}" [§ 2-105]({file}#day1). {rest}', *days), "passed ")
+        self.assertTrue(self.check(f'"{MORE_BRAN}" [§ 2-105]({file}#day1). {rest}', *days).startswith("blocked"))
+        self.assertTrue(self.check(f'"{BRAN.replace("foal", "horse")}" [§ 2-105]({file}#day1). {rest}', *days).startswith("blocked"))
+
+    def test_an_act_without_one_plain_day(self) -> None:
+        for rules in (
+            "SECTION 2. AND BE IT FURTHER ENACTED, That Section 1 of this Act shall take effect October 1, 2023.\nSECTION 3. AND BE IT FURTHER ENACTED, That, except as provided in Section 2 of this Act, this Act shall take effect June 1, 2023.",
+            "SECTION 2. AND BE IT FURTHER ENACTED, That this Act shall take effect October 1, 2023, contingent on the taking effect of Chapter 9.",
+            "SECTION 2. AND BE IT FURTHER ENACTED, That this Act shall take effect July October 1, 2023.",
+        ):
+            self.changed(rules)
+            record, text = self.compare("2023-11-01", "2024-02-02")
+            self.assertEqual(record["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"}, rules)
+            self.assertIn("[text of the act since 20240101]", text)  # not since the day of an older act
+            self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-md/GAG/2-105", "--as-of", "20231101")
+
+    def test_an_emergency_act_and_a_struck_number(self) -> None:
+        self.changed("SECTION 2. AND BE IT FURTHER ENACTED, That bran is good.\nSECTION 2. 3. AND BE IT FURTHER ENACTED, That this Act is an emergency measure, is necessary for the immediate preservation of the public health, and shall take effect from the date it is enacted.")
+        self.assertIn("[in force since 20230502]", self.compare("2023-05-02")[1])
+
+    def test_two_editions_that_differ_without_an_act(self) -> None:
+        self.changed()
+        self.bills(2023)
+        self.assertIn("name no act", self.gaps(self.compare("2023-11-01")[0]))
+
+    def test_a_text_marked_with_its_day(self) -> None:
+        later = f"§2–105.        // EFFECTIVE JUNE 30, 2025 PER CHAPTER 9 OF 2022 //\n\n       (a)    {MORE_BRAN}\n\n       (b)    Bran is dry.\n"
+        self.edition(BRAN, *range(2019, 2026), mark="        IN EFFECT\n\n       // EFFECTIVE UNTIL JUNE 30, 2025 PER CHAPTER 9 OF 2022 //", more=later)
+        self.edition(MORE_BRAN, 2026, 2027)
+        record, text = self.compare("2025-06-29", "2025-06-30", "2025-07-01")
+        self.assertEqual(record["act_status"], {"day1": "in_force", "day2": "unknown", "day3": "in_force", "today": "in_force"})
+        self.assertNotIn("EFFECTIVE UNTIL", text)
+        self.assertIn(f"[in force since 20250701]\n(a) {MORE_BRAN}", text)
+        self.edition(BRAN, 2024, mark="        // SUSPENDED //")
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-md/GAG/2-105", "--as-of", "20240101")
+        self.assertIn("'// SUSPENDED //'", self.gaps(self.compare("2024-05-05", "2025-08-08")[0]))
+
+    def test_an_act_of_an_earlier_session_that_starts_later(self) -> None:
+        later = f"§2–105.     ** TAKES EFFECT OCTOBER 1, 2025 PER CHAPTER 9 OF 2024 **\n\n       (a)    {MORE_BRAN}\n\n       (b)    Bran is dry.\n"
+        self.edition(BRAN, *range(2019, 2026), mark="     IN EFFECT", more=later)
+        self.edition(MORE_BRAN, 2026, 2027)
+        _, text = self.compare("2025-09-30", "2025-10-01")
+        self.assertIn(f"## In force on 20250930 (day1)\n\n### 2-105 — § 2-105 [text of the act since 20250101]\n(a) {BRAN}\n(b) Bran is dry.\n\n##", text)
+        self.assertIn(f"[in force since 20251001]\n(a) {MORE_BRAN}", text)
+
+    def test_what_starts_on_1_january_is_not_served_before(self) -> None:
+        self.edition(BRAN, *range(2019, 2027))
+        self.edition(MORE_BRAN, 2027)
+        self.bills(2026, (7, "2-105", "SECTION 2. AND BE IT FURTHER ENACTED, That this Act shall take effect January 1, 2027."))
+        record, text = self.compare("2020-05-05")
+        self.assertEqual(record["decision"], "same")
+        self.assertNotIn("every hour", text)
+
+    def test_the_next_edition_is_not_out(self) -> None:
+        self.edition(BRAN, *range(2019, 2027))
+        del self.site[f"{MD}2027RS/Statute_Web/ggp/1-101.pdf"]
+        self.assertIn(BRAN, self.run_law("text", "us-md/GAG/2-105")[1])
+        self.bills(2026, (7, "2-101 through 2-110", "SECTION 2. AND BE IT FURTHER ENACTED, That this Act shall take effect June 1, 2026."))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-md/GAG/2-105")
+        self.assertIn("The edition of 1 January 2027 is not out", self.gaps(self.compare("2024-05-05")[0]))
+
+    def test_not_yet_gone_and_never_there(self) -> None:
+        self.edition(MORE_BRAN, 2022, 2023)
+        self.bills(2021, (5, "2-105", "SECTION 2. AND BE IT FURTHER ENACTED, That this Act shall take effect October 1, 2021."))
+        self.bills(2023, (6, "2-105", "SECTION 2. AND BE IT FURTHER ENACTED, That this Act shall take effect July 1, 2023."))
+        record, _ = self.compare("2020-05-05", "2021-09-30", "2021-10-01", "2023-07-01")
+        self.assertEqual(list(record["act_status"].values()), ["not_yet_in_force", "not_yet_in_force", "in_force", "not_in_force", "not_in_force"])
+        self.edition(None, *range(2019, 2028))
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-md/GAG/2-105")
+        self.edition(BRAN, 2026, 2027)
+        self.assertEqual(self.compare("2018-05-05")[0]["act_status"], {"day1": "unknown", "today": "in_force"})
+
+    def test_a_broken_answer_is_a_failure(self) -> None:
+        self.changed()
+        self.site[f"{MD}2023rs/misc/billsmasterlist/legislation.json"] = b"<html>Maintenance</html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-md/GAG/2-105", "--as-of", "20231101")
+        self.site[f"{MD}2027RS/Statute_Web/gag/2-105.pdf"] = "%PDF§2–106.\n\n       (a) Hay.".encode()
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-md/GAG/2-105")
+
+    def test_a_section_in_a_range(self) -> None:
+        from fazan.us_states_md import touches
+
+        for listed, section, held in (("14-1001 through 14-1014", "14-1005", True), ("14-1001 through 14-1014", "14-1015", False), ("5-6D-01 through 5-6D-09", "5-6D-09", True), ("5-6D-01 through 5-6D-09", "5-605", False), ("8-203", "8-203.1", False), ("8-203.1", "8-203.1", True)):
+            self.assertEqual(touches(listed, section), held, (listed, section))
+
+    def test_search(self) -> None:
+        self.site[f"{MD}mgawebsite/Search/FullText?dropXSL=no&isadvanced=n&rpp=500&pr=mgasearch&query=bran&order=r&page=1"] = b"Results <a href='https://mgaleg.maryland.gov/2025RS/Statute_Google/gag/2-105.pdf'></a><a href='https://mgaleg.maryland.gov/2020RS/Statute_Web/gag/2-105.pdf'></a><a href='https://mgaleg.maryland.gov/2020RS/bills/hb/hb0001E.pdf'></a>"
+        self.assertEqual([(r["id"], r["title"]) for r in self.search("bran")], [("us-md/GAG/2-105", "Md. Code, Agriculture § 2-105")])
 
 
 class Rules(unittest.TestCase):

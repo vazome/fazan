@@ -251,6 +251,11 @@ names = ["Virginia General Assembly", "Virginia", "Code of Virginia", "Virginia 
 homepage = "https://virginiageneralassembly.gov"
 
 [[body]]
+id = "us-md-legislature"
+names = ["Maryland General Assembly", "Maryland", "Code of Maryland", "Maryland Department of Legislative Services"]
+homepage = "https://mgaleg.maryland.gov"
+
+[[body]]
 id = "us-dc-council"
 names = ["Council of the District of Columbia", "District of Columbia", "Washington DC", "Washington, D.C.", "D.C. Code"]
 homepage = "https://dccouncil.gov"
@@ -1169,6 +1174,16 @@ bodies = ["us-va-legislature"]
 url = "https://law.lis.virginia.gov/vacode/"
 command = "fazan search --in us-va <words>, then fazan compare <number> <section>"
 holds = "Code of Virginia: today's words, proven back to the last change of the section where the act that made it can be read (up to 2024). A version that starts later is not shown before its day. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/md-statutes"
+bodies = ["us-md-legislature"]
+url = "https://mgaleg.maryland.gov/mgawebsite/Laws/Statutes"
+command = "fazan search --in us-md <words>, then fazan compare <number> <section>"
+holds = "Code of Maryland by yearly editions, compared by date from 1 January 2019 with the acts that made the changes. A day that the editions and acts do not settle is told as not proven. No court rulings, no regulations, no city or county rules"
 law = true
 automation = "allowed"
 checked = 2026-12-26

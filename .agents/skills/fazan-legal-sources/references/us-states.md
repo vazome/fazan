@@ -26,6 +26,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | District of Columbia | `us-dc/32` + `32-1003`: the title | the council's files of each day of publication since 18 October 2021, with the first day of each law |
 | Minnesota | `us-mn/504B` + `504B.178`: the chapter | yearly editions, and the act that made a change; from 1 January 2009 |
 | Virginia | `us-va/55.1` + `55.1-1204`: the title | today's text and the acts in its history, back to the last change only |
+| Maryland | `us-md/GRP` + `8-203`: the letters of the site for the article | yearly editions, and the act that made a change; from 1 January 2019 |
 
 ## What stops you, and why
 
@@ -132,3 +133,11 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - Search goes by the names of titles, chapters and sections, not by the text. Name the title first: `fazan search --in us-va 55.1 rental agreement`.
 - "Section 2" of an act is its second enactment clause.
 - Ten seconds pass between two requests, so a comparison can take a minute.
+
+## Maryland
+
+- An edition holds the law as it is in effect on 1 January. The one of the next year comes out in the autumn, and the site shows people this newest one: it can be ahead of today by a change that starts on 1 January. Fazan takes the day from the acts, and does not serve such a change early.
+- When two editions differ, the open data on the session name the acts on the section (a file of about 8 MB for each year). An act with more than one first day, or none in plain words, leaves the days of its year open.
+- A text marked "EFFECTIVE UNTIL JUNE 30, 2029 PER CHAPTER 678 OF 2024" stands beside the one that follows it. On the day of that mark itself the words stay open: some acts end with it and others begin on it. "TAKES EFFECT OCTOBER 1, 2025" marks a text that begins on its day.
+- Sections have no titles on the site. The Laws of Maryland, not the code, are the official text.
+- The Constitution, the public local laws and the regulations (COMAR) are not read.

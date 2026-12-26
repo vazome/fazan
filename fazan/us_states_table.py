@@ -46,6 +46,18 @@ _CA_CODES = {
     "UIC": ("Unemployment Insurance Code", "Unemp. Ins."), "VEH": ("Vehicle Code", "Veh."), "WAT": ("Water Code", "Wat."), "WIC": ("Welfare and Institutions Code", "Welf. & Inst."),
 }
 
+_MD_CODES = {
+    "GAG": ("Agriculture", "Agric."), "GAB": ("Alcoholic Beverages and Cannabis", "Al. Bev. & Cannabis"), "GBO": ("Business Occupations and Professions", "Bus. Occ. & Prof."), "GBR": ("Business Regulation", "Bus. Reg."),
+    "GCL": ("Commercial Law", "Com. Law"), "GCA": ("Corporations and Associations", "Corps. & Ass'ns"), "GCS": ("Correctional Services", "Corr. Servs."), "GCJ": ("Courts and Judicial Proceedings", "Cts. & Jud. Proc."),
+    "GCR": ("Criminal Law", "Crim. Law"), "GCP": ("Criminal Procedure", "Crim. Proc."), "GEC": ("Economic Development", "Econ. Dev."), "GED": ("Education", "Educ."),
+    "GEL": ("Election Law", "Elec. Law"), "GEN": ("Environment", "Env't"), "GET": ("Estates and Trusts", "Est. & Trusts"), "GFL": ("Family Law", "Fam. Law"),
+    "GFI": ("Financial Institutions", "Fin. Inst."), "GGP": ("General Provisions", "Gen. Prov."), "GHG": ("Health - General", "Health-Gen."), "GHO": ("Health Occupations", "Health Occ."),
+    "GHS": ("Housing and Community Development", "Hous. & Cmty. Dev."), "GHU": ("Human Services", "Hum. Servs."), "GIN": ("Insurance", "Ins."), "GLE": ("Labor and Employment", "Lab. & Empl."),
+    "GLU": ("Land Use", "Land Use"), "GLG": ("Local Government", "Local Gov't"), "GNR": ("Natural Resources", "Nat. Res."), "GPS": ("Public Safety", "Pub. Safety"),
+    "GPU": ("Public Utilities", "Pub. Util."), "GRP": ("Real Property", "Real Prop."), "GSF": ("State Finance and Procurement", "State Fin. & Proc."), "GSG": ("State Government", "State Gov't"),
+    "GSP": ("State Personnel and Pensions", "State Pers. & Pens."), "GTG": ("Tax - General", "Tax-Gen."), "GTP": ("Tax - Property", "Tax-Prop."), "GTR": ("Transportation", "Transp."),
+}
+
 STATES = {
     s.code: s
     for s in (
@@ -141,6 +153,12 @@ STATES = {
                 rf"{_SECTION_SIGN}(?P<section>[^\s(,]+)(?:\([\w.-]+\))*,? of the Code of Virginia",
             ),
             act_of_section=r"[^-]+",
+        ),
+        State(
+            "us-md", "Maryland", "editions", "20190101", r"G[A-Z]{2}", r"\d+(?:\.\d+)?[A-Z]?-(?:\d+[A-Z]?-)?\d+(?:\.\d+)?", "Maryland Code, {name} § {section}", "us-md/GRP", "8-203", (".mgaleg.maryland.gov",),
+            "Code of Maryland, as compiled by the Department of Legislative Services (https://mgaleg.maryland.gov). The Laws of Maryland (session laws) are the official laws and prevail over it.", 2.0,
+            (rf"(?:Md\.|Maryland),? Code(?: Ann\.)?,? (?P<name>[A-Z][\w.,&' -]+?)(?: Article)?,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",),
+            _MD_CODES,
         ),
     )
 }

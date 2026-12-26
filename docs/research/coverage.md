@@ -76,6 +76,9 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | Minnesota | yearly editions, and the acts with a first day under each section | no copyright claimed | HTML | compare by date, with days that stay open | built: compare by date from 2009 |
 | Washington | yearly editions of a section from 2023 | claims copyright in the code | PDF | yearly editions | later: the owner decides |
 | Virginia | today's text and the next; the acts up to 2024 tell when they started | not settled: the state claims the text and offers a web service | JSON, 10 seconds between requests | today's text, proven back to the last change | built: proven back to the last change; the days after a change of 2025 or later stay open |
+| Maryland | yearly editions from 2019, and the acts, named by open data on each session | not found | PDF, JSON | compare by date, with days that stay open | built: compare by date from 2019 |
+| Missouri, Utah | per section, with its days | Missouri "TBD"; Utah personal use, or with attribution | HTML | compare by date | later |
+| District of Columbia | snapshots since October 2021 | public domain | XML on GitHub | compare by date | later |
 | Minnesota, Iowa, Indiana, Connecticut, Washington | yearly editions | Minnesota claims no copyright, Washington does; the others silent | HTML, PDF | yearly editions | later |
 | New York | weekly since 2014, by its documentation | any purpose | API with a free key | compare by date | waits for a key |
 | Ohio, Michigan | versions of a section or monthly files, by their documentation | Ohio not found; Michigan allows programs at 1 request a second | no connection from here | not tested | later |
