@@ -9,7 +9,7 @@ export { DARK, LIGHT };
 //
 // The law is article 9 of BOE-A-1994-26003: five years since 6 March 2019, three years in February 2019.
 export const T = { first: 2.7, check: 4.3, blocked: 5.35, close: 7, turn: 7.75, lands: 10.35, stamp: 11.7, match: 12.9, motto: 14.9, logo: 18, shut: 21.4, end: 22.2 };
-export const STILL = 11.2;
+export const STILL = 13.7;
 
 type Paint = { desk: string; paper: string; text: string; soft: string; body: string; knob: string; dark: string; band: string; digit: string; print: string };
 
