@@ -125,7 +125,7 @@ Six more prompts ran twice with Fazan. **The French Consumer Code did not start 
 
 - **It does not check the reasoning.** `fazan check` compares words and dates. It cannot tell whether a conclusion follows ([earlier measurements](research/measurements.md)).
 - **It does not pass human checks.** Where a court asks for one, you download the file yourself.
-- **Old wordings** are compared for Spain, Catalonia, the EU and the UK only.
+- **Old wordings** were compared for Spain, Catalonia, the EU and the UK only when these tests ran. The countries added since then have not been tested this way.
 
 ## How it was done
 
