@@ -22,6 +22,14 @@ _SHORT = r"(?<!\bart)(?<!\barts)(?<!\bn[uú]m)(?<!\bno)(?<!\bnos)(?<!\bpara)"  #
 _NUMBER = r"(?:[IVXLC]+\s+|(?:[IVXLC]{3,}|[A-Z0-9]{1,2})\.\s*)*"
 _PARTY = re.compile(rf"^\W*{_NUMBER}(?:antecedentes|alegaciones|(?:the )?(?:applicants?|government|parties)['’]?s?['’]? (?:submissions|arguments)|submissions of|arguments of|(?:dissenting|concurring|separate) opinion|(?:joint )?(?:partly )?(?:dissenting|concurring)|votos? particular)", re.I)
 _COURT = re.compile(rf"^\W*{_NUMBER}(?:fundamentos|fallo|the law|(?:the )?(?:grand chamber|chamber|court)['’]s |findings of|for these reasons|parte dispositiva|on those grounds)", re.I)
+# Tribunals of the UK name the parties by their role, and open with a summary. These headings take their whole line, since a text from a PDF has broken lines that begin like them.
+_ROLE = r"(?:appellant|claimant|respondent|applicant|employer|employee|landlord|tenant|commissioner|council|authority|hmrc|secretary of state|part(?:y|ie))(?:s['’]|['’]s|['’])?"
+_PARTY_LINE = re.compile(
+    rf"^\W*{_NUMBER}(?:(?:the )?(?:{_ROLE} )?(?:submissions|arguments|contentions)|(?:the )?{_ROLE} (?:case|grounds(?: of appeal)?)|(?:the )?grounds of appeal(?: and the {_ROLE} submissions)?|(?-i:SUMMARY(?: OF DECISION)?))\W*$", re.I
+)
+_COURT_LINE = re.compile(
+    rf"^\W*{_NUMBER}(?:(?:the |my |our |(?:the )?(?:upper )?tribunal['’]s )?(?:discussion|analysis|reasoning|conclusions?|findings(?: of fact)?|decision|disposal|introduction|reasons(?: for (?:the )?decision)?)(?: and (?:conclusions?|analysis|decision))?|(?-i:[^a-z]*\b(?:JUDGE|JUSTICE)\b[^a-z]*))\W*$", re.I
+)
 _SAID_BY = re.compile(r"\b(?:argu|claim(?:s|ed) |submi|contend|alleg|aleg|dissent|minority|voto|opinion|antecedente|recurrente|demandante|according to the (?!court))", re.I)
 _WEEKDAYS = {name: n % 7 for n, name in enumerate("monday tuesday wednesday thursday friday saturday sunday lunes martes miércoles jueves viernes sábado domingo lunes martes miercoles jueves viernes sabado domingo lundi mardi mercredi jeudi vendredi samedi dimanche".split())}
 _DAY = re.compile(rf"\b(?:({'|'.join(_WEEKDAYS)}),?\s+)?(?:the |el |le )?(\d{{1,2}})(?:st|nd|rd|th|er|º)?\s+(?:de\s+)?({'|'.join(MONTHS)})\b(?:,?\s+(?:del?\s+)?(\d{{4}}))?", re.I)
@@ -63,12 +71,20 @@ def of_label(label: str, body: str, line: int, quote: str) -> str:
     return ""
 
 
+def _by_party(line: str) -> bool:
+    return bool(_PARTY.match(line) or _PARTY_LINE.match(line))
+
+
+def _by_court(line: str) -> bool:
+    return bool(_COURT.match(line) or _COURT_LINE.match(line))
+
+
 def of_speaker(body: str, places: list[int], quote: str, paragraph: str) -> str:
     """Whether words from a judgment are only those of a party or of a dissent, and the answer does not say so."""
     lines, under = [line if len(line) < 120 and not re.search(r"[a-z]{3}\.$", line) else "" for line in body.splitlines()], ""  # headings only
     for line in places:
-        under = next((above for above in reversed(lines[: line + 1]) if _COURT.match(above) or _PARTY.match(above)), "")
-        if not _PARTY.match(under):
+        under = next((above for above in reversed(lines[: line + 1]) if _by_court(above) or _by_party(above)), "")
+        if not _by_party(under):
             return ""
     return f"these words stand under \"{under.strip()[:60]}\", so they may not be the court's own: {cut(quote)}" if under and not _SAID_BY.search(paragraph) else ""
 

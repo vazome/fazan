@@ -25,7 +25,7 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, eu, legalize, run_cli
+from fazan import _law, eu, legalize, run_cli, uk_tribunals
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.act import BOE, recognise
 
@@ -48,6 +48,10 @@ IDENTIFIERS = [
     ("HUDOC", r"00\d-\d+", "001-210077", "TOOL", "fazan law hudoc text {id}"),
     ("INFR", r"INFR\(\d{4}\)\d+", "INFR(2020)2221", "TOOL", 'fazan law eu infringements text "{id}"'),
     ("UN symbol", UN_SYMBOL, "CEDAW/C/75/D/138/2018", "TOOL", 'fazan law un text "{id}"'),
+    ("UK tribunal", r"\[\d{4}\] (?:UKUT \d+(?: \((?:AAC|TCC)\))?|EAT \d+)", "[2023] UKUT 104 (AAC)", "TOOL", 'fazan law uk-tribunals text "{id}"'),
+    # cases of the employment, employment appeal, administrative appeals, asylum support and residential property tribunals
+    ("UK tribunal", r"(?:S/)?\d{7}/20\d\d|UKEAT(?:PA)?S?/\d{4}/\d\d(?:/\w{2,4})?|UA-\d{4}-(?:[A-Z]{2,3}-)?\d{6}-[A-Z]{1,5}|AS/\d\d/\d\d/\d{4,6}|[A-Z]{3}/\d\d[A-Z]{2}/[A-Z0-9]{3}/\d{4}/\d{4}", "2401491/2024", "TOOL", "fazan law uk-tribunals text {id}"),
+    ("UK judgment", r"\[\d{4}\] (?:UKSC|UKPC|UKFTT|UKUT|EWCA|EWHC|EWCOP|EWFC)\b[\w ()]*", "[2019] UKSC 5", "PERSON", "https://caselaw.nationalarchives.gov.uk/"),
     ("ECLI", r"ECLI:NL:[A-Z]+:\d{4}:\w+", "ECLI:NL:RVS:2022:93", "GENERIC", "fazan sources get https://data.rechtspraak.nl/uitspraken/content?id={id}"),
     ("ECLI", r"ECLI:ES:TC:\d{4}:\w+", "ECLI:ES:TC:2013:17", "TOOL", "fazan law es tc text {id}"),
     ("ECLI", r"ECLI:ES:[A-Z]+:\d{4}:\w+", "ECLI:ES:TS:2013:1916", "AGENT", "https://www.poderjudicial.es/search/"),
@@ -199,6 +203,7 @@ def find(query: str) -> list[dict[str, Any]]:
             (rf"//(?:docs\.un|undocs)\.org/(?:[a-z]{{2}}/)?({UN_SYMBOL})", 'fazan law un text "{}"'),
             (r"//juris\.ohchr\.org/(?:\w+/)?casedetails/(\d+)", "fazan law un text {}"),
             (r"^(https://www\.aepd\.es/\S+\.pdf)$", 'fazan law es aepd text "{}"'),
+            (rf"^https?://(?:www\.)?gov\.uk({uk_tribunals.ADDRESS})", "fazan law uk-tribunals text {}"),
             (r"//(?:www\.)?ecoi\.net/(?:.*/)?(?:document|dokument|doc|local)/(\d+)\b", "fazan coi ecoi text {}"),
         ):
             m = re.search(pattern, unquote(query), re.I)

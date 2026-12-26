@@ -161,6 +161,16 @@ names = ["Find Case Law", "UK Supreme Court", "UK case law", "High Court of Engl
 homepage = "https://caselaw.nationalarchives.gov.uk"
 
 [[body]]
+id = "uk-tribunals"
+names = ["UK tribunals", "Employment Tribunal", "Employment Appeal Tribunal", "Upper Tribunal (Administrative Appeals Chamber)", "Upper Tribunal (Tax and Chancery Chamber)", "Asylum Support Tribunal", "Residential Property Tribunal", "First-tier Tribunal (Property Chamber)"]
+homepage = "https://www.gov.uk/employment-tribunal-decisions"
+
+[[body]]
+id = "uk-cma"
+names = ["CMA", "Competition and Markets Authority"]
+homepage = "https://www.gov.uk/cma-cases"
+
+[[body]]
 id = "us-gpo"
 names = ["GovInfo", "US Government Publishing Office", "United States", "USA"]
 homepage = "https://www.govinfo.gov"
@@ -760,6 +770,26 @@ law = true
 legalize = "de"
 automation = "allowed"
 checked = 2026-12-25
+
+[[source]]
+id = "uk/tribunals"
+bodies = ["uk-tribunals", "uk-courts"]
+url = "https://www.gov.uk/employment-tribunal-decisions"
+shared_host = true
+command = "fazan law uk-tribunals search \"<words>\""
+holds = "decisions of the employment tribunals, the Employment Appeal Tribunal, the Upper Tribunal (administrative appeals; tax and chancery), and the asylum support and residential property tribunals; few from before 2015. No courts, and no immigration chamber"
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "uk/cma-cases"
+bodies = ["uk-cma"]
+url = "https://www.gov.uk/cma-cases"
+shared_host = true
+command = "fazan law uk-tribunals search \"<words>\" --kind cma"
+holds = "competition, merger and consumer cases of the Competition and Markets Authority, with their documents. They are no judgments"
+automation = "allowed"
+checked = 2026-12-26
 
 [[source]]
 id = "uk/find-case-law"

@@ -11,6 +11,7 @@ The MIT licence covers Fazan's code. The texts it downloads belong to their publ
 | [EUR-Lex and CELLAR](https://eur-lex.europa.eu/content/legal-notice/legal-notice.html) (EU) | Yes | Credit the source, say what you changed |
 | [European Commission](https://commission.europa.eu/legal-notice_en) (infringement decisions), [European Parliament](https://data.europarl.europa.eu) (open data) | Yes | CC BY 4.0: credit the source, say what you changed |
 | [legislation.gov.uk](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) (UK) | Yes | Credit the source, link the licence |
+| [GOV.UK](https://www.gov.uk/help/reuse-govuk-content) (www.gov.uk, assets.publishing.service.gov.uk: UK tribunal decisions, CMA cases) | Yes | Credit the source, link the Open Government Licence. Logos and what belongs to others are not covered. Decisions name private people |
 | [European Court of Human Rights](https://www.echr.coe.int/copyright-and-disclaimer) | **Only with written permission** | Credit "© ECHR-CEDH", share free of charge, for private use or for information and education |
 | [Council of Europe](https://www.coe.int/en/web/portal/disclaimer) (social rights, prevention of torture, execution of judgments) | Ask first | Private use, or information and education about its work |
 | [CENDOJ](https://www.poderjudicial.es/sede/es/Ayuda/Aviso-Legal) (Spanish judgments) | **No** | Private consultation, no bulk download. Fazan does not download from it: you open each judgment yourself |
@@ -28,4 +29,4 @@ The MIT licence covers Fazan's code. The texts it downloads belong to their publ
 
 `fazan sources` also lists many other official sites, and `fazan sources get` can save any page you name. Read that site's terms before you publish a copy.
 
-Fazan reads the documents you ask for, one at a time and at a slow pace. It does not mirror sites or pass human checks. Law texts and judgments saved from the BOE, legislation.gov.uk and the European Court of Human Rights carry the credit in their first lines: keep it when you share them. Judgments and reports can name real people, so data protection law applies to what you publish.
+Fazan reads the documents you ask for, one at a time and at a slow pace. It does not mirror sites or pass human checks. Law texts and judgments saved from the BOE, legislation.gov.uk, GOV.UK and the European Court of Human Rights carry the credit in their first lines: keep it when you share them. Judgments and reports can name real people, so data protection law applies to what you publish.
