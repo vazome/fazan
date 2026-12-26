@@ -1,4 +1,4 @@
-"""What states share whose site has only today's text, with the acts that changed a section: Virginia and others.
+"""What states share whose site has only today's text, with the acts that changed a section: Virginia, Louisiana.
 
 Today's words are proven for a day when every act that changed them had started by then. So each act needs a day of its start: from
 the history, from the act itself, or from a page of the state on the act. An act without one is after the day when it was made after
@@ -37,6 +37,12 @@ def earliest(c: Change) -> str:
 def undated(changes: list[Change], day: str, sure: dict[str, str] = {}) -> list[Change]:
     """The acts whose start has to be known to prove a day, the newest first. sure: act -> a day by which it had started for certain."""
     return [c for c in reversed(changes) if not c.starts and earliest(c) <= day < sure.get(c.key, "99999999") and int(c.about) + OLD > int(day)]
+
+
+def to_date(changes: list[Change], day: str) -> list[Change]:
+    """The acts to read for their start: those that a day needs, or else the last change before it, to say since when its words hold."""
+    last = max((c for c in changes if earliest(c) <= day), key=lambda c: c.about, default=None)
+    return undated(changes, day) or ([last] if last and not last.starts else [])
 
 
 def dated(changes: list[Change], starts: dict[str, str]) -> list[Change]:

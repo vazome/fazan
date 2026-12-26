@@ -58,6 +58,11 @@ _MD_CODES = {
     "GSP": ("State Personnel and Pensions", "State Pers. & Pens."), "GTG": ("Tax - General", "Tax-Gen."), "GTP": ("Tax - Property", "Tax-Prop."), "GTR": ("Transportation", "Transp."),
 }
 
+_LA_CODES = {
+    "RS": ("Revised Statutes", "R.S.", "Rev. Stat."), "CC": ("Civil Code", "Civ.", "C.C."), "CCP": ("Code of Civil Procedure", "Civ. Proc.", "C.C.P."), "CCRP": ("Code of Criminal Procedure", "Crim. Proc.", "C.Cr.P."),
+    "CE": ("Code of Evidence", "Evid.", "C.E."), "CHC": ("Children's Code", "Child.", "Ch.C."),
+}
+
 STATES = {
     s.code: s
     for s in (
@@ -159,6 +164,15 @@ STATES = {
             "Code of Maryland, as compiled by the Department of Legislative Services (https://mgaleg.maryland.gov). The Laws of Maryland (session laws) are the official laws and prevail over it.", 2.0,
             (rf"(?:Md\.|Maryland),? Code(?: Ann\.)?,? (?P<name>[A-Z][\w.,&' -]+?)(?: Article)?,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",),
             _MD_CODES,
+        ),
+        State(
+            "us-la", "Louisiana", "notes", "", r"RS|CC|CCP|CCRP|CE|CHC", r"(?:\d{1,2}:)?\d+[A-Z]?(?:[.-]\d+)*[A-Z]?", "Louisiana {name} {section}", "us-la/RS", "14:19", (".legis.la.gov",),
+            "Louisiana Laws, Louisiana State Legislature (https://legis.la.gov). The site says that its texts are not official or authoritative.", 2.0,
+            (
+                rf"(?:La\.|Louisiana) (?P<name>R\. ?S\.|Rev\. Stat\.|Revised Statutes)(?: Ann\.)?,? (?:{_SECTION_SIGN})?(?P<section>[^\s(,]+)",
+                r"(?:La\.|Louisiana) (?P<name>[A-Z][\w.' ]+?)(?: Ann\.)?,? [Aa]rt(?:icle|\.) ?(?P<section>[^\s(,]+)",
+            ),
+            _LA_CODES,
         ),
     )
 }

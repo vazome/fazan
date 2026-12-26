@@ -27,6 +27,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | Minnesota | `us-mn/504B` + `504B.178`: the chapter | yearly editions, and the act that made a change; from 1 January 2009 |
 | Virginia | `us-va/55.1` + `55.1-1204`: the title | today's text and the acts in its history, back to the last change only |
 | Maryland | `us-md/GRP` + `8-203`: the letters of the site for the article | yearly editions, and the act that made a change; from 1 January 2019 |
+| Louisiana | `us-la/RS` + `14:19`: `RS`, or `CC`, `CCP`, `CCRP`, `CE`, `CHC` for the codes | today's text and the acts in its history, back to the last change only |
 
 ## What stops you, and why
 
@@ -141,3 +142,12 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - A text marked "EFFECTIVE UNTIL JUNE 30, 2029 PER CHAPTER 678 OF 2024" stands beside the one that follows it. On the day of that mark itself the words stay open: some acts end with it and others begin on it. "TAKES EFFECT OCTOBER 1, 2025" marks a text that begins on its day.
 - Sections have no titles on the site. The Laws of Maryland, not the code, are the official text.
 - The Constitution, the public local laws and the regulations (COMAR) are not read.
+
+## Louisiana
+
+- `us-la/RS/14:19` is La. R.S. 14:19 and `us-la/CC/2315` article 2315 of the Civil Code. `CCP` is the Code of Civil Procedure, `CCRP` of Criminal Procedure, `CE` of Evidence, `CHC` the Children's Code.
+- The history gives a first day only for some acts. For the others Fazan opens the page of the act, which names it. "Effective date: See Act" leaves the days after the act open for three years.
+- The original act of an old section is not in its history. So a day before the first act listed is "not proven", not "not yet in force".
+- The site says up to which session it is updated, and works the later acts in one by one. Until that is done, every date after that session has an open point: ask the person to look for later acts on the section.
+- The site says that its texts are "not official or authoritative".
+- The constitution, the rules of the chambers and the Administrative Code are not read.

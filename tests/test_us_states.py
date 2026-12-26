@@ -9,6 +9,7 @@ import re
 import struct
 import unittest
 from unittest import mock
+from urllib.parse import parse_qsl
 import zipfile
 
 from fazan import law, us_states, us_states_mo
@@ -79,6 +80,7 @@ class Numbers(unittest.TestCase):
             ("Minn. Stat. § 504B.178, subd. 2", "us-mn/504B", "/504B.178"), ("Minnesota Statutes 2022, section 177.24, subdivision 1, paragraph (a)", "us-mn/177", "/177.24"), ("us-mn/336.2a-101", "us-mn/336", "/336.2A-101"),
             ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-va/55.1-1204", "us-va/55.1", "/55.1-1204"), ("Va. Code Ann. § 18.2-308.2:1(A)", "us-va/18.2", "/18.2-308.2:1"), ("§ 8.9A-102 of the Code of Virginia", "us-va/8.9A", "/8.9A-102"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
             ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-va/55.1-1204", "us-va/55.1", "/55.1-1204"), ("Va. Code Ann. § 18.2-308.2:1(A)", "us-va/18.2", "/18.2-308.2:1"), ("§ 8.9A-102 of the Code of Virginia", "us-va/8.9A", "/8.9A-102"), ("Md. Code Ann., Real Prop. § 8-203(b)", "us-md/GRP", "/8-203"), ("Md. Code, Lab. & Empl. § 3-413", "us-md/GLE", "/3-413"), ("Maryland Code, Health - General § 19-2A-01", "us-md/GHG", "/19-2A-01"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
+            ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-va/55.1-1204", "us-va/55.1", "/55.1-1204"), ("Va. Code Ann. § 18.2-308.2:1(A)", "us-va/18.2", "/18.2-308.2:1"), ("§ 8.9A-102 of the Code of Virginia", "us-va/8.9A", "/8.9A-102"), ("Md. Code Ann., Real Prop. § 8-203(b)", "us-md/GRP", "/8-203"), ("Md. Code, Lab. & Empl. § 3-413", "us-md/GLE", "/3-413"), ("Maryland Code, Health - General § 19-2A-01", "us-md/GHG", "/19-2A-01"), ("La. R.S. 14:19(A)", "us-la/RS", "/14:19"), ("La. Rev. Stat. Ann. § 9:3251", "us-la/RS", "/9:3251"), ("La. Civ. Code Ann. art. 2315.4", "us-la/CC", "/2315.4"), ("La. Code Civ. Proc. art. 1702", "us-la/CCP", "/1702"), ("La. C.Cr.P. art. 701", "us-la/CCRP", "/701"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
         ):
             with self.subTest(said):
                 named = recognise(said)
@@ -1659,6 +1661,133 @@ class Maryland(StateCase):
     def test_search(self) -> None:
         self.site[f"{MD}mgawebsite/Search/FullText?dropXSL=no&isadvanced=n&rpp=500&pr=mgasearch&query=bran&order=r&page=1"] = b"Results <a href='https://mgaleg.maryland.gov/2025RS/Statute_Google/gag/2-105.pdf'></a><a href='https://mgaleg.maryland.gov/2020RS/Statute_Web/gag/2-105.pdf'></a><a href='https://mgaleg.maryland.gov/2020RS/bills/hb/hb0001E.pdf'></a>"
         self.assertEqual([(r["id"], r["title"]) for r in self.search("bran")], [("us-md/GAG/2-105", "Md. Code, Agriculture § 2-105")])
+
+
+# ---------------- Louisiana ----------------
+
+
+LA = "https://legis.la.gov/legis/"
+TACK = "A stable shall clean its tack once a week."
+
+
+class Louisiana(StateCase):
+    """The site finds a section by a form: the answer of the second request is the page of the section."""
+
+    state = "us-la"
+    act = "us-la/RS"
+    article = "3:77.1"
+
+    def setUp(self) -> None:
+        super().setUp()
+        patch = mock.patch("fazan._law.pdf_text", lambda body: body.decode().removeprefix("%PDF"))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.asked_for: list[dict[str, str]] = []
+        self.through = "2026 Regular Session"
+        self.law = b""
+
+    def get(self, url: str, **how: object) -> tuple[int, bytes, dict[str, str], str]:
+        if "LawSearch" not in url:
+            return super().get(url, **how)
+        self.asked.append(url)
+        fields = dict(parse_qsl((how.get("body") or b"").decode()))
+        self.asked_for.append(fields)
+        labels = "".join(f'<label for="x_cbLaws_{n}">{name}</label>' for n, name in ((1, "Civil Code"), (9, "Revised Statutes"), (10, "Senate Rules")))
+        form = f'<form><input type="hidden" name="__VIEWSTATE" value="v{len(self.asked_for)}">{labels}<span>Laws have been updated through the {self.through}<!--x-->.</span>'
+        when = {RETRIEVED_AT: "2026-12-25T00:00:00Z"}
+        if any(k.endswith("btnViewLaw") for k in fields):
+            if fields["ctl00$ctl00$PageBody$PageContent$tbSecondNumber"] != "77.1" or not self.law:
+                return 200, (form + "* The law was not found.").encode(), when, url
+            return 200, self.law, when, "https://legis.la.gov/Legis/Law.aspx?d=500"
+        if "LawSearchList" in url:
+            row = '<a href="law.aspx?d=500">RS 3:77.1</a><a href="law.aspx?d=500">Tack</a>' if "tack" in fields["ctl00$ctl00$PageBody$PageContent$tbText"] else ""
+            return 200, f"Search for x in RS There are 1 sections of law in this list {row}".encode(), when, url
+        return 200, form.encode(), when, url
+
+    def page(self, *after: str, words: str = TACK, title: str = "§77.1.  Tack", number: str = "RS 3:77.1") -> None:
+        body = "".join(f"<p>{p}</p>" for p in (title, *([f"A. {words}"] if words else []), *after))
+        self.law = f'<html><span id="ctl00_PageBody_LabelName">{number}</span><span id="ctl00_PageBody_LabelDocument"><div>{body}</div></span></html>'.encode()
+
+    def bill(self, year: int, number: int, says: str, *sections: str) -> None:
+        self.site[f"{LA}BillInfo.aspx?s={year % 100:02d}RS&b=ACT{number}&sbi=y"] = f'<html><span id="x_LabelSession">{year} Regular Session</span><a href="ViewDocument.aspx?d=9{number}">HB1 Act </a><a href="ViewDocument.aspx?d=1">HB1 Enrolled</a><td>{says}</td><td>Becomes Act No. {number}.</td></html>'.encode()
+        self.site[f"{LA}ViewDocument.aspx?d=9{number}"] = ("%PDFBe it enacted by the Legislature of Louisiana:\n" + "\n".join(f"Section {n}. {s}" for n, s in enumerate(("R.S. 3:77.1 is hereby amended and reenacted to read as follows:\n§77.1. Tack", *sections), 1)) + "\nSPEAKER OF THE HOUSE OF REPRESENTATIVES").encode()
+
+    def test_the_page_of_the_act_tells_the_first_day(self) -> None:
+        self.page("Acts 2006, No. 141, §1; Acts 2024, No. 163, §1.")
+        self.bill(2024, 163, "Effective date: 08/01/2024.", "This Act applies only to tack bought on or after its effective date.")
+        record, text = self.compare("2024-07-31", "2024-08-01")
+        self.assertEqual((record["article"], record["act_status"]), ("§ 3:77.1", {"day1": "unknown", "day2": "in_force", "today": "in_force"}))
+        self.assertIn(f"### 3:77.1 — § 3:77.1: Tack [in force since 20240801]\nA. {TACK}", text)
+        self.assertIn("This Act applies only to tack bought", text.partition(RULES)[2])
+        self.assertNotIn("SPEAKER", text)
+        self.assertEqual(self.asked_for[-1]["ctl00$ctl00$PageBody$PageContent$tbFirstNumber"], "3")
+        record, _ = self.compare("2024-08-01")
+        rest, file = self.told(record), self.file(record)
+        self.assertEqual(self.check(f'"{TACK}" [§ 3:77.1]({file}#day1). {rest}', "2024-08-01"), "passed ")
+        self.assertTrue(self.check(f'"{TACK.replace("week", "year")}" [§ 3:77.1]({file}#day1). {rest}', "2024-08-01").startswith("blocked"))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-la/RS/3:77.1", "--as-of", "20240731")
+
+    def test_the_days_in_a_history(self) -> None:
+        self.bill(2006, 141, "Effective date 8-15-2006.")
+        self.bill(2024, 5, "Effective date: See Act.")
+        for history, before, first in (
+            ("Added by Acts 2024, No. 5, §1, eff. June 23, 2024.", "2024-06-22", "2024-06-23"),
+            ("Acts 2006, No. 141, §1; Acts 2024, No. 5, §1, eff. June 23, 2024, §2, eff. Jan. 1, 2025.", "2024-12-31", "2025-01-01"),
+        ):
+            self.page(history)
+            status = self.compare(before, first)[0]["act_status"]
+            self.assertEqual((status["day1"], status["day2"]), ("not_yet_in_force" if history.startswith("Added") else "unknown", "in_force"), history)
+        self.page("Acts 2024, No. 5, §1, eff. June 23, 2024, §2.")  # the second section has no day here
+        self.assertEqual(self.compare("2025-05-05")[0]["act_status"]["day1"], "unknown")
+
+    def test_before_the_first_act_listed_nothing_is_known(self) -> None:
+        self.page("Acts 2006, No. 141, §1.")
+        self.bill(2006, 141, "Effective date 8-15-2006.")
+        record, text = self.compare("2005-05-05", "2007-05-05")
+        self.assertEqual((record["act_status"]["day1"], record["act_status"]["day2"]), ("unknown", "in_force"))
+        self.assertIn("[in force since 20060815]", text)
+
+    def test_a_change_that_has_not_started(self) -> None:
+        self.page("Acts 2006, No. 141, §1; Acts 2026, No. 9, §1, eff. Jan. 1, 2027.")
+        self.bill(2006, 141, "Effective date 8-15-2006.")
+        self.bill(2026, 9, "Effective date: 01/01/2027.")
+        record, text = self.compare("2025-05-05")
+        self.assertEqual(record["act_status"], {"day1": "unknown", "today": "unknown"})
+        self.assertNotIn(TACK, text)
+
+    def test_the_notes_of_the_site(self) -> None:
+        self.page("Acts 2006, No. 141, §1, eff. June 1, 2006.", "NOTE: Subsection A as amended by Acts 2022, No. 1, §1, eff. through June 30, 2024.", "NOTE: See Acts 2006, No. 141, §3, regarding applicability.")
+        record, text = self.compare("2024-05-05", "2025-05-05")
+        self.assertEqual(record["act_status"], {"day1": "unknown", "day2": "unknown", "today": "unknown"})
+        self.page("Acts 2006, No. 141, §1, eff. June 1, 2006.", "NOTE: See Acts 2006, No. 141, §3, regarding applicability.")
+        record, text = self.compare("2024-05-05")
+        self.assertIn("regarding applicability", self.gaps(record))
+        self.assertNotIn("\nNOTE", text)
+
+    def test_how_far_the_site_has_worked(self) -> None:
+        self.page("Acts 2006, No. 141, §1, eff. June 1, 2006.")
+        self.through = "2025 First Extraordinary Session"
+        self.assertIn("updated through the 2025 First Extraordinary Session", self.gaps(self.compare("2024-05-05")[0]))
+        self.assertIsNone(self.run_law("text", "us-la/RS/3:77.1")[0]["unmerged_changes"])
+        self.assertEqual(self.run_law("text", "us-la/RS/3:77.1", "--as-of", "20251231")[0]["unmerged_changes"], [])
+
+    def test_repealed_missing_and_broken(self) -> None:
+        self.page(words="", title="§77.1.  Repealed by Acts 2024, No. 103, §3.")
+        self.bill(2024, 103, "Effective date: 08/01/2024.")
+        record, _ = self.compare("2024-07-31", "2024-08-01")
+        self.assertEqual(record["act_status"], {"day1": "unknown", "day2": "not_in_force", "today": "not_in_force"})
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-la/RS/3:78")
+        self.page(number="RS 3:78")
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-la/RS/3:77.1")
+        self.page("Acts 2024, No. 163, §1.")  # the page of the act is not there
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-la/RS/3:77.1")
+        self.page("Acts 2006, No. 141, §1.", title="§77.1.  Tack", words=f"{TACK}</p><p>§77.1.  Tack</p><p>B. Later words.")
+        self.assertIn("more than one text", self.gaps(self.compare("2024-05-05")[0]))
+
+    def test_search(self) -> None:
+        self.assertEqual(self.search("tack"), [{"id": "us-la/RS/3:77.1", "title": "La. RS 3:77.1: Tack", "citation_url": f"{LA}Law.aspx?d=500"}])
+        self.assertEqual({k.rpartition("$")[2] for k, v in self.asked_for[-1].items() if v == "on"}, {"1", "9"})
+        self.stops(EXIT_NOT_FOUND, self.search, "zebra")
 
 
 class Rules(unittest.TestCase):

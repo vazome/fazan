@@ -256,6 +256,11 @@ names = ["Maryland General Assembly", "Maryland", "Code of Maryland", "Maryland 
 homepage = "https://mgaleg.maryland.gov"
 
 [[body]]
+id = "us-la-legislature"
+names = ["Louisiana State Legislature", "Louisiana", "Louisiana Revised Statutes", "Louisiana Civil Code"]
+homepage = "https://legis.la.gov"
+
+[[body]]
 id = "us-dc-council"
 names = ["Council of the District of Columbia", "District of Columbia", "Washington DC", "Washington, D.C.", "D.C. Code"]
 homepage = "https://dccouncil.gov"
@@ -1184,6 +1189,16 @@ bodies = ["us-md-legislature"]
 url = "https://mgaleg.maryland.gov/mgawebsite/Laws/Statutes"
 command = "fazan search --in us-md <words>, then fazan compare <number> <section>"
 holds = "Code of Maryland by yearly editions, compared by date from 1 January 2019 with the acts that made the changes. A day that the editions and acts do not settle is told as not proven. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/la-statutes"
+bodies = ["us-la-legislature"]
+url = "https://legis.la.gov/legis/LawSearch.aspx"
+command = "fazan search --in us-la <words>, then fazan compare <number> <section>"
+holds = "Louisiana Revised Statutes, Civil Code, codes of civil and criminal procedure, evidence and children: today's words, proven back to the last change of the section and no further. No court rulings, no regulations, no parish or city rules"
 law = true
 automation = "allowed"
 checked = 2026-12-26

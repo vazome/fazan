@@ -17,7 +17,7 @@ from fazan import _law
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, die
 from fazan.us import us_dates
 from fazan.us_states import TOOL, Change, Page, Reader, Wording, absent, fetch, flat, unknown
-from fazan.us_states_notes import KEPT_S, Text, dated, prove, undated
+from fazan.us_states_notes import KEPT_S, Text, dated, prove, to_date
 from fazan.us_states_table import State
 
 API = "https://law.lis.virginia.gov/api/"
@@ -133,7 +133,7 @@ class Section(Reader):
         out: dict[str, str] = {}
         by_year = sorted({c.key: c for c in acts}.values(), key=lambda c: c.made)
         for day in days:
-            needed = undated(by_year, day) if day != _law._today8() else []
+            needed = to_date(by_year, day) if day != _law._today8() else []
             if len(needed) > MAX_DATED or not all(c.text for c in needed):
                 continue
             for c in needed:
