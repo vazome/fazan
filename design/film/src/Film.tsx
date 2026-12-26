@@ -17,16 +17,16 @@ export const DARK = { ground: "#0D1117", ink: "#F5F5F5", soft: "#A3A9B1", red: "
 // are in docs/research/measurements.md. What `fazan` prints is cut to a few easy words, because the film goes by once.
 // Every text stays for at least 0.25 seconds a word, the usual pace of silent reading (238 words a minute, Brysbaert 2019).
 export const T = {
-  shrink: 4.4, agent: 5.2, draft: 6.3, check: 9.9, blocked: 10.8, strike: 12, compare: 13.4, time: 14.8, turn: 16.2, lands: 18.3, recheck: 21.7, match: 22.6,
-  facts: 25.2, tokens: 26.2, motto: 29.6, logo: 34, close: 37.6, again: 38.6, end: 40.2,
+  shrink: 3.8, agent: 4.6, draft: 5.7, check: 9.3, blocked: 10.2, strike: 11.4, compare: 12.8, time: 14.2, turn: 15.6, lands: 17.7, recheck: 21.1, match: 22,
+  facts: 24.6, tokens: 25.6, motto: 29, logo: 33.4, close: 37, again: 38, end: 38.95,
 };
 // When the agent is at work: it thinks and answers until the check blocks it, looks the law up and puts the answer right, and checks again.
 const WORK = [[T.agent + 0.4, T.blocked], [T.compare, T.lands + 2.6], [T.recheck - 0.3, T.match]];
-export const STILL = 21.1; // shown to people who asked their system for less motion
+export const STILL = 20.5; // shown to people who asked their system for less motion
 // What Fazan is, in the scene before the logo.
 const MOTTO = ["Legal research", "for AI agents."];
 // What the renter types, and when each line starts. The first line is there when the film starts, and is typed at its end.
-const QUESTION: [number, string][] = [[0, "I rented in February 2019."], [0.9, "I can stay 5 years, right?"], [2.5, "My landlord says 3."]];
+const QUESTION: [number, string][] = [[0, "I rented in February 2019."], [0.85, "I can stay 5 years, right?"], [1.9, "My landlord says 3."]];
 const TEXT = 300; // where text starts, right of the margin line
 
 // One curve for each kind of move: things arrive and settle, move across the page, or leave.
@@ -74,7 +74,7 @@ function Command({ from, answer, to, x, y, children }: { from: number; answer: n
   );
 }
 
-// People and agents write 20 letters a second, commands and what `fazan` prints go at 30. Each letter then stays for the same number of
+// The agent writes 20 letters a second; the question, commands and what `fazan` prints go at 30. Each letter then stays for the same number of
 // frames; a pace that does not divide 60 stutters.
 const letters = (now: number, from: number, pace: 20 | 30 = 20) => Math.max(0, Math.floor((now - from) * pace + 0.001));
 
@@ -361,7 +361,7 @@ export function Film({ dark, logo, colors }: { dark: boolean; logo: string; colo
                   const start = looping ? from + T.again : i ? from : -9;
                   const next = QUESTION[i + 1]?.[0] ?? from + 1;
                   return (looping ? i === 0 : now >= from || i === 0) && (
-                    <div key={words}>{words.slice(0, letters(now, start))}{(looping || now < next) && <Cursor />}</div>
+                    <div key={words}>{words.slice(0, letters(now, start, 30))}{(looping || now < next) && <Cursor />}</div>
                   );
                 })}
               </div>
