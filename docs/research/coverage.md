@@ -39,7 +39,7 @@ A `robots.txt` alone does not close a source. It is written for crawlers, and Fa
 | 8 | Luxembourg (Legilux) | per act, for 1,431 consolidated acts | CC BY | SPARQL, XML | French | compare by date where consolidated | small after Switzerland | built: compare by date |
 | 9 | Canada, federal | per act, from February 2021 | Open Government Licence | XML that the Justice Department publishes on GitHub | English, French | compare by date from 2021 | medium | built: compare by date from about 2021 |
 | 10 | Australia, federal | per act, from about 1997 in the act tested | CC BY 4.0 | API, ePub | English | compare by date | medium | planned |
-| 11 | Finland (Finlex) | per version, with traps | CC BY 4.0 | API, XML | Finnish, Swedish | compare by date | medium | planned |
+| 11 | Finland (Finlex) | per version, with traps | CC BY 4.0 | API, XML | Finnish, Swedish | compare by date | medium | built: compare by date |
 | 12 | Estonia (Riigi Teataja) | per act | licence not found | JSON search, XML | Estonian | compare by date | small | planned |
 | 13 | Czechia (e-Sbírka) | per section | stated in a record that would not open | SPARQL | Czech | compare by date | medium | planned |
 | 14 | Slovakia (Slov-Lex) | per act | not found for these pages | HTML | Slovak | compare by date | medium | planned |

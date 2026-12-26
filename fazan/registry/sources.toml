@@ -1030,10 +1030,11 @@ checked = 2026-12-25
 id = "fi/laws"
 bodies = ["fi-law"]
 url = "https://www.finlex.fi/"
-holds = "Finnish law in today's wording: https://www.finlex.fi/fi/lainsaadanto/2001/55 is act 55/2001"
+command = "fazan search --in fi <words>, then fazan compare <number> <article>"
+holds = "Finnish acts and decrees in Finnish, compared by date from the versions Finlex keeps, for most acts from about 2015 on; older days only for provisions without a change since. The consolidated text is informative, the statute book has the authentic one; no judgments"
 law = true
-automation = "browser"
-checked = 2026-12-25
+automation = "allowed"
+checked = 2026-12-26
 
 [[source]]
 id = "ee/laws"

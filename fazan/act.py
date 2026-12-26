@@ -69,6 +69,10 @@ COUNTRIES = {
             "pt", "Portugal", "pt/lei/7/2009", "366", (".diariodarepublica.pt",),
             "Diário da República, Imprensa Nacional-Casa da Moeda (https://diariodarepublica.pt). A consolidated text without legal value: only the act in the gazette counts.", "Portuguese",
         ),
+        Country(
+            "fi", "Finland", "fi/2001/55", "7:2", (".finlex.fi",),
+            "Finlex, Ministry of Justice of Finland (https://www.finlex.fi), CC BY 4.0. The consolidated text is informative: the statute book has the authentic one.", "Finnish",
+        ),
     )
 }
 # (whose law, the subcommand of `fazan law`, what it can do with the act, the form of the number)
@@ -110,6 +114,12 @@ _FORMS = (
         r"(?:lu/|(?:https?://)?(?:www\.|data\.)?legilux\.public\.lu/eli/etat/leg/)(?P<id>code/[a-z_]+|[a-z_]+/\d{4}/\d\d/\d\d/[a-z]+\d+)"
         r"(?:/jo|/consolide(?=/\d))?(?:/\d{8})?(?:/fr)?(?:/(?=$|#))?(?P<provision>[#/]art_[\w.-]+)?(?:/\d{8})?"
     )),
+    # A Finnish act by year and number, in old years with one more number: fi/2001/55, fi/1889/39-001, or an address of Finlex.
+    ("fi", "fi", _ALL, re.compile(
+        r"(?:fi/(?P<id>\d{4}/\d+(?:-\d{3})?)"
+        r"|https?://(?:www\.)?finlex\.fi/(?:fi/lainsaadanto|sv/lagstiftning|en/legislation)/(?P<address>\d{4}/\d+(?:-\d{3})?)/?(?:\?[^#\s]*)?"
+        r"|https?://data\.finlex\.fi/eli/sd/(?P<eli>\d{4}/\d+(?:-\d{3})?)(?:/[\w/-]*)?)(?P<provision>#[\w-]+)?", re.I
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -139,7 +149,7 @@ def recognise(text: str) -> Act | None:
 def _written(source: str, number: str) -> str:
     if source == "ch":  # by its number in the Swiss collection, or by its address when another act has taken the number over
         return f"ch/{number}"
-    if source in ("at", "lu"):
+    if source in ("at", "fi", "lu"):
         return f"{source}/{number}"
     if source == "us":
         return "us/" + "/".join(re.fullmatch(rf"\D*(\d{{1,2}})\b.*?({_CFR_PART})", number, re.I).groups())

@@ -36,6 +36,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Canadian federal acts and regulations (no provincial law or rulings) | `fazan search --in ca <words>`, `fazan law ca text ca/C-46 --article 737 --as-of YYYYMMDD` | [ca.md](references/ca.md) |
 | Luxembourg codes, and acts with a consolidated text | `fazan search --in lu <words>`, `fazan law lu text lu/code/travail --article "L. 121-6" --as-of YYYYMMDD` | [lu.md](references/lu.md) |
 | Portuguese acts with a consolidated text | `fazan search --in pt <words>`, `fazan law pt text pt/lei/7/2009 --article 366 --as-of YYYYMMDD` | [pt.md](references/pt.md) |
+| Finnish acts and decrees | `fazan search --in fi <words>`, `fazan law fi text fi/2001/55 --article 7:2 --as-of YYYYMMDD` | [fi.md](references/fi.md) |
 | German federal courts (BGH, BVerfG, BVerwG, BFH, BAG, BSG, BPatG) | `fazan law de-courts search "<German words>" [--court BGH]`, `fazan law de-courts text "VIII ZR 220/10"` | [de.md](references/de.md) |
 | The law of another country | `fazan sources find "<country>" [--law "<words of the title, or number>"]`, then `fazan sources get`; `check` compares the words, never the dates | the entry's `holds` |
 | European Parliament, infringement procedures | `fazan law eu ep`, `fazan law eu infringements` | [eu.md](references/eu.md) |
