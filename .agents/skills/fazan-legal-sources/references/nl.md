@@ -24,7 +24,33 @@ fazan law nl text BWBR0007671 --article 5:7 --as-of 20060131
 
 ## What it does not cover
 
-- **Treaties** (`BWBV` numbers), rules of provinces, municipalities and water boards (lokaleregelgeving.overheid.nl), and court rulings. Rulings are on rechtspraak.nl. Say in the answer that rulings were not searched, if they were not.
+- **Treaties** (`BWBV` numbers), rules of provinces, municipalities and water boards (lokaleregelgeving.overheid.nl), and court rulings: those are below. Say in the answer that rulings were not searched, if they were not.
 - The explanatory notes (`nota van toelichting`, `memorie van toelichting`): not law, and not printed.
 - For the Civil Code, the Overgangswet nieuw Burgerlijk Wetboek (`BWBR0002565`) says which older facts each book covers. Only its articles that name your provision are printed: read the title on your book when the facts are old.
 - Images and formulas: `[IMAGE: see the page]` stands in their place.
+
+# Dutch courts (Open Data van de Rechtspraak, data.rechtspraak.nl)
+
+```bash
+fazan law nl-courts text ECLI:NL:RVS:2022:93      # or its address on rechtspraak.nl, or an old LJN such as AB1234
+fazan law nl-courts list --court RBAMS --from 20240313 --to 20240313 --area civil
+```
+
+- **No search by words or by case number.** The official service has none. The user can search at [uitspraken.rechtspraak.nl](https://uitspraken.rechtspraak.nl/) and give you the ECLI. An ECLI also stands in other rulings, law journals and official letters.
+- **`list`** gives the decisions of one court that have a text, with the editors' summaries. `--court` takes the code in the ECLI: `HR` (Hoge Raad), `RVS` (Raad van State), `CRVB`, `CBB`, `GHAMS` (Gerechtshof Amsterdam), `RBAMS` (Rechtbank Amsterdam), or the Dutch name. Those changed last on the site come first. Ask for a few days at a time. Most courts merged in 2013: before that, ask for the old court, such as `RBSGR` for The Hague.
+- **Only a part of all decisions is published.** Many ECLIs have data (court, day, case number) but no text. The command says so and saves nothing. That is no proof that the decision does not exist, and not a text to quote.
+
+## What you may quote as the court
+
+- **The summary (`inhoudsindicatie`) is by the editors.** It stands at the end as a note, and `check` blocks a quotation from it.
+- **A `conclusie`** (`ECLI:NL:PHR:...`, some of the `RVS`, `CRVB` and `CBB`) is the advice of an advocate general, not a judgment. The court may have decided otherwise. The command names the judgment when the data do. Write "the advocate general advised". `check` warns when you do not.
+- **The parties** speak under headings such as "Het geschil", "De vordering", "Het verweer", "Het standpunt van de verdediging". The court's own words stand under "De beoordeling", "Overwegingen" and "Beslissing". `check` warns about the first.
+- **Inside the reasons** the court repeats claims ("eiser stelt dat ...", "appellant betoogt dat ...", "volgens de minister ...") and what the court below held ("de rechtbank heeft overwogen dat ..."), sometimes in a quotation of a page long. Then it answers: "Dit betoog faalt". `check` warns when it sees this, but cannot see it always: read on to the answer.
+- **Footnotes** stand at the place where the source keeps them, mostly at the end, and the text does not show where each belongs. Images are not in the text.
+- **Names** are replaced by the court ("[eiser]"). Quote them as printed, and do not try to find out who it is.
+
+## What it does not cover
+
+- **Appeals:** the command prints the earlier and later decisions that the data name, with the outcome. The data often miss one: no later decision named does not mean that nobody appealed.
+- **Disciplinary decisions** (doctors, lawyers, notaries): their ECLIs have data only. The texts are on [tuchtrecht.overheid.nl](https://tuchtrecht.overheid.nl/).
+- **Aruba, Curaçao, Sint Maarten and the Caribbean Netherlands** have courts there too (codes that begin with `O`). They apply the law of the islands.

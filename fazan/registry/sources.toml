@@ -236,6 +236,11 @@ names = ["Diário da República", "Portugal", "Portuguese"]
 homepage = "https://diariodarepublica.pt"
 
 [[body]]
+id = "nl-courts"
+names = ["Dutch courts", "Rechtspraak", "de Rechtspraak", "Hoge Raad", "Hoge Raad der Nederlanden", "Dutch Supreme Court", "Supreme Court of the Netherlands", "Parket bij de Hoge Raad", "Centrale Raad van Beroep", "College van Beroep voor het bedrijfsleven", "Gerechtshoven", "Rechtbanken"]
+homepage = "https://uitspraken.rechtspraak.nl"
+
+[[body]]
 id = "nl-law"
 names = ["Basiswettenbestand", "Wettenbank", "Netherlands", "Dutch", "Nederland"]
 homepage = "https://wetten.overheid.nl"
@@ -607,12 +612,13 @@ automation = "allowed"
 checked = 2026-12-22
 
 [[source]]
-id = "nl/rechtspraak-rvs"
-bodies = ["nl-rvs"]
-url = "https://data.rechtspraak.nl/uitspraken/zoeken?max=20&creator=http://standaarden.overheid.nl/owms/terms/Raad_van_State"
-holds = "open data feed of rulings; one ruling: https://data.rechtspraak.nl/uitspraken/content?id=<ECLI>"
+id = "nl/courts"
+bodies = ["nl-courts", "nl-rvs"]
+url = "https://data.rechtspraak.nl/"
+command = "fazan law nl-courts list --court <HR, RVS, CRVB, GHAMS, RBAMS ...> --from YYYYMMDD --to YYYYMMDD, or fazan law nl-courts text <ECLI>"
+holds = "the published part of the decisions of all Dutch courts, and the advice (conclusies) of the advocates general, by ECLI or by court and day. No search by words or case number: a person can do that at https://uitspraken.rechtspraak.nl/. Many ECLIs have data but no text"
 automation = "allowed"
-checked = 2026-12-22
+checked = 2026-12-26
 
 [[source]]
 id = "de/bamf"

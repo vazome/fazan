@@ -585,7 +585,7 @@ class _Check:
         for told in (
             doubts.of_quotation(body, quote, line, self.quoted),
             "" if c.is_rule else doubts.of_label(label, body, line, quote),
-            doubts.of_speaker(body, places, quote, unit.text) if c.source.kind == "judgment" else "",
+            doubts.of_speaker(body, places, quote, unit.text) if c.source.kind == "judgment" or c.source.record.get("advice") else "",
         ):
             if told:
                 self.warnings.append(f"{where}: {told}")
