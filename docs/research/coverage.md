@@ -79,6 +79,7 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | Maryland | yearly editions from 2019, and the acts, named by open data on each session | not found | PDF, JSON | compare by date, with days that stay open | built: compare by date from 2019 |
 | Louisiana | today's text; the pages of the acts tell when they started | not found; the site calls its text not official | HTML forms | today's text, proven back to the last change | built: proven back to the last change |
 | South Carolina | today's text with a dated history | copying allowed without permission; the site speaks of personal use | HTML | today's text, proven back to the last change | built: proven back to the last change |
+| Delaware | today's text and the next; the session laws tell when they started | "All Rights Reserved", no other terms found | HTML | today's text, proven back to the last change | built: proven back to the last change; not the Uniform Commercial Code |
 | Missouri, Utah | per section, with its days | Missouri "TBD"; Utah personal use, or with attribution | HTML | compare by date | later |
 | District of Columbia | snapshots since October 2021 | public domain | XML on GitHub | compare by date | later |
 | Minnesota, Iowa, Indiana, Connecticut, Washington | yearly editions | Minnesota claims no copyright, Washington does; the others silent | HTML, PDF | yearly editions | later |

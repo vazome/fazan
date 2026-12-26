@@ -6,7 +6,7 @@ proven, the comparison, and the rules in the acts that changed a section. A stat
 
   by_date   the source gives the text of any day (Texas), or each version with its first and last day (Missouri, Utah)
   editions  the source has an edition a year, and the acts tell when a change between two started (Florida; Iowa, by `us_states_editions`, Iowa and Indiana, Indiana and Connecticut, Minnesota, Maryland)
-  notes     the source has today's text, and a dated history proves it back to the last change (Pennsylvania, Virginia, Louisiana, South Carolina)
+  notes     the source has today's text, and a dated history proves it back to the last change (Pennsylvania, Virginia, Louisiana, South Carolina, Delaware)
   archives  the source has copies taken on known days, with the start of each text; one between two copies is missing (California).
 
 What is not proven is told as an open point that blocks, and no words are shown for that day. Whether a change covers a lease,
@@ -29,7 +29,7 @@ from fazan.us import us_dates
 from fazan.us_states_table import STATES, State, written
 
 TOOL = "law"
-READERS = {"us-tx": "us_states_tx", "us-fl": "us_states_fl", "us-pa": "us_states_pa", "us-ca": "us_states_ca", "us-mo": "us_states_mo", "us-ut": "us_states_ut", "us-ia": "us_states_ia", "us-in": "us_states_in", "us-ct": "us_states_ct", "us-dc": "us_states_dc", "us-mn": "us_states_mn", "us-va": "us_states_va", "us-md": "us_states_md", "us-la": "us_states_la", "us-sc": "us_states_sc"}
+READERS = {"us-tx": "us_states_tx", "us-fl": "us_states_fl", "us-pa": "us_states_pa", "us-ca": "us_states_ca", "us-mo": "us_states_mo", "us-ut": "us_states_ut", "us-ia": "us_states_ia", "us-in": "us_states_in", "us-ct": "us_states_ct", "us-dc": "us_states_dc", "us-mn": "us_states_mn", "us-va": "us_states_va", "us-md": "us_states_md", "us-la": "us_states_la", "us-sc": "us_states_sc", "us-de": "us_states_de"}
 LIMITS = (
     "court rulings, federal law that goes before the law of a state, and the rules of cities and counties are not shown here. "
     "Say in the answer whether you looked for them"

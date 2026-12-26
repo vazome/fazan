@@ -17,7 +17,7 @@ from fazan import _law
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, die
 from fazan.us import us_dates
 from fazan.us_states import TOOL, Change, Page, Reader, Wording, absent, fetch, flat, unknown
-from fazan.us_states_notes import KEPT_S, Text, dated, prove, to_date
+from fazan.us_states_notes import KEPT_S, Text, dated, fits, prove, to_date
 from fazan.us_states_table import State
 
 API = "https://law.lis.virginia.gov/api/"
@@ -194,8 +194,8 @@ class Section(Reader):
         words = [w.strip('",.§') for w in query.split()]
         title = next((t for t in titles for w in words if t["TitleNumber"].lower() == w.lower()), None)
         if title is None:
-            ranked = sorted(titles, key=lambda t: -_fits(words, t["TitleName"]))
-            if not _fits(words, ranked[0]["TitleName"]):
+            ranked = sorted(titles, key=lambda t: -fits(words, t["TitleName"]))
+            if not fits(words, ranked[0]["TitleName"]):
                 named = "; ".join(f"{t['TitleNumber']} {t['TitleName']}" for t in titles)
                 die(f"name the title of the code first, as in `fazan search --in us-va 55.1 rental agreement`. The titles: {named}", EXIT_USAGE, tool=TOOL)
             title = ranked[0]
@@ -205,24 +205,21 @@ class Section(Reader):
         chapters = _json(state, page := fetch(state, f"{API}CoVChaptersGetListOfJson/{quote(number)}")).get("ChapterList")
         if not chapters:
             _failed(state, page)
-        best = sorted(chapters, key=lambda c: -_fits(words, c["ChapterName"]))[:2]
+        best = sorted(chapters, key=lambda c: -fits(words, c["ChapterName"]))[:2]
         rows: dict[str, tuple[int, str]] = {}
         for c in best:
-            of_chapter = _fits(words, c["ChapterName"])
+            of_chapter = fits(words, c["ChapterName"])
             if not of_chapter:
                 continue
             held = _json(state, fetch(state, f"{API}CoVSectionsGetListOfJson/{quote(number)}/{quote(c['ChapterNum'])}"))
             for s in (s for a in held.get("ArticleList") or [] for p in a["SubPartList"] for s in p["SectionList"]):
-                rows.setdefault(s["SectionNumber"], (_fits(words, s["SectionTitle"]), f"Va. Code § {s['SectionNumber']}: {_SPAN.sub('', s['SectionTitle'])} ({c['ChapterName']})"))
+                rows.setdefault(s["SectionNumber"], (fits(words, s["SectionTitle"]), f"Va. Code § {s['SectionNumber']}: {_SPAN.sub('', s['SectionTitle'])} ({c['ChapterName']})"))
+        if not rows:
+            die(f"no chapter of Title {number} has a word of {query!r} in its name. The chapters: {'; '.join(c['ChapterName'] for c in chapters)}", EXIT_NOT_FOUND, tool=TOOL)
         return [
             {"id": f"{state.code}/{n}", "title": told, "citation_url": f"{PAGE}{n}/"}
             for n, (_, told) in sorted(rows.items(), key=lambda r: -r[1][0]) if re.fullmatch(state.section, n)
         ]
-
-
-def _fits(words: list[str], name: str) -> int:
-    held = {w[:6] for w in re.findall(r"[a-z]{3,}", name.lower())}
-    return len({w.lower()[:6] for w in words if len(w) > 2 and w.lower() not in ("and", "the", "for")} & held)
 
 
 def _failed(state: State, page: Page) -> None:

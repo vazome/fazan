@@ -82,6 +82,7 @@ class Numbers(unittest.TestCase):
             ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-va/55.1-1204", "us-va/55.1", "/55.1-1204"), ("Va. Code Ann. § 18.2-308.2:1(A)", "us-va/18.2", "/18.2-308.2:1"), ("§ 8.9A-102 of the Code of Virginia", "us-va/8.9A", "/8.9A-102"), ("Md. Code Ann., Real Prop. § 8-203(b)", "us-md/GRP", "/8-203"), ("Md. Code, Lab. & Empl. § 3-413", "us-md/GLE", "/3-413"), ("Maryland Code, Health - General § 19-2A-01", "us-md/GHG", "/19-2A-01"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
             ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-va/55.1-1204", "us-va/55.1", "/55.1-1204"), ("Va. Code Ann. § 18.2-308.2:1(A)", "us-va/18.2", "/18.2-308.2:1"), ("§ 8.9A-102 of the Code of Virginia", "us-va/8.9A", "/8.9A-102"), ("Md. Code Ann., Real Prop. § 8-203(b)", "us-md/GRP", "/8-203"), ("Md. Code, Lab. & Empl. § 3-413", "us-md/GLE", "/3-413"), ("Maryland Code, Health - General § 19-2A-01", "us-md/GHG", "/19-2A-01"), ("La. R.S. 14:19(A)", "us-la/RS", "/14:19"), ("La. Rev. Stat. Ann. § 9:3251", "us-la/RS", "/9:3251"), ("La. Civ. Code Ann. art. 2315.4", "us-la/CC", "/2315.4"), ("La. Code Civ. Proc. art. 1702", "us-la/CCP", "/1702"), ("La. C.Cr.P. art. 701", "us-la/CCRP", "/701"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
             ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-va/55.1-1204", "us-va/55.1", "/55.1-1204"), ("Va. Code Ann. § 18.2-308.2:1(A)", "us-va/18.2", "/18.2-308.2:1"), ("§ 8.9A-102 of the Code of Virginia", "us-va/8.9A", "/8.9A-102"), ("Md. Code Ann., Real Prop. § 8-203(b)", "us-md/GRP", "/8-203"), ("Md. Code, Lab. & Empl. § 3-413", "us-md/GLE", "/3-413"), ("Maryland Code, Health - General § 19-2A-01", "us-md/GHG", "/19-2A-01"), ("La. R.S. 14:19(A)", "us-la/RS", "/14:19"), ("La. Rev. Stat. Ann. § 9:3251", "us-la/RS", "/9:3251"), ("La. Civ. Code Ann. art. 2315.4", "us-la/CC", "/2315.4"), ("La. Code Civ. Proc. art. 1702", "us-la/CCP", "/1702"), ("La. C.Cr.P. art. 701", "us-la/CCRP", "/701"), ("S.C. Code Ann. § 27-40-210(1)", "us-sc/27", "/27-40-210"), ("us-sc/36-2A-101", "us-sc/36", "/36-2A-101"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
+            ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-va/55.1-1204", "us-va/55.1", "/55.1-1204"), ("Va. Code Ann. § 18.2-308.2:1(A)", "us-va/18.2", "/18.2-308.2:1"), ("§ 8.9A-102 of the Code of Virginia", "us-va/8.9A", "/8.9A-102"), ("Md. Code Ann., Real Prop. § 8-203(b)", "us-md/GRP", "/8-203"), ("Md. Code, Lab. & Empl. § 3-413", "us-md/GLE", "/3-413"), ("Maryland Code, Health - General § 19-2A-01", "us-md/GHG", "/19-2A-01"), ("La. R.S. 14:19(A)", "us-la/RS", "/14:19"), ("La. Rev. Stat. Ann. § 9:3251", "us-la/RS", "/9:3251"), ("La. Civ. Code Ann. art. 2315.4", "us-la/CC", "/2315.4"), ("La. Code Civ. Proc. art. 1702", "us-la/CCP", "/1702"), ("La. C.Cr.P. art. 701", "us-la/CCRP", "/701"), ("S.C. Code Ann. § 27-40-210(1)", "us-sc/27", "/27-40-210"), ("us-sc/36-2A-101", "us-sc/36", "/36-2A-101"), ("25 Del. C. § 5514(a)", "us-de/25", "/5514"), ("Del. Code Ann. tit. 11, § 1447A", "us-de/11", "/1447A"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
         ):
             with self.subTest(said):
                 named = recognise(said)
@@ -1888,6 +1889,114 @@ class SouthCarolina(StateCase):
         self.assertEqual(self.search("block of salt"), [{"id": "us-sc/47-9-77", "title": "S.C. Code § 47-9-77: Block of salt (CHAPTER 9 - Horses)", "citation_url": f"{SC}code/t47c009.php"}])
         self.site[address.format("zebra")] = b"0 matches found."
         self.stops(EXIT_NOT_FOUND, self.search, "zebra")
+
+
+# ---------------- Delaware ----------------
+
+
+DE = "https://delcode.delaware.gov/"
+DE_ACT = "https://legis.delaware.gov/SessionLaws?volume={}&chapter={}"
+CARROT = "A stable shall give a horse a carrot on Sunday."
+
+
+class Delaware(StateCase):
+    state = "us-de"
+    act = "us-de/3"
+    article = "977"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.site[DE] = b'<div class="title-links"><a href="&#xA; title3/index.html&#xA; ">Title 3 - Horses</a></div><p>This version includes all acts enacted as of October 01, 2026, up to and including 85 Del. Laws, c. 550.</p>'
+        self.site[f"{DE}title3/index.html"] = b'<div class="title-links"><a href="../title3/c005/index.html">Chapter 5. Feed</a></div><div class="title-links"><a href="../title3/c011/index.html">Chapter 11. Stalls</a></div>'
+        self.site[f"{DE}title3/c005/index.html"] = b'<div class="title-links"><a href="../../title3/c005/sc01/index.html">Subchapter I. Hay</a></div><div class="title-links"><a href="../../title3/c005/sc02/index.html">Subchapter II. Treats</a></div>'
+        self.site[f"{DE}title3/c005/sc01/index.html"] = self.html(("501", "Hay", "Hay.", ((70, 5),)), ("520", "Straw", "Straw.", ((70, 5),)))
+
+    def html(self, *sections: tuple[str, str, str, tuple[tuple[int, int], ...]]) -> bytes:
+        parts = "".join(
+            f'<div class="Section"><div class="SectionHead" id="{number}">\n § \n {number}. {title}.</div>' + (f'<p class="subsection">(a) {words}</p>' if words else "")
+            + "".join(f'<a href="{DE_ACT.format(v, c)}">{v} Del. Laws, c. {c},\n § \n 1</a>; ' for v, c in acts) + "</div><br>"
+            for number, title, words, acts in sections
+        )
+        return f'<html><div id="CodeBody">{parts}</div></html>'.encode()
+
+    def page(self, *versions: tuple[str, str, tuple[tuple[int, int], ...]]) -> None:
+        self.site[f"{DE}title3/c005/sc02/index.html"] = self.html(("950", "Apples", "Apples.", ((70, 5),)), *(("977", *v) for v in versions), ("990A", "Sugar", "Sugar.", ((70, 5),)))
+
+    def law(self, volume: int, chapter: int, signed: str, *sections: str) -> None:
+        body = "".join(f"<p><span>{x}</span></p>" for x in ("LAWS OF DELAWARE", f"VOLUME {volume}", f"CHAPTER {chapter}", "Section 1. Amend § 977, Title 3 of the Delaware Code as follows:", "§ 977. Carrots. This applies.", *(f"Section {n}. {s}" for n, s in enumerate(sections, 2)), f"Approved {signed}"))
+        self.site[DE_ACT.format(volume, chapter)] = f'<html><div class="sfContentBlock">{body}</div></html>'.encode()
+
+    def test_the_act_tells_when_it_was_enacted(self) -> None:
+        self.page(("Carrots", CARROT, ((70, 5), (84, 319))))
+        self.law(84, 319, "June 24, 2024", 'This Act applies only to a horse <span style="text-decoration: line-through">sold</span>born after 2020.')
+        self.law(70, 5, "March 1, 1995")
+        record, text = self.compare("1990-01-01", "2024-06-23", "2024-06-24")
+        self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "unknown", "day3": "in_force", "today": "in_force"})
+        self.assertIn(f"### 977 — § 977: Carrots [in force since 20240624]\n(a) {CARROT}\n\n> [Delaware note, not law] 70 Del. Laws, c. 5, § 1; 84 Del. Laws, c. 319, § 1", text)
+        self.assertIn("This Act applies only to a horse born after 2020.\n", text.partition(RULES)[2])
+        record, _ = self.compare("2024-06-24")
+        rest, file = self.told(record) + f' "This Act applies only to a horse born after 2020" [rule]({self.file(record)}#rule)', self.file(record)
+        self.assertEqual(self.check(f'"{CARROT}" [§ 977]({file}#day1). {rest}', "2024-06-24"), "passed ")
+        self.assertTrue(self.check(f'"{CARROT.replace("Sunday", "Monday")}" [§ 977]({file}#day1). {rest}', "2024-06-24").startswith("blocked"))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-de/3/977", "--as-of", "20240623")
+
+    def test_the_sentence_of_an_act_on_its_start(self) -> None:
+        self.page(("Carrots", CARROT, ((70, 5), (84, 319))))
+        for says, before, first in (
+            ("This Act takes effect on January 1, 2025.", "2024-12-31", "2025-01-01"), ("This Act takes effect 30 days after its enactment into law.", "2024-07-23", "2024-07-24"),
+            ("This Act takes effect immediately on its enactment into law.", "2024-06-23", "2024-06-24"),
+        ):
+            self.law(84, 319, "June 24, 2024", says)
+            self.assertEqual(self.compare(before, first)[0]["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"}, says)
+        for says in ("Sections 1 and 3 take effect 90 days after its enactment into law.", "This Act takes effect on January 1, 2025, if funds are given.", "This Act expires on June 30, 2025.", "This Act is effective for tax years after 2024."):
+            self.law(84, 319, "June 24, 2024", says)
+            self.assertEqual(self.compare("2025-08-08")[0]["act_status"]["day1"], "unknown", says)
+
+    def test_the_two_years_of_a_volume(self) -> None:
+        self.page(("Carrots", CARROT, ((70, 5), (84, 319))))
+        self.law(84, 319, "June 24, 2024")
+        self.assertIn("in effect from 2024-06-24", self.gaps(self.compare("2023-08-08")[0]))
+        self.site[DE_ACT.format(84, 319)] = b"<html>Session law without a text</html>"
+        self.assertEqual(self.compare("2023-08-08", "2025-08-08")[0]["act_status"], {"day1": "unknown", "day2": "unknown", "today": "unknown"})
+
+    def test_two_texts_with_their_days(self) -> None:
+        self.page(("Carrots [Effective until Mar. 9, 2027]", CARROT, ((70, 5),)), ("Carrots [Effective Mar. 9, 2027]", CARROT.replace("a carrot", "two carrots"), ((70, 5), (85, 40))))
+        self.law(70, 5, "March 1, 1995")
+        self.law(85, 40, "September 9, 2025", "This Act takes effect 18 months after its enactment into law.")
+        record, text = self.compare("2024-01-01")
+        self.assertEqual(record["decision"], "same")
+        self.assertNotIn("two carrots", text)
+        with mock.patch("fazan._law._today8", lambda: "20270401"):
+            self.assertIn("[in force since 20270309]\n(a) A stable shall give a horse two carrots", self.run_law("text", "us-de/3/977")[1])
+        self.page(("Carrots [Effective until fulfillment of the contingency in 85 Del. Laws, c. 371, § 3]", CARROT, ((70, 5),)), ("Carrots [Effective upon fulfillment of the contingency]", CARROT, ((70, 5),)))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-de/3/977")
+
+    def test_how_far_the_code_goes(self) -> None:
+        self.page(("Carrots", CARROT, ((70, 5),)))
+        self.law(70, 5, "March 1, 1995")
+        self.assertIsNone(self.run_law("text", "us-de/3/977")[0]["unmerged_changes"])
+        self.assertEqual(self.run_law("text", "us-de/3/977", "--as-of", "20261001")[0]["unmerged_changes"], [])
+
+    def test_repealed_missing_and_broken(self) -> None:
+        self.page(("Carrots [Repealed]", "", ((70, 5), (84, 319))))
+        self.law(84, 319, "June 24, 2024")
+        self.assertEqual(self.compare("2024-06-23", "2024-06-24")[0]["act_status"], {"day1": "unknown", "day2": "not_in_force", "today": "not_in_force"})
+        for number in ("978", "530", "1101", "101"):
+            self.site[f"{DE}title3/c011/index.html"] = self.html(("1102", "Doors", "Doors.", ((70, 5),)))
+            self.stops(EXIT_NOT_FOUND, self.run_law, "text", f"us-de/3/{number}")
+        self.site[f"{DE}title3/c005/sc02/index.html"] = b"<html>Maintenance</html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-de/3/977")
+        self.page(("Carrots", CARROT, ((84, 319),)))
+        self.law(84, 318, "June 24, 2024")
+        self.site[DE_ACT.format(84, 319)] = self.site[DE_ACT.format(84, 318)]
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-de/3/977")
+
+    def test_search_by_the_names(self) -> None:
+        self.site[f"{DE}title3/c011/index.html"] = self.html(("1102", "Doors of stalls", "Doors.", ((70, 5),)), ("1103", "Paint", "Paint.", ((70, 5),)))
+        rows = self.search("3 stalls doors")
+        self.assertEqual((rows[0]["id"], rows[0]["title"]), ("us-de/3/1102", "3 Del. C. § 1102: Doors of stalls (Chapter 11. Stalls)"))
+        self.stops(EXIT_NOT_FOUND, self.search, "3 zebra")
+        self.stops(EXIT_USAGE, self.search, "zebra")
 
 
 class Rules(unittest.TestCase):

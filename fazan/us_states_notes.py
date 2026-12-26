@@ -1,4 +1,4 @@
-"""What states share whose site has only today's text, with the acts that changed a section: Virginia, Louisiana, South Carolina.
+"""What states share whose site has only today's text, with the acts that changed a section: Virginia, Louisiana, South Carolina, Delaware.
 
 Today's words are proven for a day when every act that changed them had started by then. So each act needs a day of its start: from
 the history, from the act itself, or from a page of the state on the act. An act without one is after the day when it was made after
@@ -7,6 +7,7 @@ it. When it is up to three years older than the day nobody can say, since an act
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+import re
 from typing import Any
 
 from fazan import _law
@@ -87,3 +88,9 @@ def prove(law: Reader, day: str, text: Text, changes: list[Change], *, begins: b
         if not now and newest.key not in sure:
             told = (*told, f"the start of {newest.name}, the last change, is not known. It is more than three years older than {_law._iso_date(day)}: see whether it had started")
     return Wording("in_force", (f"in force since {since}" if since else f"text of the act since {day}",), lines=text.lines, open=told, **more)
+
+
+def fits(words: list[str], name: str) -> int:
+    """How many of the words asked for stand in a name, by their first letters."""
+    held = {w[:6] for w in re.findall(r"[a-z]{3,}", name.lower())}
+    return len({w.lower()[:6] for w in words if len(w) > 2 and w.lower() not in ("and", "the", "for")} & held)

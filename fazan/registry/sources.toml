@@ -266,6 +266,11 @@ names = ["South Carolina General Assembly", "South Carolina", "South Carolina Co
 homepage = "https://www.scstatehouse.gov"
 
 [[body]]
+id = "us-de-legislature"
+names = ["Delaware General Assembly", "Delaware", "Delaware Code", "Laws of Delaware"]
+homepage = "https://legis.delaware.gov"
+
+[[body]]
 id = "us-dc-council"
 names = ["Council of the District of Columbia", "District of Columbia", "Washington DC", "Washington, D.C.", "D.C. Code"]
 homepage = "https://dccouncil.gov"
@@ -1214,6 +1219,16 @@ bodies = ["us-sc-legislature"]
 url = "https://www.scstatehouse.gov/code/statmast.php"
 command = "fazan search --in us-sc <words>, then fazan compare <number> <section>"
 holds = "South Carolina Code of Laws: today's words, proven back to the last change of the section and no further. A version that starts later is not shown before its day. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/de-statutes"
+bodies = ["us-de-legislature"]
+url = "https://delcode.delaware.gov/"
+command = "fazan search --in us-de <words>, then fazan compare <number> <section>"
+holds = "Delaware Code: today's words, proven back to the last change of the section and no further. A version that starts later is not shown before its day. Not the Uniform Commercial Code. No court rulings, no regulations, no city or county rules"
 law = true
 automation = "allowed"
 checked = 2026-12-26

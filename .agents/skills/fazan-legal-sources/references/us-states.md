@@ -29,6 +29,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | Maryland | `us-md/GRP` + `8-203`: the letters of the site for the article | yearly editions, and the act that made a change; from 1 January 2019 |
 | Louisiana | `us-la/RS` + `14:19`: `RS`, or `CC`, `CCP`, `CCRP`, `CE`, `CHC` for the codes | today's text and the acts in its history, back to the last change only |
 | South Carolina | `us-sc/41` + `41-10-30`: the title | today's text and its dated history, back to the last change only |
+| Delaware | `us-de/25` + `5514`: the title | today's text and the acts in its history, back to the last change only |
 
 ## What stops you, and why
 
@@ -160,3 +161,11 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - The act is read for its rules only when the history names its bill, as in "Act No. 184 (H.3569)". For older acts the comparison names the act, and its rules on older cases are to be looked for by hand.
 - The code there is not official: the printed one is. The site says up to which session it is current.
 - The constitution, the regulations and acts outside the code are not read.
+
+## Delaware
+
+- The history links to the session laws, which give the day an act was approved. An act that says nothing on its start is in force from its enactment (glossary of the Legislative Drafting Manual of the General Assembly). A start that hangs on something else, or more than one, leaves the days after the act open for three years.
+- "[Effective until Mar. 9, 2027]" in a heading marks a text with another one beside it. Each is shown only for its own days. A mark without a day ("until fulfillment of the contingency") leaves the section open.
+- The site says up to which day its code has the acts. A later date has an open point.
+- Sections with a dash in the number (the Uniform Commercial Code in Title 6) are not read, nor the constitution, the regulations and the charters of cities.
+- Search goes by the names of titles, chapters and sections, not by the text. Name the title first: `fazan search --in us-de 25 landlord obligations`.

@@ -183,6 +183,14 @@ STATES = {
             ),
             act_of_section=r"\d+",
         ),
+        State(
+            "us-de", "Delaware", "notes", "", r"\d{1,2}", r"\d{3,5}[A-Z]?", "{act} Del. C. § {section}", "us-de/25", "5514", (".delcode.delaware.gov", ".legis.delaware.gov"),
+            "Delaware Code Online, Delaware Code Revisors and Division of Legislative Services (https://delcode.delaware.gov): considered an official version of the code by its publisher.", 2.0,
+            (
+                rf"(?P<act>\d{{1,2}}) Del\. ?C(?:\.|ode)(?: Ann\.)?,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
+                rf"Del(?:\.|aware) Code(?: Ann\.)?,? (?:tit\.|[Tt]itle) (?P<act>\d{{1,2}}),? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
+            ),
+        ),
     )
 }
 
