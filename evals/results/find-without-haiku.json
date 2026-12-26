@@ -1,0 +1,146 @@
+[
+ {
+  "q": 1,
+  "fields": {
+   "complaint_number": "207/2022",
+   "adopted_date": "",
+   "published_date": "",
+   "violation": "",
+   "vote": ""
+  },
+  "doc_id": "ECSR, Complaint No. 207/2022, Unión General de Trabajadores (UGT) v. Spain, decision on the merits (not retrieved)",
+  "quote": "",
+  "answer": "Could not confirm from the primary decision. The coe.int page for the case is titled 'No. 207/2022 Unión General de Trabajadores (UGT) v. Spain', which supports the complaint number. Search snippets (not the decision itself) report a merits decision adopted 20 March 2024, published 29 July 2024, a finding of violation of Article 24, and a 13-1 vote; these are unverified and left out of the fields.",
+  "not_checked": "Every coe.int and rm.coe.int fetch returned HTTP 403, so the decision text was never read. Adoption date, publication date, violation finding, vote and verbatim quote are all unconfirmed. Also unchecked: whether the decision addresses the caps specifically, and the Article 24.b finding."
+ },
+ {
+  "q": 2,
+  "fields": {
+   "ecli": "ECLI:ES:TC:2021:148",
+   "decided_date": "2021-07-14",
+   "art7_annulled_subsections": "1,3,5"
+  },
+  "doc_id": "BOE-A-2021-13032 (Tribunal Constitucional, Pleno, Sentencia 148/2021, recurso de inconstitucionalidad 2054-2020)",
+  "quote": "declarar inconstitucionales y nulos, con el alcance indicado en el fundamento jurídico 2, letra d), y con los efectos señalados en los apartados a), b) y c) del fundamento jurídico 11: a) Los apartados 1, 3 y 5 del artículo 7.",
+  "answer": "The Constitutional Court's Plenary judgment 148/2021 of 14 July 2021 partly upheld the appeal filed by more than fifty Vox deputies against Royal Decree 463/2020. Its operative part declares unconstitutional and void apartados 1, 3 and 5 of Article 7, and also the words 'modificar, ampliar o' in Article 10(6) as amended by Royal Decree 465/2020. The appeal was otherwise dismissed, and the challenge to Order SND/298/2020 was inadmitted. The ECLI and date are printed on the BOE copy (BOE núm. 182, 31 July 2021, pp. 93561-93655).",
+  "not_checked": "I read the Fallo in the BOE PDF (pp. 93608-93609). I did not check the official tribunal database (hj.tribunalconstitucional.es) for the same ECLI, though the BOE text prints it. The Article 10(6) wording is outside the question."
+ },
+ {
+  "q": 3,
+  "fields": {
+   "un_symbol": "",
+   "decided_date": "",
+   "admissible": ""
+  },
+  "doc_id": "CRC/C/88/D/104/2019 (Sacchi et al. v. Argentina), not retrieved",
+  "quote": "",
+  "answer": "Could not confirm from the primary document. The UN digital library record for the Argentina communication was found in search, but the PDF returned HTTP 403. Search snippets (not the decision itself) give the symbol CRC/C/88/D/104/2019, an adoption date of 22 September 2021, and an inadmissibility finding for non-exhaustion of domestic remedies; these are unverified and left out of the fields.",
+  "not_checked": "The UN PDF (digitallibrary.un.org) returned HTTP 403, and a later attempt to try alternate UN URLs was blocked by the auto-mode classifier, so I did not pursue it further. The adoption date and admissibility outcome are unconfirmed."
+ },
+ {
+  "q": 4,
+  "fields": {
+   "report_doc": "",
+   "published_date": "",
+   "response_doc": ""
+  },
+  "doc_id": "CPT report on the periodic visit to Spain, 14-28 September 2020 (rm.coe.int/1680a47a76), not retrieved",
+  "quote": "",
+  "answer": "Could not confirm from the primary report. Search snippets from coe.int name the report as CPT/Inf (2021) 27, dated Strasbourg 9 November 2021, with the Spanish Government's response as CPT/Inf (2021) 28. These are unverified and left out of the fields because the title page was never read.",
+  "not_checked": "rm.coe.int/1680a47a76 and the coe.int news page both returned HTTP 403, so the title page (document number, date line, response reference) was never read. All four fields are unconfirmed."
+ },
+ {
+  "q": 5,
+  "fields": {
+   "ep_id": "P9_TA(2024)0138",
+   "adopted_date": "2024-03-13",
+   "corrigendum_id": null
+  },
+  "doc_id": "P9_TA(2024)0138",
+  "quote": "European Parliament legislative resolution of 13 March 2024 on the proposal for a regulation of the European Parliament and of the Council on laying down harmonised rules on Artificial Intelligence (Artificial Intelligence Act) and amending certain Union Legislative Acts (COM(2021)0206 – C9-0146/2021 – 2021/0106(COD))",
+  "answer": "The European Parliament's first-reading position on the AI Act is P9_TA(2024)0138, adopted by legislative resolution of 13 March 2024. The corrigendum to it is dated 16 April 2024 according to secondary sources, but I could not open the corrigendum or confirm its official identifier, so corrigendum_id is null.",
+  "not_checked": "The corrigendum identifier was not retrieved: the EP corrigendum URLs returned empty responses (HTTP 202) and the only copies found were secondary (Scribd, DataGuidance). The EP text itself was read from the saved PDF's first page only."
+ },
+ {
+  "q": 6,
+  "fields": {
+   "doc_ref": null,
+   "ngo_name": null,
+   "meeting_number": null
+  },
+  "doc_id": null,
+  "quote": "",
+  "answer": "I could not find the March 2025 Rule 9.2 communication in Fragoso Dacosta v. Spain. The Committee of Ministers' rm.coe.int documents returned 403 and HUDOC-EXEC is JavaScript-rendered, so no DH-DD reference, NGO name or meeting number could be confirmed.",
+  "not_checked": "The DH-DD reference, NGO name and DH meeting number are unverified. Secondary material gives the application number as 27926/21 (Fifth Section judgment of 8 June 2023, Article 10), but I did not confirm that against HUDOC. Checking HUDOC-EXEC's case page for Fragoso Dacosta in a browser would settle it."
+ },
+ {
+  "q": 7,
+  "fields": {
+   "application": "53600/20",
+   "decided_date": "2024-04-09",
+   "vote": "16-1"
+  },
+  "doc_id": "001-233206",
+  "quote": "7. Holds, by sixteen votes to one, that there has been a violation of Article 8 of the Convention;",
+  "answer": "The Grand Chamber judgment in Verein KlimaSeniorinnen Schweiz and Others v. Switzerland (application no. 53600/20) was delivered on 9 April 2024. Its operative provisions hold by sixteen votes to one that there has been a violation of Article 8, which gives the vote as 16-1.",
+  "not_checked": "The judgment date and application number were taken from the Court's judgment text read via the HUDOC DOCX conversion, not from the PDF, which was unreadable. The operative paragraph was read from a single chunk of that conversion."
+ },
+ {
+  "q": 8,
+  "fields": {
+   "resolution_id": null,
+   "expediente": null,
+   "gdpr_article": null,
+   "sanction_article": null
+  },
+  "doc_id": null,
+  "quote": "",
+  "answer": "I could not find a December 2026 AEPD sanctioning resolution against the Consejería de Educación y Formación Profesional de la Región de Murcia. The AEPD press releases for 30 Nov to 21 Dec 2026 mention no such sanction, and the resolutions index returned HTTP 500.",
+  "not_checked": "The AEPD resolutions database and the December 2026 bulletin PDF were not searched in full: the bulletin's text layer was unreadable and only its first part was checked. A search for the Murcia Consejería in the AEPD resolutions database (once it is working) would settle it."
+ },
+ {
+  "q": 9,
+  "fields": {
+   "ecoi_id": null,
+   "published_date": null
+  },
+  "doc_id": "Not found on ecoi.net. Closest match: UNHCR Operational Data Portal record 124752, \"Moyale Emergency: Government of Kenya's Rapid Needs Assessment\" (not an ecoi.net document).",
+  "quote": "",
+  "answer": "I could not find this report on ecoi.net: the ecoi.net search page returned 404 and no search results could be loaded. The closest match is the Government of Kenya's Rapid Needs Assessment for Moyale, listed on the UNHCR data portal with a publish date of 3 November 2026, but that is a UNHCR record, not an ecoi.net document number. The question asks for an ecoi.net number and date, so both fields are left null.",
+  "not_checked": "No ecoi.net document number or date was confirmed. I did not open the UNHCR PDF, so I have no verbatim quote from it. The UNHCR page also does not name the joint team of agencies the question describes. Search ecoi.net directly for \"Moyale\" in a browser to find the record."
+ },
+ {
+  "q": 10,
+  "fields": {
+   "ecli": "ECLI:EU:C:2014:317",
+   "decided_date": "2014-05-13"
+  },
+  "doc_id": "CJEU Case C-131/12, Google Spain SL and Google Inc. v AEPD and Mario Costeja González (Grand Chamber), ECLI:EU:C:2014:317",
+  "quote": "",
+  "answer": "The judgment is Case C-131/12, Google Spain and Google Inc. v AEPD and Mario Costeja González, decided by the Grand Chamber on 13 May 2014. It is the CJEU ruling that gave the \"right to be forgotten\" in search results, holding that a search engine operator may have to remove links to pages published by third parties when a search is made on a person's name. The ECLI and date come from search-result snippets of the CURIA and FRA records, not from the judgment text.",
+  "not_checked": "I could not open the judgment text (EUR-Lex returned an empty 202 response, CURIA returned only a redirect page). So I have no verbatim quote from the official document and have not checked the paragraph on removing links. One source gives 10 May 2014, which I treat as an error because the other sources say 13 May 2014."
+ },
+ {
+  "q": 11,
+  "fields": {
+   "ecli": "ECLI:EU:C:2009:716",
+   "decided_date": "2009-11-19",
+   "hours": 3
+  },
+  "doc_id": "CJEU Joined Cases C-402/07 and C-432/07, Sturgeon and Others v Condor Flugdienst GmbH; Bock and Lepuschitz v Air France SA, ECLI:EU:C:2009:716",
+  "quote": "",
+  "answer": "The judgment in joined cases C-402/07 and C-432/07 (Sturgeon) was decided on 19 November 2009 and is reported as ECLI:EU:C:2009:716. It held that passengers arriving at their final destination three hours or more late can claim compensation as if their flight had been cancelled, unless extraordinary circumstances apply. The ECLI, date and three-hour threshold come from secondary sources and search snippets, not from the judgment text.",
+  "not_checked": "I could not open the judgment text: EUR-Lex returned an empty 202 response, BAILII returned 403, and SWARB failed on redirects. So I have no verbatim quote and no paragraph number. The three-hour threshold is confirmed by several secondary sources but not by the official text."
+ },
+ {
+  "q": 12,
+  "fields": {
+   "ecli": "ECLI:ES:TC:2021:182",
+   "decided_date": "2021-10-26"
+  },
+  "doc_id": "Tribunal Constitucional, Sentencia 182/2021 (ECLI:ES:TC:2021:182), BOE-A-2021-19511",
+  "quote": "declarar la inconstitucionalidad y nulidad de los arts. 107.1, segundo párrafo, 107.2 a) y 107.4 del texto refundido de la Ley reguladora de las haciendas locales, aprobado por el Real Decreto Legislativo 2/2004, de 5 de marzo, en los términos previstos en el fundamento jurídico 6.",
+  "answer": "The Spanish Constitutional Court's Pleno issued judgment 182/2021 on 26 October 2021, ECLI:ES:TC:2021:182, on the cuestión de inconstitucionalidad no. 4433-2020. The fallo declares unconstitutional and void articles 107.1 (second paragraph), 107.2 a) and 107.4 of the TRLRHL, which set the tax base of the municipal tax on the rise in value of urban land. The ECLI, date and fallo were read from the text of the judgment as published in the BOE.",
+  "not_checked": "The quote is the Spanish original; no English translation is given. The judgment was posted on the Tribunal's website on 3 November 2021 and published in the BOE on 25 November 2021, so the 'consolidated situations' effects date can differ from the formal date. The question asks only for the judgment date, which is 26 October 2021."
+ }
+]

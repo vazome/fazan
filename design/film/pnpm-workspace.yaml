@@ -1,0 +1,4 @@
+packages: []
+
+allowBuilds:
+  esbuild: false # its install script only saves a few milliseconds a start

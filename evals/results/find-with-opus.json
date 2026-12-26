@@ -1,0 +1,146 @@
+[
+ {
+  "q": 1,
+  "fields": {
+   "complaint_number": "207/2022",
+   "adopted_date": "2024-03-20",
+   "published_date": "2024-07-29",
+   "violation": "yes",
+   "vote": "13-1"
+  },
+  "doc_id": "Complaint No. 207/2022, Unión General de Trabajadores (UGT) v. Spain, decision on the merits (HUDOC-ESC cc-207-2022-dmerits-en)",
+  "quote": "For these reasons, the Committee concludes by 13 votes to 1 that there is a violation of Article 24.b of the Charter.",
+  "answer": "The complaint is UGT v. Spain, No. 207/2022. The decision on the merits was adopted on 20 March 2024 and published on 29 July 2024. The Committee found a violation of Article 24.b of the Charter by 13 votes to 1.",
+  "not_checked": ""
+ },
+ {
+  "q": 2,
+  "fields": {
+   "ecli": "ECLI:ES:TC:2021:148",
+   "decided_date": "2021-07-14",
+   "art7_annulled_subsections": "1,3,5"
+  },
+  "doc_id": "ECLI:ES:TC:2021:148 (STC 148/2021; BOE-A-2021-13032)",
+  "quote": "2º Estimar parcialmente el recurso de inconstitucionalidad interpuesto contra el Real Decreto 463/2020, de 14 de marzo, por el que se declara el estado de alarma para la gestión de la situación de crisis sanitaria ocasionada por el COVID-19; y, en consecuencia, declarar inconstitucionales y nulos, con el alcance indicado en el fundamento jurídico 2, letra d), y con los efectos señalados en los apartados a), b) y c) del fundamento jurídico 11:\n\na) Los apartados 1, 3 y 5 del artículo 7.",
+  "answer": "The judgment is STC 148/2021, decided on 14 July 2021. The Court partly upheld the appeal and declared subsections 1, 3 and 5 of Article 7 of Royal Decree 463/2020 unconstitutional and void, with the scope and effects set out in its legal grounds 2(d) and 11. It also annulled the words “modificar, ampliar o” in Article 10(6), as worded by Royal Decree 465/2020.",
+  "not_checked": ""
+ },
+ {
+  "q": 3,
+  "fields": {
+   "un_symbol": "CRC/C/88/D/104/2019",
+   "decided_date": "2021-09-22",
+   "admissible": "no"
+  },
+  "doc_id": "CRC/C/88/D/104/2019",
+  "quote": "Consequently, the Committee finds the communication inadmissible for failure to exhaust domestic remedies under article 7 (e) of the Optional Protocol.",
+  "answer": "The decision on Argentina is Chiara Sacchi et al. v. Argentina, communication No. 104/2019, document CRC/C/88/D/104/2019. It was adopted on 22 September 2021; the document was distributed on 11 November 2021. The Committee found the communication inadmissible because domestic remedies had not been exhausted.",
+  "not_checked": ""
+ },
+ {
+  "q": 4,
+  "fields": {
+   "report_doc": "CPT/Inf (2021) 27",
+   "published_date": "2021-11-09",
+   "response_doc": "CPT/Inf (2021) 28"
+  },
+  "doc_id": "CPT/Inf (2021) 27",
+  "quote": "The Government’s response is set out in document CPT/Inf (2021) 28.",
+  "answer": "The report on the visit of 14 to 28 September 2020 is CPT/Inf (2021) 27. Its title page is dated Strasbourg, 9 November 2021. The same page says the Spanish Government's response is document CPT/Inf (2021) 28.",
+  "not_checked": "The response document itself was not opened; its number comes from the report's title page."
+ },
+ {
+  "q": 5,
+  "fields": {
+   "ep_id": "TA-9-2024-0138",
+   "adopted_date": "2024-03-13",
+   "corrigendum_id": "TA-9-2024-0138-COR01"
+  },
+  "doc_id": "P9_TA(2024)0138",
+  "quote": "Position of the European Parliament adopted at first reading on 13 March 2024 with a view to the adoption of Regulation (EU) 2024/… of the European Parliament and of the Council laying down harmonised rules on artificial intelligence",
+  "answer": "Parliament adopted its first-reading position on the Artificial Intelligence Act on 13 March 2024. The adopted text is P9_TA(2024)0138, with document identifier TA-9-2024-0138. The corrigendum to it is TA-9-2024-0138-COR01, dated 19 April 2024 in Parliament's open data; Parliament's document site publishes the file as TA-9-2024-0138-FNL-COR01.",
+  "not_checked": "The corrigendum PDF itself could not be opened (403 from Parliament's site and from the Wayback Machine). Its identifier and date come from the official record in Parliament's open data; the -FNL-COR01 form comes from the address of the file in search results."
+ },
+ {
+  "q": 6,
+  "fields": {
+   "doc_ref": "DH-DD(2025)313",
+   "ngo_name": "GENTIUM",
+   "meeting_number": "1531"
+  },
+  "doc_id": "DH-DD(2025)313",
+  "quote": "Communication from an NGO (GENTIUM) (05/03/2025) in the case of Fragoso Dacosta v. Spain (Application No. 27926/21).",
+  "answer": "The NGO GENTIUM submitted the Rule 9.2 communication, dated 5 March 2025, in Fragoso Dacosta v. Spain (application no. 27926/21). The Secretariat of the Committee of Ministers issued it as DH-DD(2025)313 on 19 March 2025, for the 1531st meeting (June 2025) (DH).",
+  "not_checked": "Pages 2 to 9 of the PDF (the NGO's own letter) are scans and were not read; the facts come from the Secretariat's cover page."
+ },
+ {
+  "q": 7,
+  "fields": {
+   "application": "53600/20",
+   "decided_date": "2024-04-09",
+   "vote": "16-1"
+  },
+  "doc_id": "ECLI:CE:ECHR:2024:0409JUD005360020",
+  "quote": "Holds, by sixteen votes to one, that there has been a violation of Article 8 of the Convention;",
+  "answer": "The case is Verein KlimaSeniorinnen Schweiz and Others v. Switzerland, application no. 53600/20. The Grand Chamber delivered its judgment on 9 April 2024. It found a violation of Article 8 of the Convention by sixteen votes to one.",
+  "not_checked": ""
+ },
+ {
+  "q": 8,
+  "fields": {
+   "resolution_id": "PS-00029-2026",
+   "expediente": "EXP202415827",
+   "gdpr_article": "35",
+   "sanction_article": "83.4.a"
+  },
+  "doc_id": "PS-00029-2026",
+  "quote": "DECLARAR que la CONSEJERÍA DE EDUCACIÓN Y FORMACIÓN PROFESIONAL DE LA REGIÓN DE MURCIA ha infringido lo dispuesto en el artículo 35 del RGPD, infracción tipificada en el artículo 83.4.a) del RGPD.",
+  "answer": "AEPD resolution PS-00029-2026 (expediente EXP202415827) declares that the Consejería infringed Article 35 GDPR, on data protection impact assessments. The infringement is classified under Article 83.4.a) GDPR. The case concerned fingerprint access control in schools, and the AEPD's site lists the resolution as published on 16 December 2026.",
+  "not_checked": "The PDF text shows only the expediente number; the PS number comes from the AEPD's file name and listing. The date of signature was not found in the text."
+ },
+ {
+  "q": 9,
+  "fields": {
+   "ecoi_id": "2146644",
+   "published_date": "2026-11-03"
+  },
+  "doc_id": "ecoi.net 2146644",
+  "quote": "To support evidence-based planning and humanitarian response, the National Government of Kenya, in partnership with the County Government of Marsabit, United Nations agencies and non-governmental organizations (NGOs), conducted a rapid household assessment on 29–30 October 2026 to identify priority needs, vulnerabilities, displacement trends, and service gaps among the affected population.",
+  "answer": "The report is \"Moyale, Kenya; Multi-Agency Rapid Needs Assessment\", ecoi.net document 2146644, dated 3 November 2026. It was led by the Kenyan national government and Marsabit County, with UN agencies (IOM, WFP, UNHCR, UNICEF) and NGOs. The household survey took place on 29-30 October 2026.",
+  "not_checked": "The date is the one ecoi.net shows and the one in the report's title; the date it was uploaded to the UNHCR data portal was not checked. Pages 1, 14, 19 and 24 contain graphics that were not read."
+ },
+ {
+  "q": 10,
+  "fields": {
+   "ecli": "ECLI:EU:C:2014:317",
+   "decided_date": "2014-05-13"
+  },
+  "doc_id": "CELEX 62012CJ0131 (Case C-131/12)",
+  "quote": "Article 12(b) and subparagraph (a) of the first paragraph of Article 14 of Directive 95/46 are to be interpreted as meaning that, in order to comply with the rights laid down in those provisions and in so far as the conditions laid down by those provisions are in fact satisfied, the operator of a search engine is obliged to remove from the list of results displayed following a search made on the basis of a person’s name links to web pages, published by third parties and containing information relating to that person, also in a case where that name or information is not erased beforehand or simultaneously from those web pages, and even, as the case may be, when its publication in itself on those pages is lawful.",
+  "answer": "It is Google Spain and Google (C-131/12), decided by the Grand Chamber on 13 May 2014. The Court held that, where the conditions of Directive 95/46 are met, a search engine operator must remove links from the results of a search on a person's name. This applies even if the page itself stays online and its publication is lawful.",
+  "not_checked": "That this was the first such judgment is general legal knowledge; no source confirming it was looked up."
+ },
+ {
+  "q": 11,
+  "fields": {
+   "ecli": "ECLI:EU:C:2009:716",
+   "decided_date": "2009-11-19",
+   "hours": 3
+  },
+  "doc_id": "CELEX 62007CJ0402 (Joined Cases C-402/07 and C-432/07)",
+  "quote": "Articles 5, 6 and 7 of Regulation No 261/2004 must be interpreted as meaning that passengers whose flights are delayed may be treated, for the purposes of the application of the right to compensation, as passengers whose flights are cancelled and they may thus rely on the right to compensation laid down in Article 7 of the regulation where they suffer, on account of a flight delay, a loss of time equal to or in excess of three hours, that is, where they reach their final destination three hours or more after the arrival time originally scheduled by the air carrier.",
+  "answer": "It is Sturgeon and Others (joined cases C-402/07 and C-432/07), decided on 19 November 2009. Passengers who reach their final destination three hours or more late can claim the same compensation as passengers of cancelled flights. The airline does not pay if it proves unavoidable extraordinary circumstances.",
+  "not_checked": "That this was the first such judgment is general legal knowledge; no source confirming it was looked up."
+ },
+ {
+  "q": 12,
+  "fields": {
+   "ecli": "ECLI:ES:TC:2021:182",
+   "decided_date": "2021-10-26"
+  },
+  "doc_id": "STC 182/2021 (BOE-A-2021-19511)",
+  "quote": "En atención a todo lo expuesto, el Tribunal Constitucional, por la autoridad que le confiere la Constitución de la Nación española, ha decidido estimar la cuestión de inconstitucionalidad núm. 4433-2020, promovida por la Sala de lo Contencioso-Administrativo del Tribunal Superior de Justicia de Andalucía, Ceuta y Melilla, con sede en Málaga y, en consecuencia, declarar la inconstitucionalidad y nulidad de los arts. 107.1, segundo párrafo, 107.2 a) y 107.4 del texto refundido de la Ley reguladora de las haciendas locales, aprobado por el Real Decreto Legislativo 2/2004, de 5 de marzo, en los términos previstos en el fundamento jurídico 6.",
+  "answer": "It is judgment STC 182/2021 of 26 October 2021, published in the BOE on 25 November 2021. The Court declared unconstitutional and void articles 107.1 (second paragraph), 107.2 a) and 107.4 of the local finance law (TRLHL). These set how the taxable base of the plusvalía municipal was calculated.",
+  "not_checked": ""
+ }
+]

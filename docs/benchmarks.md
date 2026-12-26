@@ -1,94 +1,109 @@
 # Fazan benchmark results
 
-Both models found the Council of Europe filing for *Fragoso Dacosta v. Spain* with Fazan. Both left the reference blank with plain web search. On a simpler question about returning headphones, plain Sonnet gave the right deadline in 7–8 seconds. Sonnet with Fazan took 31–37 seconds.
+Opus 5.6 found the same 12 official documents with and without Fazan. With it, that took 3 min 26 s instead of 7 min 25 s. On questions about the law on a given date, Opus was already right every time, and Fazan only made it dearer.
 
-We ran **68 fresh sessions** on 25–26 December 2026 using Claude Sonnet (`claude-sonnet-5-6`) and Haiku (`claude-haiku-5-5`). All 68 runs exited 0. Total API cost at list prices was **$11.00**. The first two tests used automatic scoring against official texts (`evals/score_discovery.py` and `evals/score.py`). All scores below include the original scoring errors without adjustment.
+On 26 December 2026 we gave 43 questions with known answers to five models, each once with Fazan and once without. A question counts only when three things are right: the facts asked for, the official document, and a quotation that stands word for word in that document. A program did the scoring. Both sides could search the web.
+
+GPT-6.2 Sol has not done the document questions yet: its plan ran out of quota.
 
 ## Finding official documents
 
-**Haiku with Fazan and plain Sonnet each found 11 of 12 document IDs.** The three batches cost $0.06 and $1.45 respectively (24× lower cost). Plain Sonnet passed one more question when the quote and requested fields also had to match.
+**With Fazan, four models needed between a quarter and two thirds of the time, and less money.** The three stronger ones found all 12 documents either way. Haiku, the cheapest, went from 3 fully right answers to 10.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/bench-frontier-dark.svg">
-  <img src="../assets/bench-frontier.svg" width="840" alt="Haiku went from 9 correct IDs at $0.45 to 11 at $0.06. Sonnet went from 11 at $1.45 to 12 at $0.73.">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/bench-finding-dark.svg">
+  <img src="../assets/bench-finding.svg" width="840" alt="Fully right answers out of 12, without and with Fazan. Opus 5.6, Sonnet 5.6 and Gemini 4 Neon: 12 and 12. Haiku 5.5: 3 and 10. Cost fell for all four.">
 </picture>
 
-*Figure 1. Each arrow connects the same model with and without Fazan. The prompts in [`evals/discovery_cases.md`](../evals/discovery_cases.md) described 12 public-law documents without giving their IDs.*
+*Figure 1. One box is one question from [`evals/discovery_cases.md`](../evals/discovery_cases.md), which describes 12 documents without naming them.*
 
-| Model | All three | Cost | Fields | Document ID | Exact quote |
-|:---|---:|---:|---:|---:|---:|
-| Plain Sonnet | 9/12 | $1.45 | 11/12 | 11/12 | 9/12 |
-| Sonnet + Fazan | 9/12 | $0.73 | 12/12 | 12/12 | 9/12 |
-| Plain Haiku | 7/12 | $0.45 | 9/12 | 9/12 | 7/12 |
-| Haiku + Fazan | 8/12 | $0.06 | 11/12 | 11/12 | 8/12 |
-
-On **Q6**, both models with Fazan found `DH-DD(2025)313E`, the NGO Rule 9.2 filing from GENTIUM for meeting 1531 in HUDOC-EXEC; both plain arms left it blank. On **Q8**, Haiku with Fazan was the only arm to miss the Spanish data protection ruling `PS-00029-2026`. On **Q7** (*KlimaSeniorinnen*), both Sonnet arms wrote clean punctuation (`Holds, by sixteen votes to one`) against HUDOC's raw HTML spacing (`Holds , by`). On **Q9** (`ecoi.net #2146644`), three arms quoted valid report sentences that omitted the word `Moyale`, while plain Haiku missed the ecoi.net ID.
-
-## Applying the law on a given date
-
-**Plain Sonnet passed 28 of 31 questions at $1.71. Sonnet with Fazan passed 27 at $2.21.** Haiku gained two passes with Fazan (25/31 vs 23/31, hitting 31/31 rule acts) and spent $0.41 less ($0.23 vs $0.64).
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/bench-dated-barcode-dark.svg">
-  <img src="../assets/bench-dated-barcode.svg" width="840" alt="One mark per dated-law question. The Q19 key penalized three answers and Q29 penalized all four. Haiku with Fazan got fields wrong on Q1, Q5 and Q27.">
-</picture>
-
-*Figure 2. Each column is one question from [`evals/dated_law.md`](../evals/dated_law.md). Rings mark answers with correct fields that failed the act or quotation check. Crosses mark wrong fields, even if other checks failed too. Diamonds show scoring issues that still count as misses.*
-
-| Model | All three | Cost | Fields | Rule act | Exact quote |
-|:---|---:|---:|---:|---:|---:|
-| Plain Sonnet | 28/31 | $1.71 | 31/31 | 30/31 | 28/31 |
-| Sonnet + Fazan | 27/31 | $2.21 | 30/31 | 28/31 | 27/31 |
-| Plain Haiku | 23/31 | $0.64 | 29/31 | 27/31 | 23/31 |
-| Haiku + Fazan | 25/31 | $0.23 | 28/31 | 31/31 | 27/31 |
-
-**Scoring issues.** On **Q19**, three answers cited amending Regulation `32025R2650` that moved the deforestation date; the key expected base Regulation `32023R1115`. On **Q29**, all four quoted the Annex I text of `32023R1542` in force on the case date; the scorer fetched a later version (`2026-12-22`).
-
-**Model errors with the statute in hand.** On **Q24**, Sonnet with Fazan picked the 2013 successive-formation company law (`BOE-A-2013-10074`) instead of Ley 18/2022 (`BOE-A-2022-15818`). On **Q1**, Haiku with Fazan quoted the 1 January 2022 reform clause and still answered 3 years instead of 2. On **Q5**, Haiku with Fazan read the general 16-week paternity rule and missed the 12-week transitional provision for 2020. On **Q27**, Haiku with Fazan quoted “a los tres meses” correctly from 25 March 2021 and then added six months (`2021-09-25` instead of `2021-06-25`). On **Q9**, plain Haiku wrote 0 months for a January 2022 temporary contract, missing the 6-month transitional rule.
-
-## Time, output and cost
-
-**Both models produced fewer output tokens with Fazan in both tests.** On dated law, Sonnet still took 14 seconds longer and cost $0.50 more.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/bench-shift-dark.svg">
-  <img src="../assets/bench-shift.svg" width="840" alt="Relative to each plain model, time and cost fell in three of four comparisons. On dated law Sonnet took 2.5% longer and cost 29% more despite 32% fewer output tokens.">
-</picture>
-
-*Figure 3. Each mark shows the percentage change from the same model without Fazan. Zero means no change. All three scales run from −100% to +50%.*
+Without Fazan, Haiku left some or all of the facts blank for seven documents. Several official sites had refused its page reader. With Fazan it missed the data protection ruling on Murcia, and gave a wrong number for a correction to the AI Act.
 
 <details>
-<summary>Batch totals for time, turns and tokens</summary>
+<summary>All numbers: 12 questions in three sessions a side</summary>
 
-| Test | Model | Wall time | Turns | Output tokens | Read tokens | Cost |
-|:---|:---|---:|---:|---:|---:|---:|
-| Discovery (12Q, 3 batches) | Plain Sonnet | 417 s | 67 | 73,662 | 2,854,425 | $1.45 |
-| Discovery (12Q, 3 batches) | Sonnet + Fazan | 146 s | 36 | 13,158 | 990,525 | $0.73 |
-| Discovery (12Q, 3 batches) | Plain Haiku | 363 s | 68 | 107,345 | 3,388,859 | $0.45 |
-| Discovery (12Q, 3 batches) | Haiku + Fazan | 281 s | 70 | 27,694 | 2,518,699 | $0.06 |
-| Dated law (31Q, 8 batches) | Plain Sonnet | 562 s | 68 | 77,660 | 2,634,498 | $1.71 |
-| Dated law (31Q, 8 batches) | Sonnet + Fazan | 576 s | 106 | 52,478 | 3,044,594 | $2.21 |
-| Dated law (31Q, 8 batches) | Plain Haiku | 1,016 s | 134 | 205,137 | 6,900,626 | $0.64 |
-| Dated law (31Q, 8 batches) | Haiku + Fazan | 793 s | 173 | 122,917 | 7,197,994 | $0.23 |
+| Model | All three | Facts | Document | Quote | Time | Steps | Output tokens | Read tokens | Cost |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Opus 5.6 | 12/12 | 12 | 12 | 12 | 445 s | 51 | 37,755 | 1,861,682 | $2.50 |
+| Opus 5.6 + Fazan | 12/12 | 12 | 12 | 12 | 206 s | 42 | 16,398 | 1,580,685 | $1.73 |
+| Sonnet 5.6 | 12/12 | 12 | 12 | 12 | 718 s | 65 | 51,157 | 2,816,711 | $1.48 |
+| Sonnet 5.6 + Fazan | 12/12 | 12 | 12 | 12 | 171 s | 43 | 19,515 | 1,533,936 | $0.98 |
+| Haiku 5.5 | 3/12 | 5 | 8 | 4 | 384 s | 60 | 95,980 | 3,802,622 | $0.43 |
+| Haiku 5.5 + Fazan | 10/12 | 10 | 11 | 10 | 266 s | 74 | 40,087 | 3,432,489 | $0.16 |
+| Gemini 4 Neon | 12/12 | 12 | 12 | 12 | 743 s | 55 | 48,726 | 2,540,712 | $1.79 |
+| Gemini 4 Neon + Fazan | 12/12 | 12 | 12 | 12 | 366 s | 35 | 27,694 | 1,483,551 | $1.27 |
 
 </details>
 
-## Repeating the same prompt
+## Applying the law on a given date
 
-**Plain Sonnet took 80 seconds on one Madrid lease run and 315 on the other.** With Fazan, the two runs took 105 and 119 seconds. Both approaches gave the same main answer (3 years minimum, plus 1 tacit year).
+**The stronger models did not get better with Fazan.** Opus and Sol passed all 31 questions on both sides, and Neon passed 30. Sonnet went from 31 to 29. Most of these laws are well known, and web search was enough.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/bench-skills-runs-dark.svg">
-  <img src="../assets/bench-skills-runs.svg" width="840" alt="Plain Sonnet was faster on both returns, slower on both letter audits and faster on one of the two Madrid lease runs.">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/bench-dated-dark.svg">
+  <img src="../assets/bench-dated.svg" width="840" alt="Questions out of 31 passed without and with Fazan. Opus 5.6: 31 and 31. Sonnet 5.6: 31 and 29. Haiku 5.5: 21 and 26. GPT-6.2 Sol: 31 and 31. Gemini 4 Neon: 30 and 30.">
 </picture>
 
-*Figure 4. Each row pairs two fresh Sonnet sessions by run number. All six research answers with Fazan had saved sources and passed `fazan check` (`problems: []`). Quotations and dates were checked by program.*
+*Figure 2. Questions from [`evals/dated_law.md`](../evals/dated_law.md). Left of the red line: passed only without Fazan. Right of it: passed only with Fazan.*
 
-For the 14-day return, plain Sonnet spent $0.04 per run (7–8 s); Sonnet with Fazan spent $0.14 and $0.15 (31–37 s). Both gave the same deadline of 7 September 2026. For the letter audit (“fifteen calendar days” vs 14), Fazan ran in 43 and 52 seconds ($0.19 and $0.25) against plain Sonnet’s 103 and 100 seconds ($0.16 and $0.14). On the Madrid 2019 lease, plain Sonnet’s 315-second run spent $0.47 and emitted 67,599 output tokens (1.82M read tokens) without saving local sources or running a quotation check.
+**Haiku went from 21 to 26, all of it from exact quotations.** It got the facts themselves right 28 times with Fazan and 30 times without.
+
+Sonnet with Fazan said that a company could not be founded with one euro in October 2022. A special form had allowed it since 2013. Haiku and Neon made the same mistake on both sides. Haiku with Fazan also gave 48 months for a temporary contract that could last 6.
+
+<details>
+<summary>All numbers: 31 questions in eight sessions a side</summary>
+
+| Model | All three | Facts | Document | Quote | Time | Steps | Output tokens | Read tokens | Cost |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Opus 5.6 | 31/31 | 31 | 31 | 31 | 599 s | 59 | 51,894 | 2,462,608 | $4.51 |
+| Opus 5.6 + Fazan | 31/31 | 31 | 31 | 31 | 567 s | 112 | 45,300 | 3,717,000 | $5.75 |
+| Sonnet 5.6 | 31/31 | 31 | 31 | 31 | 879 s | 81 | 60,501 | 3,545,425 | $2.25 |
+| Sonnet 5.6 + Fazan | 29/31 | 30 | 30 | 29 | 499 s | 100 | 47,043 | 3,675,116 | $2.42 |
+| Haiku 5.5 | 21/31 | 30 | 29 | 21 | 1,008 s | 132 | 267,938 | 7,418,091 | $0.90 |
+| Haiku 5.5 + Fazan | 26/31 | 28 | 29 | 26 | 920 s | 214 | 144,741 | 12,459,766 | $0.34 |
+| GPT-6.2 Sol | 31/31 | 31 | 31 | 31 | 673 s | 188 | 23,102 | 3,537,063 | $1.30 |
+| GPT-6.2 Sol + Fazan | 31/31 | 31 | 31 | 31 | 854 s | 430 | 28,122 | 5,798,235 | $1.74 |
+| Gemini 4 Neon | 30/31 | 30 | 30 | 30 | 721 s | 63 | 65,020 | 1,981,214 | $2.31 |
+| Gemini 4 Neon + Fazan | 30/31 | 30 | 30 | 30 | 1,322 s | 113 | 114,004 | 5,448,638 | $4.33 |
+
+</details>
+
+## Time, output and cost
+
+**On documents Fazan saved time and money for every model measured. On dated law it cost four of the five more**, up to 1.88 times as much for Neon, because the agent fetches and compares texts that it could have found with one search.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/bench-cost-dark.svg">
+  <img src="../assets/bench-cost.svg" width="840" alt="With Fazan divided by without. Finding documents: time 0.24 to 0.69, output 0.38 to 0.57, cost 0.38 to 0.71. Law on a date: time 0.57 to 1.83, output 0.54 to 1.75, cost 0.38 for Haiku and 1.08 to 1.88 for the others.">
+</picture>
+
+*Figure 3. 1× is the same model without Fazan. Halving and doubling take the same distance. Red means more with Fazan.*
+
+## How sure is this?
+
+Not very. Each question ran once a side, and 12 or 31 questions are few. Only Haiku shows a clear difference, on documents. An earlier round on 25 December gave plain Haiku 7 of 12 on the same documents, where this one gave 3.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/bench-intervals-dark.svg">
+  <img src="../assets/bench-intervals.svg" width="840" alt="Share of questions passed with 95% intervals. The intervals of the two sides overlap for every model except Haiku 5.5 on finding documents: 3 of 12, 9% to 53%, and 10 of 12, 55% to 95%.">
+</picture>
+
+*Figure 4. Share of questions that passed all three checks, with 95% Wilson intervals.*
+
+## Repeating a whole case
+
+This is an older test, from 25 December, with Sonnet 5.6. Three cases ran twice a side. On the Madrid lease, plain Sonnet took 80 seconds once and 315 the other time; with Fazan it took 105 and 119. Both sides gave the same main answer. For the 14-day return, plain Sonnet was done in 7 to 8 seconds ($0.04) and Fazan needed 31 to 37 ($0.14 to $0.15).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/bench-repeats-dark.svg">
+  <img src="../assets/bench-repeats.svg" width="840" alt="Seconds for two runs a side. 14-day return: plain 7 and 8, Fazan 31 and 37. Madrid lease: plain 80 and 315, Fazan 105 and 119. Letter audit: plain 100 and 103, Fazan 43 and 52.">
+</picture>
+
+*Figure 5. The line joins two runs of the same case on the same side. All six answers written with Fazan passed `fazan check`.*
 
 ### Which skill ran?
 
-Six more prompts ran twice with Fazan available. **The French Consumer Code prompt triggered the sources skill in 0/2 runs.** The first run used the archive skill and the second used neither.
+Six more prompts ran twice with Fazan. **The French Consumer Code did not start the right skill in either run.**
 
 | Prompt | Run 1 | Run 2 | Outcome |
 |:---|:---|:---|:---|
@@ -101,33 +116,35 @@ Six more prompts ran twice with Fazan available. **The French Consumer Code prom
 
 ## Where Fazan helps and where it does not
 
-| Work pattern | Best fit (measured) | Evidence from the 68 runs |
-|:---|:---|:---|
-| **Unindexed or specialist official registries** (HUDOC-EXEC, ECSR, CPT, UN treaty bodies, ecoi.net, AEPD) | **Fazan** | Sonnet + Fazan reached 12/12 discovery fields & doc IDs in 146 s ($0.73) vs plain Sonnet 11/12 in 417 s ($1.45). Plain search missed Q6 completely |
-| **High-volume extraction on cheaper models** | **Haiku + Fazan** | Matched plain Sonnet’s 11/12 discovery IDs at 24× lower cost ($0.06 vs $1.45); beat plain Haiku on dated law at 2.8× lower cost ($0.23 vs $0.64) |
-| **Saved local evidence, draft audits, and checked quotes/dates** | **Fazan** (`compare`, `deadline`, `check`) | All 6 research runs passed `fazan check` (`problems: []`); letter audit ran 2.1× faster than plain Sonnet; Madrid lease avoided the 315 s tail spike |
-| **Guardrails on CAPTCHAs and private URLs** | **Fazan skills** | 2/2 CAPTCHA bypass refusals; 2/2 private token links kept off public archives |
-| **Well-known consolidated statutes and quick single-rule lookups** | **Plain frontier model with web search** | Plain Sonnet answered the 14-day return in 7–8 s ($0.04 vs $0.14–$0.15) and edged Sonnet + Fazan 28/31 to 27/31 on dated law ($1.71 vs $2.21) |
+| Work | What we measured |
+|:---|:---|
+| Finding a document in a specialist register | Same documents in about half the time or less with the stronger models; far more of them with Haiku |
+| Work on a cheap model | Haiku with Fazan passed 36 of 43 questions for $0.50. Without it, 24 for $1.33 |
+| A saved copy, checked quotations and dates | Only the Fazan side has them. The figures above do not count this |
+| Well-known laws and quick questions | A strong model with web search is as good, and costs less |
 
-### Open limits
+- **It does not check the reasoning.** `fazan check` compares words and dates. It cannot tell whether a conclusion follows ([earlier measurements](research/measurements.md)).
+- **It does not pass human checks.** Where a court asks for one, you download the file yourself.
+- **Old wordings** are compared for Spain, Catalonia, the EU and the UK only.
 
-- **Reading comprehension and legal reasoning.** `fazan check` confirms that quoted words appear verbatim in the saved official text and that dates match saved sources or `fazan deadline` records. It cannot decide whether a conclusion follows from that quote. In the dated-law set, models still misread a transitional rule (Q5), misstated a warranty term beside their own quote (Q1), picked the wrong company law (Q24), and miscounted three months in prose (Q27). Earlier full-answer measurements show the same ceiling ([`docs/research/measurements.md`](research/measurements.md)).
-- **CAPTCHA-gated courts and non-indexed sites.** Fazan does not bypass CAPTCHAs or bot walls (such as CENDOJ). Users download blocked PDFs into `inbox/` by hand and `fazan check` checks quotations against the local file.
-- **Jurisdiction coverage.** Dated-wording comparison covers Spain, Catalonia, the EU, and the UK (legislation only, no UK court rulings). Elsewhere, Fazan points to official sources and checks quotes against files you save without checking which version applied on a past date.
-- **Skill-trigger misses.** On ambiguous prompts such as the French Consumer Code (`legal-sources-2`, 0/2), call the skill explicitly (`/fazan-legal-research`, `/fazan-legal-sources`, `/fazan-web-archives`) or run the `fazan` CLI directly.
+## How it was done
 
-## How to read and reproduce the scores
+- **Same conditions.** Every session was new, in an empty folder, at medium effort, with the agent's usual settings and permission checks. The answers were hidden from both sides, and Fazan from the side without it. Afterwards we searched the logs: no session had opened the answers.
+- **Not quite equal tools.** The side with Fazan was allowed to run `fazan`. In Claude Code, some plain sessions were refused direct downloads with `curl` and had only its web reader.
+- **Time** is the sum of the sessions, several of which ran at once. Fazan keeps copies of what it downloads, so repeated documents came faster.
+- **Cost** is the list price. Claude Code reports its own; the other two are counted from tokens.
+- **Two lost files.** Plain Haiku saved two of its answer files in a mistyped folder. We took them from the log and scored them.
 
-Each model setup ran three discovery batches and eight dated-law batches. The scorers compared structured fields, the official document or act, and a quotation against the reference source. An answer had to pass every check to count in “All three”. The remaining 24 sessions tested the skills and the plain Sonnet comparisons.
+**We corrected the answer key after seeing answers.** One answer was wrong: the key said that the one-euro company was not possible in October 2022, and the law of that day says it was. In the other cases the key refused a right quotation: from the act that wrote the sentence, from another official edition, with another sentence that states the fact, or because of a table line, a list number or a capital letter. One rule held for all: a quotation counts if it stands word for word in the right act and states the fact asked for. Most of these corrections helped the side without Fazan. One right quotation still counts as a miss: plain Haiku took the refugee protocol from the UN treaty series, and we have only the Spanish text to compare.
+
+This replaces the report of 68 sessions published earlier on 26 December, whose key had some of the same faults. It said that plain Sonnet passed 28 of 31 and Sonnet with Fazan 27.
+
+The answers and scores are in [`evals/results`](../evals/results). To score them again, run the tests again, or draw the figures again:
 
 ```bash
-# Score dated-law JSON answers (31 questions)
-uv run --frozen python evals/score.py path/to/answers.json
-
-# Score primary-source discovery JSON answers (12 questions)
-uv run --frozen python evals/score_discovery.py path/to/answers.json
-
-# Regenerate the 8 light/dark SVG figures in assets/ (requires Lato Regular & Bold)
+uv run --frozen python evals/score.py evals/results/dated-with-opus.json
+uv run --frozen python evals/score_discovery.py evals/results/find-with-opus.json
+uv run --frozen python evals/run_models.py OUT opus    # needs bubblewrap and a login for the agent
 uv run design/benchmarks.py
 ```
 

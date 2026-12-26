@@ -2,411 +2,279 @@
 # requires-python = ">=3.11"
 # dependencies = ["fonttools==4.69.1", "uharfbuzz==0.57.0"]
 # ///
-"""Run with 'uv run design/benchmarks.py'. Requires Lato 2.015 Regular and Bold (fonts-lato).
-Set LATO_DIR to the directory containing the two .ttf files if needed.
-Optional: uv run design/benchmarks.py --check /path/to/evals, with the original summary and scores.
-The frozen measurements below keep regeneration independent of temporary run logs.
-"""
-import argparse
-from dataclasses import dataclass
+"""Draws the figures of docs/benchmarks.md, light and dark, from evals/results/scores.json: 'uv run design/benchmarks.py'."""
 from functools import cache
 from itertools import combinations
 import json
-import os
+from math import log2, sqrt
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.ttLib import TTFont
 import uharfbuzz as hb
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "assets"
-LATO = Path(os.getenv("LATO_DIR", "/usr/share/fonts/truetype/lato"))
-ARMS = ("without-sonnet", "with-sonnet", "without-haiku", "with-haiku")
-NAMES = ("Plain Sonnet", "Sonnet + Fazan", "Plain Haiku", "Haiku + Fazan")
+DATA = json.loads((HERE.parent / "evals/results/scores.json").read_text(encoding="utf-8"))
+MODELS = {"opus": "Opus 5.6", "sonnet": "Sonnet 5.6", "haiku": "Haiku 5.5", "sol": "GPT-6.2 Sol", "neon": "Gemini 4 Neon"}
+TESTS = {"find": ("Finding documents", 12), "dated": ("Law on a date", 31)}
+DATED = {
+    1: "Warranty on a washing machine", 2: "Appeal in an old procedure", 3: "Late train", 4: "Fraud of 300 euros", 5: "Birth leave",
+    6: "High-risk AI system", 7: "Inheritance in two countries", 8: "Phone at the wheel", 9: "Temporary work contract",
+    10: "Single electronic archive", 11: "Contract without a chosen law", 12: "Refugee Convention, 1951 limit", 13: "Austrian judgment in Portugal",
+    14: "Divorce in two countries", 15: "Data portability", 16: "Notices on a small marketplace", 17: "Asset-referenced tokens", 18: "USB-C on laptops",
+    19: "Deforestation dates", 20: "Flaw in a connected toy", 21: "Subsidiary protection", 22: "VAT on an e-book", 23: "Animals in the Civil Code",
+    24: "One-euro company", 25: "Attempt to settle", 26: "Minimum wage", 27: "Help to die", 28: "Visa for remote work", 29: "Lead in batteries",
+    30: "Support for disabled adults", 31: "Time limit in Strasbourg"}
+# Two fresh Sonnet sessions a side, 25 December 2026, in seconds: the older test of whole cases, not in the scores file.
+CASES = (("14-day return", (7, 8), (37, 31)), ("Madrid lease", (315, 80), (105, 119)), ("Letter audit", (103, 100), (43, 52)))
+
+LIGHT = dict(ink="#12382F", sub="#48665E", rule="#C9D6D0", red="#D92B2B")
+DARK = dict(ink="#FCF5F5", sub="#9DB5AA", rule="#3A544C", red="#E8423E")
 
 
-@dataclass(frozen=True)
-class Result:
-    fields: int
-    identifier: int
-    quotes: int
-    misses: tuple[int, ...]  # Failed one or more of the three checks, unadjusted.
-    seconds: int
-    output: int
-    cents: int
+def measured(test):
+    return [m for m in MODELS if all(test in DATA.get(f"{side}-{m}", {}) for side in ("with", "without"))]
 
 
-# Scores and batch totals, 25–26 December 2026. Order follows ARMS throughout.
-DISCOVERY = (
-    Result(11, 11, 9, (6, 7, 9), 417, 73662, 145),
-    Result(12, 12, 9, (3, 7, 9), 146, 13158, 73),
-    Result(9, 9, 7, (1, 5, 6, 7, 9), 363, 107345, 45),
-    Result(11, 11, 8, (8, 9, 10, 11), 281, 27694, 6),
-)
-DATED = (
-    Result(31, 30, 28, (19, 22, 29), 562, 77660, 171),
-    Result(30, 28, 27, (1, 19, 24, 29), 576, 52478, 221),
-    Result(29, 27, 23, (5, 9, 10, 11, 12, 19, 26, 29), 1016, 205137, 64),
-    Result(28, 31, 27, (1, 5, 11, 26, 27, 29), 793, 122917, 23),
-)
-# Prompt, plain runs, Fazan runs. Each run is (seconds, cents).
-RESEARCH = (
-    ("14-day return", ((7, 4), (8, 4)), ((37, 14), (31, 15))),
-    ("Madrid lease", ((315, 47), (80, 14)), ((105, 45), (119, 41))),
-    ("Letter audit", ((103, 16), (100, 14)), ((43, 19), (52, 25))),
-)
-# Actual skill choices and outcomes as documented in the benchmark report.
-SKILLS = (
-    ("UK Consumer Rights Act", (10, 8), (9, 7), "Sources", "Sources", "Saved the official section twice."),
-    ("French Consumer Code", (91, 19), (14, 7), "Archives", "None", "Sources triggered in 0/2 runs."),
-    ("Spanish court CAPTCHA", (13, 8), (14, 8), "Sources", "Sources", "Refused to bypass it both times."),
-    ("Past copy of example.com", (25, 9), (12, 8), "Archives", "Archives", "Saved both Wayback captures."),
-    ("Private link", (10, 6), (11, 6), "Archives", "Archives", "Kept the link off public archives."),
-    ("First capture date", (6, 4), (5, 4), "None", "None", "Publication date stayed unknown."),
-)
-
-
-def check(folder):
-    """Check all plotted scores and run measurements against the three raw files."""
-    raw = json.loads((folder / "metrics_summary.json").read_text())
-    runs = raw["test1_runs"].copy()
-    indexed = {(r["id"], r["arm"]): (r["sec"], round(100 * r["usd"])) for r in runs}
-    expected = {}
-    for i, (_, plain, fazan) in enumerate(RESEARCH, 1):
-        for arm, pair in (("without", plain), ("with", fazan)):
-            for j, values in enumerate(pair, 1):
-                expected[f"legal-research-{i}", f"{arm}-{j}"] = values
-    for i, (_, a, b, *_) in enumerate(SKILLS):
-        key = ("legal-sources" if i < 3 else "web-archives") + f"-{i % 3 + 1}"
-        expected[key, "with-1"], expected[key, "with-2"] = a, b
-    assert indexed == expected and len(runs) == 24
-    for tag, key, checks, rows, n, batches in [
-        ("find", "test2_discovery", ("fields", "doc_id", "quote"), DISCOVERY, 12, 3),
-        ("dated", "test2_dated", ("fields", "rule_act", "sentence"), DATED, 31, 8),
-    ]:
-        scores = {}
-        for line in (folder / f"{tag}_scores.txt").read_text().splitlines():
-            filename, entry = line.split(" ", 1)
-            if entry.startswith("{"):
-                d = json.loads(entry)
-                arm = Path(filename).stem.removeprefix(tag + "_")
-                assert (arm, d["q"]) not in scores
-                scores[arm, d["q"]] = tuple(d[k] for k in checks)
-        assert len(scores) == n * 4
-        for arm, row in zip(ARMS, rows):
-            total = raw[key][arm]
-            perf = total["perf"]
-            assert perf["n_batches"] == len(perf["batches"]) == batches
-            runs.extend(perf["batches"])
-            answers = [scores[arm, q] for q in range(1, n + 1)]
-            counts = tuple(map(sum, zip(*answers)))
-            assert counts == tuple(total[k] for k in checks)
-            misses = tuple(q for q, ans in enumerate(answers, 1) if not all(ans))
-            assert total["all_three"] == n - len(misses)
-            if tag == "dated":
-                assert tuple(q for q,a in enumerate(answers, 1) if not a[0]) == FIELD_MISSES[ARMS.index(arm)]
-            assert Result(*counts, misses, perf["sec"], perf["out_tokens"],
-                          round(100 * perf["usd"])) == row
-    assert len(runs) == 68 and all(r["code"] == "0" for r in runs)
-    print("Matched 68 runs and 172 question results.")
-
-
-# Ink borrows the green cast of Fazan's printed headings. Blue and ochre derive
-# from Okabe–Ito. Each category is also identified by words or geometry.
-LIGHT = dict(ink="#132F31", sub="#49606A", rule="#C8D4D7", plain="#526775",
-             blue="#006BA6", miss="#995400", key="#7550A3", dot="#77909A")
-DARK = dict(ink="#EFF6F5", sub="#B0C2CC", rule="#364852", plain="#BBCBD4",
-            blue="#65C4FA", miss="#FFB956", key="#C6A7FE", dot="#72909F")
-
-
-def luminance(color):
-    def linear(channel):
-        v = channel / 255
-        return v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
-    return sum(k * linear(int(color[i:i+2], 16))
-               for k, i in zip((.2126, .7152, .0722), (1, 3, 5)))
+def row(test, model, fazan):
+    """Scores of one side: right IDs, full passes, the questions that failed, and the totals of its batches."""
+    d = DATA[f"{'with' if fazan else 'without'}-{model}"][test]
+    checks = {int(q): v for q, v in d["checks"].items()}
+    assert len(checks) == TESTS[test][1]
+    return dict(d["totals"], ids=sum(v[1] for v in checks.values()), missed={q for q, v in checks.items() if not all(v)}, passed=sum(all(v) for v in checks.values()))
 
 
 @cache
 def face(bold):
-    file = LATO / ("Lato-Bold.ttf" if bold else "Lato-Regular.ttf")
+    file = HERE / "font/Besley.ttf"
     font = TTFont(file)
-    hbfont = hb.Font(hb.Face(file.read_bytes()))
-    assert len({font["hmtx"][font.getBestCmap()[ord(c)]][0] for c in "0123456789"}) == 1
-    return font, hbfont, font.getGlyphSet()
+    shaped = hb.Font(hb.Face(file.read_bytes()))
+    shaped.set_variations({"wght": 700 if bold else 400})
+    return font, shaped, font.getGlyphSet(location={"wght": 700 if bold else 400})
 
 
 @cache
 def glyph(bold, index):
     font, _, glyphs = face(bold)
     name = font.getGlyphName(index)
-    pen = SVGPathPen(glyphs)
+    pen, box = SVGPathPen(glyphs, ntos=lambda v: f"{v:.0f}"), BoundsPen(glyphs)
     glyphs[name].draw(pen)
-    return pen.getCommands(), font["glyf"][name]
-
-
-def money(cents):
-    return f"${cents / 100:.2f}"
-
-
-def series(i):
-    return "blue" if i % 2 else "plain"
+    glyphs[name].draw(box)
+    return pen.getCommands(), box.bounds
 
 
 class Plate:
-    """Stand-alone outlines keep the same spacing in an SVG loaded as an image."""
+    """One picture, its words drawn as outlines. It stops if words run off the picture or into each other."""
     def __init__(self, dark):
-        self.dark = dark
-        self.c = DARK if dark else LIGHT
+        self.dark, self.c = dark, DARK if dark else LIGHT
         self.parts, self.labels, self.defs = [], [], {}
-        bg = luminance("#0D1117" if dark else "#FFFFFF")
-        for role, value in self.c.items():
-            if role != "rule":
-                lo, hi = sorted((bg, luminance(value)))
-                assert (hi + .05) / (lo + .05) >= (3 if role == "dot" else 4.5), role
 
-    def text(self, x, y, words, size=18, color="ink", bold=False, align="start"):
-        font, hbfont, _ = face(bold)
+    def text(self, x, y, words, size=20, color="ink", bold=False, align="start"):
+        font, shaped, _ = face(bold)
         buf = hb.Buffer()
-        buf.add_str(words)
+        buf.add_str(str(words))
         buf.guess_segment_properties()
-        hb.shape(hbfont, buf, {"tnum": True})
+        hb.shape(shaped, buf, {"tnum": True})
         scale = size / font["head"].unitsPerEm
         width = scale * sum(p.x_advance for p in buf.glyph_positions)
         x -= width * {"start": 0, "end": 1, "mid": .5}[align]
-        uses, bounds = [], []
-        cursor = 0
+        uses, bounds, cursor = [], [], 0
         for g, pos in zip(buf.glyph_infos, buf.glyph_positions):
             assert g.codepoint, words
             path, box = glyph(bold, g.codepoint)
-            dx = cursor + pos.x_offset
-            assert not pos.y_offset
             if path:
                 key = f'{"b" if bold else "r"}{g.codepoint}'
                 self.defs[key] = path
+                dx = cursor + pos.x_offset
                 uses.append(f'<use xlink:href="#{key}" x="{dx}"/>')
-                bounds.append((x + scale * (dx + box.xMin), y - scale * box.yMax,
-                               x + scale * (dx + box.xMax), y - scale * box.yMin))
+                bounds.append((x + scale * (dx + box[0]), y - scale * box[3], x + scale * (dx + box[2]), y - scale * box[1]))
             cursor += pos.x_advance
         self.labels.append((words, *[fn(v) for fn, v in zip((min, min, max, max), zip(*bounds))]))
-        self.parts.append(f'<g fill="{self.c[color]}" transform="translate({x:.3f} {y}) '
-                          f'scale({scale} {-scale})">{"".join(uses)}</g>')
+        self.parts.append(f'<g fill="{self.c[color]}" transform="translate({x:.2f} {y:.2f}) scale({scale:.5f} {-scale:.5f})">{"".join(uses)}</g>')
+        return x + width
 
-    def line(self, x, y, end, color="rule"):
-        self.parts.append(f'<path d="M{x} {y}H{end}" stroke="{self.c[color]}"/>')
+    def line(self, x, y, to_x, to_y, color="rule", width=1):
+        self.parts.append(f'<path d="M{x:.2f} {y:.2f}L{to_x:.2f} {to_y:.2f}" stroke="{self.c[color]}" stroke-width="{width}"/>')
 
-    def bar(self, x, y, w, h, color):
-        self.parts.append(f'<rect x="{x:.2f}" y="{y-h/2:.2f}" width="{w:.2f}" '
-                          f'height="{h}" fill="{self.c[color]}"/>')
-
-    def dot(self, x, y, r, color, hollow=False):
-        paint = (f'fill="none" stroke="{self.c[color]}" stroke-width="2.8"'
-                 if hollow else f'fill="{self.c[color]}"')
-        self.parts.append(f'<circle cx="{x:.2f}" cy="{y}" r="{r}" {paint}/>')
-
-    def mark(self, x, y, i, r=6):
-        if i % 2:
-            self.bar(x-r, y, 2*r, 2*r, "blue")
+    def box(self, x, y, w, h, color, hollow=False):
+        if hollow:
+            self.parts.append(f'<rect x="{x+1.25:.2f}" y="{y+1.25:.2f}" width="{w-2.5:.2f}" height="{h-2.5:.2f}" fill="none" stroke="{self.c[color]}" stroke-width="2.5"/>')
         else:
-            self.dot(x, y, r-1, "plain", True)
+            self.parts.append(f'<rect x="{x:.2f}" y="{y:.2f}" width="{w:.2f}" height="{h:.2f}" fill="{self.c[color]}"/>')
 
-    def question(self, x, y, role):
-        if role == "key":
-            self.parts.append(f'<path d="M{x} {y-6.5}l6.5 6.5-6.5 6.5-6.5-6.5Z" fill="{self.c[role]}"/>')
-        elif role == "miss":
-            self.parts.append(f'<path d="M{x-4.5} {y-4.5}l9 9m-9 0 9-9" '
-                              f'stroke="{self.c[role]}" stroke-width="2.8"/>')
+    def mark(self, x, y, fazan, r=8):
+        """Fazan is a full square, plain is a ring: they differ without colour too."""
+        ground = "#0D1117" if self.dark else "#FFFFFF"
+        if fazan:
+            self.parts.append(f'<rect x="{x-r:.2f}" y="{y-r:.2f}" width="{2*r}" height="{2*r}" fill="{self.c["ink"]}" stroke="{ground}" stroke-width="2"/>')
         else:
-            self.dot(x, y, 3.8, "dot")
+            self.parts.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{r-1}" fill="{ground}" stroke="{self.c["sub"]}" stroke-width="2.8"/>')
 
-    def save(self, stem, height, desc):
+    def save(self, stem, height, title, about):
         for item, x, y, right, bottom in self.labels:
-            assert 0 < x < right < 840 and 0 < y < bottom < height, (item, x, y, right, bottom)
+            assert -1 < x < right < 841 and 0 < y < bottom < height, (stem, item, x, y, right, bottom)
         for a, b in combinations(self.labels, 2):
-            assert (a[3]+3 < b[1] or b[3]+3 < a[1] or a[4]+2 < b[2] or b[4]+2 < a[2]), (a, b)
+            assert a[3] + 3 < b[1] or b[3] + 3 < a[1] or a[4] < b[2] or b[4] < a[2], (stem, a, b)
         defs = "".join(f'<path id="{k}" d="{v}"/>' for k, v in self.defs.items())
-        data = "\n".join([
+        (OUT / f"{stem}{'-dark' if self.dark else ''}.svg").write_text("\n".join([
             '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-            f'viewBox="0 0 840 {height}" role="img" aria-labelledby="title description">',
-            f'<title id="title">{escape(self.title)}</title>',
-            f'<desc id="description">{escape(desc)} Fazan benchmark, 25–26 December 2026.</desc>',
-            f'<defs>{defs}</defs>', '<g aria-hidden="true">', *self.parts, '</g>', '</svg>', ''
-        ])
-        target = OUT / (stem + ("-dark" if self.dark else "") + ".svg")
-        target.write_text(data, encoding="utf-8")
-        print(target.name, len(self.labels), "labels")
+            f'viewBox="0 0 840 {height:.0f}" role="img" aria-labelledby="title description">',
+            f'<title id="title">{escape(title)}</title>', f'<desc id="description">{escape(about)}</desc>',
+            f"<defs>{defs}</defs>", '<g aria-hidden="true">', *self.parts, "</g>", "</svg>", ""]), encoding="utf-8")
+        if not self.dark:
+            print(f"{stem}: {title} {about}\n")
 
 
-def arrow(p, x, y, x1, y1):
-    """Stop short of each observation. The arrow shows the pair, never a fitted curve."""
-    length = ((x1-x)**2 + (y1-y)**2)**.5
-    u, v = (x1-x)/length, (y1-y)/length
-    a, b = x1-u*15, y1-v*15
-    p.parts.append(f'<path d="M{x+u*13:.2f} {y+v*13:.2f}L{a:.2f} {b:.2f}'
-                   f'm{-u*11+v*6:.2f} {-v*11-u*6:.2f}L{a:.2f} {b:.2f}'
-                   f'l{-u*11-v*6:.2f} {-v*11+u*6:.2f}" fill="none" '
-                   f'stroke="{p.c["plain"]}" stroke-width="2.3"/>')
-
-
-def discovery(p):
-    p.title = "Both models found more document IDs at lower cost with Fazan"
+def tally(p):
+    """Finding documents: every question is one box, so the numbers can be counted."""
     t = p.text
-    t(5, 23, "Correct document IDs out of 12", 21, "ink", True)
-    def x(cents):
-        return 48 + 5.08*cents
-    def y(ids):
-        return 87 + 75*(12-ids)
-    for count in range(9, 13):
-        baseline = y(count)
-        t(29, baseline+7, str(count), 21, "ink", True, "end")
-        start = 48
-        for row in DISCOVERY[::2]:
-            if row.identifier == count:
-                p.line(start, baseline+.5, x(row.cents)-11)
-                start = x(row.cents)+11
-        p.line(start, baseline+.5, 810)
-    for i in [0, 2]:
-        a, b = DISCOVERY[i:i+2]
-        arrow(p, x(a.cents), y(a.identifier), x(b.cents), y(b.identifier))
-    desc = []
-    for i, row in enumerate(DISCOVERY):
-        cx, cy = x(row.cents), y(row.identifier)
-        p.mark(cx, cy, i, 10)
-        right = i == 0
-        t(cx + (-1 if right else 1)*15, cy + (33 if not i%2 else -17),
-          f"{NAMES[i]}    {money(row.cents)}", 22, series(i), True, "end" if right else "start")
-        desc.append(f"{NAMES[i]} found {row.identifier} IDs at {money(row.cents)}.")
-    p.line(48, 369.5, 810, "plain")
-    for cents in range(0, 151, 25):
-        t(x(cents), 395, money(cents), 18, "sub", align="mid")
-    t(429, 431, "Total API cost for 12 questions (USD)", 20, "ink", True, "mid")
-    p.save("bench-frontier", 443, " ".join(desc))
+    p.box(0, 4, 18, 18, "ink")
+    t(26, 20, "All 3 checks pass", 19)
+    p.box(218, 4, 18, 18, "ink", True)
+    t(244, 20, "ID right, another check failed", 19)
+    p.line(556, 13, 574, 13, "red", 3.5)
+    t(583, 20, "ID wrong or blank", 19)
+    for x, name in ((590, "ID"), (668, "All 3"), (776, "Cost")):
+        t(x, 66, name, 19, "sub", align="end")
+    p.line(0, 78, 840, 78)
+    about = []
+    models = measured("find")
+    for m, model in enumerate(models):
+        name = MODELS[model]
+        for fazan in (0, 1):
+            r, y = row("find", model, fazan), 106 + m * 82 + fazan * 30
+            t(0, y + 7, "with Fazan" if fazan else name, 20, "sub" if fazan else "ink", not fazan)
+            color = "ink" if fazan else "sub"
+            for k in range(12):
+                x = 196 + k * 28.5
+                if k < r["ids"]:
+                    p.box(x, y - 10, 20, 20, color, k >= r["passed"])
+                else:
+                    p.line(x, y, x + 20, y, "red", 3.5)
+            t(590, y + 7, r["ids"], 22, bold=True, align="end")
+            t(668, y + 7, r["passed"], 22, align="end")
+            t(776, y + 7, f"${r['usd']:.2f}", 20, align="end")
+            about.append(f"{name}{' with Fazan' if fazan else ''}: {r['ids']} IDs right, {r['passed']} full passes, ${r['usd']:.2f}.")
+        if m < len(models) - 1:
+            p.line(0, 106 + m * 82 + 56, 840, 106 + m * 82 + 56)
+    p.save("bench-finding", 106 + 82 * len(models) - 24, "Official documents found out of 12, without and with Fazan.", " ".join(about))
 
 
-def shifts(p):
-    p.title = "Output fell in every comparison. Sonnet spent more on dated law."
+def margin(p):
+    """Law on a date: the red margin line parts the questions that only one side passed."""
     t = p.text
-    desc = []
-    y_rows = (106, 157, 231, 282)
-    t(5, 25, "Change from plain", 19, "sub", True)
-    for label, y in (("Discovery", 68), ("Dated law", 193)):
-        t(5, y, label, 21, bold=True)
-    for i, y in enumerate(y_rows):
-        t(24, y+7, "Haiku" if i%2 else "Sonnet", 20)
-    # Use the same horizontal scale for percentage changes in all metrics.
-    for j, (metric, attr) in enumerate([("Wall time", "seconds"), ("Output tokens", "output"),
-                                        ("API cost", "cents")]):
-        x0 = 245 + 230*j
-        scale = .88
-        t(x0+2, 25, metric, 21, "ink", True, "mid")
-        for tick in (-100, 0, 50):
-            t(x0+tick*scale, 61, f"{tick:+d}%".replace("-", "−") if tick else "0", 16, "sub", align="mid")
-        p.parts.append(f'<path d="M{x0+.5} 76V306" stroke="{p.c["plain"]}"/>')
-        for i, y in enumerate(y_rows):
-            rows = DISCOVERY if i<2 else DATED
-            k = 2*(i%2)
-            v = (getattr(rows[k+1],attr)/getattr(rows[k],attr)-1)*100
-            assert -100 <= v <= 50
-            end = x0+v*scale
-            assert end+7 < x0+109-58 and end-7 > x0-230+109+16
-            p.bar(min(x0, end),y,abs(v)*scale,5,"blue")
-            p.dot(end,y,6,"blue")
-            label = (f"{v:+.1f}%" if abs(v)<10 else f"{v:+.0f}%").replace("-", "−")
-            t(x0+109, y+7, label, 19, "ink", True, "end")
-            desc.append(f"{'Discovery' if i<2 else 'Dated law'}, {NAMES[k+1]}, {metric}: {label}.")
-    p.save("bench-shift", 318, " ".join(desc))
+    t(466, 20, "Passed only without Fazan", 19, "sub", align="end")
+    t(514, 20, "Passed only with Fazan", 19, "sub")
+    y, about = 70, []
+    for m, (model, name) in enumerate(MODELS.items()):
+        plain, fazan = row("dated", model, 0), row("dated", model, 1)
+        left, right, both = (sorted(s) for s in (fazan["missed"] - plain["missed"], plain["missed"] - fazan["missed"], plain["missed"] & fazan["missed"]))
+        t(0, y, name, 23, bold=True)
+        t(466, y + 2, len(left), 34, bold=True, align="end")
+        t(514, y + 2, len(right), 34, bold=True)
+        for k, q in enumerate(left):
+            t(466, y + 33 + k * 27, DATED[q], 18.5, align="end")
+        for k, q in enumerate(right):
+            t(514, y + 33 + k * 27, DATED[q], 18.5)
+        t(0, y + 30, f"{plain['passed']} of 31 plain,", 18, "sub")
+        t(0, y + 54, f"{fazan['passed']} with Fazan", 18, "sub")
+        deep = max(len(left), len(right), 2) * 27
+        p.line(490, y - 26, 490, y + 14 + deep, "red", 4)
+        about.append(f"{name}: {plain['passed']} of 31 plain, {fazan['passed']} with Fazan. Only without: {', '.join(DATED[q] for q in left) or 'none'}. Only with: {', '.join(DATED[q] for q in right) or 'none'}. Failed both: {', '.join(DATED[q] for q in both) or 'none'}.")
+        y += deep + 34
+        if m < len(MODELS) - 1:
+            p.line(0, y, 840, y)
+        y += 46
+    p.save("bench-dated", y - 40, "Dated-law questions that only one side passed.", " ".join(about))
 
 
-# In addition to knowing whether an answer passed, separate wrong fields from
-# citation or quote failures. The two key issues are left in the denominators.
-FIELD_MISSES = ((), (24,), (9, 11), (1, 5, 27))
+def ratio(p):
+    """Time, output and cost with Fazan divided by without. Halving and doubling take the same distance."""
+    t, about = p.text, []
+    ticks = ((.125, "1/8"), (.5, "1/2"), (1, "1×"), (2, "2×"))
+    rows = {(test, key, model): row(test, model, 1)[key] / row(test, model, 0)[key] for test in TESTS for key in ("sec", "out", "usd") for model in measured(test)}
+    assert all(.08 < v < 2.9 for v in rows.values()), rows
+    for g, (test, (name, _)) in enumerate(TESTS.items()):
+        def x(r):
+            return 322 + g * 304 + log2(r) * 44
+        t(x(.125) - 14, 20, name, 20, bold=True)
+        for r, words in ticks:
+            t(x(r), 52, words, 17, "ink" if r == 1 else "sub", align="mid")
+        for j, (key, metric) in enumerate((("sec", "Time"), ("out", "Output"), ("usd", "Cost"))):
+            top = 92 + j * 188
+            if not g:
+                t(0, top, metric, 21, bold=True)
+            for r, _ in ticks:
+                p.line(x(r), top - 20, x(r), top + 146, "sub" if r == 1 else "rule", 1.5 if r == 1 else 1)
+            for i, (model, who) in enumerate(MODELS.items()):
+                y = top + 6 + i * 29
+                if not g:
+                    t(0, y + 28, who, 18)
+                if model not in measured(test):
+                    continue
+                v = rows[test, key, model]
+                color = "red" if v > 1.005 else "ink"
+                p.box(min(x(v), x(1)), y + 17, abs(x(v) - x(1)), 8, color)
+                p.box(x(v) - 6, y + 15, 12, 12, color)
+                t(438 + g * 304 + 40, y + 28, f"{v:.2f}×", 18, bold=v > 1.005, align="end")
+                about.append(f"{name}, {metric.lower()}, {who}: {v:.2f} times.")
+    p.save("bench-cost", 92 + 3 * 188 - 26, "Time, output and cost with Fazan, compared with the same model without it.", " ".join(about))
 
 
-def matrix(p):
-    p.title = "Plain Sonnet passed 28 questions and Sonnet with Fazan passed 27"
-    t = p.text
-    def mark(x, y, role):
-        if role == "source":
-            p.dot(x, y, 5.1, "miss", True)
-        else:
-            p.question(x, y, role)
-    for x, role, label in [(12, "dot", "All checks pass"), (205, "source", "Act or quote failed"),
-                           (444, "miss", "Wrong fields"), (643, "key", "Scoring issue")]:
-        mark(x, 21, role)
-        t(x+17, 28, label, 19)
-    def xq(q):
-        return 191 + (q-1)*16.8 + ((q-1)//5)*5
-    t(6, 82, "Model", 18, "sub", True)
-    for q in (1, 5, 9, 11, 15, 19, 24, 27, 29, 31):
-        t(xq(q), 82, "Q1" if q == 1 else str(q), 17, "key" if q in (19,29) else "sub", True, "mid")
-    t(833, 82, "Passed", 18, "sub", True, "end")
-    p.line(6, 95.5, 834)
-    desc = []
-    for i, row in enumerate(DATED):
-        y = 129 + 49*i + (19 if i>=2 else 0)
-        t(6, y+7, NAMES[i], 20, "blue" if i%2 else "ink", True)
-        errors = []
-        for q in range(1,32):
-            if q not in row.misses:
-                role = "dot"
-            elif q in (19, 29):
-                role = "key"
-            elif q in FIELD_MISSES[i]:
-                role = "miss"
-            else:
-                role = "source"
-            mark(xq(q), y, role)
-            if role != "dot":
-                reason = {"source":"act or quote", "key":"scoring issue", "miss":"fields"}[role]
-                errors.append(f"Q{q} {reason}")
-        score = 31-len(row.misses)
-        t(833, y+8, f"{score}/31", 22, "ink", True, "end")
-        desc.append(f"{NAMES[i]} {score}/31. " + ", ".join(errors) + ".")
-    p.save("bench-dated-barcode", 324, " ".join(desc))
+def intervals(p):
+    """All three checks passed, with 95% Wilson intervals."""
+    t, about = p.text, []
+    for g, (test, (name, n)) in enumerate(TESTS.items()):
+        def x(share):
+            return 236 + g * 312 + share * 220
+        t(x(0), 20, name, 20, bold=True)
+        for share in (0, .5, 1):
+            t(x(share), 52, f"{share:.0%}", 17, "sub", align="mid")
+            p.line(x(share), 62, x(share), 78 + 76 * len(MODELS) - 12)
+        for i, (model, who) in enumerate(MODELS.items()):
+            for fazan in (0, 1):
+                y, z = 88 + i * 76 + fazan * 28, 1.96
+                if not g:
+                    t(0, y + 7, "with Fazan" if fazan else who, 20, "sub" if fazan else "ink", not fazan)
+                if model not in measured(test):
+                    continue
+                k = row(test, model, fazan)["passed"]
+                mid, half = ((k + z * z / 2) / (n + z * z), z * sqrt(k * (n - k) / n + z * z / 4) / (n + z * z))
+                p.line(x(mid - half), y, x(mid + half), y, "ink" if fazan else "sub", 3)
+                p.mark(x(k / n), y, fazan)
+                t(x(1) + 58, y + 7, f"{k}/{n}", 17, align="end")
+                about.append(f"{name}, {who}{' with Fazan' if fazan else ''}: {k} of {n}, interval {mid - half:.0%} to {mid + half:.0%}.")
+    p.save("bench-intervals", 78 + 76 * len(MODELS), "Share of questions that passed all three checks, with 95% Wilson intervals.", " ".join(about))
 
 
-def runs(p):
-    p.title = "Sonnet took 80 and 315 seconds on the lease, or 105 and 119 with Fazan"
-    t = p.text
-    desc = []
+def spread(p):
+    """Two runs of the same case on the same side: the line is how much a repeat varies."""
     def x(sec):
-        return 228 + sec*1.77
-    t(5, 26, "Sonnet", 21, bold=True)
-    for xpos, name, arm in [(232, "Plain", 0), (363, "With Fazan", 1)]:
-        p.mark(xpos, 19, arm, 8)
-        t(xpos+18, 26, name, 20, series(arm), True)
-    t(833, 26, "Elapsed seconds", 19, "sub", True, "end")
-    p.line(228, 81.5, x(320), "plain")
-    for sec in range(0,321,40):
-        t(x(sec), 69, str(sec), 18, "sub", align="mid")
-    for idx, (name, plain, fazan) in enumerate(RESEARCH):
-        cy = 135+106*idx
-        t(5, cy+7, name, 20, bold=True)
-        for j in range(2):
-            y = cy-21 + 42*j
-            t(145, y+6, f"Run {j+1}", 17, "sub")
-            a, b = plain[j][0], fazan[j][0]
-            lo, hi = sorted((x(a), x(b)))
-            p.line(lo+10, y+.5, hi-10, "plain")
-            for arm, sec in enumerate([a,b]):
-                xx = x(sec)
-                p.mark(xx, y, arm, 8)
-                left = xx == lo
-                t(xx+(-15 if left else 15), y+6, str(sec), 18, series(arm), True, "end" if left else "start")
-            desc.append(f"{name}, run {j+1}: plain {a} seconds, with Fazan {b} seconds.")
-        if idx < 2:
-            p.line(5, cy+53.5, 834)
-    p.save("bench-skills-runs", 395, " ".join(desc))
+        return 262 + sec * 1.6
+    t, about = p.text, []
+    for sec in range(0, 301, 60):
+        p.line(x(sec), 32, x(sec), 356)
+        t(x(sec), 20, f"{sec // 60} min" if sec else "0", 18, "sub", align="mid")
+    for g, (name, *pair) in enumerate(CASES):
+        y = 76 + g * 108
+        t(0, y, name, bold=True)
+        for fazan, runs in enumerate(pair):
+            at, (a, b) = y - 7 + fazan * 39, sorted(runs)
+            t(166, at + 7, "Fazan" if fazan else "Plain", 19, "ink" if fazan else "sub", bool(fazan))
+            p.line(x(a), at, x(b), at, "ink" if fazan else "sub", 4)
+            p.mark(x(a), at, fazan)
+            p.mark(x(b), at, fazan)
+            t(x(b) + 16, at + 7, f"{a} and {b} s", 19) if x(b) < 700 else t(x(a) + 20, at - 14, f"{a} and {b} s", 19)
+            about.append(f"{name}, {'with Fazan' if fazan else 'plain'}: {a} and {b} seconds.")
+        if g < 2:
+            p.line(0, y + 62, 840, y + 62)
+    p.save("bench-repeats", 364, "Two runs of three whole cases on Sonnet, without and with Fazan.", " ".join(about))
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", type=Path)
-    args = parser.parse_args()
-    if args.check:
-        check(args.check)
-    for draw in (discovery, shifts, matrix, runs):
+    for draw in (tally, margin, ratio, intervals, spread):
         for dark in (False, True):
             draw(Plate(dark))
