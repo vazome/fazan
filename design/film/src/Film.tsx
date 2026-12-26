@@ -322,7 +322,10 @@ const Slice = ({ svg, left, right, shift = 0 }: { svg: string; left: number; rig
 
 // `render.mjs` draws the film with `will-change` on everything, so that slow moves go in small parts of a pixel. That is only
 // steady because each of its browsers draws a run of frames in order: with frames dealt out between tabs, the text shakes.
-export function Film({ dark, logo, colors }: { dark: boolean; logo: string; colors?: typeof LIGHT }) {
+export function Film({ dark, logo, colors, tall }: { dark: boolean; logo: string; colors?: typeof LIGHT; tall?: boolean }) {
+  // In a video, which is taller, the margin line runs on above and below the film.
+  const over = tall ? 40 : 0;
+  const dot = tall ? 7 : 1; // what the line is stretched from: whole pixels at 8/7 of the size too
   const { now, go } = useGo();
   const c = colors ?? (dark ? DARK : LIGHT);
   const looping = now >= T.again;
@@ -353,7 +356,7 @@ export function Film({ dark, logo, colors }: { dark: boolean; logo: string; colo
 
   return (
     <AbsoluteFill style={{ background: c.ground, color: c.ink, fontFamily: "Besley", fontSize: 54, fontWeight: 400, lineHeight: 1.35, fontVariantLigatures: "none", ["--ink" as string]: c.ink, ["--ground" as string]: c.ground }}>
-      <div style={{ position: "absolute", left: 0, top: 0, width: 1, height: 1, transformOrigin: "0 0", background: c.red, transform: `translate(${lineX}px, ${mix(0, LOGO.top + 6 * LOGO.scale, toLogo)}px) scale(${wide}, ${mix(900, 500 * LOGO.scale, toLogo)})` }} />
+      <div style={{ position: "absolute", left: 0, top: 0, width: dot, height: dot, transformOrigin: "0 0", background: c.red, transform: `translate(${lineX}px, ${mix(-over, LOGO.top + 6 * LOGO.scale, toLogo)}px) scale(${wide / dot}, ${mix(900 + 2 * over, 500 * LOGO.scale, toLogo) / dot})` }} />
 
       {smear && <Smear id="page" by={speed / 4} />}
       {page < 1 && (

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Draws the film: render.mjs [FOLDER] [--cache=FOLDER] [--preview [--dark]]. film.sh calls it.
+// Draws the film: render.mjs [FOLDER] [--cache=FOLDER] [--preview | --video [--dark]]. film.sh calls it.
+// - `--video` draws a film.mp4 of 1920 by 1080 for places that take no AVIF. It does not loop: it starts with the first words and ends on the logo.
 // - Several browsers each draw a run of frames in order, at the size of the film. Pictures go to ffmpeg through memory, not files.
 // - A drawing in four stand-in colours gives the light and the dark film at once (shm_unpack.c). Scenes with other colours (flags, or anything marked `data-colors`) are drawn twice.
 // - A picture that does not change is stored once, with a longer duration (mp4_vfr.mjs).
@@ -34,8 +35,10 @@ const UNPACK_BIN = path.join(FILM_DIR, "out/shm_unpack"); // built from shm_unpa
 
 const args = process.argv.slice(2);
 const OUT_DIR = path.resolve(args.find((a) => !a.startsWith("--")) || path.resolve(FILM_DIR, "../../assets"));
-const PREVIEW = args.includes("--preview");
+const VIDEO = args.includes("--video");
+const PREVIEW = VIDEO || args.includes("--preview"); // both are one theme, as an MP4
 const PREVIEW_DARK = args.includes("--dark");
+const MP4_NAME = `${VIDEO ? "film" : "preview"}${PREVIEW_DARK ? "-dark" : ""}.mp4`;
 const cacheArg = args.find((a) => a.startsWith("--cache="));
 const CACHE_DIR = cacheArg ? cacheArg.slice("--cache=".length) : null;
 
@@ -48,8 +51,8 @@ const WORKERS = Number(process.env.WORKERS || 6);
 const MAX_CHUNK = Number(process.env.MAX_CHUNK || 170);
 const ENC_THREADS = Number(process.env.ENC_THREADS || 3);
 
-const W = 1680;
-const H = 900;
+const W = VIDEO ? 1920 : 1680;
+const H = VIDEO ? 1080 : 900;
 const FPS = 60;
 const ENC_SIG = `v3_cu${CPU_USED}_crf${CRF}_lag${LAG}_${AOM_PARAMS}`;
 
@@ -93,7 +96,10 @@ let setSt = null;
 function App({ logo }) {
   const [s, _set] = useState({ frame: 0, dark: false, pack: false });
   setSt = _set;
-  return s.frame < 0 ? null : React.createElement(FrameCtx.Provider, { value: s.frame }, React.createElement(Film, { dark: s.dark, logo, colors: s.pack ? PACK : undefined }));
+  const film = React.createElement(Film, { dark: s.dark, logo, colors: s.pack ? PACK : undefined, tall: ${VIDEO} });
+  // A video is a little taller than the film: 1680 by 945, drawn 8/7 as large. The film shows what lies above and below it.
+  const page = ${VIDEO} ? React.createElement("section", { style: { position: "absolute", inset: 0, background: (s.dark ? DARK : LIGHT).ground } }, React.createElement("section", { style: { position: "absolute", left: 0, top: 22.75, width: 1680, height: 900, zoom: 8 / 7 } }, film)) : film;
+  return s.frame < 0 ? null : React.createElement(FrameCtx.Provider, { value: s.frame }, page);
 }
 window.__DURATION = Math.round(T.end * ${FPS});
 window.__mount = async (logo) => {
@@ -106,7 +112,7 @@ window.__mount = async (logo) => {
   const root = createRoot(document.getElementById("root"));
   flushSync(() => root.render(React.createElement(App, { logo })));
   await document.fonts.ready;
-  return { duration: window.__DURATION, still: Math.round(STILL * ${FPS}), colors: [LIGHT, DARK].flatMap((c) => [c.ground, c.ink, c.soft, c.red]).join(" ") };
+  return { duration: window.__DURATION, still: Math.round(STILL * ${FPS}), again: T.again, close: T.close, colors: [LIGHT, DARK].flatMap((c) => [c.ground, c.ink, c.soft, c.red]).join(" ") };
 };
 window.__set = (frame, dark, pack) => {
   flushSync(() => setSt({ frame, dark, pack }));
@@ -291,7 +297,7 @@ async function openWorker(idx) {
 // Boot Chrome workers and scan all frames in worker 0
 const tBoot0 = performance.now();
 const workers = await Promise.all(Array.from({ length: WORKERS }, (_, i) => openWorker(i)));
-const { still: STILL_FRAME, colors: COLORS } = workers[0].film;
+const { still: STILL_FRAME, colors: COLORS, again: AGAIN, close: CLOSE } = workers[0].film;
 const scanRes = await workers[0].send("Runtime.evaluate", {
   expression: `window.__scanAll()`,
   returnByValue: true,
@@ -381,9 +387,9 @@ function spawnFfmpegPreview(fifoPath, mp4Raw) {
     "-f", "rawvideo", "-pix_fmt", "yuv444p", "-s", `${W}x${H}`, "-framerate", String(FPS),
     "-color_range", "pc", "-colorspace", "bt709",
     "-i", fifoPath,
-    "-vf", "format=yuv420p",
+    ...(VIDEO ? ["-color_range", "pc", "-colorspace", "bt709"] : ["-vf", "format=yuv420p"]), // a video keeps every colour until its own encoding
     "-video_track_timescale", String(FPS),
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "22", "-threads", "2",
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", VIDEO ? "4" : "22", "-threads", "2",
     mp4Raw,
   ];
   const ff = spawn("ffmpeg", ffArgs, { stdio: ["ignore", "ignore", "pipe"] });
@@ -435,7 +441,7 @@ chunks.forEach((ch, ci) => {
 jobs.sort((a, b) => b.items.length - a.items.length);
 
 console.log(
-  `Mode: ${PREVIEW ? "PREVIEW" : "AVIF"} | Bundle: ${(bundleMs / 1000).toFixed(2)}s | Boot+Scan: ${(bootScanMs / 1000).toFixed(2)}s | ${totalFrames}f -> ${unique.length} scanned | ${chunks.length} chunks (${jobs.length} to render, ${cacheHits} cached): [${chunks.map((c) => `${c.items[0][0]}(${c.items.length}${c.pack ? "P" : "N"})`).join(", ")}]`
+  `Mode: ${VIDEO ? "VIDEO" : PREVIEW ? "PREVIEW" : "AVIF"} | Bundle: ${(bundleMs / 1000).toFixed(2)}s | Boot+Scan: ${(bootScanMs / 1000).toFixed(2)}s | ${totalFrames}f -> ${unique.length} scanned | ${chunks.length} chunks (${jobs.length} to render, ${cacheHits} cached): [${chunks.map((c) => `${c.items[0][0]}(${c.items.length}${c.pack ? "P" : "N"})`).join(", ")}]`
 );
 
 const tPipe0 = performance.now();
@@ -547,11 +553,21 @@ function runCmd(cmd, args) {
   });
 }
 
+/** From the first letter typed, which the film has at its end, to the last moment of the logo, which stays a little longer. */
+function videoArgs(list) {
+  // The film is opened twice: one copy that is cut and put in order would have to wait in memory, all of it.
+  const input = ["-f", "concat", "-safe", "0", "-i", list];
+  const order = `[0]fps=${FPS},trim=start=${AGAIN},setpts=PTS-STARTPTS[first];[1]fps=${FPS},trim=end=${CLOSE - 0.15},setpts=PTS-STARTPTS[rest];[first][rest]concat=n=2,tpad=stop_mode=clone:stop_duration=0.8`;
+  const color = "scale=in_range=pc:in_color_matrix=bt709:out_range=tv:out_color_matrix=bt709:flags=lanczos,format=yuv420p";
+  return [...input, ...input, "-filter_complex", `${order},${color}`, "-r", String(FPS), "-c:v", "libx264", "-profile:v", "high", "-level", "4.2", "-preset", "medium", "-crf", "17", "-tune", "animation", "-g", String(FPS * 2),
+    "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-movflags", "+faststart"];
+}
+
 if (PREVIEW) {
   const tn = PREVIEW_DARK ? "preview-dark" : "preview";
   const listPath = `${WORK_DIR}/${tn}_list.txt`;
   fs.writeFileSync(listPath, chunks.map((_, ci) => `file '${WORK_DIR}/${tn}_c${ci}.mp4'`).join("\n") + "\n");
-  await runCmd("ffmpeg", ["-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c", "copy", `${OUT_DIR}/${tn}.mp4`]);
+  await runCmd("ffmpeg", ["-loglevel", "error", "-y", ...(VIDEO ? videoArgs(listPath) : ["-f", "concat", "-safe", "0", "-i", listPath, "-c", "copy"]), `${OUT_DIR}/${MP4_NAME}`]);
 } else {
   await Promise.all(
     ["film", "film-dark"].map(async (themeName) => {
@@ -586,7 +602,7 @@ fs.rmSync(WORK_DIR, { recursive: true, force: true });
 console.log(
   `DONE in ${(totalMs / 1000).toFixed(2)}s (bundle=${(bundleMs / 1000).toFixed(2)}s, boot+scan=${(bootScanMs / 1000).toFixed(2)}s, render+encode=${(pipeMs / 1000).toFixed(2)}s, mux=${(muxMs / 1000).toFixed(2)}s, emitted=${totalEmitted})`
 );
-for (const name of PREVIEW ? [PREVIEW_DARK ? "preview-dark.mp4" : "preview.mp4"] : ["film.avif", "film-dark.avif", "film.png", "film-dark.png"]) {
+for (const name of PREVIEW ? [MP4_NAME] : ["film.avif", "film-dark.avif", "film.png", "film-dark.png"]) {
   const p = `${OUT_DIR}/${name}`;
   if (fs.existsSync(p)) console.log(`  ${name.padEnd(16)}: ${fs.statSync(p).size.toLocaleString()} bytes`);
 }

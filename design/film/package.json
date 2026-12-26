@@ -5,6 +5,7 @@
   "scripts": {
     "studio": "remotion studio",
     "film": "./film.sh",
+    "video": "./film.sh ../../assets --video",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -2,7 +2,7 @@
 
 `icon.svg` is the repository icon, `logo.svg` and `logo-dark.svg` go on light and dark pages, `social.png` is for GitHub's social preview.
 `questions`, `dates` and `quote` are the pictures of the main README, for light and dark pages. Their second text on light is `#48665E`, and the folds of the ribbon are `#A11B1E` on light and `#A92A29` on dark.
-`film` (light and dark) is the film of the main README: the AVIF plays, and the PNG is shown to people who asked their system for less motion. It is black and white with the red of the margin line, and is made in [design/film](../design/README.md).
+`film` (light and dark) is the film of the main README: the AVIF plays, and the PNG is shown to people who asked their system for less motion. `film.mp4` is the same film in 1920 by 1080, for LinkedIn and other places that take no AVIF; it starts with the first words and ends on the logo. It is black and white with the red of the margin line, and is made in [design/film](../design/README.md).
 `bench-finding`, `bench-dated`, `bench-cost`, `bench-intervals` and `bench-repeats` (light and dark) are the figures of [docs/benchmarks.md](../docs/benchmarks.md), drawn by [design/benchmarks.py](../design/benchmarks.py) from [evals/results/scores.json](../evals/results/scores.json).
 The letters are Besley Bold (SIL Open Font License 1.1), converted to outlines.
 
