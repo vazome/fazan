@@ -33,6 +33,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | US federal regulations (CFR; no statutes, state law or rulings) | `fazan search --in us <words>`, `fazan law us text us/29/541 --article 541.600 --as-of YYYYMMDD` | [us.md](references/us.md) |
 | Belgian law, federal and regional | `fazan search --in be <words>`, `fazan law be text be/2013A11134 --article VI.47 --as-of YYYYMMDD --lang fr\|nl` | [be.md](references/be.md) |
 | Canadian federal acts and regulations (no provincial law or rulings) | `fazan search --in ca <words>`, `fazan law ca text ca/C-46 --article 737 --as-of YYYYMMDD` | [ca.md](references/ca.md) |
+| Portuguese acts with a consolidated text | `fazan search --in pt <words>`, `fazan law pt text pt/lei/7/2009 --article 366 --as-of YYYYMMDD` | [pt.md](references/pt.md) |
 | The law of another country | `fazan sources find "<country>" [--law "<words of the title, or number>"]`, then `fazan sources get`; `check` compares the words, never the dates | the entry's `holds` |
 | European Parliament, infringement procedures | `fazan law eu ep`, `fazan law eu infringements` | [eu.md](references/eu.md) |
 | Strasbourg court, anti-torture committee, Social Charter | `fazan law hudoc search "<words>" [--site cpt\|exec\|esc]`, `fazan law hudoc text <itemid>` | [international.md](references/international.md) |

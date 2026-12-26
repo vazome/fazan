@@ -43,7 +43,7 @@ class Countries(unittest.TestCase):
             kit._country("Atlantis")
 
     def test_dates_in_the_languages_of_the_countries(self) -> None:
-        for words, day in (("ab dem 1. Jänner 2020", "20200101"), ("met ingang van 1 maart 2015", "20150301"), ("a decorrere dal 1° giugno 2021", "20210601"), ("nach dem 31. Dezember 2018", "20181231")):
+        for words, day in (("ab dem 1. Jänner 2020", "20200101"), ("met ingang van 1 maart 2015", "20150301"), ("a decorrere dal 1° giugno 2021", "20210601"), ("nach dem 31. Dezember 2018", "20181231"), ("a partir de 1 de março de 2020", "20200301"), ("até 31 de outubro de 2019", "20191031")):
             self.assertEqual(_law.dates_in(words), [day])
             self.assertTrue(_law.LIMIT.search(words), words)
 

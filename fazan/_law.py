@@ -49,7 +49,8 @@ MONTHS = {
             "januar februar märz april mai juni juli august september oktober november dezember "
             "jänner feber märz april mai juni juli august september oktober november dezember "
             "januari februari maart april mei juni juli augustus september oktober november december "
-            "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre"
+            "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre "
+            "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro"
         ).split()
     )
 }
@@ -68,12 +69,12 @@ DAY = f"(?:{re.sub(r'\((?!\?)', '(?:', DATE)})"
 # A date given as a limit, not as part of the name of an act ("Regulation ... of 30 June 2021").
 LIMIT = re.compile(
     rf"\b(?:before|prior to|until|after|as of|from|on|by|between|antes del?|hasta|a partir del?|después del?|desde|entre|avant|jusqu'au|après|à compter du|à partir du|dès|depuis"
-    rf"|vor|nach|ab|seit|bis|zum|am|mit|vóór|voor|na|vanaf|tot|met ingang van|sinds|op|dal|dall'|entro|prima del|dopo il|fino al)\s+(?:el |le |la |du |dem |den |zum |il |l')?(?:día )?{DAY}", re.I
+    rf"|vor|nach|ab|seit|bis|zum|am|mit|vóór|voor|na|vanaf|tot|met ingang van|sinds|op|dal|dall'|entro|prima del|dopo il|fino al|até|até ao?|após|depois de|em)\s+(?:el |le |la |du |dem |den |zum |il |l')?(?:día )?{DAY}", re.I
 )
 
 
 def dates_in(text: str) -> list[str]:
-    """Dates written out in English, Spanish, French, German, Dutch or Italian, as YYYYMMDD."""
+    """Dates written out in English, Spanish, French, German, Dutch, Italian or Portuguese, as YYYYMMDD."""
     return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)})
 
 

@@ -888,11 +888,11 @@ checked = 2026-12-25
 id = "pt/laws"
 bodies = ["pt-law"]
 url = "https://diariodarepublica.pt/"
-holds = "Portuguese law, consolidated: https://diariodarepublica.pt/dr/legislacao-consolidada/lei/YEAR-ID (find the address with a web search)"
+command = "fazan search --in pt <words>, then fazan compare <number> <article>"
+holds = "Portuguese acts that have a consolidated text, each provision with its earlier wordings; most acts have none and are on the site only as they were published. The consolidated text has no legal value"
 law = true
-legalize = "pt"
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-26
 
 [[source]]
 id = "pt/eli"

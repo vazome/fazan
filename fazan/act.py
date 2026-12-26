@@ -11,6 +11,8 @@ _CELEX = r"\d{4}[A-Z]{1,2}\d{4}(?:\(\d+\))?"
 _UK = r"[a-z]{2,5}/(?:\d{4}|[A-Z][A-Za-z0-9]*/[\w-]+)/\d+"  # ukpga/1988/50, or by the year of a reign before 1963: ukpga/Geo5/15-16/20
 _CFR_PART = r"\d+[a-z]?(?:-\d+[a-z]?)*"  # 541, 5b, 60-1
 _CA_REGULATION = r"(?:SOR|DORS|SI|TR)[-/]\d+-\d+[a-z]?|(?:CRC-|C\.R\.C\.,?[ _]*ch?\._? ?)\d+"
+# The kinds of Portuguese act that go by number and year, and what their lasting addresses on data.dre.pt call them.
+PT_ELI = {"lei": "lei", "decreto-lei": "dec-lei", "lei-organica": "leiorg", "decreto-regulamentar": "decregul", "decreto": "dec", "portaria": "port"}
 _READ, _ALL = ("search", "text"), ("search", "text", "applicable")
 
 
@@ -59,6 +61,10 @@ COUNTRIES = {
             "ca", "Canada", "ca/C-46", "347", (".laws-lois.justice.gc.ca",),
             "Department of Justice Canada (https://github.com/justicecanada/laws-lois-xml). Contains information licensed under the Open Government Licence – Canada (https://open.canada.ca/en/open-government-licence-canada). This is not an official version of the law. Federal law only.", "English",
         ),
+        Country(
+            "pt", "Portugal", "pt/lei/7/2009", "366", (".diariodarepublica.pt",),
+            "Diário da República, Imprensa Nacional-Casa da Moeda (https://diariodarepublica.pt). A consolidated text without legal value: only the act in the gazette counts.", "Portuguese",
+        ),
     )
 }
 # (whose law, the subcommand of `fazan law`, what it can do with the act, the form of the number)
@@ -89,6 +95,12 @@ _FORMS = (
         r"(?P<id>(?:SOR|DORS)/\d+-\d+[a-z]?|C\.R\.C\.,? ?ch?\. ?\d+)(?P<provision>)",
         rf"https?://(?:www\.)?laws(?:-lois)?\.justice\.gc\.ca/(?:eng/(?:acts|regulations)|fra/(?:lois|reglements))/(?P<id>[A-Z]-\d+(?:\.\d+)?|{_CA_REGULATION})(?P<provision>/(?:section|article)-[\w.]+(?:-\d{{8}})?(?=\.html))?(?:\.html|/[\w-]+\.html|/)?(?:[?#].*)?",
     )),
+    # By kind, number and year, or by the key in the address of its page, which acts without a usual number have too.
+    ("pt", "pt", _ALL, re.compile(
+        r"pt/(?P<id>(?:lei|lei-organica|decreto-lei|decreto-regulamentar|decreto|portaria)/\d+(?:-[A-Z]+\d*)?/(?:\d{4}|\d\d)|[a-z]+(?:-[a-z]+)*/\d{4}-\d{5,})"
+        r"|https?://(?:www\.)?diariodarepublica\.pt/dr/legislacao-consolidada/(?P<address>[a-z]+(?:-[a-z]+)*/\d{4}-\d{5,})(?:-\d+)?/?(?:[?#].*)?"
+        rf"|https?://data\.dre\.pt/eli/(?P<eli>(?:{'|'.join(PT_ELI.values())})/\d+(?:-[A-Z]+\d*)?/\d{{4}})(?:/.*)?", re.I
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -107,11 +119,11 @@ class Act:
 
 
 def recognise(text: str) -> Act | None:
-    """The act that a number, or an address of legislation.gov.uk or wetten.overheid.nl, names. None: no form known here."""
+    """The act that a number, or an address on the site of its source, names. None: no form known here."""
     for jurisdiction, source, commands, form in _FORMS:
         if found := form.fullmatch(text.strip()):
             named = found.groupdict()
-            return Act(jurisdiction, source, commands, _written(source, named["id"] or named["address"]), named.get("provision") or "")
+            return Act(jurisdiction, source, commands, _written(source, named["id"] or named.get("address") or named.get("eli") or ""), named.get("provision") or "")
     return None
 
 
@@ -128,6 +140,11 @@ def _written(source: str, number: str) -> str:
         kind, rest = re.fullmatch(r"(C\.R\.C|[A-Z]+)(.*)", number, re.I).groups()
         kind = {"DORS": "SOR", "TR": "SI", "C.R.C": "CRC"}.get(kind.upper(), kind.upper())
         return f"ca/{kind}-" + (re.search(r"\d+$", rest)[0] if kind == "CRC" else rest[1:].lower())
+    if source == "pt":
+        kind, _, rest = number.partition("/")
+        rest = re.sub(r"/(\d\d)$", r"/19\1", rest.upper())  # acts were numbered with two digits of the year until 1999
+        kind = kind.lower()
+        return f"pt/{next((name for name, code in PT_ELI.items() if code == kind), kind)}/{rest}"
     if source not in ("boe", "eu"):
         return number  # a form that knows several ways to write a number gives the usual one in the module of the country
     number = number.upper()
