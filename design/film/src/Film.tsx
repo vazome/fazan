@@ -18,7 +18,7 @@ export const DARK = { ground: "#0D1117", ink: "#F5F5F5", soft: "#A3A9B1", red: "
 // Every text stays for at least 0.25 seconds a word, the usual pace of silent reading (238 words a minute, Brysbaert 2019).
 export const T = {
   shrink: 3.8, agent: 4.6, draft: 5.7, check: 9.3, blocked: 10.2, strike: 11.4, compare: 12.8, time: 14.2, turn: 15.6, lands: 17.7, recheck: 21.1, match: 22,
-  facts: 24.6, tokens: 25.6, motto: 29, logo: 34.9, close: 39.3, again: 40.3, end: 41.25,
+  facts: 24.6, tokens: 25.6, motto: 29, logo: 34.2, close: 38.6, again: 39.6, end: 40.55,
 };
 // When the agent is at work: it thinks and answers until the check blocks it, looks the law up and puts the answer right, and checks again.
 const WORK = [[T.agent + 0.4, T.blocked], [T.compare, T.lands + 2.6], [T.recheck - 0.3, T.match]];
@@ -26,8 +26,7 @@ export const STILL = 20.5; // shown to people who asked their system for less mo
 // What Fazan is, in the scene before the logo.
 // Its lines, with their height on the page, their size, and when each one comes.
 const MOTTO: [string, number, number, number][] = [
-  ["Legal research", 212, 104, 0], ["for AI agents.", 354, 104, 0.45],
-  ["Context7/RTK for law.", 534, 50, 1.3], ["Blocks made-up or outdated law.", 606, 50, 1.75],
+  ["Context7 for law.", 298, 92, 0], ["Blocks made-up or outdated info.", 442, 50, 0.7], ["Saves tokens.", 514, 50, 1.3],
 ];
 // What the renter types, and when each line starts. The first line is there when the film starts, and is typed at its end.
 const QUESTION: [number, string][] = [[0, "I rented in February 2019."], [0.85, "I can stay 5 years, right?"], [1.9, "My landlord says 3."]];
@@ -269,7 +268,7 @@ function Motto({ from, y, size, children }: { from: number; y: number; size: num
   if (now < from || now >= T.logo) return null;
   const out = go(from, 1.1) - go(T.logo - 0.4, 0.4, LEAVE);
   return (
-    <div style={{ position: "absolute", left: 247, top: y, padding: `0 20px 30px ${TEXT - 247}px`, fontSize: size, fontWeight: size > 100 ? 800 : 600, lineHeight: 1.3, whiteSpace: "nowrap", maskImage: out < 1 ? `linear-gradient(90deg, #000 ${out * 125 - 25}%, transparent ${out * 125}%)` : undefined, overflow: "hidden" }}>
+    <div style={{ position: "absolute", left: 247, top: y, padding: `0 20px 30px ${TEXT - 247}px`, fontSize: size, fontWeight: size > 60 ? 800 : 600, lineHeight: 1.3, whiteSpace: "nowrap", maskImage: out < 1 ? `linear-gradient(90deg, #000 ${out * 125 - 25}%, transparent ${out * 125}%)` : undefined, overflow: "hidden" }}>
       <span style={{ display: "inline-block", transform: `translateX(${(out - 1) * 160}px)` }}>{children}</span>
     </div>
   );
@@ -420,8 +419,8 @@ export function Film({ dark, logo, colors }: { dark: boolean; logo: string; colo
           </Part>
         </div>
       )}
-      <Command from={T.logo + 1.4} answer={T.end} to={T.close + 0.1} x={547} y={566}>$ uv tool install fazan</Command>
-      <Part from={T.logo + 2.5} to={T.close + 0.1} x={547} y={656} style={{ ...mono, display: "flex", alignItems: "center", gap: 24 }}>
+      <Command from={T.logo + 1.4} answer={T.end} to={T.close + 0.1} x={535} y={560}>$ uv tool install fazan</Command>
+      <Part from={T.logo + 2.5} to={T.close + 0.1} x={0} y={656} style={{ ...mono, width: 1680, display: "flex", alignItems: "center", justifyContent: "center", gap: 22 }}>
         <svg viewBox="0 0 16 16" style={{ width: 50, height: 50 }}><path fill="var(--ink)" d={GITHUB} /></svg>vazome/fazan
       </Part>
     </AbsoluteFill>
