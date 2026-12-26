@@ -251,6 +251,11 @@ names = ["Iowa Legislature", "Iowa", "Iowa General Assembly", "Iowa Code"]
 homepage = "https://www.legis.iowa.gov"
 
 [[body]]
+id = "us-in-legislature"
+names = ["Indiana General Assembly", "Indiana", "Indiana Code"]
+homepage = "https://iga.in.gov"
+
+[[body]]
 id = "us-mo-revisor"
 names = ["Missouri Revisor of Statutes", "Missouri", "Missouri General Assembly", "Revised Statutes of Missouri", "RSMo"]
 homepage = "https://revisor.mo.gov"
@@ -1144,6 +1149,16 @@ bodies = ["us-ia-legislature"]
 url = "https://www.legis.iowa.gov/law/iowaCode"
 command = "fazan search --in us-ia <words>, then fazan compare <number> <section>"
 holds = "Iowa Code compared by date since 1 January 2011, from yearly editions and the acts that made the changes. An edition proves its 1 January only: a day after a change is shown when the act tells its start, and else told as not proven. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/in-code"
+bodies = ["us-in-legislature"]
+url = "https://iga.in.gov/laws"
+command = "fazan search --in us-in <words>, then fazan compare <number> <section>"
+holds = "Indiana Code compared by date since 1 July 2017, from yearly editions that stand for 1 July. The spring before a change is told as not proven. The acts are not read, so whom a change covers is an open point with their numbers. No court rulings, no regulations, no city or county rules"
 law = true
 automation = "allowed"
 checked = 2026-12-26

@@ -101,6 +101,12 @@ STATES = {
             (rf"(?:Iowa|IA) Code(?: Ann\.)?(?: \(\d{{4}}\))?,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",),
             act_of_section=r"\d+[A-Z]{0,2}",
         ),
+        State(
+            "us-in", "Indiana", "editions", "20170701", r"\d+(?:\.\d+)?", r"\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?){3}", "Indiana Code § {section}", "us-in/22", "22-2-2-4", (".iga.in.gov",),
+            "Indiana Code, Indiana General Assembly (https://iga.in.gov/laws).", 2.0,
+            (r"(?:Ind(?:iana|\.) Code(?: Ann\.)?|I\.? ?C\.?)(?: \(\d{4}\))?,? (?:(?:§+|[Ss]ections?|[Ss]ecs?\.|[Ss]\.)\s*)?(?P<section>[^\s(,]+)",),
+            act_of_section=r"\d+(?:\.\d+)?",
+        ),
     )
 }
 

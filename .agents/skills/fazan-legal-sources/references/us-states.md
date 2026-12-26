@@ -21,6 +21,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | Missouri | `us-mo/290` + `290.502`: the chapter | versions with their first and last day, since 1940 where the site has them |
 | Utah | `us-ut/41` + `41-6a-502`: the title | versions with their first and last day, since 1 January 2014 |
 | Iowa | `us-ia/92` + `92.7`: the chapter | yearly editions, each for its 1 January only, and the act that made a change; from 1 January 2011 |
+| Indiana | `us-in/22` + `22-2-2-4`: the title; the section has four parts | yearly editions, each for its 1 July, with the days that they print beside a text; from 1 July 2017 |
 
 ## What stops you, and why
 
@@ -83,3 +84,11 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - When the act names no day, the program takes 1 July by Iowa Code § 3.7 and says so. Look at the act when the case lies near that day.
 - Some files of older acts are damaged. Then the open point gives the address of the act.
 - A note such as "For future amendment to subsection 1, effective July 1, 2027" is told as an open point: the words printed are still the old ones.
+
+## Indiana
+
+- Search looks in one title: name it first by a word of its name or its number (`labor minimum wage`, `22 minimum wage`). Without it the command lists the titles.
+- When a section changed in the session of a year, its words from January to June of that year are not proven, unless the edition prints the day itself. The open point names the act.
+- Two texts can stand side by side with their days. The one that starts later is not shown as law before its day.
+- The site has no plain address for an act: open its page of acts and choose the year and number.
+- A special session can change the law after the edition of the year came out: the comparison warns of that until the next edition.

@@ -175,6 +175,8 @@ class Yearly(Reader):
             return None
         if self._same(a, b, day):
             return self._shown(a, day, changes=self._changes(a, b))
+        if b and b.on(day) and all(t.since for t in b.on(day)):
+            return self._shown(b, day, changes=self._changes(a, b))  # it gives the first day of these words itself
         apart = f"{about}: the editions of {year} and {year + 1} do not have the same words, and each proves only {'1 January' if self.stands == '0101' else '1 July'} of its year"
         look = f"Look at {self.link}"
         if b is None:

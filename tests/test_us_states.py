@@ -70,6 +70,7 @@ class Numbers(unittest.TestCase):
             ("us-fl/83.57", "us-fl/83", "/83.57"), ("us-fl/83", "us-fl/83", ""), ("Fla. Stat. § 83.57(3)", "us-fl/83", "/83.57"), ("section 83.57(3), Florida Statutes", "us-fl/83", "/83.57"),
             ("68 Pa.C.S. § 5105", "us-pa/68", "/5105"), ("42 Pa. Cons. Stat. § 62A03", "us-pa/42", "/62A03"), ("us-pa/18/2709.1", "us-pa/18", "/2709.1"),
             ("Iowa Code § 562A.12(3)(a)", "us-ia/562A", "/562A.12"), ("Iowa Code Ann. § 92.7", "us-ia/92", "/92.7"), ("us-ia/562a.12", "us-ia/562A", "/562A.12"), ("us-ia/92", "us-ia/92", ""),
+            ("Ind. Code § 22-2-2-4(b)", "us-in/22", "/22-2-2-4"), ("IC 7.1-5-7-8", "us-in/7.1", "/7.1-5-7-8"), ("I.C. § 22-2-18.1-2", "us-in/22", "/22-2-18.1-2"), ("us-in/22/22-2-2-10.5", "us-in/22", "/22-2-2-10.5"),
             ("Cal. Civ. Code § 1950.5(c)", "us-ca/CIV", "/1950.5"), ("Cal. Code Civ. Proc. § 1161", "us-ca/CCP", "/1161"), ("us-ca/pen/273A", "us-ca/PEN", "/273a"), ("California Government Code section 7920.000", "us-ca/GOV", "/7920.000"),
             ("us-mo/290/290.502", "us-mo/290", "/290.502"), ("Mo. Rev. Stat. § 290.502(3) (2016)", "us-mo/290", "/290.502"), ("§ 290.502, RSMo 2016", "us-mo/290", "/290.502"), ("RSMo Section 400.9a-101", "us-mo/400", "/400.9A-101"),
             ("us-ut/41-6A-502", "us-ut/41", "/41-6a-502"), ("Utah Code Ann. § 63g-2-103(1)(a) (2020)", "us-ut/63G", "/63G-2-103"), ("Utah Code Section 76-5-102.4", "us-ut/76", "/76-5-102.4"),
@@ -80,7 +81,7 @@ class Numbers(unittest.TestCase):
                 self.assertEqual(recognise(named.id + named.provision), named)
 
     def test_what_is_no_number_of_a_state(self) -> None:
-        for said in ("Tex. Made Up Code § 1.001", "us-zz/PR/92.019", "92.019", "§ 92.019", "Property Code 92.019", "us/29/541", "68 P.S. § 250.512", "RSMo", "§ 41-6a-502", "290.502 (2016)"):
+        for said in ("Tex. Made Up Code § 1.001", "us-zz/PR/92.019", "92.019", "§ 92.019", "Property Code 92.019", "us/29/541", "68 P.S. § 250.512", "RSMo", "§ 41-6a-502", "290.502 (2016)", "I.C. § 18-4001"):
             with self.subTest(said):
                 self.assertFalse((found := recognise(said)) and found.jurisdiction.startswith("us-"))
 
@@ -1119,6 +1120,146 @@ class Iowa(StateCase):
         self.site[f"{asked}zebra"] = b'<html><div id="searchResultsPane"><p>0 results</p></div></html>'
         self.stops(EXIT_NOT_FOUND, self.search, "zebra")
         self.stops(EXIT_UPSTREAM, self.search, "hay")
+
+# ---------------- Indiana ----------------
+
+
+IGA = "https://iga.in.gov"
+NO_FILE = b'<!doctype html><html><head><title>Indiana General Assembly</title></head><body><div id="root"></div></body></html>'
+MILL = "A mill shall close at noon."
+LATE_MILL = "A mill shall close at sunset."
+
+
+class Indiana(StateCase):
+    state = "us-in"
+    act = "us-in/22"
+    article = "22-9.5-2-4"
+    first = "As added by P.L.3-2001, SEC.7."
+
+    def setUp(self) -> None:
+        super().setUp()
+        patch = mock.patch("fazan._law.pdftotext", lambda source, *options, body: (body.decode().removeprefix("%PDF"), ""))
+        patch.start()
+        self.addCleanup(patch.stop)
+        real = self.get
+        # The site answers 200 for a file that it does not have.
+        empty = mock.patch.object(us_states, "cached_get", lambda url, **how: (200, *real(url, **how)[1:]) if url in self.site else (200, NO_FILE, {RETRIEVED_AT: "2026-12-25T00:00:00Z"}, url))
+        empty.start()
+        self.addCleanup(empty.stop)
+        for year in range(2017, 2027):
+            self.contents(year)
+
+    def contents(self, year: int, *sections: str) -> None:
+        rows = [{"type": "title", "number": "22", "version": None, "name": "TITLE 22. LABOR"}, {"type": "chapter", "number": "22-9.5-2", "version": "", "name": "Chapter 2. Mills"}, *({"type": "section", "number": s, "version": "", "name": "Hours of mills", "year": str(year)} for s in sections)]
+        self.site[f"{IGA}/ic/{year}/Title_22.json"] = json.dumps(rows).encode()
+
+    def text(self, words: str, history: str = first, note: str = "", title: str = "Hours of mills", number: str = "22-9.5-2-4") -> str:
+        told = f"   Note: {note}\n" if note else ""
+        body = f"   Sec. 4. (a) {words[:7]}\n{words[7:]}\n     (b) A mill has:\n        (1) a wheel; and\n        (2) two\n        (2) stones.\n" if words else ""
+        return f"IC {number}          {title}\n{told}{body}{history}\n\n"
+
+    def edition(self, *texts: str, years: tuple[int, ...], chapter: str = "Chapter 2. Mills") -> None:
+        for year in years:
+            head = f"IC 22-9.5-2          {chapter}\n\n     22-9.5-2-1       Short title\n     22-9.5-2-4       Hours of mills\n\n"
+            other = "IC 22-9.5-2-1          Short title\n   Sec. 1. This is the mill law.\nAs added by P.L.3-2001, SEC.7.\n\nIndiana Code {y}\n"
+            self.site[f"{IGA}/ic/{year}/Title_22/Article_9.5/Chapter_2.pdf"] = ("%PDF" + head + (other if texts else "") + "".join(texts) + f"\nIndiana Code {year}\n").replace("{y}", str(year)).encode()
+
+    def changed(self) -> None:
+        self.edition(self.text(MILL), years=(2017, 2018, 2019))
+        self.edition(self.text(LATE_MILL, "As added by P.L.3-2001, SEC.7. Amended by P.L.40-2020,\nSEC.2."), years=(2020, 2021, 2025, 2026))
+
+    def test_an_edition_stands_for_the_first_of_july(self) -> None:
+        self.changed()
+        record, text = self.compare("2019-12-31", "2020-07-01")
+        self.assertEqual((record["decision"], record["id"], record["article"]), ("choose", "us-in/22", "§ 22-9.5-2-4"))
+        self.assertIn(f"### 22-9.5-2-4 — § 22-9.5-2-4: Hours of mills [text of the act since 20190701]\n(a) {MILL}\n(b) A mill has:\n(1) a wheel; and\n(2) two (2) stones.\n\n> [Indiana note, not law] As added by", text)
+        self.assertIn(f"[text of the act since 20200701]\n(a) {LATE_MILL}", text)
+        self.assertIn("could not be read here: P.L.40-2020", self.gaps(record))
+        rest, days = self.told(record), ("2019-12-31", "2020-07-01")
+        self.assertEqual(self.check(f'"{MILL}" [§ 22-9.5-2-4]({self.file(record)}#day1). {rest}', *days).partition(" ")[0], "passed")
+        self.assertTrue(self.check(f'"{MILL}" [§ 22-9.5-2-4]({self.file(record)}#day2). {rest}', *days).startswith("blocked"))
+        self.assertTrue(self.check(f'"{MILL.replace("noon", "dawn")}" [§ 22-9.5-2-4]({self.file(record)}#day1). {rest}', *days).startswith("blocked"))
+
+    def test_the_spring_before_a_change_is_not_proven(self) -> None:
+        self.changed()
+        record, text = self.compare("2020-03-01")
+        self.assertEqual((record["decision"], record["act_status"]["day1"]), ("incomplete", "unknown"))
+        self.assertNotIn(MILL, text)
+        self.assertIn("P.L.40-2020: it starts on 1 July 2020 unless it names another day", self.gaps(record))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-in/22-9.5-2-4", "--as-of", "20200301")
+
+    def test_an_act_of_a_special_session_after_the_edition(self) -> None:
+        self.edition(self.text(MILL), years=(2021, 2022))
+        self.edition(self.text(LATE_MILL, self.first + " Amended by P.L.170-2022(ss), SEC.2."), years=(2023, 2026))
+        self.assertEqual(self.compare("2022-09-01")[0]["decision"], "incomplete")
+
+    def test_two_texts_with_their_days(self) -> None:
+        old = self.text(MILL, note="This version of section effective until 1-1-2022. See also following version of this\nsection, effective 1-1-2022.")
+        new = self.text(LATE_MILL, self.first + " Amended by P.L.9-2021, SEC.1.", note="This version of section effective 1-1-2022. See also preceding version of this section,\neffective until 1-1-2022.")
+        self.edition(old, new, years=(2021,))
+        self.edition(self.text(LATE_MILL, self.first + " Amended by P.L.9-2021, SEC.1."), years=(2022, 2026))
+        record, text = self.compare("2021-12-31", "2022-01-01")
+        self.assertEqual((record["decision"], record["act_status"]["day1"], record["act_status"]["day2"]), ("choose", "in_force", "in_force"))
+        self.assertIn(f"## In force on 20211231 (day1)\n\n### 22-9.5-2-4 — § 22-9.5-2-4: Hours of mills [text of the act since 20210701]\n(a) {MILL}", text)
+        self.assertIn(f"[in force since 20220101]\n(a) {LATE_MILL}", text)
+        self.assertNotIn("more than one text", self.gaps(record))
+
+    def test_the_edition_gives_a_day_in_spring_itself(self) -> None:
+        self.edition(self.text(MILL), years=(2022,))
+        note = "This version of section effective {}. See also another version of this section."
+        self.edition(self.text(MILL, note=note.format("until 5-4-2023")), self.text(LATE_MILL, self.first + " Amended by P.L.9-2023, SEC.1.", note=note.format("5-4-2023")), years=(2023, 2024, 2026))
+        self.assertIn(MILL, self.run_law("text", "us-in/22-9.5-2-4", "--as-of", "20230503")[1])
+        self.assertIn(f"[in force since 20230504]\n(a) {LATE_MILL}", self.run_law("text", "us-in/22-9.5-2-4", "--as-of", "20230504")[1])
+
+    def test_two_acts_that_each_changed_the_section(self) -> None:
+        note = "This version of section amended by P.L.{}-2026, SEC.2. See also another version of this section."
+        self.edition(self.text(MILL, note=note.format(4)), self.text(LATE_MILL, note=note.format(5)), years=(2026,))
+        record, text = self.run_law("text", "us-in/22-9.5-2-4")
+        self.assertIn("more than one text with the number 22-9.5-2-4", " ".join(record["gaps"]))
+        self.assertIn(MILL, text)
+        self.assertIn("### 22-9.5-2-4-no-2 — ", text)
+
+    def test_repealed_later_and_repealed_with_its_chapter(self) -> None:
+        repeal = self.text("", self.first + " Repealed by P.L.9-2026, SEC.3.", note="This repeal of section effective 7-1-2027. See also preceding version of this section,\neffective until 7-1-2027.", title="Repealed")
+        self.edition(self.text(MILL, note="This version of section effective until 7-1-2027. See also following repeal of this section, effective 7-1-2027."), repeal, years=(2026,))
+        self.assertEqual(self.run_law("text", "us-in/22-9.5-2-4")[0]["act_status"], "in_force")
+        self.edition(repeal.replace("effective 7-1-2027.", "effective 7-1-2024."), years=(2026,))
+        self.assertEqual(self.run_law("text", "us-in/22-9.5-2-4")[0]["act_status"], "not_in_force")
+        self.edition(years=(2026,), chapter="Chapter 2. Expired\nAs added by P.L.3-2001, SEC.7. Expired 6-30-2021 by P.L.3-2001, SEC.7.")
+        self.site[f"{IGA}/ic/2026/Title_22/Article_9.5/Chapter_2.pdf"] = b"%PDFIC 22-9.5-2          Chapter 2. Expired\nAs added by P.L.3-2001, SEC.7. Expired 6-30-2021 by P.L.3-2001, SEC.7.\n\nIndiana Code 2026\n"
+        record, text = self.run_law("text", "us-in/22-9.5-2-4")
+        self.assertEqual(record["act_status"], "not_in_force")
+        self.assertIn("of its whole chapter 'Expired'", text)
+
+    def test_a_missing_file_is_told_from_a_failure(self) -> None:
+        self.edition(self.text(MILL), years=(2026,))
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-in/22-9.5-2-5")
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-in/22-9.5-3-1")
+        self.contents(2026, "22-9.5-3-1")
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-in/22-9.5-3-1")  # its contents have the section
+        self.edition(self.text(MILL, note="This version of section effective when a federal law ends."), years=(2026,))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-in/22-9.5-2-4")
+        self.site[f"{IGA}/ic/2026/Title_22/Article_9.5/Chapter_2.pdf"] = b"<html>Service unavailable</html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-in/22-9.5-2-4")
+        self.site.clear()
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-in/22-9.5-2-4")
+
+    def test_the_newest_edition_and_the_days_after_it(self) -> None:
+        self.edition(self.text(MILL), years=(2025,))
+        del self.site[f"{IGA}/ic/2026/Title_22.json"]
+        record, _ = self.compare("2025-08-01", "2026-05-01")
+        self.assertEqual(record["act_status"], {"day1": "in_force", "day2": "unknown", "today": "in_force"})
+        self.assertIn("the newest edition gives the law of 2025-07-01", self.gaps(record))
+        self.assertIsNone(self.run_law("text", "us-in/22-9.5-2-4")[0]["unmerged_changes"])
+
+    def test_search_needs_a_title(self) -> None:
+        self.contents(2026, "22-9.5-2-4")
+        found = [{"id": "us-in/22-9.5-2-4", "title": "Indiana Code § 22-9.5-2-4: Hours of mills (Chapter 2. Mills)", "citation_url": f"{IGA}/laws/2026/ic/titles/22#22-9.5-2-4"}]
+        self.assertEqual(self.search("labor mills"), found)
+        self.assertEqual(self.search("22 hours"), found)
+        self.stops(EXIT_NOT_FOUND, self.search, "labor zebra")
+        self.stops(EXIT_USAGE, self.search, "mills")
+        self.stops(EXIT_UPSTREAM, self.search, "elections mills")
 
 
 if __name__ == "__main__":
