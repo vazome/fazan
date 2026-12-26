@@ -6,6 +6,7 @@ import io
 import json
 import re
 import unittest
+from unittest import mock
 
 from fazan import us_states
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE
@@ -54,6 +55,7 @@ class Numbers(unittest.TestCase):
             ("us-tx/PR/92.019", "us-tx/PR", "/92.019"), ("us-tx/pr", "us-tx/PR", ""), ("Tex. Prop. Code § 92.019", "us-tx/PR", "/92.019"), ("Texas Property Code Section 92.019(a)(2)", "us-tx/PR", "/92.019"),
             ("Tex. Prop. Code Ann. § 24.005", "us-tx/PR", "/24.005"), ("Tex. Gov't Code § 411.0765", "us-tx/GV", "/411.0765"), ("Tex. Code Crim. Proc. art. 42A.053", "us-tx/CR", "/42A.053"),
             ("Tex. Health & Safety Code § 481.115", "us-tx/HS", "/481.115"),
+            ("us-fl/83.57", "us-fl/83", "/83.57"), ("us-fl/83", "us-fl/83", ""), ("Fla. Stat. § 83.57(3)", "us-fl/83", "/83.57"), ("section 83.57(3), Florida Statutes", "us-fl/83", "/83.57"),
         ):
             with self.subTest(said):
                 named = recognise(said)
@@ -242,6 +244,137 @@ class Texas(StateCase):
         self.stops(EXIT_USAGE, self.search, "late fee")
         self.on("20190801", self.old)
         self.assertEqual(self.run_law("text", "us-tx/PR/70.004", "--as-of", "20190801")[0]["id"], "us-tx/PR")
+
+
+# ---------------- Florida ----------------
+
+
+STATUTES = "https://www.flsenate.gov/Laws/Statutes"
+LAWS = "https://laws.flrules.org"
+HAY = "A stable shall give a horse hay once a day."
+MORE_HAY = "A stable shall give a horse hay twice a day."
+
+
+class Florida(StateCase):
+    state = "us-fl"
+    act = "us-fl/90"
+    article = "90.12"
+    newest = 2026
+
+    def setUp(self) -> None:
+        super().setUp()
+        patch = mock.patch("fazan._law.pdf_text", lambda body: body.decode())
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.acts("2020-5", "This act shall take effect July 1, 2020.")
+
+    def edition(self, words: str | None, *years: int, history: str = "s. 1, ch. 95-3.", note: str = "", number: str = "90.12") -> None:
+        """What the editions of these years have for a section; None: the page of the edition without it."""
+        for year in years:
+            section = f'''<div class="Section"><span class="SectionNumber">{number}&#x2003;</span><span class="Catchline"><span class="CatchlineText">Hay.</span><span class="EmDash">&#x2014;</span></span><span class="SectionBody"><div class="Subsection"><span class="Number">(1)&#x2003;</span><span class="Text">{words}</span></div></span><div class="History"><span class="HistoryTitle">History.</span><span class="EmDash">&#x2014;</span><span class="HistoryText">{history}</span></div>{f'<div class="Note"><span>Note.</span><span>&#x2014;</span><span>{note}</span></div>' if note else ''}</div>''' if words else ""
+            self.site[f"{STATUTES}/{year}/{number}"] = f'<html><body><h2>\n {min(year, self.newest)} Florida Statutes </h2><div class="HighlightBlock">{section}</div></body></html>'.encode()
+
+    def acts(self, key: str, *sections: str, signed: str = "Approved by the Governor June 2, 2020.") -> None:
+        words = "\n".join(f"Section {n}. {x}" for n, x in enumerate(("Section 90.12, Florida Statutes, is amended to read: 90.12 Hay.", *sections), 1))
+        self.site[f"{LAWS}/{key.replace('-', '/')}"] = f"CHAPTER {key}\nBe It Enacted by the Legislature of the State of Florida:\n{words}\n{signed}\n1\nCODING: Words stricken are deletions".encode()
+
+    def changed(self) -> None:
+        self.edition(HAY, 2018, 2019)
+        self.edition(MORE_HAY, 2020, 2021, 2025, 2026, history="s. 1, ch. 95-3; s. 1, ch. 2020-5.")
+
+    def test_the_act_tells_the_day_between_two_editions(self) -> None:
+        self.changed()
+        record, text = self.compare("2020-06-30", "2020-07-01")
+        self.assertEqual((record["decision"], record["id"], record["article"], record["rules_found"]), ("choose", "us-fl/90", "§ 90.12", 1))
+        self.assertIn(f"## In force on 20200630 (day1)\n\n### 90.12 — § 90.12: Hay [text of the act since 20200101]\n(1) {HAY}", text)
+        self.assertIn(f"## In force on 20200701 (day2)\n\n### 90.12 — § 90.12: Hay [in force since 20200701]\n(1) {MORE_HAY}", text)
+        self.assertEqual(self.gaps(record), "")
+        rest = self.told(record) + f' "This act shall take effect July 1, 2020" [rule]({self.file(record)}#rule)'
+        days = ("2020-06-30", "2020-07-01")
+        self.assertEqual(self.check(f'"{HAY}" [§ 90.12]({self.file(record)}#day1). {rest}', *days), "passed ")
+        self.assertTrue(self.check(f'"{MORE_HAY}" [§ 90.12]({self.file(record)}#day1). {rest}', *days).startswith("blocked"))
+        self.assertTrue(self.check(f'"{HAY.replace("once", "twice")}" [§ 90.12]({self.file(record)}#day1). {rest}', *days).startswith("blocked"))
+
+    def test_an_act_that_starts_when_it_becomes_a_law(self) -> None:
+        self.changed()
+        self.acts("2020-5", "This act shall take effect upon becoming a law.", signed="Approved by the Governor June 20, 2020.")
+        self.assertIn("[in force since 20200620]", self.compare("2020-06-25")[1])
+        self.acts("2020-5", "This act shall take effect July 1, 2020.", signed="Became a law without the Governor's approval July 9, 2020.")
+        self.assertIn("[text of the act since 20200101]\n(1) " + HAY, self.run_law("text", "us-fl/90.12", "--as-of", "20200705")[1])  # it was not a law yet on the day it names
+
+    def test_a_section_of_an_act_with_a_day_of_its_own(self) -> None:
+        self.changed()
+        other = "Except as otherwise expressly provided in this act, this act shall take effect July 1, 2020."
+        self.acts("2020-5", other)
+        self.assertEqual(self.compare("2020-07-05")[0]["decision"], "same")
+        body = self.site[f"{LAWS}/2020/5"].replace(b"Section 1. Section 90.12", b"Section 1. Effective October 1, 2020, section 90.12")
+        self.site[f"{LAWS}/2020/5"] = body
+        self.assertIn("[text of the act since 20200101]\n(1) " + HAY, self.compare("2020-07-05")[1])
+
+    def test_no_plain_day_leaves_the_words_open(self) -> None:
+        self.changed()
+        for clause in ("This act shall take effect July 1, 2020, except that section 1 shall take effect when a federal law is repealed.", "This act shall take effect on the same date that SB 7 does."):
+            self.acts("2020-5", clause)
+            record, text = self.compare("2020-09-01")
+            self.assertEqual((record["decision"], record["act_status"]["day1"]), ("incomplete", "unknown"))
+            self.assertNotIn(HAY, text.partition("20261225")[0])
+            self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-fl/90.12", "--as-of", "20200901")
+        del self.site[f"{LAWS}/2020/5"]
+        self.assertEqual(self.compare("2020-09-01")[0]["decision"], "incomplete")
+
+    def test_a_day_between_two_acts_of_one_year(self) -> None:
+        self.changed()
+        self.edition(MORE_HAY, 2020, history="s. 1, ch. 95-3; s. 1, ch. 2020-5; s. 1, ch. 2020-9.")
+        self.acts("2020-9", "This act shall take effect October 1, 2020.")
+        self.assertIn("with this day between", self.gaps(self.compare("2020-08-01")[0]))
+        self.assertIn("[in force since 20201001]", self.run_law("text", "us-fl/90.12", "--as-of", "20201101")[1])
+
+    def test_words_that_differ_without_an_act(self) -> None:
+        self.edition(HAY, 2019)
+        self.edition(MORE_HAY, 2020, 2025, 2026)
+        self.assertIn("names no act", self.gaps(self.compare("2020-08-01")[0]))
+
+    def test_not_yet_gone_and_never_there(self) -> None:
+        self.edition(None, 2009, 2010, 2019, 2025, 2026)
+        self.edition(MORE_HAY, 2020, 2021, history="s. 1, ch. 2020-5.")
+        record, _ = self.compare("2010-05-05", "2020-08-01")
+        self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "in_force", "today": "not_in_force"})
+        self.assertIn("NOT YET IN FORCE on this date: it starts on 20200701", self.run_law("text", "us-fl/90.12", "--as-of", "20200301")[1])
+        self.edition(None, 2025, 2026, number="90.13")
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-fl/90.13")
+
+    def test_an_edition_that_is_not_out_or_a_broken_page(self) -> None:
+        self.newest = 2025
+        self.edition(HAY, 2024, 2025, 2026)
+        record, _ = self.compare("2025-03-01")
+        self.assertIn("the edition of 2026 is not out", self.gaps(record))
+        self.assertIsNone(self.run_law("text", "us-fl/90.12")[0]["unmerged_changes"])
+        self.assertEqual(self.compare("2026-08-01")[0]["decision"], "incomplete")
+        self.site[f"{STATUTES}/2025/90.12"] = b"<html><body><h1>Just a moment</h1></body></html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-fl/90.12")
+
+    def test_the_older_editions_have_another_form(self) -> None:
+        self.edition(HAY.replace("a horse", "a horse’s foal"), 2010)
+        page = f'<html><body><h2>2009 Florida Statutes </h2><div class="HighlightBlock"><HTML><HEAD><TITLE>Section 90.12</TITLE></HEAD><P><B>90.12&nbsp; Hay.</B>--{HAY.replace("a horse", "a horse&#39;s foal")}<P>(2)&nbsp;Hay is dry.<SMALL><P><B>History.</B>--s. 1, ch. 95-3.</SMALL></div></body></html>'
+        self.site[f"{STATUTES}/2009/90.12"] = page.encode()
+        self.site[f"{STATUTES}/2008/90.12"] = page.replace("2009", "2008").encode()
+        _, text = self.run_law("text", "us-fl/90.12", "--as-of", "20090505")
+        self.assertIn("### 90.12 — § 90.12: Hay [text of the act since 20090101]\nA stable shall give a horse\'s foal hay once a day.\n(2) Hay is dry.\n\n> [Florida note, not law] History. s. 1, ch. 95-3.", text)
+
+    def test_notes_and_ends_are_told(self) -> None:
+        self.edition(HAY + " This section expires July 1, 2024.", 2025, 2026, note="Section 9, ch. 2020-5, provides that this section applies to horses bought after 2020.")
+        gaps = "\n".join(self.run_law("text", "us-fl/90.12")[0]["gaps"])
+        self.assertIn("applies to horses bought after 2020", gaps)
+        self.assertIn("expires July 1, 2024", gaps)
+
+    def test_search(self) -> None:
+        row = '<table id="clickableRows"><tr><th>Chapter</th></tr><tr><td><a href="/Laws/Statutes/2026/90.12">90.12</a></td><td>Hay.</td></tr></table>'
+        self.site[f"{STATUTES}/2026?query=%22a%20horse%22"] = f"<html><h2>2026 Florida Statutes</h2>{row}</html>".encode()
+        self.assertEqual(self.search("a horse"), [{"id": "us-fl/90.12", "title": "Fla. Stat. § 90.12: Hay", "citation_url": f"{STATUTES}/2026/90.12"}])
+        for asked in ("%22zebra%22", "zebra"):
+            self.site[f"{STATUTES}/2026?query={asked}"] = b"<html><h2>2026 Florida Statutes</h2></html>"
+        self.stops(EXIT_NOT_FOUND, self.search, "zebra")
+        self.stops(EXIT_USAGE, self.run_law, "text", "us-fl/90", "--article", "83.57")
 
 
 class Rules(unittest.TestCase):

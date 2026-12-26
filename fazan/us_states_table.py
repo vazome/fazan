@@ -48,6 +48,15 @@ STATES = {
             ),
             _TX_CODES,
         ),
+        State(
+            "us-fl", "Florida", "editions", "19980101", r"\d{1,4}", r"\d{1,4}\.\d+", "Florida Statutes § {section}", "us-fl/83", "83.57", (".flsenate.gov", ".laws.flrules.org"),
+            "Florida Statutes, as shown by the Florida Senate (https://www.flsenate.gov/Laws/Statutes), which calls the information on its site unverified. The acts themselves are the best evidence of the law.", 1.0,
+            (
+                r"Fla(?:\.|orida) Stat(?:s?\.|utes?)(?: Ann\.)?(?: \(\d{4}\))?,? (?:§+|[Ss]ections?|[Ss]s?\.)\s*(?P<section>[^\s(,]+)",
+                r"(?:§+|[Ss]ection|[Ss]\.)\s*(?P<section>[^\s(,]+)(?:\([\w.-]+\))*,? (?:Fla\. Stat\.|Florida Statutes|F\.S\.)",
+            ),
+            act_of_section=r"\d+",
+        ),
     )
 }
 

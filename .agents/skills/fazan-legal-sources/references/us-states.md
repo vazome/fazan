@@ -15,6 +15,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | State | Number | The words of a day are proven by |
 |---|---|---|
 | Texas | `us-tx/PR` + `92.019`: two letters for the code | the state's own text for any day since 1 January 2004 |
+| Florida | `us-fl/83` + `83.57`: the chapter | yearly editions, and the act that made a change; from 1 January 1998 |
 
 ## What stops you, and why
 
@@ -34,3 +35,9 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - Search ranks nothing. Name the code first (`property code late fee`) to look in that code only.
 - The site says on its page how far it has worked in the last session. A change that the site has not worked in yet is told as an open point.
 - Laws outside the codes (Vernon's Civil Statutes) and the constitution are not read.
+
+## Florida
+
+- An edition comes out in the summer or later. Until it does, the comparison warns that changes of this year can be missing.
+- The notes of the editors give acts and their first days. They are not law: quote the act.
+- When neither the edition nor a plain sentence of the act gives the first day, the day stays open.

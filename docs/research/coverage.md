@@ -64,6 +64,7 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | State | Dated wording | Terms | Access | Level | Status |
 |---|---|---|---|---|---|
 | Texas | per section, any day since 2004 | not found | JSON without documentation | compare by date | built: compare by date |
+| Florida | yearly editions from 1997, and the acts | not found | HTML, PDF | compare by date, with days that stay open | built: compare by date from 1998 |
 | Missouri, Utah | per section, with its days | Missouri "TBD"; Utah personal use, or with attribution | HTML | compare by date | later |
 | District of Columbia | snapshots since October 2021 | public domain | XML on GitHub | compare by date | later |
 | Minnesota, Iowa, Indiana, Connecticut, Washington | yearly editions | Minnesota claims no copyright, Washington does; the others silent | HTML, PDF | yearly editions | later |

@@ -221,6 +221,11 @@ names = ["Texas Legislature", "Texas", "Texas Legislative Council", "Texas Statu
 homepage = "https://statutes.capitol.texas.gov"
 
 [[body]]
+id = "us-fl-legislature"
+names = ["Florida Legislature", "Florida", "Florida Senate", "Florida Statutes"]
+homepage = "https://www.flsenate.gov"
+
+[[body]]
 id = "us-federal-register"
 names = ["Federal Register", "Office of the Federal Register", "US executive orders", "Executive Order"]
 homepage = "https://www.federalregister.gov"
@@ -1063,6 +1068,16 @@ bodies = ["us-tx-legislature"]
 url = "https://statutes.capitol.texas.gov/"
 command = "fazan search --in us-tx <words>, then fazan compare <number> <section>"
 holds = "The codes of Texas, each section as it stood on any day since 1 January 2004, with the sections of the changing acts that say when they start and for whom. Not the constitution nor the statutes outside the codes. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/fl-statutes"
+bodies = ["us-fl-legislature"]
+url = "https://www.flsenate.gov/Laws/Statutes"
+command = "fazan search --in us-fl <words>, then fazan compare <number> <section>"
+holds = "Florida Statutes by yearly editions, compared by date from 1 January 1998 with the acts that made the changes. A day that the editions and acts do not settle is told as not proven. No court rulings, no regulations, no city or county rules"
 law = true
 automation = "allowed"
 checked = 2026-12-26
