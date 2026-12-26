@@ -113,7 +113,7 @@ function Swap({ wrong, right, widths, red, at }: { wrong: string; right: string;
     <span style={{ display: "inline-block", position: "relative", verticalAlign: "bottom", height: 73, width: mix(...widths, roll) }}>
       {/* The window is wider than the word, so that only its upper and lower edges, which are soft, cut the roll. */}
       <span style={{ position: "absolute", left: -10, top: 0, width: 360, height: 73, overflow: "hidden", maskImage: soft }}>
-        <span style={{ ...word, color: red && `color-mix(in srgb, ${red} ${go(T.blocked + 0.2, 0.2) * 100}%, var(--ink))`, transform: roll > 0 ? `translateY(${-roll * 100}%)` : undefined }}>
+        <span style={{ ...word, color: red && `color-mix(in srgb, ${red} ${go(T.blocked + 0.2, 0.2) * 100}%, var(--ink))`, opacity: Math.max(UNSEEN, Math.min(1, (0.8 - roll) * 3)), transform: roll > 0 ? `translateY(${-roll * 100}%)` : undefined }}>
           {wrong}
           {red && <span style={{ position: "absolute", left: -4, right: -4, top: 40, height: 6, background: red, transformOrigin: "0 0", transform: `scaleX(${go(T.strike, 0.35, MOVE)})` }} />}
         </span>
