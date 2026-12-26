@@ -200,6 +200,15 @@ STATES = {
             ),
             act_of_section=r"\d+[a-z]?",
         ),
+        State(
+            "us-sd", "South Dakota", "notes", "", r"\d{1,2}[A-Z]?", r"\d{1,2}[A-Z]?-\d{1,3}[A-Z]?-\d+[A-Z]?(?:\.\d+)?[A-Z]?", "SDCL {section}", "us-sd/43", "43-32-24", (".sdlegislature.gov",),
+            "South Dakota Codified Laws, Legislative Research Council (https://sdlegislature.gov/Statutes). If the site differs from the printed Code, the printed Code prevails.", 2.0,
+            (
+                rf"S\.?D\.?C\.?L\.?,? (?:{_SECTION_SIGN})?(?P<section>[^\s(,]+)",
+                rf"(?:S\. ?D\.|South Dakota) Codified Laws(?: Ann\.)?,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
+            ),
+            act_of_section=r"\d+[A-Z]?",
+        ),
     )
 }
 

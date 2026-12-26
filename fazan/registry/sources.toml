@@ -276,6 +276,11 @@ names = ["Kansas Office of Revisor of Statutes", "Kansas", "Kansas Statutes Anno
 homepage = "https://ksrevisor.gov"
 
 [[body]]
+id = "us-sd-legislature"
+names = ["South Dakota Legislature", "South Dakota", "South Dakota Codified Laws", "South Dakota Legislative Research Council"]
+homepage = "https://sdlegislature.gov"
+
+[[body]]
 id = "us-dc-council"
 names = ["Council of the District of Columbia", "District of Columbia", "Washington DC", "Washington, D.C.", "D.C. Code"]
 homepage = "https://dccouncil.gov"
@@ -1244,6 +1249,16 @@ bodies = ["us-ks-revisor"]
 url = "https://ksrevisor.gov/ksa.html"
 command = "fazan search --in us-ks <words>, then fazan compare <number> <section>"
 holds = "Kansas Statutes: today's words, proven back to the first day of the last act on the section and no further. The acts themselves are not read. No court rulings, no regulations, no city or county rules"
+law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/sd-statutes"
+bodies = ["us-sd-legislature"]
+url = "https://sdlegislature.gov/Statutes"
+command = "fazan search --in us-sd <words>, then fazan compare <number> <section>"
+holds = "South Dakota Codified Laws: today's words, proven back to the last change of the section and no further, with what young acts say about their start. The search looks through names only. No court rulings, no administrative rules, no city or county rules"
 law = true
 automation = "allowed"
 checked = 2026-12-26

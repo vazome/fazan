@@ -84,6 +84,7 @@ class Numbers(unittest.TestCase):
             ("S.C. Code Ann. § 27-40-210(1)", "us-sc/27", "/27-40-210"), ("us-sc/36-2A-101", "us-sc/36", "/36-2A-101"),
             ("25 Del. C. § 5514(a)", "us-de/25", "/5514"), ("Del. Code Ann. tit. 11, § 1447A", "us-de/11", "/1447A"),
             ("K.S.A. 58-2550(b)", "us-ks/58", "/58-2550"), ("K.S.A. 2025 Supp. 79-32,110", "us-ks/79", "/79-32,110"), ("Kan. Stat. Ann. § 16a-1-101", "us-ks/16a", "/16a-1-101"), ("us-ks/74-99B01", "us-ks/74", "/74-99b01"), ("us-ks/16A", "us-ks/16a", ""),
+            ("SDCL 43-32-24", "us-sd/43", "/43-32-24"), ("S.D. Codified Laws § 57A-2A-101(1)", "us-sd/57A", "/57A-2A-101"), ("SDCL § 60-11-3.1", "us-sd/60", "/60-11-3.1"), ("us-sd/57a", "us-sd/57A", ""),
         ):
             with self.subTest(said):
                 named = recognise(said)
@@ -2118,6 +2119,161 @@ class Kansas(StateCase):
         self.stops(EXIT_NOT_FOUND, self.search, "zebra")
         self.site[address.format("%22zebra%22")] = b"<html>Maintenance</html>"
         self.stops(EXIT_UPSTREAM, self.search, "zebra")
+
+
+# ---------------- South Dakota ----------------
+
+
+DAKOTA = "https://sdlegislature.gov/"
+DAKOTA_BARLEY = "Every stable shall give a horse a scoop of barley."
+DAKOTA_HISTORY = "SL 1976, ch 26, § 3; SL 2020, ch 79, § 1."
+
+
+class SouthDakota(StateCase):
+    state = "us-sd"
+    act = "us-sd/40"
+    article = "40-32A-24"
+
+    def setUp(self) -> None:
+        super().setUp()
+        patch = mock.patch("fazan._law.pdf_text", lambda body: body.decode().removeprefix("%PDF"))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.sent: dict[str, str] = {}
+        self.effective("2026-12-25")
+
+    def get(self, url: str, **how: object) -> tuple[int, bytes, dict[str, str], str]:
+        if url in self.sent:
+            self.assertFalse(how.get("follow_redirects", True))
+            self.asked.append(url)
+            return 302, b"", {RETRIEVED_AT: "2026-12-25T00:00:00Z", "location": self.sent[url]}, url
+        return super().get(url, **how)
+
+    def effective(self, day: str) -> None:
+        self.site[f"{DAKOTA}api/Statutes/LastStatuesEffectiveDate"] = f'"{day}T00:00:00-06:00"'.encode()
+
+    def part(self, number: str, title: str, markup: str) -> None:
+        self.site[f"{DAKOTA}api/Statutes/Statute/{number}"] = json.dumps({"Statute": number, "CatchLine": title, "Html": f"<html><head><title>{number} X</title><style>p {{}}</style></head><body><div>{markup}</div></body></html>"}).encode()
+
+    def section(self, *lines: str, history: str = DAKOTA_HISTORY, title: str = "Barley of a horse--Scoop. ", after: str = "") -> None:
+        words = "".join(f"<p><span>{x}</span></p>" for x in lines)
+        self.part("40-32A-24", title, f"<p><a href='x'><span>40-32A-24</span></a><span>.\u00a0</span><span>{title.strip()}</span></p>{words}<p> </p><p><span>Source:</span><span>  {history}</span></p>{after}")
+
+    def bill(self, *sections: str, year: str = "2020", number: str = "79", pdf: bool = True, end: str = "") -> None:
+        words = "\n".join([f"Chapter {number}", "An Act to feed horses.", "BE IT ENACTED BY THE LEGISLATURE OF THE STATE OF SOUTH DAKOTA:", *(f"Section {n}. {x}" for n, x in enumerate((f"That § 40-32A-24 be AMENDED:\n40-32A-24. {DAKOTA_BARLEY} This is effective.", *sections), 1)), end, f"Signed March 20, {year}", "Underscores indicate new language."])
+        address = "https://mylrc.sdlegislature.gov/api/Documents/" + ("7.pdf" if pdf else "SessionLaw/7.html")
+        self.sent[f"{DAKOTA}api/SessionLaws/{year}/{number}/null/null"] = f"{DAKOTA}pdfviewer/viewer.html?documentid=7#page=1" if pdf else address
+        self.site[address] = (f"%PDF{words}" if pdf else f"<html><!-- x --><pre>{words}</pre></html>").encode()
+
+    def test_an_act_that_names_no_day_starts_on_the_first_of_july(self) -> None:
+        self.section(DAKOTA_BARLEY)
+        rule = "Section 1 of this Act applies only to horses bought after June 30, 2020."
+        for pdf in (True, False):
+            self.bill(rule, pdf=pdf)
+            record, text = self.compare("1970-01-01", "2020-06-30", "2020-07-01")
+            self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "unknown", "day3": "in_force", "today": "in_force"})
+            self.assertIn(f"### 40-32A-24 — § 40-32A-24: Barley of a horse--Scoop [in force since 20200701]\n{DAKOTA_BARLEY}\n\n> [South Dakota note, not law] Source: SL 1976", text)
+            rules = text.partition(RULES)[2]
+            self.assertIn(rule, rules)
+            self.assertNotIn("scoop of barley", rules)
+            self.assertNotIn("Signed", rules)
+        record, _ = self.compare("2020-07-01")
+        rest, file = self.told(record) + f' "{rule}" [rule]({self.file(record)}#rule)', self.file(record)
+        self.assertEqual(self.check(f'"{DAKOTA_BARLEY}" [SDCL 40-32A-24]({file}#day1). {rest}', "2020-07-01"), "passed ")
+        self.assertTrue(self.check(f'"{DAKOTA_BARLEY.replace("scoop", "sack")}" [SDCL 40-32A-24]({file}#day1). {rest}', "2020-07-01").startswith("blocked"))
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-sd/40-32A-24", "--as-of", "20200630")
+
+    def test_an_act_with_a_start_of_its_own(self) -> None:
+        self.section(DAKOTA_BARLEY)
+        for said, end, status in (
+            ("This Act is effective beginning January 1, 2021.", "", ("unknown", "in_force")),
+            ("Section 1 of this Act is effective on January 1, 2021.", "", ("unknown", "unknown")),
+            ("Whereas, this Act is necessary, an emergency is hereby declared to exist.", "", ("unknown", "unknown")),
+            ("Horses are fed.", "This Act takes effect when the governor says so.", ("unknown", "unknown")),
+        ):
+            self.bill(said, end=end)
+            record, _ = self.compare("2020-12-31", "2021-01-01")
+            self.assertEqual((record["act_status"]["day1"], record["act_status"]["day2"], record["act_status"]["today"]), (*status, "in_force"), said)
+
+    def test_an_act_that_cannot_be_read_leaves_three_years_open(self) -> None:
+        self.section(DAKOTA_BARLEY)
+        self.sent[f"{DAKOTA}api/SessionLaws/2020/79/null/null"] = f"{DAKOTA}pdfviewer/viewer.html?documentid=7#page=613"  # a volume
+        self.assertEqual(self.compare("2022-01-01", "2024-01-01")[0]["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"})
+        self.sent[f"{DAKOTA}api/SessionLaws/2020/79/null/null"] = f"{DAKOTA}pdfviewer/viewer.html?documentid=7#page=1"
+        self.site["https://mylrc.sdlegislature.gov/api/Documents/7.pdf"] = b"%PDF Chapter 80 BE IT ENACTED"
+        self.stops(EXIT_UPSTREAM, self.compare, "2022-01-01")
+
+    def test_the_days_in_a_history(self) -> None:
+        for history, before, first in (
+            ("SL 1976, ch 26, § 3; SL 2021, ch 224, § 1, eff. Mar. 17, 2021", "2021-03-16", "2021-03-17"),
+            ("SL 1979, ch 35 (Supreme Court Rule 78-2); SL 2022, ch 251 (Supreme Court Rule 21-10), eff. Jan. 1. 2022.", "2021-12-31", "2022-01-01"),
+            ("SD RCP, Rule 12 (b), as adopted by Sup. Ct. Order March 29, 1966, effective July 1, 1966; as amended by Sup. Ct. Order No. 2, March 31, 1969, effective July 1, 1969", "1969-06-30", "1969-07-01"),
+            ("SDC 1939, § 17.06; SL 2015, ch 279 (Initiated Measure 18), § 1, eff. Jan. 1, 2015; SL 2015, ch 261, § 1, rejected Nov. 8, 2016", "2014-12-31", "2015-01-01"),
+        ):
+            self.section(DAKOTA_BARLEY, history=history)
+            self.assertEqual(self.compare(before, first)[0]["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"}, history)
+        self.section(DAKOTA_BARLEY, history="SL 1976, ch 26, § 3; changed in some new way")
+        self.assertEqual(self.compare("2026-01-01")[0]["act_status"]["day1"], "unknown")
+        self.section(DAKOTA_BARLEY, history="SL 1976, ch 26, § 3; SL 2025 (SS), ch 1, § 3")  # a special session
+        self.assertEqual(self.compare("2026-01-01")[0]["act_status"]["day1"], "unknown")
+        self.section(DAKOTA_BARLEY, history="CivC 1877, § 1033; SDC 1939, § 60.01")
+        self.assertEqual(self.compare("1950-01-01", "1980-01-01")[0]["act_status"], {"day1": "unknown", "day2": "in_force", "today": "in_force"})
+        self.section(DAKOTA_BARLEY, history="SL 1976, ch 26, § 3; SL 2026, ch 9, § 1, eff. Jan. 1, 2027")
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-sd/40-32A-24")
+
+    def test_no_words_of_an_old_page_are_lost(self) -> None:
+        self.part("40-32A-24", "Barley. ", f"\n<b>40-32A-24.\n Barley.</b> {DAKOTA_BARLEY}<br>\nMore\nwords.<div>Bare words.</div><table><tr><td><p>Horse</p></td><td>2</td></tr></table><p>Source: SDC 1939, § 1.</p>")
+        self.assertIn(f"\n{DAKOTA_BARLEY}\nMore words.\nBare words.\nHorse | 2\n\n>", self.run_law("text", "us-sd/40-32A-24")[1])
+
+    def test_a_text_for_some_days_is_not_served(self) -> None:
+        self.section("(Text of section effective until July 1, 2027) " + DAKOTA_BARLEY)
+        self.bill()
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-sd/40-32A-24")
+        self.section(DAKOTA_BARLEY, title="Barley. (Effective July 1, 2027) ")
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-sd/40-32A-24")
+
+    def test_repealed_rejected_and_missing(self) -> None:
+        said = "Repealed by SL 2005, ch 120, § 395, eff. July 1, 2006"
+        self.part("40-32A-24", f"40-32A-24.\u00a0{said}.", f"40-32A-24\n<br><p>\n40-32A-24.\n&nbsp;<div>{said}.</div>")
+        self.assertEqual(self.compare("2006-06-30", "2006-07-01")[0]["act_status"], {"day1": "unknown", "day2": "not_in_force", "today": "not_in_force"})
+        self.part("40-32A-24", "Rejected by referendum.", "<p>40-32A-24. Rejected by referendum.</p>")
+        self.assertIn("NOT IN FORCE on this date: it never was", self.compare("2016-06-30")[1])
+        self.part("40-32A", "BARLEY", "<p>40-32A-8    40-32A-8 to 40-32A-10. Repealed by SL 1976, ch 158, § 22-8</p><p>40-32A-12    40-32A-12, 40-32A-13. Repealed by SL 1980, ch 1, § 2</p>")
+        for number in ("9", "10", "13"):  # only the first of a range has a page
+            self.assertEqual(self.run_law("text", f"us-sd/40-32A-{number}")[0]["act_status"], "not_in_force")
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-sd/40-32A-11")
+        self.stops(EXIT_NOT_FOUND, self.run_law, "text", "us-sd/41-1-1")
+
+    def test_a_number_with_only_a_title(self) -> None:
+        self.part("40-32A-24", "40-32A-24.\u00a0Pleadings", "<p>40-32A-24.</p><p>Pleadings</p>")
+        self.assertIn("rules of court", self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-sd/40-32A-24") + self.refused(EXIT_UPSTREAM, "text", "us-sd/40-32A-24"))
+
+    def test_the_day_for_which_the_laws_stand(self) -> None:
+        self.section(DAKOTA_BARLEY, history="SL 1976, ch 26, § 3")
+        self.assertEqual(self.run_law("text", "us-sd/40-32A-24")[0]["unmerged_changes"], [])
+        self.effective("2026-07-01")
+        self.assertIsNone(self.run_law("text", "us-sd/40-32A-24")[0]["unmerged_changes"])
+        self.assertEqual(self.run_law("text", "us-sd/40-32A-24", "--as-of", "20260701")[0]["unmerged_changes"], [])
+        self.assertIn("those in effect on 2026-07-01", self.gaps(self.compare("2020-01-01")[0]))
+
+    def test_broken_answers(self) -> None:
+        for body in (b"<html>Loading...</html>", b"{}", json.dumps({"Statute": "40-32A-25", "CatchLine": "x", "Html": "<p>40-32A-25. x</p>"}).encode(), json.dumps({"Statute": "40-32A-24", "CatchLine": "Barley.", "Html": "<p>Error</p>"}).encode()):
+            self.site[f"{DAKOTA}api/Statutes/Statute/40-32A-24"] = body
+            self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-sd/40-32A-24")
+        self.section(DAKOTA_BARLEY)
+        self.site[f"{DAKOTA}api/Statutes/LastStatuesEffectiveDate"] = b"<html>Loading...</html>"
+        self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-sd/40-32A-24")
+
+    def test_search(self) -> None:
+        self.site[f"{DAKOTA}api/Statutes/Title"] = json.dumps([{"Statute": "39", "CatchLine": "FOOD"}, {"Statute": "40", "CatchLine": "ANIMALS"}]).encode()
+        self.part("40", "ANIMALS", "<p>TITLE 40</p><p>01\u00a0\u00a0 Brands</p><p>32A\u00a0\u00a0 Feeding Of Horses</p><p>CHAPTER 40-1</p><p>02 Not a chapter</p>")
+        self.part("40-1", "BRANDS", "<p>40-1-1    Brand.</p>")
+        self.part("40-32A", "FEEDING", "<a>40-32A-23</a> &nbsp;\nHay for horses.\n<br><a>40-32A-24</a>&nbsp;\nBarley for horses.<br><p>40-32A-24. Barley for horses.</p>")
+        rows = self.search("40 barley for horses")
+        self.assertEqual(rows[0], {"id": "us-sd/40-32A-24", "title": "SDCL 40-32A-24: Barley for horses (Feeding Of Horses)", "citation_url": f"{DAKOTA}Statutes/40-32A-24"})
+        self.assertEqual(self.search("animals barley")[0]["id"], "us-sd/40-32A-24")
+        self.stops(EXIT_NOT_FOUND, self.search, "40 zebra")
+        self.stops(EXIT_USAGE, self.search, "zebra")
 
 
 class Rules(unittest.TestCase):

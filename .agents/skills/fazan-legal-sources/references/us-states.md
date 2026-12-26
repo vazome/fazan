@@ -31,6 +31,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | South Carolina | `us-sc/41` + `41-10-30`: the title | today's text and its dated history, back to the last change only |
 | Delaware | `us-de/25` + `5514`: the title | today's text and the acts in its history, back to the last change only |
 | Kansas | `us-ks/58` + `58-2550`: the chapter | today's text and the first day of the last act, back to that act only |
+| South Dakota | `us-sd/43` + `43-32-24`: the title | today's text and the acts in its history, back to the last change only |
 
 ## What stops you, and why
 
@@ -179,3 +180,12 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - The acts are not read. The session laws are on the site of the secretary of state: ask the person to look there for a rule on older cases.
 - The site says up to which session it goes. It calls its version unofficial: the printed one counts.
 - The constitution and the regulations are not read.
+
+## South Dakota
+
+- The history names a first day when it is not the usual one ("eff. Mar. 17, 2011"). Without it an act of a regular session starts on 1 July by SDCL 2-14-16. Fazan reads a young act to see that it says nothing else. If it does, or cannot be read, the days after it stay open for three years.
+- An act "rejected" by the voters never held and is left out. Rules of the Supreme Court count as changes.
+- The Code Commission may correct words without an act (SDCL 2-16-9). The history does not show it: for an old day, look at the printed code when a single word decides the case.
+- The site says for which day its laws stand. A later date has an open point.
+- In the rules of court (chapter 15-6) paragraphs such as `15-6-12(b)` are sections of their own. They are not read here, nor are the constitution and the administrative rules.
+- Search goes by the names of titles, chapters and sections, not by the text. Name the title first: `fazan search --in us-sd 43 lease security deposit`.
