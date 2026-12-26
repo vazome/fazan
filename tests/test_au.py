@@ -461,6 +461,10 @@ class Australia(CountryCase):
         del self.site[every]
         self.stops(EXIT_UPSTREAM, self.search, "ferries fees")
 
+    def test_the_laws_in_a_history_and_a_run_of_digits_that_is_none(self) -> None:
+        self.assertEqual(au._cites("am Nos. 11 and 116, 1990; No 83, 2022"), {"11, 1990", "116, 1990", "83, 2022"})
+        self.assertEqual(au._cites("am No. " + "0" * 60 + "x"), set())  # took hours when the pattern could split the digits in every way
+
     def test_no_file_is_written_beside_the_record(self) -> None:
         self.run_law("text", self.act, "--article", "4B")
         self.assertEqual({f.suffix for f in Path(self.dir / "sources").iterdir()}, {".md", ".jsonl"})

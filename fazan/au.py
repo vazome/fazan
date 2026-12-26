@@ -726,7 +726,7 @@ def _cites(how: str) -> set[str]:
     """The laws in a history: "am Nos. 11 and 116, 1990; No 83, 2022" gives "11, 1990", "116, 1990", "83, 2022"."""
     out = set(re.findall(r"\bF\d{4}[A-Z]\d{5}\b", how))
     for part in re.split(r";", how):
-        for numbers, year in re.findall(r"((?:\d+(?:, | and )?)+), ?(\d{4})\b", part):
+        for numbers, year in re.findall(r"(?<!\d)(\d+(?:(?:, | and )\d+)*), ?(\d{4})\b", part):
             out |= {f"{n}, {year}" for n in re.findall(r"\d+", numbers)}
     return out
 
