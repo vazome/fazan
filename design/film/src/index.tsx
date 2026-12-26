@@ -10,7 +10,7 @@ registerRoot(() => (
     calculateMetadata={async ({ props }) => ({ props: { ...props, logo: await (await fetch(logo)).text() } })}
     width={1680}
     height={900}
-    fps={30}
-    durationInFrames={T.end}
+    fps={60}
+    durationInFrames={Math.round(T.end * 60)}
   />
 ));
