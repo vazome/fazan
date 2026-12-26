@@ -1,4 +1,4 @@
-// What the four concept films share: Word, Stamp, Bird and Screen. They are proposals, to be looked at beside Film.tsx and Tape.tsx.
+// What the concept films share. They are proposals, to be looked at beside Film.tsx and Tape.tsx.
 import { loadFont } from "@remotion/fonts";
 import type { CSSProperties, ReactNode } from "react";
 import { Easing, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
