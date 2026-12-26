@@ -1,6 +1,6 @@
 # Fazan
 
-Finds official law, shows what it said on the dates of a case, and checks that an answer quotes it correctly. Spain, EU, UK, European Court of Human Rights, UN. People read [README.md](README.md).
+Finds official law, shows what it said on the dates of a case, and checks that an answer quotes it correctly. Spain, EU, UK, European Court of Human Rights, UN, and the other countries of `COUNTRIES` in `fazan/act.py`. People read [README.md](README.md).
 
 ## Two kinds of work
 
