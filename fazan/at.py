@@ -289,7 +289,7 @@ def _wordings(law: Law, article: str) -> list[Norm]:
 
 # Both forms of a text, the XML of one provision and the page of a whole act, are first turned into lines with these signs.
 _GLUE, _HEAD, _CELL, _SLANT, _UPRIGHT = "\x00", "\x01", "\x02", "\x03", "\x04"
-_SIGNS = {"nbsp": " ", "tab": " ", "br": " ", "gdash": "–", "abstand": "\n", "binary": f" {IMAGE} ", "img": f" {IMAGE} ", "inhaltsvz": "", "col": "", "hr": "\n", "a": "", "colgroup": "", "amp": "&", "aw": "", "wechsel": ""}
+_SIGNS = {"nbsp": " ", "tab": " ", "br": " ", "gdash": "-", "abstand": "\n", "binary": f" {IMAGE} ", "img": f" {IMAGE} ", "inhaltsvz": "", "col": "", "hr": "\n", "a": "", "colgroup": "", "amp": "&", "aw": "", "wechsel": ""}
 _LINES = {"absatz", "listelem", "schlussteil", "tr", "li", "p", "div", "table", "liste", "ol", "ul", "h5"}
 
 

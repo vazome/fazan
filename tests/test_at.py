@@ -264,7 +264,7 @@ class At(CountryCase):
         )
         self.old["xml"] = doc("NOR10000001", "§ 4", words, "2001-05-01")["xml"]
         text = self.run_law("text", self.act, "--article", "4", "--as-of", "2010-01-01")[1]
-        self.assertIn(f"\nBoot | 4 Euro\n1. Ruderboote,\n{at.IMAGE}\nvon 3{at.SIGN}bis–4", text)
+        self.assertIn(f"\nBoot | 4 Euro\n1. Ruderboote,\n{at.IMAGE}\nvon 3{at.SIGN}bis-4", text)
         self.assertEqual(self.compare("2010-01-01")[0]["decision"], "incomplete", "a picture that changed cannot be compared")
 
     def test_an_annex_in_a_file_is_not_a_text(self) -> None:
