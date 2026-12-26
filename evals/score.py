@@ -37,7 +37,7 @@ def act_id(value: object) -> str:
     found = re.search(r"BOE-A-\d{4}-\d+|\b[03]\d{4}[A-Z]\d{4}", text)
     if found:
         return re.sub(r"^0", "3", found[0])
-    cets = re.search(r"\bC?ETS\s*(?:NO\.?\s*)?(\d{1,3})\b", text)
+    cets = re.search(r"\bC?ETS[\s:]*(?:NO\.?\s*)?(\d{1,3})\b", text)
     return f"CETS {int(cets[1])}" if cets else ""
 
 
@@ -48,15 +48,23 @@ def same(name: str, got: object, wanted: str) -> bool:
     return {"true": "yes", "false": "no"}.get(text, text) == wanted
 
 
+def tidy(text: str) -> str:
+    """Without what a saved page adds to the words: the bars of a table, and a space left before a comma or stop."""
+    return re.sub(r"\s+(?=[,.;:)])", "", re.sub(r"\s*\|[\s|]*", " ", text))
+
+
 def quoted(text: str, quote: object, must_say: str) -> bool:
     """Whether the quotation stands word for word in the text, holds the deciding words, and is long enough to be one."""
-    flat = quotes.flat(str(quote or "")).strip(" \"'.,;:-")
+    text, flat = tidy(text), tidy(quotes.flat(str(quote or ""))).strip(" \"'.,;:-")
+    flat = re.sub(r"^\d{1,2}\.\s+", "", flat)  # the number of a list is not in the text of a saved page
     parts = [p.strip() for p in re.split(r"\[?\(?\.\.\.\)?\]?|…", flat) if p.strip()]
     if sum(map(len, parts)) < 15 or not re.search(must_say, flat, re.I):
         return False
     at = 0
     for part in parts:
         found = quotes.find_bounded(text, part, at)
+        if found < 0:  # a quotation may start with a capital that the middle of a sentence does not have
+            found = quotes.find_bounded(text, part[0].swapcase() + part[1:], at)
         if found < 0:
             return False
         at = found + len(part)

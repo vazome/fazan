@@ -7,7 +7,9 @@
 | `build.py` | The shapes of the bird, colours, icon, logo and social image |
 | `sheet.py` | The overview page |
 | `readme.py` | The three pictures of the main README: `questions`, `dates` and `quote`, light and dark |
+| `benchmarks.py` | The figures of [docs/benchmarks.md](../docs/benchmarks.md), from the scores in `evals/results`. Run it alone: `uv run design/benchmarks.py` |
 | `shot.sh` | Turns an SVG or a page into a PNG |
+| `film/` | The film for the main README, made with [Remotion](https://www.remotion.dev) (free for one person or a team of up to three). `cd film && pnpm install`, then `pnpm studio` to watch it while you edit and `pnpm film` to write the light and dark AVIF. Needs `ffmpeg`. Everything stays in that folder |
 | `font/` | Besley, with its licence (SIL Open Font License 1.1) |
 | `rejected/` | Six earlier ideas |
 

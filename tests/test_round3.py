@@ -1387,6 +1387,36 @@ class TestRound3(Case):
             res = score(q29, {"q": 29, "fields": {"already_forbidden": "yes", "forbidden_from": "2024-08-18"}, "rule_act": "32023R1542", "rule_quote": quote}, q29_texts)
             self.assertEqual(res, {"q": 29, "fields": True, "rule_act": True, "sentence": True}, quote)
 
+    def test_dated_law_eval_key_accepts_the_one_euro_company_that_could_already_be_founded(self) -> None:
+        from evals.score import KEY, score
+
+        q24 = next(k for k in KEY if k["q"] == 24)
+        sentence = "podrán constituirse sociedades de responsabilidad limitada con una cifra de capital social inferior al mínimo legal en los términos previstos en el artículo siguiente."
+        texts = {tuple(cmd): sentence for r in q24["rules"] for cmd in r["texts"]}
+        for act in ("BOE-A-2013-10074", "BOE-A-2010-10544"):
+            res = score(q24, {"q": 24, "fields": {"possible_on_that_day": "yes", "possible_from": "2013-09-29"}, "rule_act": act, "rule_quote": sentence}, texts)
+            self.assertEqual(res, {"q": 24, "fields": True, "rule_act": True, "sentence": True}, act)
+
+
+    def test_eval_accepts_the_act_that_wrote_the_sentence_and_the_marks_of_a_saved_page(self) -> None:
+        from evals.score import KEY, act_id, quoted, score
+
+        for q, act, fields, sentence in (
+            (5, "BOE-A-2019-3244", {"weeks": 12}, "A partir de 1 de enero de 2020, en el caso de nacimiento, el otro progenitor contará con un periodo de suspensión total de doce semanas"),
+            (10, "BOE-A-2020-11043", {"in_effect_on_that_day": "no", "effective_from": "2021-04-02"}, "archivo único electrónico producirán efectos a partir del día 2 de abril de 2021"),
+        ):
+            key = next(k for k in KEY if k["q"] == q)
+            texts = {tuple(cmd): sentence for r in key["rules"] for cmd in r["texts"]}
+            self.assertEqual(score(key, {"q": q, "fields": fields, "rule_act": act, "rule_quote": sentence}, texts), {"q": q, "fields": True, "rule_act": True, "sentence": True})
+        self.assertTrue(quoted("| 8. Utilizar, sujetando con la mano, dispositivos de telefonía móvil. | 6 | | 9. Arrojar |", "Utilizar, sujetando con la mano, dispositivos de telefonía móvil.\t6", "mano"))
+        self.assertTrue(quoted("el anexo I bis , parte I, punto 1.13.", "el anexo I bis, parte I, punto 1.13.", "anexo"))
+        self.assertTrue(quoted("y por ello su duración no podrá ser superior a seis meses.", "Su duración no podrá ser superior a seis meses", "seis"))
+        self.assertFalse(quoted("y por ello su duración no podrá ser superior a seis meses.", "Su Duración no podrá ser superior a seis meses", "seis"))
+        self.assertTrue(quoted("Holds, by sixteen votes to one, that", "7. Holds, by sixteen votes to one", "sixteen"))
+        self.assertEqual(act_id("CETS:213"), "CETS 213")
+        self.assertFalse(quoted("el anexo I bis , parte I, punto 1.13.", "el anexo I bis, parte II, punto 1.13.", "anexo"))
+
+
 
 if __name__ == "__main__":
     unittest.main()

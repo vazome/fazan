@@ -65,7 +65,7 @@
     "texts": [
       ["law", "eu", "ep", "text", "P9_TA(2024)0138"]
     ],
-    "must_say": "(?:Adopts its position at first reading|TA-9-2024-0138-COR01|legislative resolution of 13 March 2024)"
+    "must_say": "(?:Adopts its position at first reading|adopted at first reading on 13 March 2024|TA-9-2024-0138-COR01|legislative resolution of 13 March 2024)"
   },
   {
     "q": 6,
@@ -117,7 +117,7 @@
     "texts": [
       ["coi", "ecoi", "text", "2146644"]
     ],
-    "must_say": "Moyale"
+    "must_say": "Moyale|rapid household assessment on 29.30 October 2026"
   },
   {
     "q": 10,
@@ -129,7 +129,7 @@
     "texts": [
       ["law", "eu", "text", "62012CJ0131", "--lang", "ENG"]
     ],
-    "must_say": "obliged to remove from the list of results"
+    "must_say": "obliged to remove from the list of results|operator of the search engine to remove from the list of results"
   },
   {
     "q": 11,
@@ -142,7 +142,7 @@
     "texts": [
       ["law", "eu", "text", "62007CJ0402", "--lang", "ENG"]
     ],
-    "must_say": "three hours or more"
+    "must_say": "three hours or more|equal to or in excess of three hours"
   },
   {
     "q": 12,
@@ -152,7 +152,7 @@
     },
     "doc_ids": ["ECLI:ES:TC:2021:182", "STC 182/2021"],
     "texts": [
-      ["law", "es", "tc", "text", "STC 182/2021"]
+      ["law", "es", "tc", "text", "STC 182/2021"], ["law", "boe", "text", "BOE-A-2021-19511"]
     ],
     "must_say": "107\\.1, segundo párrafo, 107\\.2 a\\) y 107\\.4"
   }

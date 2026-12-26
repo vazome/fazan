@@ -14,9 +14,9 @@ All of it on 23 to 25 December 2026, with invented cases. Runs were few and most
 | Second reader | Found 20 of 20 planted errors, questioned at most 3 of 20 correct sentences | One run; planted errors are cleaner than real ones |
 | `fazan check` alone | Stopped 8 of 27 planted errors | Before the present warnings were added |
 
-**25–26 December 2026 (68-run benchmark):** the full 31-question dated-law set, the 12-question primary-source discovery set, and 9 end-to-end skill cases (× 2 fresh runs) have now been measured across Claude Sonnet and Claude Haiku, with and without Fazan, with zero human graders on the two benchmark sets. See [**Benchmarks and boundaries**](../benchmarks.md) for the complete tables, charts, weak spots, and scorer-artifact notes.
+**26 December 2026, the large test:** 43 questions with known answers, five models, with and without Fazan, scored by program. Fazan made finding documents faster and cheaper, helped the cheapest model most, and did not make strong models more right on well-known laws. See [the benchmark results](../benchmarks.md).
 
-**Earlier note (kept for history):** before the 68-run test above, the limit of 10 to 25 quoted lines in the part "The words of the law" came after the small test below.
+The limit of 10 to 25 quoted lines in the part "The words of the law" came after the small test below.
 
 **A small second test:** the instructions now ask for that part, outside the length limit, and for six checks of what the five answers got wrong. Two of the five answers were written again this way. 135 of 148 deciding sentences (91%) were then proved by their quotation; the same two answers had 27 of 79 (34%) before. No wrong rule or date was found, but one quotation gave the question put to a court as its ruling. The gain has a price: more than 4,000 words an answer instead of about 870. Two answers, one grader, and questions the writer already knew: this shows that the form can work, not how good new answers are.
 
@@ -39,7 +39,7 @@ One article compared with `fazan compare`, against the page of the whole act as 
 
 - The consumer act is the best of the three. An agent that opens only the page of the UK section reads 2,744 tokens, against 1,025.
 - The skills have a cost of their own: about 2,800 tokens to start, and about 10,400 for a full Spanish case with a deadline.
-- **Whole-case runs now measured:** see the 3 head-to-head research cases and 44 benchmark batches in [Benchmarks and boundaries](../benchmarks.md). On the 12-question discovery set, Sonnet + Fazan used 5.6× fewer output tokens than plain Sonnet (13k vs 74k); on the trivial headphones lookup, plain Sonnet answered from memory in 7–8s ($0.04) while Fazan took 31–37s ($0.14–$0.15) to fetch and check the statute.
+- **Whole runs:** finding 12 documents took Opus 16,398 output tokens with Fazan and 37,755 without. On dated law the agents read more with Fazan, not less: Opus 3.7 million tokens against 2.5 million. See [the benchmark results](../benchmarks.md).
 
 ## The last review
 

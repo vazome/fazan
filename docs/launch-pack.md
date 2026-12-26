@@ -1,5 +1,7 @@
 # Launch and PR communication pack
 
+> **Do not post these drafts as they are.** Their numbers come from the first report of 26 December 2026, whose answer key had faults. The current numbers are in [`docs/benchmarks.md`](benchmarks.md), and the figure files named below no longer exist.
+
 All numbers in these drafts come directly from the 68-run evaluation of 25–26 December 2026 documented in [`docs/benchmarks.md`](benchmarks.md). Weak results stay in every draft. Quotations and dates are always described as checked by program.
 
 ---

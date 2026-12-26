@@ -8,6 +8,10 @@
 
 **Fazan is a command-line law checker, with three [skills](#skills) that let your AI agent work a whole case with it.** It finds official law, shows what it said on the dates of your case, and blocks an answer that misquotes it.
 
+<picture><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film-dark.png"><source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film.png"><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film-dark.avif"><source type="image/avif" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film.avif"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/film.png" alt="You ask: I rented a flat in Madrid on 10 February 2019, how long can I stay? The agent runs fazan compare: 3 years on that date, 5 years today. It answers five years, and fazan check says BLOCKED, the quoted wording is the one of 2026. It corrects the answer to three years: QUOTATIONS MATCH. Finding 12 official documents took Opus 5.6 3 min 26 s with Fazan and 7 min 25 s without. The law of this lease is 5,795 tokens with Fazan, and 51,648 for the whole act." width="840"></picture>
+
+For a Madrid flat rented on 10 February 2019, the agent runs `fazan compare` to read the 3-year rule in force on that date. `fazan check` then blocks a draft that quotes today’s 5-year text, until the agent corrects the quote. In [the full test](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md), finding 12 official documents took Opus 5.6 3 min 26 s with Fazan and 7 min 25 s without.
+
 ```bash
 uv tool install fazan
 fazan setup
@@ -99,19 +103,13 @@ Write your answer in `answer.md`, put the `Cite:` link from `compare` right afte
 
 ## Benchmarks
 
-**[Full 68-run benchmark report (all four figures, raw batch tables, per-question failures, skill-trigger results, and reproduction commands)](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md).**
+**[Full benchmark report](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md)**
 
-Below is a two-figure excerpt from the 68 fresh sessions run on 25–26 December 2026 across Claude Sonnet (`claude-sonnet-5-6`) and Claude Haiku (`claude-haiku-5-5`) at $11.00 total list-price API cost, scored automatically against official texts.
+On 26 December 2026, five models got questions with known answers, once with and once without Fazan. Both sides could search the web. A program checked that the facts, the document and a word-for-word quote were all right.
 
-**Finding official documents (12 questions, no IDs given):** Haiku with Fazan matched plain Sonnet at 11 of 12 document IDs for $0.06 instead of $1.45 (24× lower cost). Sonnet with Fazan reached 12 of 12 in 146 seconds ($0.73) against plain Sonnet’s 417 seconds ($1.45) and 5.6× more output tokens. Only the Fazan arms found the Council of Europe filing `DH-DD(2025)313E`.
+**Finding 12 official documents by description:** Opus 5.6, Sonnet 5.6 and Gemini 4 Neon found all 12 with and without Fazan. With it they needed 24 to 49% of the time and about 30% less money. Haiku 5.5, the cheapest model, went from 3 right answers to 10, for $0.16 instead of $0.43.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-frontier-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-frontier.svg" alt="Haiku went from 9 correct IDs at $0.45 to 11 at $0.06. Sonnet went from 11 at $1.45 to 12 at $0.73." width="840"></picture>
-
-**Applying the law on a given date (31 questions):** Plain Sonnet passed 28 of 31 at $1.71 while Sonnet with Fazan passed 27 of 31 at $2.21—showing where a frontier model with web search already suffices on well-known statutes. Haiku gained two passes with Fazan (25/31 vs 23/31, 31/31 rule acts) at $0.23 vs $0.64.
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-dated-barcode-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-dated-barcode.svg" alt="One mark per dated-law question across all four arms. Q19 and Q29 scoring issues remain in the totals." width="840"></picture>
-
-All six end-to-end research runs with Fazan passed `fazan check` (`problems: []`); the French Consumer Code prompt missed the sources skill in 0/2 runs.
+**31 questions on the law on a given date, mostly well-known laws:** Opus 5.6 and GPT-6.2 Sol got 31 with and without Fazan, and Gemini 4 Neon got 30. For these three Fazan only added cost, 27 to 88%. Sonnet fell from 31 to 29. Haiku rose from 21 to 26 at 38% of the cost, all of it from exact quotes.
 
 ## Limits
 
@@ -123,19 +121,15 @@ Fazan gives legal information, not legal advice. Quotations and dates are checke
 
 ## Privacy
 
-Cases stay on your machine, and `fazan new` adds a `.gitignore` so a case folder is not committed by mistake. Official legal sites see only law IDs, dates, and search words. Looking up a law of another country (`fazan sources find COUNTRY --law WORDS`) sends those words to GitHub. `fazan archive` and `fazan sources get` send the full URL you pass, so never give them a private link.
+Fazan has no server and no tracking. Cases stay on your computer, and `fazan new` adds a `.gitignore` so a case folder is not committed by mistake. Official legal sites see only law IDs, dates, search words and document addresses. Looking up a law of another country (`fazan sources find COUNTRY --law WORDS`) sends those words to GitHub. `fazan archive` and `fazan sources get` send the full URL you pass, so never give them a private link.
 
-Using an AI agent is different: its provider receives everything you type and every file the agent reads. Disable model training and leave out real names and file numbers, or run Fazan directly from your terminal.
+If you use an AI agent, its provider receives everything you type and every file the agent reads, under that company’s rules. Turn off model training and leave out real names and file numbers, or run Fazan directly from your terminal. More in [privacy](https://github.com/vazome/fazan/blob/main/docs/privacy.md).
 
 ## Why Fazan
 
 Statutes change quietly, and most sites only show today's version. Fazan pulls the wording that applied on the dates of your case and catches misquotes before anyone relies on them.
 
 *Fazan* (фазан) is the word for pheasant in Russian and several other languages. Russian speakers learn the order of the rainbow's colours with the memory aid «Каждый охотник желает знать, где сидит фазан» ("Every hunter wants to know where the pheasant sits"). Each word starts with the first letter of a colour, and фазан stands for violet, the last one. The tool shares that wish to know exactly where something is.
-
-## Privacy
-
-Fazan has no server and no tracking. It saves your case on your computer and sends only searches and document addresses to the sites it reads. What you tell your AI agent is covered by that company's rules: see [privacy](https://github.com/vazome/fazan/blob/main/docs/privacy.md).
 
 ## Licence
 
