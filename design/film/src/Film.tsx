@@ -18,7 +18,7 @@ export const DARK = { ground: "#0D1117", ink: "#F5F5F5", soft: "#A3A9B1", red: "
 // Every text stays for at least 0.25 seconds a word, the usual pace of silent reading (238 words a minute, Brysbaert 2019).
 export const T = {
   shrink: 3.8, agent: 4.6, draft: 5.7, check: 9.3, blocked: 10.2, strike: 11.4, compare: 12.8, time: 14.2, turn: 15.6, lands: 17.7, recheck: 21.1, match: 22,
-  facts: 24.6, tokens: 25.6, motto: 29, logo: 34.2, close: 38.6, again: 39.6, end: 40.55,
+  facts: 24.6, tokens: 25.6, motto: 29, logo: 34.2, close: 39.8, again: 40.8, end: 41.75,
 };
 // When the agent is at work: it thinks and answers until the check blocks it, looks the law up and puts the answer right, and checks again.
 const WORK = [[T.agent + 0.4, T.blocked], [T.compare, T.lands + 2.6], [T.recheck - 0.3, T.match]];
@@ -128,6 +128,18 @@ function Swap({ wrong, right, widths, red, at }: Checked) {
         <span style={{ ...word, transform: roll < 1 ? `translateY(${(1 - roll) * 100}%)` : undefined }}>{right}</span>
       </span>
     </span>
+  );
+}
+
+/** A ribbon with a cut end, like the red one that ties a case file. It slides in from the right edge, and goes back there. */
+function Ribbon({ from, to, y, red, children }: { from: number; to: number; y: number; red: string; children: string }) {
+  const { now, go } = useGo();
+  const away = 1 - go(from, 1.3) + go(to, 0.4, LEAVE);
+  if (now < from || away >= 1) return null;
+  return (
+    <div style={{ position: "absolute", right: 0, top: y, padding: "0 60px 0 74px", height: 78, lineHeight: "76px", fontSize: 40, fontWeight: 700, whiteSpace: "nowrap", background: red, color: "var(--ground)", clipPath: "polygon(0 0, 100% 0, 100% 100%, 0 100%, 30px 50%)", transform: `translateX(${away * 102}%)` }}>
+      {children}
+    </div>
   );
 }
 
@@ -422,6 +434,7 @@ export function Film({ dark, logo, colors, tall }: { dark: boolean; logo: string
           </Part>
         </div>
       )}
+      <Ribbon from={T.logo + 2.9} to={T.close} y={64} red={c.red}>Research skills included</Ribbon>
       <Command from={T.logo + 1.4} answer={T.end} to={T.close + 0.1} x={535} y={560}>$ uv tool install fazan</Command>
       <Part from={T.logo + 2.5} to={T.close + 0.1} x={0} y={656} style={{ ...mono, width: 1680, display: "flex", alignItems: "center", justifyContent: "center", gap: 22 }}>
         <svg viewBox="0 0 16 16" style={{ width: 50, height: 50 }}><path fill="var(--ink)" d={GITHUB} /></svg>vazome/fazan
