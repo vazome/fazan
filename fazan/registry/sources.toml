@@ -191,6 +191,11 @@ names = ["GovInfo", "US Government Publishing Office", "United States", "USA"]
 homepage = "https://www.govinfo.gov"
 
 [[body]]
+id = "us-cases"
+names = ["Caselaw Access Project", "US case law", "US state courts", "US state cases", "Harvard Law School Library"]
+homepage = "https://case.law"
+
+[[body]]
 id = "ca-justice"
 names = ["Department of Justice Canada", "Justice Laws Website", "Canada", "Ministère de la Justice du Canada"]
 homepage = "https://laws-lois.justice.gc.ca"
@@ -1044,6 +1049,16 @@ url = "https://www.ecfr.gov/"
 command = "fazan search --in us <words>, then fazan compare <number> <section>"
 holds = "US federal regulations only (Code of Federal Regulations), each section day by day since January 2017. No state law and no court rulings: it can still print a rule that a court has struck down"
 law = true
+automation = "allowed"
+checked = 2026-12-26
+
+[[source]]
+id = "us/cases"
+bodies = ["us-cases"]
+url = "https://static.case.law/"
+official = false
+command = "fazan law us-cases text \"<volume> <reporter> <first page>\""
+holds = "older US cases, state and federal, by reporter citation: a library's scan of the printed reports and NO official source, so its text is a lead. Ends between about 2011 and 2020, for many reporters earlier, with gaps. No search: a person can search at https://www.courtlistener.com/. It does not say whether a case was overruled later"
 automation = "allowed"
 checked = 2026-12-26
 

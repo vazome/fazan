@@ -25,7 +25,7 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, at_courts, de_courts, eu, fr_courts, legalize, nl_courts, run_cli, uk_tribunals, us_docs
+from fazan import _law, at_courts, de_courts, eu, fr_courts, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.act import BOE, recognise
 
@@ -53,6 +53,8 @@ IDENTIFIERS = [
     ("UK tribunal", r"(?:S/)?\d{7}/20\d\d|UKEAT(?:PA)?S?/\d{4}/\d\d(?:/\w{2,4})?|UA-\d{4}-(?:[A-Z]{2,3}-)?\d{6}-[A-Z]{1,5}|AS/\d\d/\d\d/\d{4,6}|[A-Z]{3}/\d\d[A-Z]{2}/[A-Z0-9]{3}/\d{4}/\d{4}", "2401491/2024", "TOOL", "fazan law uk-tribunals text {id}"),
     ("UK judgment", r"\[\d{4}\] (?:UKSC|UKPC|UKFTT|UKUT|EWCA|EWHC|EWCOP|EWFC)\b[\w ()]*", "[2019] UKSC 5", "PERSON", "https://caselaw.nationalarchives.gov.uk/"),
     ("ECLI", nl_courts.ECLI, "ECLI:NL:RVS:2022:93", "TOOL", "fazan law nl-courts text {id}"),
+    # series that only US reports have. The United States Reports have an official source of their own; "10 F. 5" or "3 Wash. 7" could be something else.
+    ("US case", r"\d{1,4} (?:(?:P|A|N\. ?E|N\. ?W|S\. ?E|S\. ?W|F|N\. ?Y)\. ?[23]d|(?:So|Cal|Ill|Wis|Wash|F\. ?Supp|Cal\. ?App|Ill\. ?App|Ohio St)\. ?[23]d|Cal\. ?(?:App\. ?)?4th|N\. ?Y\.|Cal\.) \d{1,5}", "443 P.2d 131", "TOOL", 'fazan law us-cases text "{id}"'),
     ("ECLI", r"ECLI:ES:TC:\d{4}:\w+", "ECLI:ES:TC:2013:17", "TOOL", "fazan law es tc text {id}"),
     ("ECLI", r"ECLI:ES:[A-Z]+:\d{4}:\w+", "ECLI:ES:TS:2013:1916", "AGENT", "https://www.poderjudicial.es/search/"),
     ("ECLI", de_courts.ECLI, "ECLI:DE:BFH:2020:U.120220.IR5.18.0", "TOOL", "fazan law de-courts text {id}"),
@@ -116,6 +118,9 @@ def _is_official(url: str) -> bool:
     host = _host(url)
     bodies, sources = registry()
     homes = {_host(s["url"]) for s in sources} | {_host(b["homepage"]) for b in bodies.values() if b.get("homepage")}
+    for s in sources:
+        if s.get("official") is False:  # a library's copy that a command of ours reads
+            homes -= {_host(s["url"]), *(_host(bodies[b].get("homepage") or "") for b in s["bodies"])}
     return host in homes or host.endswith(".europa.eu") or host.endswith(".gob.es")
 
 
@@ -208,7 +213,7 @@ def find(query: str) -> list[dict[str, Any]]:
         return [{"answer": "TOOL", "scheme": {"boe": "BOE", "eu": "CELEX", "uk": "legislation.gov.uk"}.get(named.source, named.jurisdiction), "use": f"fazan law {named.source} text {number}"}]
     for scheme, pattern, _, answer, use in IDENTIFIERS:
         if re.fullmatch(pattern, query, re.I):
-            return [{"answer": answer, "scheme": scheme, "use": use.format(id=query.upper())}]
+            return [{"answer": answer, "scheme": scheme, "use": use.format(id=query if scheme == "US case" else query.upper())}]  # "P.2D" is no abbreviation
     if re.match(r"https?://", query):
         for pattern, use in (
             (rf"boe\.es/.*\b({BOE})", "fazan law boe text {}"),
@@ -223,6 +228,7 @@ def find(query: str) -> list[dict[str, Any]]:
             (fr_courts.ADDRESS, "fazan law fr-courts text {}"),
             (nl_courts.ADDRESS, "fazan law nl-courts text {}"),
             (rf"^({us_docs.ADDRESS})$", 'fazan law us-docs text "{}"'),
+            (us_cases.ADDRESS, "fazan law us-cases text {}"),
             (r"//(?:www\.)?ecoi\.net/(?:.*/)?(?:document|dokument|doc|local)/(\d+)\b", "fazan coi ecoi text {}"),
         ):
             m = re.search(pattern, unquote(query), re.I)

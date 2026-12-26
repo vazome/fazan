@@ -98,6 +98,11 @@ _NAMED_NL = re.compile(rf"\b(?:applicant|claimant|plaintiff|defendant|appellant|
 _BELOW_TOLD = re.compile(r"\b(?:lower courts?|courts? below|first instance|district court|rechtbank|kantonrechter)\b", re.I)
 _APPEAL_TOLD = re.compile(r"\b(?:courts? of appeal|appeals? courts?|gerechtshof|het hof)\b", re.I)
 _ADVICE_TOLD = re.compile(r"\b(?:advocates?[- ]general|advoca(?:at|ten)[- ]generaal|procureur[- ]generaal|procurator general|A-?G|conclusie|advice|advised?|opinion)\b", re.I)
+# US cases. `us_cases` writes above each part whose words it holds. A paragraph that says "opinion" or "argued" does not tell that the words are a dissent, so only the
+# name of the part does, and not beside "the court held".
+_US_PART = re.compile(r"^## (?P<part>Opinion of the court|Plurality opinion|Concurrence in part and dissent in part|Concurrence|Dissent|Other part \([^)\n]*\))(?P<who>: [^\n]*)? \[part marked by Caselaw Access Project\]$")
+_US_TOLD = {"Plurality opinion": r"\bplurality\b", "Concurrence": r"\bconcur", "Dissent": r"\bdissent", "Concurrence in part and dissent in part": r"\b(?:dissent|concur)"}
+_US_HELD = re.compile(r"\b(?:court|majority|judges|justices)\b(?: \w+){0,2}? (?:held|holds?|said|says?|ruled|rules?|found|finds?|decided|decides?|concluded|concludes?|stated|states?|explained|explains?|wrote|writes?|reasoned)\b", re.I)
 _WEEKDAYS = {name: n % 7 for n, name in enumerate("monday tuesday wednesday thursday friday saturday sunday lunes martes miércoles jueves viernes sábado domingo lunes martes miercoles jueves viernes sabado domingo lundi mardi mercredi jeudi vendredi samedi dimanche".split())}
 _DAY = re.compile(rf"\b(?:({'|'.join(_WEEKDAYS)}),?\s+)?(?:the |el |le )?(\d{{1,2}})(?:st|nd|rd|th|er|º)?\s+(?:de\s+)?({'|'.join(MONTHS)})\b(?:,?\s+(?:del?\s+)?(\d{{4}}))?", re.I)
 _DEADLINE_CUE = re.compile(
@@ -278,9 +283,22 @@ def _of_dutch(lines: list[str], named: re.Match[str], places: list[int], quote: 
     return f"these words stand under \"{under.removeprefix('## ').strip()[:60]}\", so they may not be the court's own: {cut(quote)}" if under else ""
 
 
+def _of_us(parts: dict[int, re.Match[str]], places: list[int], quote: str, told: str) -> str:
+    """`of_speaker` for a text that `us_cases` saved."""
+    under = [next((parts[n] for n in sorted(parts, reverse=True) if n <= line), None) for line in places]
+    if any(part is None or part["part"] not in _US_TOLD for part in under):
+        return ""
+    named = under[0]
+    if any(re.search(_US_TOLD[part["part"]], told, re.I) for part in under) and not _US_HELD.search(told):
+        return ""
+    return f"these words stand under \"{named['part']}{named['who'] or ''}\", so they are not the court's own: say in the answer whose they are: {cut(quote)}"
+
+
 def of_speaker(body: str, places: list[int], quote: str, paragraph: str) -> str:
     """Whether words from a judgment are only those of a party, of a court below or of a dissent, and the answer does not say so."""
     whole, told = body.splitlines(), paragraph.replace(quote, " ")  # a speaker named inside the quotation is not named by the answer
+    if places and (parts := {n: part for n, line in enumerate(whole) if (part := _US_PART.match(line))}):
+        return _of_us(parts, places, quote, told)
     if places and (named := _DUTCH.search(body)):
         return _of_dutch(whole, named, places, quote, told)
     if places and (reasons := next((n for n, line in enumerate(whole) if _REASONS_FR.match(line)), None)) is not None:

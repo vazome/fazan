@@ -226,7 +226,7 @@ def save_document(
     out: str, base: str, ext: str, body: bytes, text: str, *, kind: str, title: str, fields: dict[str, Any], source_url: str, retrieved_at: str, citation_url: str,
     min_text: int = MIN_TEXT,
 ) -> None:
-    """Save an official file as it came, and its text as Markdown. fields are recorded, `version_or_as_of` among them.
+    """Save a file as it came, and its text as Markdown. fields are recorded, `version_or_as_of` among them; with `official` False the text does not call itself official.
 
     min_text: fewer characters mean a scan; 0 for text that was made from data."""
     fmt = ext[1:]
@@ -237,6 +237,8 @@ def save_document(
         return
     if fmt == "pdf":
         fields = {**fields, **told_scans(body, base + ext)}
-    head = "".join(f"- **{k}:** {'; '.join(v) if k == 'gaps' else v}\n" for k, v in fields.items() if v)
-    md = f"# {title}\n\n- **Citation URL:** {citation_url}\n- **Format:** text of the official {fmt.upper()} (`{base}{ext}`)\n{head}\n---\n\n{text}\n"
+    told = {**fields, "official": "NO"} if fields.get("official") is False else fields
+    head = "".join(f"- **{k}:** {'; '.join(map(str, v)) if isinstance(v, list) else v}\n" for k, v in told.items() if v)
+    origin = "" if fields.get("official") is False else "official "
+    md = f"# {title}\n\n- **Citation URL:** {citation_url}\n- **Format:** text of the {origin}{fmt.upper()} (`{base}{ext}`)\n{head}\n---\n\n{text}\n"
     write_artifact(out, base + ".md", md, **common, source_bytes=body, extra={**fields, "format": f"markdown_from_{fmt}", "derived_from": base + ext})

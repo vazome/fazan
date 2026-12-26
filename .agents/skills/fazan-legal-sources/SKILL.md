@@ -49,6 +49,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | German federal courts (BGH, BVerfG, BVerwG, BFH, BAG, BSG, BPatG) | `fazan law de-courts search "<German words>" [--court BGH]`, `fazan law de-courts text "VIII ZR 220/10"` | [de.md](references/de.md) |
 | French administrative courts (Conseil d'État, appeal courts, tribunals; no Cour de cassation) | `fazan law fr-courts search "<French words>" [--court CE]`, `fazan law fr-courts text 24DA00814` | [fr.md](references/fr.md) |
 | Dutch courts, by ECLI or by court and day; no search by words | `fazan law nl-courts text ECLI:NL:RVS:2022:93`, `fazan law nl-courts list --court HR --from YYYYMMDD --to YYYYMMDD` | [nl.md](references/nl.md) |
+| Older US cases, state and federal, by reporter citation; a scan and no official source, no search | `fazan law us-cases text "69 Cal. 2d 108"` | [us-cases.md](references/us-cases.md) |
 | The law of another country | `fazan sources find "<country>" [--law "<words of the title, or number>"]`, then `fazan sources get`; `check` compares the words, never the dates | the entry's `holds` |
 | European Parliament, infringement procedures | `fazan law eu ep`, `fazan law eu infringements` | [eu.md](references/eu.md) |
 | Strasbourg court, anti-torture committee, Social Charter | `fazan law hudoc search "<words>" [--site cpt\|exec\|esc]`, `fazan law hudoc text <itemid>` | [international.md](references/international.md) |
