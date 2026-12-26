@@ -166,17 +166,17 @@ fs.writeFileSync(
 );
 const bundleMs = performance.now() - tBundle0;
 
-const MIME = { ".html": "text/html", ".js": "application/javascript", ".ttf": "font/ttf" };
+// The page can ask for these and nothing else: no path from a request reaches the disk.
+const FILES = new Map([
+  ["/index.html", ["text/html", fs.readFileSync(`${bundleDir}/index.html`)]],
+  ["/app.js", ["application/javascript", fs.readFileSync(`${bundleDir}/app.js`)]],
+  ["/logo.svg", ["image/svg+xml", LOGO_SVG]],
+  ...fs.readdirSync(FONT_DIR).filter((f) => f.endsWith(".ttf")).map((f) => [`/public/${f}`, ["font/ttf", fs.readFileSync(path.join(FONT_DIR, f))]]),
+]);
 const server = http.createServer((req, res) => {
-  const u = decodeURIComponent(req.url.split("?")[0]);
-  const fp = u.startsWith("/public/") ? path.join(FONT_DIR, u.slice(8)) : path.join(bundleDir, u === "/" ? "index.html" : u);
-  if (fs.existsSync(fp) && fs.statSync(fp).isFile()) {
-    res.writeHead(200, { "Content-Type": MIME[path.extname(fp)] || "application/octet-stream" });
-    fs.createReadStream(fp).pipe(res);
-  } else {
-    res.writeHead(404);
-    res.end();
-  }
+  const [type, body] = FILES.get(req.url) ?? [];
+  res.writeHead(body ? 200 : 404, type && { "Content-Type": type });
+  res.end(body);
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const port = server.address().port;
@@ -236,7 +236,7 @@ async function openWorker(idx) {
   await send("Page.navigate", { url: `http://127.0.0.1:${port}/index.html` });
   await new Promise((r) => setTimeout(r, 100));
   const mres = await send("Runtime.evaluate", {
-    expression: `(async()=>{ while(typeof window.__mount!=="function") await new Promise(r=>setTimeout(r,5)); return await window.__mount(${JSON.stringify(LOGO_SVG)}); })()`,
+    expression: `(async()=>{ while(typeof window.__mount!=="function") await new Promise(r=>setTimeout(r,5)); return await window.__mount(await (await fetch("/logo.svg")).text()); })()`,
     awaitPromise: true,
     returnByValue: true,
   });
