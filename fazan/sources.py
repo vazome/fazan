@@ -25,7 +25,7 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, eu, legalize, run_cli, uk_tribunals
+from fazan import _law, de_courts, eu, legalize, run_cli, uk_tribunals
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.act import BOE, recognise
 
@@ -55,7 +55,10 @@ IDENTIFIERS = [
     ("ECLI", r"ECLI:NL:[A-Z]+:\d{4}:\w+", "ECLI:NL:RVS:2022:93", "GENERIC", "fazan sources get https://data.rechtspraak.nl/uitspraken/content?id={id}"),
     ("ECLI", r"ECLI:ES:TC:\d{4}:\w+", "ECLI:ES:TC:2013:17", "TOOL", "fazan law es tc text {id}"),
     ("ECLI", r"ECLI:ES:[A-Z]+:\d{4}:\w+", "ECLI:ES:TS:2013:1916", "AGENT", "https://www.poderjudicial.es/search/"),
-    ("ECLI", r"ECLI:[A-Z]{2}:[A-Z0-9.]+:\d{4}:[A-Z0-9.]+", "ECLI:DE:BVERWG:2020:200220", "PERSON", "https://e-justice.europa.eu/ecli/{id}"),
+    ("ECLI", de_courts.ECLI, "ECLI:DE:BFH:2020:U.120220.IR5.18.0", "TOOL", "fazan law de-courts text {id}"),
+    # file numbers that only the German federal courts have; those of the Federal Administrative Court look like any administrative court's
+    ("German federal court", r"(?:[IVX]+[A-Z]? Z[RBA]|[1-6] StR|[12] Bv[A-Z]|[1-9]\d? A(?:ZR|ZB|BR|ZN)|B \d+ [A-Z]{1,3}|\d+ (?:W|Ni) \((?:pat|EP)\)) \d+/\d\d(?: \(EP\)| [A-Z]{1,2})?", "VIII ZR 220/10", "TOOL", 'fazan law de-courts text "{id}"'),
+    ("ECLI", r"ECLI:[A-Z]{2}:[A-Z0-9.]+:\d{4}:[A-Z0-9.]+", "ECLI:AT:OGH0002:2020:0010OB00001.20X.0101.000", "PERSON", "https://e-justice.europa.eu/ecli/{id}"),
 ]
 
 
@@ -204,6 +207,7 @@ def find(query: str) -> list[dict[str, Any]]:
             (r"//juris\.ohchr\.org/(?:\w+/)?casedetails/(\d+)", "fazan law un text {}"),
             (r"^(https://www\.aepd\.es/\S+\.pdf)$", 'fazan law es aepd text "{}"'),
             (rf"^https?://(?:www\.)?gov\.uk({uk_tribunals.ADDRESS})", "fazan law uk-tribunals text {}"),
+            (de_courts.ADDRESS, "fazan law de-courts text {}"),
             (r"//(?:www\.)?ecoi\.net/(?:.*/)?(?:document|dokument|doc|local)/(\d+)\b", "fazan coi ecoi text {}"),
         ):
             m = re.search(pattern, unquote(query), re.I)

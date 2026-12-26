@@ -25,12 +25,19 @@ _COURT = re.compile(rf"^\W*{_NUMBER}(?:fundamentos|fallo|the law|(?:the )?(?:gra
 # Tribunals of the UK name the parties by their role, and open with a summary. These headings take their whole line, since a text from a PDF has broken lines that begin like them.
 _ROLE = r"(?:appellant|claimant|respondent|applicant|employer|employee|landlord|tenant|commissioner|council|authority|hmrc|secretary of state|part(?:y|ie))(?:s['’]|['’]s|['’])?"
 _PARTY_LINE = re.compile(
-    rf"^\W*{_NUMBER}(?:(?:the )?(?:{_ROLE} )?(?:submissions|arguments|contentions)|(?:the )?{_ROLE} (?:case|grounds(?: of appeal)?)|(?:the )?grounds of appeal(?: and the {_ROLE} submissions)?|(?-i:SUMMARY(?: OF DECISION)?))\W*$", re.I
+    rf"^\W*{_NUMBER}(?:(?:the )?(?:{_ROLE} )?(?:submissions|arguments|contentions)|(?:the )?{_ROLE} (?:case|grounds(?: of appeal)?)|(?:the )?grounds of appeal(?: and the {_ROLE} submissions)?|(?-i:SUMMARY(?: OF DECISION)?)|tatbestand|abweichende meinung)\W*$", re.I
 )
 _COURT_LINE = re.compile(
-    rf"^\W*{_NUMBER}(?:(?:the |my |our |(?:the )?(?:upper )?tribunal['’]s )?(?:discussion|analysis|reasoning|conclusions?|findings(?: of fact)?|decision|disposal|introduction|reasons(?: for (?:the )?decision)?)(?: and (?:conclusions?|analysis|decision))?|(?-i:[^a-z]*\b(?:JUDGE|JUSTICE)\b[^a-z]*))\W*$", re.I
+    rf"^\W*{_NUMBER}(?:(?:the |my |our |(?:the )?(?:upper )?tribunal['’]s )?(?:discussion|analysis|reasoning|conclusions?|findings(?: of fact)?|decision|disposal|introduction|reasons(?: for (?:the )?decision)?)(?: and (?:conclusions?|analysis|decision))?|(?-i:[^a-z]*\b(?:JUDGE|JUSTICE)\b[^a-z]*)|tenor|(?:entscheidungs)?gründe)\W*$", re.I
 )
-_SAID_BY = re.compile(r"\b(?:argu|claim(?:s|ed) |submi|contend|alleg|aleg|dissent|minority|voto|opinion|antecedente|recurrente|demandante|according to the (?!court))", re.I)
+_SAID_BY = re.compile(r"\b(?:argu|claim(?:s|ed) |submi|contend|alleg|aleg|dissent|minority|voto|opinion|antecedente|recurrente|demandante|according to the (?!court)|tatbestand|sondervotum|abweichende|vorgetragen|geltend)", re.I)
+# German judgments report the parties and the court below among their own reasons, without a heading, often in the subjunctive of reported speech.
+_GERMAN = re.compile(r"^## (?:Entscheidungsgründe|Gründe)$", re.M)
+_OTHERS = r"(?:(?:Berufungs|Beschwerde|Land|Oberland|Amts|Arbeits|Landesarbeits|Finanz|Sozial|Landessozial|Verwaltungs|Oberverwaltungs|Vorder)(?:es)?gerichts?|Verwaltungsgerichtshofs?|LSG|LAG|FG|OVG|VGH|Vorinstanz|Revision|Kläger(?:in(?:nen)?|n|s)?|Beklagten?|Antragstell\w+|Antragsgegner\w*|Beschwerdeführ\w+|Beteiligten?|Finanzamts?|Anmelder\w*)"
+_VIEW = r"(?:mein(?:t|en)|rüg(?:t|en)|(?:mach(?:t|en)|gemacht)\b.{0,200}?\bgeltend|geltend gemacht|tr(?:ägt|agen)\b.{0,200}?\bvor|vorgetragen|ausgeführt|der (?:Ansicht|Auffassung|Meinung))"
+_REPORTED = re.compile(rf"\b{_OTHERS}\b.{{0,250}}?\b{_VIEW}\b|\b{_VIEW}\b.{{0,60}}?\b{_OTHERS}\b|\b[Nn]ach (?:Ansicht|Auffassung|Meinung) (?:de[rs] )?{_OTHERS}\b")
+_SUBJUNCTIVE = re.compile(r"\b(?:(?<!\bes )sei(?! es\b)|seien|habe|könne|dürfe|müsse|werde|solle|wolle|gelte|liege|bestehe|stehe|komme|ergebe)\b")
+_NAMED = re.compile(rf"\b{_OTHERS}\b|\b(?:lower courts?|courts? below|appeals? court|court of appeal|regional court|applicant|claimant|defendant|appellant)", re.I)
 _WEEKDAYS = {name: n % 7 for n, name in enumerate("monday tuesday wednesday thursday friday saturday sunday lunes martes miércoles jueves viernes sábado domingo lunes martes miercoles jueves viernes sabado domingo lundi mardi mercredi jeudi vendredi samedi dimanche".split())}
 _DAY = re.compile(rf"\b(?:({'|'.join(_WEEKDAYS)}),?\s+)?(?:the |el |le )?(\d{{1,2}})(?:st|nd|rd|th|er|º)?\s+(?:de\s+)?({'|'.join(MONTHS)})\b(?:,?\s+(?:del?\s+)?(\d{{4}}))?", re.I)
 _DEADLINE_CUE = re.compile(
@@ -79,14 +86,30 @@ def _by_court(line: str) -> bool:
     return bool(_COURT.match(line) or _COURT_LINE.match(line))
 
 
+def _reported(lines: list[str], line: int, quote: str) -> bool:
+    """Whether a paragraph of German reasons gives here what a party or the court below said."""
+    text = lines[line]
+    before = re.split(r"(?<=[a-zäöüß]{3})[.;] (?=[A-ZÄÖÜ])", text.partition(quote[:40])[0] + quote[:1])[-1][:-1] if quote[:40] in text else ""
+    if _REPORTED.search(f"{before}{quote}"):
+        return True
+    if not _SUBJUNCTIVE.search(text):
+        return False
+    # The paragraphs above, up to the letter or numeral that opens this section ("A.", "II.").
+    above = next((n for n in range(line, -1, -1) if lines[n].startswith("#") or re.fullmatch(r"[A-Z]{1,4}\.", lines[n])), 0)
+    return bool(_SUBJUNCTIVE.search(quote)) or any(_REPORTED.search(p) and p.endswith(":") for p in lines[above:line])
+
+
 def of_speaker(body: str, places: list[int], quote: str, paragraph: str) -> str:
-    """Whether words from a judgment are only those of a party or of a dissent, and the answer does not say so."""
-    lines, under = [line if len(line) < 120 and not re.search(r"[a-z]{3}\.$", line) else "" for line in body.splitlines()], ""  # headings only
+    """Whether words from a judgment are only those of a party, of a court below or of a dissent, and the answer does not say so."""
+    whole, told = body.splitlines(), paragraph.replace(quote, " ")  # a speaker named inside the quotation is not named by the answer
+    lines, under = [line if len(line) < 120 and not re.search(r"[a-z]{3}\.$", line) else "" for line in whole], ""  # headings only
     for line in places:
         under = next((above for above in reversed(lines[: line + 1]) if _by_court(above) or _by_party(above)), "")
         if not _by_party(under):
+            if _GERMAN.search(body) and all(_reported(whole, n, quote) for n in places) and not _SAID_BY.search(told) and not _NAMED.search(told):
+                return f"the judgment seems to report here what a party or the court below said, and not its own view: {cut(quote)}"
             return ""
-    return f"these words stand under \"{under.strip()[:60]}\", so they may not be the court's own: {cut(quote)}" if under and not _SAID_BY.search(paragraph) else ""
+    return f"these words stand under \"{under.strip()[:60]}\", so they may not be the court's own: {cut(quote)}" if under and not _SAID_BY.search(told) else ""
 
 
 def of_dates(answer: str, events: dict[str, str]) -> list[str]:

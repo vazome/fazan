@@ -151,6 +151,11 @@ names = ["Gesetze im Internet", "German federal law", "Germany", "German", "Deut
 homepage = "https://www.gesetze-im-internet.de"
 
 [[body]]
+id = "de-courts"
+names = ["German federal courts", "Bundesgerichtshof", "BGH", "Bundesverfassungsgericht", "BVerfG", "German Federal Constitutional Court", "German Federal Court of Justice", "Bundesverwaltungsgericht", "BVerwG", "Bundesfinanzhof", "BFH", "Bundesarbeitsgericht", "BAG", "Bundessozialgericht", "BSG", "Bundespatentgericht", "BPatG", "Rechtsinformationen des Bundes", "Rechtsprechung im Internet"]
+homepage = "https://testphase.rechtsinformationen.bund.de"
+
+[[body]]
 id = "uk-law"
 names = ["legislation.gov.uk", "UK legislation", "United Kingdom", "UK", "England", "Scotland", "Wales", "British"]
 homepage = "https://www.legislation.gov.uk"
@@ -785,6 +790,15 @@ law = true
 legalize = "de"
 automation = "allowed"
 checked = 2026-12-25
+
+[[source]]
+id = "de/federal-courts"
+bodies = ["de-courts"]
+url = "https://testphase.rechtsinformationen.bund.de/"
+command = "fazan law de-courts search \"<German words>\""
+holds = "decisions of the German federal courts (BVerfG, BGH, BVerwG, BFH, BAG, BSG, BPatG), from 2010 on. A trial service that says its dataset is not yet complete: a decision that is not there can exist. No courts of the states"
+automation = "allowed"
+checked = 2026-12-26
 
 [[source]]
 id = "uk/tribunals"

@@ -61,7 +61,7 @@ A `robots.txt` alone does not close a source. It is written for crawlers, and Fa
 | # | Body | Terms | Access | Level | Effort | Status |
 |---|---|---|---|---|---|---|
 | 1 | Austrian courts (RIS) | CC BY 4.0 | API: number, ECLI, words, dates | find and read | small after Austrian law | planned |
-| 2 | German federal courts (rechtsinformationen.bund.de) | meant for reuse; licence not settled | API, trial service | find and read | small | planned |
+| 2 | German federal courts (rechtsinformationen.bund.de) | meant for reuse; licence not settled | API, trial service | find and read | small | built: find and read, from 2010 on |
 | 3 | UK tribunals and the CMA (GOV.UK) | Open Government Licence | API | find and read | small | built: find and read |
 | 4 | French administrative courts | Open Licence 2.0 | JSON without documentation, monthly files | find and read | medium | planned |
 | 5 | Dutch courts (Rechtspraak) | free service; licence not found | API: by ECLI, no search by words | read by ECLI | small | planned |
