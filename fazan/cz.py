@@ -544,8 +544,9 @@ def own_start(act: Act, text: Text, unit: Unit, day: str) -> tuple[str, str]:
 # ---------------- changes that are not in the texts yet ----------------
 
 
-def missing_changes(act: Act, versions: list[Version], day: str) -> tuple[list[str], list[str], list[str]]:
-    """(changes in force on a day that no version holds, changes of which nobody can tell whether they are in, changes still to come)."""
+def missing_changes(act: Act, versions: list[Version], day: str) -> tuple[list[str], list[str], list[str], list[str]]:
+    """(changes in force on a day that no version holds, acts that say they change this one and nothing shows that they are in,
+    new acts that do not say what they change, changes still to come)."""
     today, known = _law._today8(), acts()
     unloaded: set[str] = set()
     if day >= f"{int(today[:4]) - 1}0101":
@@ -589,8 +590,8 @@ def missing_changes(act: Act, versions: list[Version], day: str) -> tuple[list[s
         rows, _, _ = ask(f"""SELECT DISTINCT ?act WHERE {{ VALUES ?act {{ {' '.join(f'<{ELI}{path}>' for path, _ in asked)} }} ?act p:má-znění ?v . ?v p:má-fragment-znění ?n . ?l p:má-fragment-novely ?n .
             {{ ?l p:má-cíl ?t }} UNION {{ ?l p:má-zdroj ?t }} FILTER(STRSTARTS(STR(?t), "{ELI}{act.path}/")) }}""")
         held = {r["act"].partition("eli/cz/")[2] for r in rows}
-        unclear += [told for path, told in asked if path not in held]
-    return missing, unclear, ahead
+        asked = [(path, told) for path, told in asked if path not in held]
+    return missing, [told for _, told in asked], unclear, ahead
 
 
 # ---------------- the wording on a day ----------------
@@ -828,7 +829,8 @@ def cmd_text(a: argparse.Namespace) -> None:
             _missing(book, article, [found, *([book.wording(article, today)] if day != today else [])])
     else:
         found = _read(act, text, text.units, day)
-    missing, unclear, ahead = missing_changes(act, book.versions, day) if not act.ends or act.ends > day else ([], [], [])
+    missing, unseen, unnamed, ahead = missing_changes(act, book.versions, day) if not act.ends or act.ends > day else ([], [], [], [])
+    unclear = [*unseen, *unnamed]
     if unclear:
         info(f"WARNING: {act.id}: nobody can tell from the open data whether this text holds the changes of: {'; '.join(unclear)}. A comparison (`fazan compare`) lets the answer tell this", tool=TOOL)
     if version.first_print:
@@ -891,9 +893,13 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
 
     alive = [d for d in found if not act.ends or d < act.ends]
     if alive:
-        missing, unclear, ahead = missing_changes(act, book.versions, max(alive))
-        gaps |= {f"the text does not hold this change yet: {m}. Read it": False for m in missing}
-        gaps |= {f"nobody can tell from the open data whether the texts hold the changes of this act, if it makes any here. Read it: {u}": False for u in unclear}
+        missing, unseen, unnamed, ahead = missing_changes(act, book.versions, max(alive))
+        # These name this act, and nothing says which of its provisions they change: True, which makes the comparison incomplete.
+        gaps |= {f"the text does not hold this change yet, and the open data do not say which provisions it changes: {m}. Read it": True for m in missing}
+        gaps |= {f"nobody can tell from the open data whether the texts hold the changes of this act. Read it: {u}": True for u in unseen}
+        # A new act on "some laws" stands beside every law of the country for weeks (on 27 December 2026 two such acts beside each of 15 laws
+        # looked at), so it is an open point that the answer has to deal with.
+        gaps |= {f"nobody can tell from the open data whether this act changes anything here. Read it: {u}": False for u in unnamed}
         notes += [f"published, but not in force and not in the texts yet: {x}" for x in ahead]
     read_ones = [(day, w) for day, w in found.items() if not w.unread]
     for (before, one), (after, two) in zip(read_ones, read_ones[1:]):

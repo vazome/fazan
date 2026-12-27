@@ -36,6 +36,7 @@ _SOME_CASES = re.compile(r"pour ce qui|en ce qui concerne|en tant qu|dans la mes
 _COURT = re.compile(r"cour (?:constitutionnelle|d'arbitrage)|conseil d'[ée]tat|grondwettelijk hof|arbitragehof|raad van state", re.I)
 _ANNULS = re.compile(r"annul|vernietig|suspen|schors|viole|schend|arr[êe]t|arrest", re.I)
 _NOT_DONE = re.compile(r"pas pu|kon(?:den)? niet|impossible|onmogelijk|UNCLEAR", re.I)
+_NOT_WORKED_IN = "the editors could not work in a change"
 
 
 # ---------------- pages ----------------
@@ -87,6 +88,7 @@ class Wording:
     page: Page | None = None
     unread: str = ""  # why the words of this day are not known here
     doubts: tuple[str, ...] = ()
+    lacks: tuple[str, ...] = ()  # those of the doubts that name a change these words do not hold, though it had begun
     cases: tuple[str, ...] = ()  # notes that say it holds, or was repealed, for some cases only
 
 
@@ -110,7 +112,7 @@ def _doubts(unit: Unit, day: str) -> list[str]:
         if _COURT.search(said) and _ANNULS.search(said):
             out.append(f"a court annulled or limited a part of these words: {said}")
         elif _NOT_DONE.search(said):
-            out.append(f"the editors could not work in a change, or their note cannot be read: {said}")
+            out.append(f"{_NOT_WORKED_IN}, or their note cannot be read: {said}")
     for said in unit.comments:
         if re.search(r"en vigueur|inwerking", said, re.I) and any(d > day for d in (*_law.dates_in(said), *Note(said).other_days, Note(said).starts) if d):
             out.append(f"the editors note a later start: {said}")
@@ -233,7 +235,7 @@ class Act:
     def read(self, units: Iterable[Unit], page: Page, day: str, extra: Iterable[str] = ()) -> Wording:
         """These provisions of one page as they are saved."""
         act_state, act_mark = self.status(day)
-        printed, plain, doubts, cases, states, ids = [], [], [], [], [], set()
+        printed, plain, doubts, lacks, cases, states, ids = [], [], [], [], [], [], set()
         since = max(self.now.archived_since, self.start) if self.now.archived_since > self.now.published else self.start
         for u in units:
             told = [*extra, *_doubts(u, day), *([self.start_doubt] if self.start_doubt and not any(n.starts for n in u.changes) else [])]
@@ -261,8 +263,9 @@ class Act:
             plain += [state, u.place, re.sub(r"\s+", "", "".join((u.title, *u.lines)))]
             states.append(state)
             doubts += [f"{u.label}: {d}" for d in told]
+            lacks += [f"{u.label}: {d}" for d in (*extra, *(d for d in told if d.startswith(_NOT_WORKED_IN) and "UNCLEAR" not in d))]
         state = act_state if act_state != "in_force" else "in_force" if "in_force" in states else "not_in_force"
-        return Wording(state, "\n\n".join(printed), "\n".join(plain), tuple(units), page, "", tuple(dict.fromkeys(doubts)), tuple(dict.fromkeys(cases)))
+        return Wording(state, "\n\n".join(printed), "\n".join(plain), tuple(units), page, "", tuple(dict.fromkeys(doubts)), tuple(dict.fromkeys(lacks)), tuple(dict.fromkeys(cases)))
 
     def whole(self, day: str, lacking: dict[str, str]) -> Wording:
         """All of the act as it stood on a day. An act that changes in parts can have no version that holds exactly that: each article says so.
@@ -287,7 +290,7 @@ class Act:
             die(f"Justel has no text of {self.id} that can be read, perhaps only a picture of the official journal: look at {self.now.address}", EXIT_NOT_FOUND, tool=TOOL)
         over = {p.state for p in parts} == {"not_in_force"}
         state = self.status(day)[0]
-        return Wording("not_in_force" if over else state, "\n\n".join(p.printed for p in parts), "", tuple(u for p in parts for u in p.units), page, "", tuple(d for p in parts for d in p.doubts), tuple(c for p in parts for c in p.cases))
+        return Wording("not_in_force" if over else state, "\n\n".join(p.printed for p in parts), "", tuple(u for p in parts for u in p.units), page, "", tuple(d for p in parts for d in p.doubts), tuple(d for p in parts for d in p.lacks), tuple(c for p in parts for c in p.cases))
 
     def address(self, wording: Wording | None = None) -> str:
         return wording.page.url if wording and wording.page and wording.page.archive else self.now.address
@@ -554,7 +557,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         by_words.setdefault(w.printed, []).append(day)
         if w.unread:
             gaps[w.unread] = True
-        gaps |= {f"on {_law._iso_date(day)}: {doubt}": False for doubt in w.doubts}
+        gaps |= {f"on {_law._iso_date(day)}: {doubt}": doubt in w.lacks for doubt in w.doubts}
         gaps |= {f"on {_law._iso_date(day)} these words hold for some cases only: {case}. Say which case is yours": False for case in w.cases}
         if len({u.place for u in w.units}) > 1:
             gaps["regions have texts of their own for this article: say which one is yours, or name it, as in \"1716 Région wallonne\""] = False
@@ -564,7 +567,8 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
 
     current = act.now.find(article, place)
     missing, later, coming = _pending(act, current, last)
-    gaps |= {f"this change is not in the text yet, or it has not begun: {m}. Read it": False for m in missing}
+    # Nobody can tell from Justel that these words are the law of the last date: True, which makes the comparison incomplete.
+    gaps |= {f"this change is not in the text, and Justel does not show that it begins later: {m}. Read the change itself": True for m in missing}
     notes += [f"this provision changes again: {x}" for x in later]
     units = [u for w in found.values() for u in w.units]
     changes = list(dict.fromkeys(n for u in (*units, *current) for n in u.changes))

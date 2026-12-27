@@ -451,9 +451,19 @@ def _wording(law: Law, norms: list[Norm], day: str) -> list[Wording]:
 # ---------------- changes RIS has not worked in ----------------
 
 
-def _pending(law: Law, norms: Iterable[Norm], day: str) -> list[str] | None:
+@dataclass(frozen=True)
+class Changing:
+    """A new gazette that changes the law and is not in the list of changes RIS prints at its head."""
+
+    told: str
+    open: bool  # it changes the provision by the day, or nobody can tell that it does not
+    starts: str = ""  # the day from which it changes the provision, when that is after the day asked for
+
+
+def _pending(law: Law, norms: Iterable[Norm], day: str, asked: Place | None = None) -> list[Changing] | None:
     """New acts that change the law and are not in the list of changes RIS prints at its head. None: too many to look through.
 
+    asked: the provision they have to touch. Without it each of them counts.
     RIS works a change in within weeks, so only the gazettes of the last year are searched, and none for a day before them."""
     today = date.fromisoformat(_day(_law._today8()))
     since = (today - timedelta(days=365)).isoformat()
@@ -475,10 +485,81 @@ def _pending(law: Law, norms: Iterable[Norm], day: str) -> list[str] | None:
                 return None
             url = next((u["Url"] for f in _list(hit["Dokumentliste"]["ContentReference"]) if f["ContentType"] == "MainDocument" for u in _list(f["Urls"]["ContentUrl"]) if u["DataType"] == "Xml"), "")
             status, body, _, _ = _get(url)
-            words = " ".join(" ".join(_parsed(body, status, url).itertext()).split())
-            if re.search(rf"{re.escape(stem)}(?!\d)(?:(?!{re.escape(stem)}).){{0,400}}?\b(?:wird|werden)\b.{{0,120}}?\b(?:geändert|aufgehoben|eingefügt|angefügt|ersetzt|außer Kraft)", words):
-                out.append(f"{number} of {issued}, {_words(federal.get('Kurztitel') or '')[:160]} ({federal.get('Eli') or url})")
+            parts = _changing_parts(_parsed(body, status, url), stem, law)
+            if parts:
+                told = f"{number} of {issued}, {_words(federal.get('Kurztitel') or '')[:160]} ({federal.get('Eli') or url})"
+                touching = [part for part in parts if asked is None or _touches(part, asked)]
+                starts = [_later(part, asked, day) if asked else "" for part in touching]
+                out.append(Changing(told, bool(touching) and not all(starts), min(starts) if touching and all(starts) else ""))
     return out
+
+
+@dataclass(frozen=True)
+class Line:
+    """A paragraph of a gazette."""
+
+    kind: str  # as RIS calls it: novao1 is an instruction, abs a paragraph of the law, promkleinlsatz opens the changes of one law
+    words: str
+
+
+_DONE = r"(?:geändert|aufgehoben|eingefügt|angefügt|ersetzt|außer Kraft)"
+
+
+def _changing_parts(root: Any, stem: str, law: Law) -> list[list[Line]]:
+    """The parts of a gazette that change this law, each from the line that names the law to the line that names the next one.
+
+    A gazette also names a law it does not change: "gemäß § 165 des Strafgesetzbuches, BGBl. Nr. 60/1974"."""
+    lines = [Line(e.get("typ") or "", words) for e in root.iter("{*}absatz", "{*}ueberschrift", "{*}listelem", "{*}td") if (words := " ".join("".join(e.itertext()).split()))]
+    named = re.compile(rf"{re.escape(stem)}(?!\d)")
+    out: list[list[Line]] = []
+    lead = ""  # "Folgende Gesetze werden aufgehoben:", with the laws in a list below it
+    inside = False
+    for line in lines:
+        opens = line.kind == "promkleinlsatz" or not line.words.startswith("„") and bool(re.search(r"\b(?:wird|werden)\b[^:]{0,60}\bgeändert:", line.words)) and bool(_GAZETTE.search(line.words))
+        at = named.search(line.words)
+        done = at and (re.search(rf"\b(?:wird|werden|tritt|treten)\b.{{0,120}}?\b{_DONE}", line.words[at.end() :]) or line.kind == "" and re.search(r"\b(?:geändert|aufgehoben|außer Kraft)", lead))
+        if done and at and not _another_law(line.words[: at.start()], law):
+            out.append([])
+            inside = True
+        elif opens:
+            inside = False
+        if inside:
+            out[-1].append(line)
+        lead = line.words if line.words.endswith(":") else lead if not line.kind else ""  # an item of a list has no kind
+    return out
+
+
+def _another_law(named: str, law: Law) -> bool:
+    """Whether the words before the gazette name another law: the Fremdenpolizeigesetz and the Asylgesetz were made by one and the same."""
+    longest = max(re.findall(r"\w+", law.title), key=len, default="").lower()
+    if not longest or longest[:-2] in named.lower() or any(h.abbreviation and re.search(rf"(?<!\w){re.escape(h.abbreviation)}(?!\w)", named) for h in law.heads):
+        return False
+    return any(h.abbreviation for h in law.heads) and bool(re.search(r"[(–-] ?\w*[A-ZÄÖÜ]\w*[A-ZÄÖÜ][\w-]*(?: \d{4})?\)?\W*$", named))
+
+
+_OWN_NAME = re.compile(r"\b(?:Inhaltsverzeichnis|Titel des|Titel lautet|Kurztitel|Langtitel|Abkürzung|Promulgationsklausel)")
+_ANY_PLACE = re.compile(r"§|\bArt(?:ikel|\.)|\bAnl(?:age|\.)|\bAnhang")
+
+
+def _touches(part: list[Line], asked: Place) -> bool:
+    """Whether a part of a gazette changes a provision, or can. An instruction that names no provision at all can be about any."""
+    ordered = [line for line in part[1:] if line.kind.startswith("novao")]
+    if not ordered:
+        return True
+    if any(names(line.words, asked) or not _ANY_PLACE.search(line.words) and not _OWN_NAME.search(line.words) for line in ordered):
+        return True
+    # A new chapter holds sections that no instruction names: they stand below it, each with its number.
+    return any((found := re.match(r"„? ?((?:§|Art\.|Artikel|Anlage) ?\w+)", line.words)) and names(found[1], asked) for line in part[1:])
+
+
+def _later(part: list[Line], asked: Place, day: str) -> str:
+    """The day from which a part of a gazette changes a provision, when it is after the day asked for and nothing in the part says otherwise."""
+    starts = [line.words for line in part[1:] if re.search(r"\bin Kraft\b|\bInkrafttreten\b|\bKundmachung\b|\b(?:rückwirkend|erstmals|erstmalig)\b", line.words)]
+    # One rule on the start, for this provision or for the whole act: with several, or with an exception, a part of the change can begin earlier.
+    if len(starts) != 1 or not (names(starts[0], asked) or _WHOLE_ACT.search(starts[0])) or starts[0].count("in Kraft") != 1 or re.search(r"Kundmachung|rückwirkend|erstmal|ausgenommen|Ausnahme|;", starts[0]):
+        return ""
+    days = _law.dates_in(starts[0])
+    return min(days) if days and min(days) > day else ""
 
 
 # ---------------- commands ----------------
@@ -569,11 +650,13 @@ def cmd_text(a: argparse.Namespace) -> None:
         printed, page = _whole(law, day)
         norms, state, name, address, title = [], "in_force", "", f"{law.page}&FassungVom={_day(day)}", law.title
         url, retrieved, body = page.url, page.retrieved, page.body
-    missing = _pending(law, norms, day)
+    changing = _pending(law, norms, day, _place_of(norms) if a.article else None)
+    missing = None if changing is None else [c.told for c in changing if c.open]
     for told in (*(f"NOT IN THIS TEXT: {m}" for m in missing or []), *(["the search for new changes found too many gazettes to look through"] if missing is None else []), *gaps, *([] if state == "in_force" else [state.replace("_", " ").upper()])):
         info(f"WARNING: {law.id}: {told}", tool=TOOL)
     head = [f"# {title}", "", f"- **Act:** `{law.id}`", f"- **Citation URL:** {address}", f"- **Text of:** {_day(day)}", f"- **Source:** {_law.CREDITS['at']}"]
     head += [f"- **WARNING, not in this text:** {m}" for m in missing or []] + [f"- **WARNING:** {g}" for g in gaps]
+    head += [f"- **Note:** {_no_change(c, name)}" for c in changing or [] if not c.open]
     write_artifact(
         a.out,
         safe_filename(f"{law.id}{f'_{name}' if name else ''}_asof_{day}.md"),
@@ -711,12 +794,20 @@ def _address(gazette: str) -> str:
     return f"{SITE}eli/bgbl/{f'{found[1]}/' if found[1] else ''}{found[3]}/{found[2]}" if found else gazette
 
 
+def _place_of(norms: list[Norm]) -> Place:
+    return place(norms[-1].label) or Place(section=norms[-1].label)
+
+
+def _no_change(c: Changing, label: str) -> str:
+    return f"RIS has not worked this act into the law yet: {c.told}. " + (f"It changes {label} from {_day(c.starts)}" if c.starts else f"No instruction in it is about {label}")
+
+
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
     law = _request(a)
     if not a.article:
         die(f"which provision? For example `fazan compare {law.id} 16` or `fazan compare {law.id} \"Art. 3 § 2\"`", EXIT_USAGE, tool=TOOL)
     norms = _wordings(law, a.article)
-    asked = place(norms[-1].label) or Place(section=norms[-1].label)
+    asked = _place_of(norms)
     first, last = min(days.values()), max(days.values())
     found = {day: _wording(law, norms, day) for day in sorted(set(days.values()))}
     by_words: dict[str, list[str]] = {}
@@ -732,15 +823,17 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         gaps[f"{norms[-1].label} holds pictures or signs that were not read, and the document changed between the dates: compare them on the site"] = True
     if len({w.norm.attached for wordings in found.values() for w in wordings if w.page}) > 1:
         gaps[f"the attached files of {norms[-1].label} are not the same on every date, and they were not read"] = True
-    missing = _pending(law, norms, last)
-    gaps |= {f"RIS has not worked this act into the law yet: {m}. See whether it changes {norms[-1].label}": False for m in missing or []}
-    if missing is None:
+    changing = _pending(law, norms, last, asked)
+    # Words that lack a change are not the law of the last date, however equal they are: True, which makes the comparison incomplete.
+    gaps |= {f"RIS has not worked this act into the law yet, and it changes {norms[-1].label} or can change it: {c.told}. Read it, with its rule on the start": True for c in changing or [] if c.open}
+    if changing is None:
         gaps["too many new gazettes name this law to see whether RIS has worked in every change"] = True
     rules, unread = _rules(law, asked, norms, first, last)
     gaps |= unread
     # Which paragraph was dropped when can be read in the file; amounts of today under the old ones must not be missed.
     notes = [f"RIS notes, for the wording since {_day(w.norm.begins)}: {told}" for wordings in found.values() for w in wordings if w.page for told in (*w.norm.notes, *(t for t in w.page.text.remarks if re.search(r"Euro|\bEUR\b|€|Schilling", t)))]
     notes = [n for at, n in enumerate(notes) if n.partition(": ")[2] not in {m.partition(": ")[2] for m in notes[:at]}]
+    notes += [_no_change(c, norms[-1].label) for c in changing or [] if not c.open]
     rule_lines = [line for _, lines in rules for line in [*lines, ""]]
     later = any(first < d for line in rule_lines if not line.startswith((">", "#")) for d in applicable.rule_dates(line))
     newest = found[max(found)][0]

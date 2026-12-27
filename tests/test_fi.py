@@ -240,7 +240,7 @@ class Finnish(CountryCase):
         self.put(20190127, FIRST, chapter("2", price(sub("chp_2__sec_1__subsec_1", NEW, 20190127), sub("chp_2__sec_1__subsec_2", "Alennus on viisi euroa.", 20150010))), START, latest=True)
         record, saved = self.compare("2018-06-01")
         self.assertIn("CHECK: the newest version of Finlex holds a change by act 10/2015", saved)
-        self.assertEqual(len(record["gaps"]), 1)
+        self.assertEqual((record["decision"], len(record["gaps"])), ("incomplete", 1))
         self.put(20190127, FIRST, chapter("2", price(sub("chp_2__sec_1__subsec_1", NEW, 20150010))), START, latest=True)
         record, saved = self.compare("2018-06-01")
         self.assertIn("CHECK: the newest version of Finlex prints other words for this date", saved)
@@ -382,6 +382,17 @@ class Finnish(CountryCase):
         self.assertEqual(self.run_law("text", self.act, "--article", "2:1")[0]["unmerged_changes"], [], "it changes another act")
         self.newer(*(f"2026/{n}" for n in range(700, 706)))
         self.assertIsNone(self.run_law("text", self.act, "--article", "2:1")[0]["unmerged_changes"])
+
+    def test_a_change_in_force_that_the_text_lacks_makes_the_comparison_incomplete(self) -> None:
+        self.assertEqual(self.compare("2020-01-01")[0]["decision"], "same")
+        self.newer("2019/127", "2019/90", "2026/700")
+        for start, changed, decision in (("2026", "2 luvun 1 §", "incomplete"), ("2027", "2 luvun 1 §", "same"), ("2026", "1 luvun 1 §", "same")):
+            self.amending("2026/700", changed, f"Tämä laki tulee voimaan 1 päivänä lokakuuta {start}.")
+            record, _ = self.compare("2020-01-01")
+            self.assertEqual((record["decision"], len(record["gaps"])), (decision, int(decision != "same")), (start, changed))
+            self.assertEqual("an incomplete comparison cannot pass" in self.check(f'Laissa sanotaan "{NEW}" [2:1]({self.file(record)}#day1).', "2020-01-01"), decision != "same")
+        self.amending("2026/700", "2 luvun 1 §", "Tämä laki tulee voimaan 1 päivänä lokakuuta 2027.")
+        self.assertEqual(self.compare("2020-01-01", "2027-11-01")[0]["decision"], "incomplete", "the last date can be a future one of the case")
 
     def test_a_subsection_put_in_before_one_that_kept_its_name(self) -> None:
         eid = "chp_2__sec_1__subsec_1"

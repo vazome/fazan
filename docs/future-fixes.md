@@ -25,7 +25,13 @@ Small follow-ups and known edge cases left for later passes.
 
 - **Lettered points in PDFs:** `pdftotext` can move the last word of point (a) in front of it, seen in the UN decision CRC/C/88/D/104/2019. A right quotation across that line is then refused. `pdftotext -raw` reads this file well: compare both ways on many PDFs before a change.
 - **Guessed commands:** agents try `fazan law cellar` and `fazan law eurlex` for `fazan law eu`. A second name must also be accepted by `fazan recheck`.
-- **Changes in force that a text lacks:** the UK comparison is `incomplete` then. Austria, Belgium, Czechia and Finland (`at.py`, `be.py`, `cz.py`, `fi.py`) still list such a change as an open point beside `same`. For Austria the source does not tell whether the change touches the provision asked for, and for Belgium not always whether it has begun.
+- **Changes in force that a text lacks:** a comparison is `incomplete` when such a change touches the provision, or can. Where a source cannot tell this of any law, the point stays open beside `same`, because every comparison would be "not known" otherwise. These are left:
+  - Czechia: new acts on "some laws" that are not loaded yet. On 27 December 2026 the same two stood beside each of 15 laws looked at.
+  - US states: the code of a state is worked in up to a day some weeks or months back (`stale` in `us_states.py`). Canada: the files are some weeks late (`LIMITS` in `ca.py`).
+  - Luxembourg: a changing act that does not name the article, and one without a date.
+  - The Netherlands: a later law that counts from an earlier day. The words of the two days differ then, so the result is `choose`.
+- **Austria, new gazettes:** which provision a gazette changes is read from its instructions (`_touches` in `at.py`). One that names a chapter only counts for every provision.
+- **Belgium, two laws of one day:** when two laws were made and published on the same days, Justel's search does not say which one is meant, so the start of the change is not read and the comparison is `incomplete`.
 - **Marks of a new source:** `passages.heading()` blocks an unknown mark in the brackets, but not one written into the name of the provision. Look at this when a country is added.
 - **Law finder (`fazan sources find COUNTRY --law`):** it reads the commit messages of the legalize project, so a change of their format breaks it. Finland, Estonia and Poland were left out because main acts were missing there on 25 December 2026.
 - **Trademark registers (`fazan law trademark`):** `--office euipo`, `oepm`, `uspto`, and `inpi` have not been run against live offices with real credentials yet. Compare the first live result from each office against that office's web page.

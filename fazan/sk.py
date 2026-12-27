@@ -787,7 +787,8 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     near = beside(act)
     if not near.asked:
         gaps["the search of Slov-Lex did not answer, so nobody looked for new changes and rulings of the Constitutional Court: try again later"] = True
-    gaps |= {f"the text does not hold this change yet: {told}. Read it": False for begins, told in near.changes if begins <= last}
+    # These name this act, and their titles do not say which of its provisions they change: True, which makes the comparison incomplete.
+    gaps |= {f"the text does not hold this change yet: {told}. Read it": True for begins, told in near.changes if begins <= last}
     notes += [f"published, but not in force and not in the table of versions yet: {told}" for begins, told in near.changes if begins > last]
     gaps |= {f"the Constitutional Court decided on a request that can touch this provision, and the table of versions does not list it. See what it said: {told}": False for told in _open_rulings(near, act, key, first, last)}
 

@@ -48,10 +48,16 @@ def absatz(words: str) -> str:
     return f'<absatz typ="abs" ct="text">{words}</absatz>'
 
 
+def lines(*parts: str) -> str:
+    """The paragraphs of a gazette: the line that names the law, then its instructions, and new words in quotation marks."""
+    kind = lambda n, p: "promkleinlsatz" if p.endswith("wird wie folgt geändert:") else "novao1" if re.match(r"\d+\. ", p) else "abs"  # noqa: E731
+    return "</absatz>".join(f'<absatz typ="{kind(n, p)}">{p}' for n, p in enumerate(parts)).removeprefix("<absatz>") + "</absatz>"
+
+
 def gazette(number: str, issued: str, words: str) -> dict[str, Any]:
     url = f"https://ogd.ris.bka.gv.at/Dokumente/BgblAuth/{re.sub(r'\W+', '_', number)}.xml"
     meta = {"Technisch": {"ID": "x"}, "Bundesrecht": {"Kurztitel": "Hafennovelle", "Eli": "https://www.ris.bka.gv.at/eli/x", "BgblAuth": {"Bgblnummer": number, "Ausgabedatum": issued}}}
-    return {"meta": {"Metadaten": meta, "Dokumentliste": {"ContentReference": {"ContentType": "MainDocument", "Urls": {"ContentUrl": [{"DataType": "Xml", "Url": url}]}}}}, "url": url, "xml": f'<risdok xmlns="http://www.bka.gv.at"><absatz>{words}</absatz></risdok>'.encode()}
+    return {"meta": {"Metadaten": meta, "Dokumentliste": {"ContentReference": {"ContentType": "MainDocument", "Urls": {"ContentUrl": [{"DataType": "Xml", "Url": url}]}}}}, "url": url, "xml": f'<risdok xmlns="http://www.bka.gv.at">{words if words.startswith("<") else f"<absatz>{words}</absatz>"}</risdok>'.encode()}
 
 
 class At(CountryCase):
@@ -287,6 +293,48 @@ class At(CountryCase):
         self.assertTrue(any("BGBl. I Nr. 80/2026" in g for g in self.compare("2022-01-01")[0]["gaps"]))
         self.gazettes = [gazette(f"BGBl. I Nr. {n}/2026", "2026-12-01", f"{STEM} gilt.") for n in range(20, 40)]
         self.assertIsNone(self.run_law("text", self.act, "--article", "4")[0]["unmerged_changes"])
+
+    def lacking(self, *parts: str, article: str = "4", days: tuple[str, ...] = ("2022-01-01",)) -> dict[str, Any]:
+        """A comparison of words that stand unchanged since 2020, when a new gazette holds these lines."""
+        self.gazettes = [gazette("BGBl. I Nr. 80/2026", "2026-12-20", lines(*parts))]
+        return self.compare(*days, article=article)[0]
+
+    OPENS = f"Das Hafengesetz (HafG), {STEM}, zuletzt geändert durch das Bundesgesetz BGBl. I Nr. 9/2020, wird wie folgt geändert:"
+
+    def test_a_change_in_force_that_the_text_lacks_makes_the_comparison_incomplete(self) -> None:
+        self.assertEqual(self.compare("2022-01-01")[0]["decision"], "same")
+        for order in (
+            ("1. In § 4 wird das Wort „sechzig“ durch das Wort „achtzig“ ersetzt.",), ("1. Die §§ 2 bis 6 entfallen.",), ("1. Im gesamten Gesetz wird das Wort „Euro“ ersetzt.",),
+            ("1. Der 2. Abschnitt lautet:", "„2. Abschnitt", "§ 4. Der Hafenmeister verlangt nichts.“"), ("1. § 4 lautet:", "„§ 4. Neu.“", "2. Dem § 20 wird folgender Abs. 3 angefügt:", "„(3) § 4 tritt mit 1. September 2026 in Kraft.“"),
+        ):
+            record = self.lacking(self.OPENS, *order)
+            self.assertEqual(record["decision"], "incomplete", order)
+            self.assertIn("BGBl. I Nr. 80/2026", record["gaps"][0])
+        self.assertIn("an incomplete comparison cannot pass", self.check(f'"{NEW}" [§ 4]({self.file(record)}#day1).', "2022-01-01"))
+        self.assertEqual(self.lacking(f"Das Hafengesetz, {STEM}, wird aufgehoben.")["decision"], "incomplete")
+        self.assertEqual(self.lacking(self.OPENS, "1. § 4 entfällt.", days=("2010-01-01",))["decision"], "incomplete")
+
+    def test_a_new_gazette_about_another_provision_or_a_later_day_leaves_it_as_it_is(self) -> None:
+        rule = "2. Dem § 20 wird folgender Abs. 3 angefügt:"
+        for told, *order in (
+            ("No instruction in it is about § 4", "1. In § 14 Abs. 4 wird das Wort „Boot“ ersetzt.", "2. Im Inhaltsverzeichnis entfällt ein Eintrag."),
+            ("It changes § 4 from 2027-02-01", "1. § 4 lautet:", "„§ 4. Neu.“", rule, "„(3) § 4 tritt mit 1. Februar 2027 in Kraft.“"),
+        ):
+            record = self.lacking(self.OPENS, *order)
+            self.assertEqual((record["decision"], record["gaps"]), ("same", []), order)
+            self.assertIn(told, " ".join(record["notes"]))
+        self.assertEqual(self.lacking(self.OPENS, *order, days=("2022-01-01", "2027-03-01"))["decision"], "incomplete", "the last date can be a future one of the case")
+        for start in ("„(3) § 4 tritt mit 1. Februar 2027 in Kraft; Abs. 2 mit dem Tag der Kundmachung.“", "„(3) § 20 tritt mit 1. Februar 2027 in Kraft.“"):
+            self.assertEqual(self.lacking(self.OPENS, *order[:-1], start)["decision"], "incomplete", start)
+
+    def test_a_law_that_a_new_gazette_only_names_is_not_changed_by_it(self) -> None:
+        other = "Das Bootsgesetz (BootG), BGBl. I Nr. 5/2001, wird wie folgt geändert:"
+        named = f"„5. ob ein Verdacht nach § 4 des Hafengesetzes, {STEM}, besteht“"
+        self.assertEqual(self.lacking(other, "1. Dem § 4 wird folgende Z 5 angefügt:", named, "2. In § 7 wird das Wort „Boot“ ersetzt.")["decision"], "same")
+        # One act made both laws, so they bear one gazette.
+        self.assertEqual(self.lacking(other.replace("BGBl. I Nr. 5/2001", STEM), "1. § 4 entfällt.")["decision"], "same")
+        self.assertEqual(self.lacking(other, "1. § 9 entfällt.", self.OPENS, "1. § 4 entfällt.")["decision"], "incomplete")
+        self.assertEqual(self.lacking(self.OPENS, "1. § 9 entfällt.", other, "1. § 4 entfällt.")["decision"], "same")
 
     # -- nothing there, or no answer
 

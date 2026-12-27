@@ -250,6 +250,25 @@ class Czech(CountryCase):
         self.assertEqual(record["decision"], "same")
         self.assertIn("911/2026 Sb.", record["gaps"][0], "the answer has to tell it")
 
+    def test_a_change_that_names_the_act_and_is_not_in_the_text_makes_the_comparison_incomplete(self) -> None:
+        self.assertEqual(self.compare("2021-01-01", article="5")[0]["decision"], "same")
+        title = "Zákon, kterým se mění zákon č. 901/2001 Sb., o přístavech"
+        self.list_act("sb/2026/910", title, "2026-12-01")
+        self.unloaded = ["sb/2026/910"]
+        record, _ = self.compare("2021-01-01", article="5")
+        self.assertEqual((record["decision"], len(record["gaps"])), ("incomplete", 1))
+        self.assertEqual(self.compare("2010-01-01", article="4")[0]["decision"], "incomplete", "also when the words differ")
+        self.listed.pop()
+        self.list_act("sb/2026/910", title, "2027-02-01")
+        record, _ = self.compare("2021-01-01", article="5")
+        self.assertEqual((record["decision"], record["gaps"]), ("same", []), "it begins later")
+        self.assertIn("910/2026 Sb.", " ".join(record["notes"]))
+        self.assertEqual(self.compare("2021-01-01", "2027-03-01", article="5")[0]["decision"], "incomplete")
+        self.listed.pop()
+        self.unloaded = []
+        self.list_act("sb/2010/912", title, "2010-03-01")
+        self.assertEqual(self.compare("2021-01-01", article="5")[0]["decision"], "incomplete", "no version and no entry of the register shows that it came in")
+
     def test_an_old_change_that_never_came_in(self) -> None:
         self.list_act("sb/2010/912", "Zákon, kterým se mění zákon č. 901/2001 Sb., o přístavech", "2010-03-01")
         record, saved = self.text("2015-01-01")

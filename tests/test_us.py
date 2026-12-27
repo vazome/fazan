@@ -203,6 +203,7 @@ class Us(CountryCase):
         self.assertIn("89 FR 700", plain["unmerged_changes"][0])
         self.register.pop()  # a link whose rule cannot be found blocks too
         self.assertIn("could not be read", self.run_law("text", self.act, "--article", "4", "--as-of", "2024-08-01")[0]["unmerged_changes"][0])
+        self.assertEqual(self.compare("2023-12-01", "2024-08-01")[0]["decision"], "incomplete")
 
     # -- what only the Federal Register tells
 
@@ -233,7 +234,10 @@ class Us(CountryCase):
         record, _ = self.compare("2024-01-01")
         self.assertIn("eCFR has worked in the changes up to 2026-12-22, and no rule on part 77 started after that", record["notes"])
         self.register.append(rule("2026-8", 91, 800, "2026-12-23", "2026-12-23", "Effective December 23, 2026."))
-        self.assertIn("not in the text yet: 91 FR 800", " ".join(self.gaps(self.compare("2024-01-01")[0])))
+        self.assertEqual(record["decision"], "same")
+        record, _ = self.compare("2024-01-01")
+        self.assertIn("not in the text yet: 91 FR 800", " ".join(self.gaps(record)))
+        self.assertEqual(record["decision"], "incomplete")
         (self.dir / "sources").rename(self.dir / "old")
         plain, _ = self.run_law("text", self.act, "--article", "4")
         self.assertIn("does not hold the changes", self.check(f'It says "{NEW}" [§ 77.4]({self.file(plain)}#day1).', "2026-12-24"))
