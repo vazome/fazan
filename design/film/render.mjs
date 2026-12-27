@@ -119,9 +119,17 @@ window.__set = (frame, dark, pack) => {
 };
 window.__scanAll = () => {
   const total = window.__DURATION;
-  const unique = []; // [frame, ticks, hasImg, html, births]
+  const unique = []; // [frame, ticks, hasImg, print, births]
   const born = new Map(); // when each element that is on the page came in
   let prev = null;
+  // A number that stands for a page: all pages at once are too much for one message. Two of 53 bits (cyrb53, public domain).
+  const print = (s) => [1, 2].map((seed) => {
+    let a = 0xdeadbeef ^ seed, b = 0x41c6ce57 ^ seed;
+    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return 4294967296 * (2097151 & b) + (a >>> 0);
+  }).join("-");
   // A hundredth of a pixel does not show, but a hundredth of a size does: that is several pixels at the end of a line.
   const norm = (s) => s.replace(/(scale\\()?(\\d+\\.\\d{3,})/g, (_, size = "", n) => size + Number(n).toFixed(size ? 4 : 2));
   for (let f = 0; f < total; f++) {
@@ -134,7 +142,7 @@ window.__scanAll = () => {
       unique[unique.length - 1][1]++;
     } else {
       const hasImg = root.querySelector("img, [data-colors]") !== null;
-      unique.push([f, 1, hasImg, html, [...new Set(here.map((e) => born.get(e)))].flatMap((b) => [b, b + 1]).filter((b, i, all) => b < f && all.indexOf(b) === i).sort((a, b) => a - b)]);
+      unique.push([f, 1, hasImg, print(html), [...new Set(here.map((e) => born.get(e)))].flatMap((b) => [b, b + 1]).filter((b, i, all) => b < f && all.indexOf(b) === i).sort((a, b) => a - b)]);
       prev = html;
     }
   }
@@ -230,8 +238,14 @@ async function openWorker(idx) {
       else res(m.result);
     }
   });
+  let closed = false;
+  ws.addEventListener("close", ({ code }) => {
+    closed = true;
+    for (const { rej } of pend.values()) rej(new Error(`Chrome ${idx} closed the connection (${code})`));
+  });
   const send = (method, params = {}) =>
     new Promise((res, rej) => {
+      if (closed) return rej(new Error(`Chrome ${idx} is gone`));
       const c = ++id;
       pend.set(c, { res, rej });
       ws.send(JSON.stringify({ id: c, method, params }));
@@ -349,11 +363,10 @@ const fontHash = crypto.createHash("sha256").update(fs.readFileSync(path.join(FO
 for (const ch of chunks) {
   const h = crypto.createHash("sha256");
   h.update(`${ENC_SIG}|${fontHash}|${COLORS}|${STILL_FRAME}|`);
-  for (const [f, cnt, hasImg, html] of ch.items) {
-    h.update(String(cnt) + ":" + html + "\n");
+  for (const [, cnt, , print] of ch.items) {
+    h.update(String(cnt) + ":" + print + "\n");
   }
   ch.hash = h.digest("hex").slice(0, 16);
-  // Drop HTML strings now to free RAM immediately
   ch.births = ch.items[0][4];
   ch.items = ch.items.map(([f, cnt]) => [f, cnt]);
 }
