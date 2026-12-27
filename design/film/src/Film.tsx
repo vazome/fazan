@@ -2,7 +2,9 @@ import { loadFont } from "@remotion/fonts";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { AbsoluteFill, Easing, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { AGENTS } from "./agents";
+import { ASCENT, DESCENT, EM, OUTLINES } from "./outlines";
 import { FLAGS } from "./places";
+import spain from "./flags/es.svg";
 
 loadFont({ family: "Besley", url: staticFile("Besley.ttf"), weight: "400 900" });
 
@@ -15,21 +17,39 @@ export const DARK = { ground: "#0D1117", ink: "#F5F5F5", soft: "#A3A9B1", red: "
 //
 // When each part starts, in seconds. The days are those of article 9 of BOE-A-1994-26003, which `fazan compare` prints; the tokens
 // are in docs/research/measurements.md. What `fazan` prints is cut to a few easy words, because the film goes by once.
-// Every text stays for at least 0.25 seconds a word, the usual pace of silent reading (238 words a minute, Brysbaert 2019).
+// After the opening, every text stays for at least 0.25 seconds a word, the usual pace of silent reading (238 words a minute, Brysbaert 2019).
 export const T = {
-  shrink: 3.8, agent: 4.6, draft: 5.7, check: 9.3, blocked: 10.2, strike: 11.4, compare: 12.8, time: 14.2, turn: 15.6, lands: 17.7, recheck: 21.1, match: 22,
-  facts: 24.6, tokens: 25.6, motto: 29, logo: 34.2, close: 39.8, again: 40.8, end: 41.75,
+  land: 2.6, shrink: 6.3, agent: 7.1, draft: 8.2, check: 11.8, blocked: 12.7, strike: 13.9, compare: 15.3, time: 16.7, turn: 18.1, lands: 20.2, recheck: 23.6, match: 24.5,
+  facts: 27.1, tokens: 28.1, motto: 31.5, logo: 36.7, close: 42.3, again: 43.5, end: 43.9,
 };
 // When the agent is at work: it thinks and answers until the check blocks it, looks the law up and puts the answer right, and checks again.
 const WORK = [[T.agent + 0.4, T.blocked], [T.compare, T.lands + 2.6], [T.recheck - 0.3, T.match]];
-export const STILL = 20.5; // shown to people who asked their system for less motion
+export const STILL = 23; // shown to people who asked their system for less motion
 // What Fazan is, in the scene before the logo.
 // Its lines, with their height on the page, their size, and when each one comes.
 const MOTTO: [string, number, number, number][] = [
-  ["Law for AI agents.", 312, 84, 0], ["Blocks made-up law and wrong dates.", 442, 44, 0.7], ["Saves tokens.", 508, 44, 1.3],
+  ["Law for AI agents.", 312, 84, 0], ["Blocks made-up facts and wrong dates.", 442, 42.6, 0.7], ["Saves tokens.", 508, 42.6, 1.3],
 ];
-// What the renter types, and when each line starts. The first line is there when the film starts, and is typed at its end.
-const QUESTION: [number, string][] = [[0, "I rented in February 2019."], [0.85, "I can stay 5 years, right?"], [1.9, "My landlord says 3."]];
+// What the renter asks, and when each line starts. The first line is the question that the film opens on; the others are typed. The
+// cursor waits where the second one starts.
+const QUESTION: [number, string][] = [[0, "I rented in Madrid in February 2019."], [3, "I can stay 5 years, right?"], [4.45, "My landlord says 3."]];
+const QUESTION_AT = 343; // the middle of its first line, where the margin line starts to grow
+const LINE_HEIGHT = 1.3;
+const BIG = 0.86; // the size of the question at first, with which its longest line fits the page
+
+// What other people ask, in places whose law Fazan compares by date. The film flies through them to the renter's question, too fast
+// to read them all. From the last one passed to the first, with their place around the middle, chosen so that none covers another on the way.
+const OTHERS: [string, number, number][] = [
+  ["Evicted in Texas?", -5, -358], ["Fired in Austria?", -12, 368], ["Overtime in Japan?", 1043, -399],
+  ["Flight cancelled in the EU?", -730, 205], ["Divorce in Portugal?", 891, 580], ["Sick leave in Belgium?", -560, -332],
+  ["Deposit back in the UK?", 884, -370], ["Speeding in Utah?", -561, 249], ["Bankrupt in Canada?", -617, 580],
+  ["Rent rise in the Netherlands?", 281, -362], ["Custody in Florida?", -14, 580], ["Refund in California?", 8, -378],
+  ["Parental leave in Finland?", -24, 580], ["Fined in Czechia?", -857, 236], ["Dismissed in Luxembourg?", 485, -363],
+  ["Notice period in Switzerland?", 1050, -504], ["Visa in Australia?", 1002, 580], ["Adoption in Minnesota?", -798, -182],
+  ["Holiday pay in Latvia?", -458, -479], ["Rent cap in Catalonia?", 245, -524], ["Laid off in Estonia?", -68, 402],
+  ["Inheritance in Hong Kong?", -1050, -313], ["Overcharged in Virginia?", 142, -530], ["Unpaid wages in Slovakia?", 265, 446],
+];
+const EYE = { x: 870, y: 400, far: 9.5 }; // the point that the flight goes to, and how many times farther than at its end it starts
 const TEXT = 300; // where text starts, right of the margin line
 
 // One curve for each kind of move: things arrive and settle, move across the page, or leave.
@@ -39,6 +59,7 @@ const CLOCK = Easing.bezier(0.45, 0, 0.55, 1);
 const REEL = Easing.bezier(0.2, 0.3, 0.2, 1);
 const FALL = Easing.bezier(0.55, 0, 0.75, 1);
 const TURN = Easing.bezier(0.5, 0, 0.1, 1);
+const FLIGHT = Easing.bezier(0.4, 0.35, 0.85, 1);
 const SPRING = Easing.bezier(0.3, 1.25, 0.4, 1);
 const LEAVE = Easing.bezier(0.5, 0, 0.9, 0.4);
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -77,7 +98,7 @@ function Command({ from, answer, to, x, y, children }: { from: number; answer: n
   );
 }
 
-// The agent writes 20 letters a second; the question, commands and what `fazan` prints go at 30. Each letter then stays for the same number of
+// The renter and the agent write 20 letters a second; commands and what `fazan` prints go at 30. Each letter then stays for the same number of
 // frames; a pace that does not divide 60 stutters.
 const letters = (now: number, from: number, pace: 20 | 30 = 20) => Math.max(0, Math.floor((now - from) * pace + 0.001));
 
@@ -86,15 +107,67 @@ function Print({ from, children }: { from: number; children: string }) {
   return <>{children.slice(0, letters(useGo().now, from, 30))}</>;
 }
 
+/** How far the page of the question still is: 1 when it has arrived. The flight starts at the end of the film, so that the loop has no seam. */
+function distance(now: number) {
+  const clock = now > T.close ? now - T.end : now;
+  return EYE.far ** (1 - interpolate(clock, [T.again - T.end, T.land], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: FLIGHT }));
+}
+
+/** Where each letter starts, and where the text ends, in units of the font. */
+function places(text: string, weight: number) {
+  const { letters, kerns } = OUTLINES[weight];
+  const at = [0];
+  [...text].forEach((letter, i) => at.push(at[i] + letters[letter][0] + (kerns[text.slice(i, i + 2)] ?? 0)));
+  return at;
+}
+
+const glyph = (weight: number, letter: string) => `letter-${weight}-${letter.charCodeAt(0)}`;
+
+/** A page for text that is zoomed, drawn as outlines: painted text would turn soft and sharp by turns on the way. `letters` are all that it needs. */
+const Sheet = ({ weight, letters, style, children }: { weight: number; letters: string; style?: CSSProperties; children: ReactNode }) => (
+  <svg width="1680" height="900" style={{ position: "absolute", left: 0, top: 0, overflow: "visible", fill: "var(--ink)", ...style }}>
+    <defs>{[...new Set(letters)].map((letter) => <path key={letter} id={glyph(weight, letter)} d={OUTLINES[weight].letters[letter][1]} />)}</defs>
+    {children}
+  </svg>
+);
+
+/** A line of text on a `Sheet`, of one unit a letter high, on the line y = 0. */
+const Drawn = ({ weight, children }: { weight: number; children: string }) => {
+  const at = places(children, weight);
+  return <g transform={`scale(${1 / EM} ${-1 / EM})`}>{[...children].map((letter, i) => letter !== " " && <use key={i} href={`#${glyph(weight, letter)}`} x={at[i]} />)}</g>;
+};
+
+/** The questions of other people, which fly past on all sides. */
+function Others() {
+  const { now, go } = useGo();
+  if (now >= T.land && now < T.again) return null;
+  const far = distance(now);
+  const come = now >= T.again ? go(T.again, 0.3, CLOCK) : 1;
+  return (
+    <Sheet weight={600} letters={OTHERS.map(([words]) => words).join("")}>
+      {/* From the farthest to the nearest, which is in front. */}
+      {OTHERS.map(([words, x, y], i) => {
+        const away = far - 1.25 - i * 0.22 - i * i * 0.004; // from the eye
+        if (away < 0.16 || away > 5.5) return null;
+        const seen = Math.min(1, (5.5 - away) / 2) * Math.min(1, (away - 0.16) / 0.24) * come;
+        const size = 66 / away;
+        return (
+          <g key={words} opacity={seen} transform={`translate(${EYE.x + x / away - (places(words, 600)[words.length] / EM / 2) * size} ${EYE.y + y / away + 0.35 * size}) scale(${size})`}><Drawn weight={600}>{words}</Drawn></g>
+        );
+      })}
+    </Sheet>
+  );
+}
+
 /** The thin cursor of someone who writes. It takes no room, so the words around it stay where they are. */
 const Cursor = () => <span style={{ position: "relative", display: "inline-block", width: 0 }}><span style={{ position: "absolute", left: "0.05em", bottom: "-0.2em", width: "0.07em", height: "1.05em", background: "var(--ink)" }} /></span>;
 
 /** A line that the agent writes, letter by letter. The words that the check is about can be put right later. */
-function Answer({ from, next, y, children }: { from: number; next: number; y: number; children: (string | Checked)[] }) {
+function Answer({ from, next, x, y, children }: { from: number; next: number; x?: number; y: number; children: (string | Checked)[] }) {
   const { now } = useGo();
   let left = letters(now, from);
   return (
-    <Part from={from} y={y} how="typed">
+    <Part from={from} x={x} y={y} how="typed">
       {children.map((part, i) => {
         const room = Math.max(0, left);
         const words = typeof part === "string" ? part : part.wrong;
@@ -280,6 +353,7 @@ function Law({ soft, logo }: { soft: string; logo: string }) {
             </div>
             <div style={{ position: "relative", height: 150, margin: "14px 0 24px", fontSize: 116, fontWeight: 800, lineHeight: "142px", whiteSpace: "nowrap" }}>
               {date && (mine ? "tres años" : "cinco años")}
+              {date && <span style={{ marginLeft: 56, fontSize: 64, fontWeight: 400, color: soft }}>{mine ? "3" : "5"} years</span>}
               {/* The words that count are marked, from left to right. */}
               {mine && marked > 0 && <div style={{ position: "absolute", left: -24, top: 0, padding: "0 24px", height: 150, background: "var(--ink)", color: "var(--ground)", clipPath: `inset(0 ${(1 - marked) * 100}% 0 0)` }}>tres años</div>}
             </div>
@@ -367,9 +441,11 @@ export function Film({ dark, logo, colors, tall }: { dark: boolean; logo: string
   const looping = now >= T.again;
   const svg = logo.replaceAll("#12382F", c.ink).replaceAll("#D92B2B", c.red);
 
-  // The question, typed. Its first line is typed at the end of the film, so that the film never opens on an empty page.
+  // The question comes from far away, among those of other people, and gets out of the way of the answer.
   const small = looping ? 0 : go(T.shrink, 1.1, MOVE);
-  const size = 1 - 0.42 * small;
+  const size = mix(BIG, 0.58, small);
+  const near = 1 / distance(now);
+  const top = mix(300, 34, small);
 
   // The page moves up from the case to the figures, past the margin line, which stays.
   const page = looping ? 0 : go(T.facts, 1.2, MOVE);
@@ -380,10 +456,15 @@ export function Film({ dark, logo, colors, tall }: { dark: boolean; logo: string
   // When the answer is blocked, a band comes out of the margin line and bars the way. It goes back when the answer is put right.
   const band = go(T.blocked, 0.7) - go(T.compare - 0.4, 0.4, LEAVE);
 
-  // The margin line becomes the line of the logo, and goes back for the next round.
-  const toLogo = go(T.logo - 0.1, 0.95, MOVE) - go(T.close + 0.45, 0.8, MOVE);
+  // The margin line grows out beside the question once that has arrived, up to the top and down to the floor. At the end it becomes the
+  // line of the logo, and closes up for the next round.
+  const grown = go(T.land - 0.08, 1.1, MOVE);
+  const shut = go(T.close + 0.45, 0.45, MOVE);
+  const toLogo = go(T.logo - 0.1, 0.95, MOVE);
   const lineX = mix(240, LOGO.left + LINE * LOGO.scale, toLogo);
   const wide = mix(7, 18 * LOGO.scale, toLogo);
+  const tallest = mix(900 + 2 * over, 500 * LOGO.scale, toLogo) * (1 - shut);
+  const lineY = mix(mix(QUESTION_AT, -over, grown), LOGO.top + (6 + 250 * shut) * LOGO.scale, toLogo);
 
   // The logo comes out of the line to both sides, then the beak crosses it. It goes back the same way.
   const open = go(T.logo + 0.6, 0.85, ARRIVE) - go(T.close + 0.05, 0.45, LEAVE);
@@ -392,29 +473,36 @@ export function Film({ dark, logo, colors, tall }: { dark: boolean; logo: string
 
   return (
     <AbsoluteFill style={{ background: c.ground, color: c.ink, fontFamily: "Besley", fontSize: 54, fontWeight: 400, lineHeight: 1.35, fontVariantLigatures: "none", ["--ink" as string]: c.ink, ["--ground" as string]: c.ground }}>
-      <div style={{ position: "absolute", left: 0, top: 0, width: dot, height: dot, transformOrigin: "0 0", background: c.red, transform: `translate(${lineX}px, ${mix(-over, LOGO.top + 6 * LOGO.scale, toLogo)}px) scale(${wide / dot}, ${mix(900 + 2 * over, 500 * LOGO.scale, toLogo) / dot})` }} />
+      {grown > 0 && shut < 1 && <div style={{ position: "absolute", left: 0, top: 0, width: dot, height: dot, transformOrigin: "0 0", background: c.red, transform: `translate(${lineX}px, ${lineY}px) scale(${wide / dot}, ${(tallest * grown) / dot})` }} />}
 
+      <Others />
       {smear && <Smear id="page" by={speed / 4} />}
       {page < 1 && (
         <AbsoluteFill style={{ transform: `translateY(${-page * 900}px)`, filter: smear }}>
-            <div style={{ position: "absolute", left: TEXT, top: 0, transform: `translateY(${mix(300, 34, small)}px)`}}>
-              {/* The word stands on the line of the first sentence, which shrinks. */}
-              <div style={{ position: "absolute", right: "100%", marginRight: TEXT - 208, top: 0, fontSize: 38, lineHeight: "73px", opacity: looping ? Math.max(UNSEEN, go(T.again, 0.3)) : 1, transform: `translateY(${size * 80.8 - 52.2}px)` }}>You</div>
-              <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.3, whiteSpace: "nowrap", transform: `scale(${size})`, transformOrigin: "0 0" }}>
+            {/* The word stands on the line of the first sentence, which shrinks. */}
+            <div style={{ position: "absolute", left: 0, width: 208, textAlign: "right", top: 0, fontSize: 38, lineHeight: "73px", opacity: Math.max(UNSEEN, go(T.land, 0.4)) * (looping ? 0 : 1), transform: `translateY(${top + size * 80.8 - 52.2}px)` }}>You</div>
+            <Sheet weight={700} letters={QUESTION.map(([, words]) => words).join("")} style={{ opacity: looping ? go(T.again, 0.3) : 1 }}>
+              <g transform={`translate(${EYE.x + (TEXT - EYE.x) * near} ${EYE.y + (top - EYE.y) * near}) scale(${76 * size * near})`}>
                 {QUESTION.map(([from, words], i) => {
-                  const start = looping ? from + T.again : i ? from : -9;
                   const next = QUESTION[i + 1]?.[0] ?? from + 1;
-                  return (looping ? i === 0 : now >= from || i === 0) && (
-                    <div key={words}>{words.slice(0, letters(now, start, 30))}{(looping || now < next) && <Cursor />}</div>
+                  if (i > 0 && (now < (i === 1 ? T.land : from) || looping)) return null;
+                  const typed = i ? words.slice(0, letters(now, from)) : words;
+                  return (
+                    <g key={words} transform={`translate(0 ${i * LINE_HEIGHT + (LINE_HEIGHT + (ASCENT - DESCENT) / EM) / 2})`}>
+                      <Drawn weight={700}>{typed}</Drawn>
+                      {i > 0 && now < next && <rect x={places(typed, 700)[typed.length] / EM + 0.05} y={-0.85} width={0.07} height={1.05} />}
+                    </g>
                   );
                 })}
-              </div>
-            </div>
+              </g>
+            </Sheet>
 
           {!looping && <>
           <Part from={T.agent} x={222 - MARK.size - 2 * MARK.step} y={312 - ICON.middle} style={{ width: 200, height: 140 }}><Icon who="agent" logo={svg} works /></Part>
-          <Answer from={T.draft} next={T.draft + 1.4} y={236}>{["Your landlord is ", { wrong: "wrong", right: "right", widths: WRONG, at: T.lands + 1.5 }, "."]}</Answer>
-          <Answer from={T.draft + 1.4} next={T.check} y={312}>{["You can stay ", { wrong: "5", right: "3", widths: FIVE, at: T.lands + 1 }, " years: “", { wrong: "cinco años", right: "tres años", widths: CINCO, red: c.red, at: T.lands + 0.5 }, "”"]}</Answer>
+          <Answer from={T.draft} next={T.draft + 2.3} y={236}>{["Your landlord is ", { wrong: "wrong", right: "right", widths: WRONG, at: T.lands + 1.5 }, ". You can stay ", { wrong: "5", right: "3", widths: FIVE, at: T.lands + 1 }, " years."]}</Answer>
+          {/* The flag says whose law it is, and why the quotation is in Spanish. */}
+          <Part from={T.draft + 2.3} y={324} how="fade"><div data-colors=""><Img src={spain} style={{ width: 78, height: 52, display: "block", borderRadius: 4 }} /></div></Part>
+          <Answer from={T.draft + 2.35} next={T.check} x={TEXT + 100} y={312}>{["Spanish law: “", { wrong: "cinco años", right: "tres años", widths: CINCO, red: c.red, at: T.lands + 0.5 }, "”"]}</Answer>
           <Command from={T.check} answer={T.blocked} to={T.compare} y={412}>$ fazan check</Command>
           {band > 0 && (
             <div style={{ position: "absolute", left: 240, top: 535, height: 126, padding: `0 48px 0 ${TEXT - 240}px`, background: c.red, color: c.ground, fontSize: 96, fontWeight: 800, lineHeight: 1.2, letterSpacing: 2, clipPath: `inset(0 ${(1 - band) * 100}% 0 0)` }}><Print from={T.blocked + 0.08}>BLOCKED</Print></div>
