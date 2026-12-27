@@ -1062,6 +1062,15 @@ automation = "allowed"
 checked = 2026-12-27
 
 [[source]]
+id = "eu/epo-boards-of-appeal"
+bodies = ["EPOFF"]
+url = "https://www.epo.org/en/case-law-appeals/decisions"
+holds = "decisions of the EPO boards of appeal by number, such as T 0154/04, in the language of the proceedings"
+automation = "person_only"
+reason = "section 6 of the terms of the site allows no \"data mining, robots or similar tools for gathering and extracting data\" from its databases: ask the user to open the decision and save the PDF, then ingest it with `fazan sources add FILE URL --via user`"
+checked = 2026-12-27
+
+[[source]]
 id = "eu/epc"
 bodies = ["EPOFF"]
 url = "https://www.epo.org/en/legal/epc"

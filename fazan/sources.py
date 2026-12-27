@@ -74,6 +74,8 @@ IDENTIFIERS = [
     ("Czech Constitutional Court", const_courts.CZ_NUMBER, "PL. ÚS 24/10", "TOOL", 'fazan law const-courts text cz "{id}"'),
     ("EFTA Court", efta_court.CASE, "E-1/20", "TOOL", 'fazan law efta-court text "{id}"'),
     ("EBA question", eba_qa.NUMBER, "2018_4233", "TOOL", "fazan law eba-qa text {id}"),
+    # the terms of the site forbid programs to take its data
+    ("EPO board of appeal", r"[DGJRTW] \d{1,4}/\d\d", "T 0154/04", "PERSON", "https://www.epo.org/en/case-law-appeals/decisions"),
     # other courts of Portugal number their rulings the same way, so the name of the court has to be there
     ("Portuguese Constitutional Court", rf"(?=.*(?:\bTC\b|TRIBUNAL CONSTITUCIONAL)){const_courts.PT_NUMBER}", "ACÓRDÃO DO TC 268/2023", "TOOL", 'fazan law const-courts text pt "{id}"'),
     ("US public law", rf"{us_docs.LAW}|1\d\d-\d{{1,4}}", "P.L. 116-283", "TOOL", 'fazan law us-docs text "{id}"'),
