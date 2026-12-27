@@ -13,6 +13,11 @@
   - The answer to a national court is an advisory opinion, though the paper is headed "Judgment": say which it is (`procedure` in the record).
   - The number and the day are read in the PDF. Some old PDFs are scans or damaged: then nothing is saved, and the user can open the page named.
   - The text tells first what the parties said. Read around the words before you write "the Court held".
+- **Domain name disputes at WIPO:** `fazan law courts search wipo '"passive holding"'` · `fazan law courts text wipo D2000-0003`
+  - A panel decides under the rules for domain names (UDRP, or those of a country such as `DAU` for .au). It is no court, binds no other panel, and a court can decide the same dispute anew: say so.
+  - The part on the contentions tells what the parties say. `check` warns when you quote it as the view of the panel.
+  - The search takes no days. Cases of other providers (Forum, Czech Arbitration Court) are not there. This is not WIPO's trademark register, whose terms forbid programs.
+- **Court of Arbitration for Sport (CAS):** its site says that awards "may not be published or reproduced by third parties, without the consent of CAS", so Fazan has no command. The user can read them at `https://jurisprudence.tas-cas.org`.
 - **European Banking Authority, questions and answers** (banking, payments): `fazan law eba-qa text 2018_4233`
   - An answer explains the law and has no binding force. Quote the act for the rule, and the answer only as the view of whoever wrote it: the EBA or the European Commission (`answer_by`).
   - The question and its background are the words of the person who asked. `check` warns when you quote them.

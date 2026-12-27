@@ -1235,6 +1235,15 @@ routes = ["shared-browser"]
 checked = 2026-12-27
 
 [[source]]
+id = "un/wipo-domains"
+bodies = ["WIPO"]
+url = "https://www.wipo.int/amc/en/domains/"
+command = "fazan law courts text wipo <case number, such as D2000-0003>"
+holds = "decisions of WIPO panels in disputes on domain names (UDRP and rules of single countries) since 1999, by case number and words. Decisions of a panel, not of a court; nothing of other providers"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
 id = "un/wipolex"
 bodies = ["WIPO"]
 url = "https://www.wipo.int/en/web/wipolex/index"

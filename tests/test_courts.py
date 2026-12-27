@@ -554,3 +554,61 @@ class TestBelgium(CourtCase):
         self.assertIn("you are no robot", err)
         self.assertIn("courts text be", sources.find(self.CASS)[0]["use"])
         self.assertIn("courts text be", sources.find(f"https://juportal.be/content/{self.CASS}/NL")[0]["use"])
+
+
+class TestWipoPanels(CourtCase):
+    country = "wipo"
+    LINES = (
+        "ADMINISTRATIVE PANEL DECISION\nKite Ltd v. A. String\nCase No. D2024-9001\n1. The Parties\nThe Complainant is Kite Ltd.\n2. The Domain Name and Registrar\nThe name is <kite.example>.\n3. Procedural History\nThe due date was under paragraph\n"
+        "5, the day after.\n4. Factual Background\nNone.\n5. Parties’ Contentions\nA. Complainant\nThe Respondent flew the name in bad\npage 2\nfaith at all times.\n6. Discussion and Findings\nThe Panel finds that a passive kite can be used in bad faith.\n"
+        "7. Decision\nThe Complaint is denied.\nDate: February 19, 2024\nDissenting Opinion\nThe name should be transferred without any delay.\n"
+    )
+
+    def site(self, *, day: str = "February 19, 2024", known: bool = True, text: httpx.Response | None = None, results: str = "") -> Any:
+        def answer(request: httpx.Request) -> httpx.Response:
+            if "fulltext" in request.url.path:
+                return httpx.Response(200, text=f"<html><body><h1>Full Text Search on WIPO Panel Decisions</h1>{results}</body></html>")
+            if request.url.path.endswith("text.jsp"):
+                return text or httpx.Response(200, content=b"%PDF-1.4 kite")
+            rows = "".join(f"<tr><td><b>{k}</b></td><td>{v}</td></tr>" for k, v in (("WIPO Case Number", "D2024-9001"), ("Domain name(s)", "kite.example"), ("Complainant", "Kite Ltd"), ("Respondent", "A. String"), ("Decision Date", day), ("Decision", "Complaint denied")))
+            return httpx.Response(200, text=f"<html><body><h2>WIPO Case Summary</h2>{f'<table>{rows}</table>' if known else 'The case you requested does not exist.'}</body></html>")
+        return answer
+
+    def read(self, asked: str = "D2024-9001", **more: Any) -> tuple[int, list[dict], str]:
+        return self.run_cli(["courts", "text", "wipo", asked], self.site(**more), pdf_text=self.LINES)
+
+    def test_the_contentions_are_not_the_view_of_the_panel(self) -> None:
+        for asked in ("D2024-9001", "WIPO Case No. d2024-9001", "https://www.wipo.int/amc/en/domains/decisions/pdf/2024/d2024-9001.pdf", "https://www.wipo.int/amc/en/domains/search/text.jsp?case=D2024-9001"):
+            code, rows, err = self.read(asked)
+            self.assertEqual(code, 0, err)
+        r = rows[1]
+        self.assertEqual((r["id"], r["decision_date"], r["outcome"], r["court"], r["day_read_in"], r["jurisdiction"]), ("D2024-9001", "2024-02-19", "Complaint denied", "WIPO administrative panel", "text", "international"))
+        self.assertIn("of no court", err)
+        good = self.check("The Panel finds that a passive kite can be used in bad faith", "The panel held")
+        self.assertEqual((good["result"], [w for w in good["warnings"] if "stand under" in w]), ("passed", []))
+        self.assertEqual(self.check("The Panel finds that a passive kite can be used in good faith")["result"], "blocked")
+        self.assertIn("stand under", " ".join(self.check("The Respondent flew the name in bad faith at all times", "The panel held")["warnings"]))  # over a page
+        self.assertIn("stand under", " ".join(self.check("The name should be transferred without any delay", "The panel held")["warnings"]))
+
+    def test_sections_of_other_decisions(self) -> None:
+        older = ["1. The Parties", "2. The Domain Name", "3. History", "4. Facts", "5. Relevant Provisions", "6. Parties’ Contentions", "6.1 The kite is ours.", "7. Findings", "7.1 No."]
+        self.assertEqual(courts._wipo_speakers(older), [*older[:5], courts.BELOW, *older[5:7], courts.OWN, *older[7:]])
+        self.assertEqual(courts._wipo_speakers(["Kite v. String", "The panel says no."])[0], courts.UNMARKED)
+
+    def test_a_case_without_a_decision(self) -> None:
+        for more, code in (({"known": False}, EXIT_NOT_FOUND), ({"day": ""}, EXIT_NOT_FOUND), ({"text": httpx.Response(404, text="<html>Page Not Found</html>")}, EXIT_UPSTREAM), ({"text": httpx.Response(200, text="<html><body>Case No. D2024-9002</body></html>")}, EXIT_NOT_FOUND)):
+            with self.subTest(more):
+                found, rows, err = self.read(**more)
+                self.assertEqual((found, rows, self.out.exists()), (code, [], False), err)
+        self.refused("D2024-9002", self.site(), EXIT_UPSTREAM)  # the site shows another case
+        self.refused("2024-9001", self.site(), EXIT_USAGE)
+
+    def test_search(self) -> None:
+        row = '<div class="listing"><h3><a href="x">WIPO Domain Name Decision D2024-9001 for kite.example</a> (15 KB)</h3><div>Kite</div><p class="listing__content secondary">2024-02-19 - Case Details</p></div>'
+        code, rows, err = self.find('"passive kite"', self.site(results=f"<p>Found 1,234 document(s)s</p>{row}"), "--limit", "5")
+        self.assertEqual((code, rows[0]["id"], rows[0]["decision_date"], rows[0]["title"]), (0, "D2024-9001", "2024-02-19", "kite.example"), err)
+        self.assertIn("1234 found, 1 shown", err)
+        self.assertEqual(self.find("kite", self.site(results="<p>Found 0 document(s)</p>"))[0], EXIT_NOT_FOUND)
+        self.assertEqual(self.find("kite", self.site(results="<p>Sorry</p>"))[0], EXIT_UPSTREAM)
+        self.assertEqual(self.find("kite", self.site(), "--to", "20200101")[0], EXIT_USAGE)
+        self.assertIn("courts text wipo", sources.find("D2024-0001")[0]["use"])
