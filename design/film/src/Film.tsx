@@ -30,7 +30,8 @@ export const STILL = 23; // shown to people who asked their system for less moti
 const MOTTO: [string, number, number, number][] = [
   ["Law for AI agents.", 312, 84, 0], ["Blocks made-up facts and wrong dates.", 442, 42.6, 0.7], ["Saves tokens.", 508, 42.6, 1.3],
 ];
-// What the renter asks, and when each line starts. The first line is the question that the film opens on; the others are typed.
+// What the renter asks, and when each line starts. The first line is the question that the film opens on; the others are typed. The
+// cursor waits where the second one starts.
 const QUESTION: [number, string][] = [[0, "I rented in Madrid in February 2019."], [3, "I can stay 5 years, right?"], [4.45, "My landlord says 3."]];
 const QUESTION_AT = 343; // the middle of its first line, where the margin line starts to grow
 const LINE_HEIGHT = 1.3;
@@ -484,12 +485,12 @@ export function Film({ dark, logo, colors, tall }: { dark: boolean; logo: string
               <g transform={`translate(${EYE.x + (TEXT - EYE.x) * near} ${EYE.y + (top - EYE.y) * near}) scale(${76 * size * near})`}>
                 {QUESTION.map(([from, words], i) => {
                   const next = QUESTION[i + 1]?.[0] ?? from + 1;
-                  if (i > 0 && (now < from || looping)) return null;
+                  if (i > 0 && (now < (i === 1 ? T.land : from) || looping)) return null;
                   const typed = i ? words.slice(0, letters(now, from)) : words;
                   return (
                     <g key={words} transform={`translate(0 ${i * LINE_HEIGHT + (LINE_HEIGHT + (ASCENT - DESCENT) / EM) / 2})`}>
                       <Drawn weight={700}>{typed}</Drawn>
-                      {!looping && now >= T.land - 0.2 && now < next && <rect x={places(typed, 700)[typed.length] / EM + 0.05} y={-0.85} width={0.07} height={1.05} />}
+                      {i > 0 && now < next && <rect x={places(typed, 700)[typed.length] / EM + 0.05} y={-0.85} width={0.07} height={1.05} />}
                     </g>
                   );
                 })}
