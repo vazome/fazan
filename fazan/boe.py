@@ -15,7 +15,7 @@ from lxml import etree
 from fazan import _law
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, manifest_lock, safe_filename, write_artifact
 from fazan._law import FRESH_S, TOOL, _TRANSITION, _check_date8
-from fazan.act import BOE
+from fazan.act import BOE, EU_IN_BOE, EU_NUMBER
 from fazan.passages import ANNULLED, BOE_NOTE, WHOLE, heading, judgments
 
 BOE_API = "https://www.boe.es/datosabiertos/api"
@@ -741,6 +741,8 @@ def cmd_boe_text(a: argparse.Namespace) -> None:
     as_of = _check_date8(a.as_of, "--as-of")
     if as_of and a.all_versions:
         die("--all-versions prints every wording and cannot be combined with --as-of", EXIT_USAGE, tool=TOOL)
+    if EU_IN_BOE.fullmatch(a.id):
+        die(f"{a.id} {EU_NUMBER}", EXIT_USAGE, tool=TOOL)
     if not re.fullmatch(BOE, a.id):
         die(f"{a.id!r} is not a BOE identifier such as BOE-A-2000-323", EXIT_USAGE, tool=TOOL)
     meta_j, _, _ = _boe_json(f"/legislacion-consolidada/id/{a.id}/metadatos", ttl_s=0, allow_404=True)

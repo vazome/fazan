@@ -32,7 +32,7 @@ import tomllib
 from typing import Any
 
 from fazan import run_cli
-from fazan.act import COUNTRIES, PLACES, STATES, recognise
+from fazan.act import COUNTRIES, EU_IN_BOE, EU_NUMBER, PLACES, STATES, recognise
 
 EXIT_OK = 0
 EXIT_BLOCKED = 1
@@ -211,6 +211,8 @@ def _requests(words: list[str]) -> list[tuple[str, str | None]]:
             if "applicable" not in named.commands:
                 die(f"{word} can be read with `fazan law {named.source} text`, but not compared: give the number of the act as it was published, such as 32019L0771", EXIT_USAGE, tool=TOOL)
             asked.append((named.id + named.provision, []))
+        elif EU_IN_BOE.fullmatch(word):  # also behind another law, where it would be taken for an article
+            die(f"{word} {EU_NUMBER}", EXIT_USAGE, tool=TOOL)
         elif not asked:
             die(f"{word!r} is not the number of a law, such as BOE-A-2007-20555 (Spain), 32019L0771 (EU) or {', '.join(f'{c.example} ({c.name})' for c in COUNTRIES.values())}, or of a US state, such as {next(iter(STATES.values())).example}. Find it with `fazan search WORDS`, with --eu or --in COUNTRY before the words for the others. Other countries cannot be compared: see `fazan sources find COUNTRY`", EXIT_USAGE, tool=TOOL)
         else:

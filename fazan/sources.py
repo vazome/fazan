@@ -27,7 +27,7 @@ from urllib.parse import unquote, urlsplit
 
 from fazan import _law, at_courts, de_courts, eu, fr_courts, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
-from fazan.act import BOE, recognise
+from fazan.act import BOE, EU_IN_BOE, EU_NUMBER, recognise
 
 TOOL = "sources"
 REGISTRY = Path(__file__).resolve().parent / "registry"
@@ -214,6 +214,8 @@ def find(query: str) -> list[dict[str, Any]]:
         # A number of a UK act can name a section and a day too, and the command reads both.
         number = query.rpartition("legislation.gov.uk/")[2].removeprefix("id/") if named.source == "uk" else f'"{named.id}"' if named.source == "eu" else shlex.quote(query if named.provision else named.id)
         return [{"answer": "TOOL", "scheme": {"boe": "BOE", "eu": "CELEX", "uk": "legislation.gov.uk"}.get(named.source, named.jurisdiction), "use": f"fazan law {named.source} text {number}"}]
+    if EU_IN_BOE.fullmatch(query):
+        return [{"answer": "TOOL", "scheme": "CELEX", "use": "fazan search --eu WORDS", "note": f"{query.upper()} {EU_NUMBER}"}]
     for scheme, pattern, _, answer, use in IDENTIFIERS:
         if re.fullmatch(pattern, query, re.I):
             return [{"answer": answer, "scheme": scheme, "use": use.format(id=query if scheme == "US case" else query.upper())}]  # "P.2D" is no abbreviation
