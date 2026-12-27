@@ -56,6 +56,3 @@ name,x1=word('Fazan',700,232,600,372,4); x1=round(x1)
 for f,c,r in(('logo',GREEN,RED),('logo-dark',CREAM,RED2)): save(f+'.svg',svg(f'0 0 {x1} 512',fill(c,d(ink)+name)+fill(r,d(line)+d(face))))
 # 16 px: only the head and the red line, on the pixel grid
 save('icon-16.svg',svg('0 0 16 16',fill(GREEN,'M0 0h16v16H0z')+fill(RED2,'M11 0h2v5h-2zM11 10h2v6h-2z')+fill(CREAM,'M1 12V7C1 3.5 3 1 6 1C8.7 1 10.4 2.6 10.8 5.4C12.8 5.6 14.2 6.7 15 9C12.8 8.4 11 9.4 10 11V12zM1 13H10V16H1z')+fill(RED2,'M4 4H8V9H7V10H5V9H6V8H4z')+fill(GREEN,'M6 5h1v1h-1z')))
-# social image: the card is the pad, so the red line runs from edge to edge
-k=1080/(x1-6); X,Y=100-6*k,320-256*k; ink,line,face,eye=mark(-Y/k,(640-Y)/k)
-save('../design/social.svg',svg('0 0 1280 640',fill(GREEN,'M0 0h1280v640H0z')+f'<g transform="translate({X:.1f} {Y:.1f}) scale({k:.4f})">'+fill(CREAM,d(ink)+name)+fill(RED2,d(line)+d(face))+'</g>'))
