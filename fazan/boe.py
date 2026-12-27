@@ -15,7 +15,7 @@ from lxml import etree
 from fazan import _law
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, manifest_lock, safe_filename, write_artifact
 from fazan._law import FRESH_S, TOOL, _TRANSITION, _check_date8
-from fazan.act import BOE
+from fazan.act import BOE, EU_IN_BOE, EU_NUMBER
 from fazan.passages import ANNULLED, BOE_NOTE, WHOLE, heading, judgments
 
 BOE_API = "https://www.boe.es/datosabiertos/api"
@@ -115,13 +115,13 @@ def cmd_boe_search(a: argparse.Namespace) -> None:
         date_s = f" ({' '.join(date_parts)})" if date_parts else ""
         if before_date:
             die(
-                f"No BOE consolidated laws matched {qs!r}{date_s}; {before_date} matched before date filtering (widen or omit --from/--to)",
+                f"No BOE consolidated laws matched {qs!r}{date_s}; {before_date} matched before date filtering (widen or omit --from/--to). This does not show that no such law exists",
                 EXIT_NOT_FOUND,
                 tool=TOOL,
             )
-        where = "act titles" if a.field == "titulo" else "act text"
-        hint = "" if a.raw or len(a.query.split()) <= 1 else f"; BOE searches {where} with AND, so fewer words may help"
-        die(f"No BOE consolidated laws matched {qs!r}{date_s}{hint}", EXIT_NOT_FOUND, tool=TOOL)
+        where = "only the titles of acts, not their text (`--field texto` does that)" if a.field == "titulo" else "the text of acts"
+        hint = "" if a.raw else f"; BOE searched {where}" + (" with AND, so fewer words may help" if len(a.query.split()) > 1 else "")
+        die(f"No BOE consolidated laws matched {qs!r}{date_s}{hint}. This does not show that no such law exists", EXIT_NOT_FOUND, tool=TOOL)
     for x in items[: a.limit]:
         emit({
             "id": x.get("identificador"),
@@ -677,6 +677,9 @@ def _write_boe_consolidated_artifact(
         info(f"WARNING: {where}: {counts['future']} block(s) not yet in force on the requested date", tool=TOOL)
     if counts["undated"]:
         info(f"WARNING: {where}: {counts['undated']} block(s) whose dates in BOE need checking; see the headings", tool=TOOL)
+    if block_id:  # BOE's own warning that the words printed did not apply at once, or not to everybody
+        for told in dict.fromkeys(re.findall(rf"^{re.escape(BOE_NOTE)}(T[eé]ngase en cuenta.*)", body_text, re.M)):
+            info(f"WARNING: {where}: BOE says: {told[:400]}", tool=TOOL)
 
     eli = meta.get("url_eli") or ""
     html_url = meta.get("url_html_consolidada") or f"https://www.boe.es/buscar/act.php?id={a.id}"
@@ -694,6 +697,7 @@ def _write_boe_consolidated_artifact(
         f"- **Act status:** {status_text}" + (f"; {_TRANSITION}" if act_status == "not_in_force" else ""),
         "- **Wording:** " + ("all historical versions, NOT the law of one date" if a.all_versions else f"as of {as_of or _law._today8()}"),
         f"- **Status:** `{estado}` | **Vigencia agotada:** `{vig_agotada}`" + (f" | **Derogación:** `{fecha_derog}`" if fecha_derog else ""),
+        f"- **Published:** `{meta.get('fecha_publicacion') or ''}` | **In force from:** `{meta.get('fecha_vigencia') or ''}` (a provision can start later: see its heading)",
         f"- **Last consolidated update:** `{actualizada}`",
         f"- **Fuente:** {_law.CREDITS['es_consolidated']}",
         "",
@@ -737,6 +741,8 @@ def cmd_boe_text(a: argparse.Namespace) -> None:
     as_of = _check_date8(a.as_of, "--as-of")
     if as_of and a.all_versions:
         die("--all-versions prints every wording and cannot be combined with --as-of", EXIT_USAGE, tool=TOOL)
+    if EU_IN_BOE.fullmatch(a.id):
+        die(f"{a.id} {EU_NUMBER}", EXIT_USAGE, tool=TOOL)
     if not re.fullmatch(BOE, a.id):
         die(f"{a.id!r} is not a BOE identifier such as BOE-A-2000-323", EXIT_USAGE, tool=TOOL)
     meta_j, _, _ = _boe_json(f"/legislacion-consolidada/id/{a.id}/metadatos", ttl_s=0, allow_404=True)

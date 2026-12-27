@@ -27,6 +27,9 @@ _NOT_WORDS = {"CommentaryRef", "FootnoteRef", "MarginNoteRef", "Commentaries", "
 _TEXTUAL = re.compile(r"insert|substitut|omit|repeal|revoke|word|add|renumber|amend|replace", re.I)
 _NOTE_DATE = re.compile(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b")
 _SOME_CASES = re.compile(r"for (?:specified|certain|the) purposes|for specified cases|in so far as (?!not already)|\bpartly\b", re.I)
+# Effects that change no words of the act: rules on older cases, and changes made in the act that amended it.
+_SAVES = re.compile(r"\s*(?:savings?|transitional)\b", re.I)
+_OF_ANOTHER = re.compile(r"\bearlier (?:affecting|commencing)\b", re.I)
 EU_LEFT = "20210101"
 SOME_CASES = "[REPEALED FOR SOME CASES on this date. The words below hold only for the others, see the notes and the rules]"
 MAX_RULES = 12  # provisions fetched for the rules of one comparison
@@ -343,7 +346,7 @@ def wording(act: str, path: str, day: str, known: Iterable[Page] = ()) -> list[W
 
 
 def _pending(page: Page, path: str, day: str) -> tuple[list[str], list[str]]:
-    """(changes in force by the day that the text does not hold, other things said of the provision or the act)."""
+    """(changes in force by the day that the text does not hold, or that may be, other things said of the provision or the act)."""
     pid = path.replace("/", "-").lower()
     above = {(a.get("id") or "").lower() for n in _nodes(page.root, path) for a in n.iterancestors()} - {""}
     missing, other = [], []
@@ -352,18 +355,30 @@ def _pending(page: Page, path: str, day: str) -> tuple[list[str], list[str]]:
             continue
         refs = [(e.get(k) or "").lower() for part in effect.iterchildren("{*}AffectedProvisions") for e in part.iter() for k in ("Ref", "FoundRef") if e.get(k)]
         spans = [((e.get("Start") or "").lower(), (e.get("End") or "").lower()) for part in effect.iterchildren("{*}AffectedProvisions") for e in part.iter() if e.get("Start")]
-        mine = not path or any(r == pid or r.startswith(pid + "-") or r in above for r in refs) or any(_between(pid, a, b) for a, b in spans)
-        general = not refs and not spans
+        # "Sch. 10 para. 6" names the schedule too. That is not every paragraph of it, when all it names inside is another one.
+        inside = [x for x in (*refs, *(end for span in spans for end in span)) if x not in above]
+        elsewhere = bool(inside) and all(_other_paragraph(pid, x) for x in inside) and all(_between(a, a, b) or not _other_paragraph(a, b) for a, b in spans)
+        mine = not path or any(r == pid or r.startswith(pid + "-") or r in above and not elsewhere for r in refs) or any(_between(pid, a, b) for a, b in spans)
+        general = not refs and not spans  # "Act", "Blanket amendment"
         if not (mine or general):
             continue
         dates = sorted(e.get("Date").replace("-", "") for e in effect.iter("{*}InForce") if e.get("Date"))
         title = " ".join(next((t.text or "" for t in effect.iterchildren("{*}AffectingTitle")), "").split())
+        kind = effect.get("Type", "")
+        undated = not dates and not any(e.get("Prospective") == "true" for e in effect.iter("{*}InForce"))
         told = f"{title} ({effect.get('AffectingURI', '').partition('/id/')[2]}), {effect.get('AffectingProvisions', '')}: {effect.get('AffectedProvisions', '')} {effect.get('Type', '')}"
-        if dates and dates[0] <= day and _TEXTUAL.search(effect.get("Type", "")) and mine:
-            missing.append(f"{told}, in force {_law._iso_date(dates[0])}")
+        words = _TEXTUAL.search(kind) and not _SAVES.match(kind) and (mine or not _OF_ANOTHER.search(kind))
+        if words and (undated or dates and dates[0] <= day):
+            missing.append(told + (f", in force {_law._iso_date(dates[0])}" if dates else ", and the site does not say from which day") + ("" if mine else ". It does not name the provisions it changes"))
         elif mine or dates and dates[0] <= day:
             other.append(told + (f", from {_law._iso_date(dates[0])}" if dates else ", no date yet"))
     return list(dict.fromkeys(missing)), list(dict.fromkeys(other))
+
+
+def _other_paragraph(pid: str, ref: str) -> bool:
+    """Whether both are paragraphs of one schedule, and not the same one."""
+    here, there = (re.match(r"(schedule(?:-\w+)?-paragraph)-(\w+)", x) for x in (pid, ref))
+    return bool(here and there and here[1] == there[1] and here[2] != there[2])
 
 
 def _between(pid: str, start: str, end: str) -> bool:
@@ -526,7 +541,8 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
             gaps[f"on {_law._iso_date(day)} legislation.gov.uk has different texts for parts of the UK: say which one is yours"] = False
     page = now[0].page
     missing, other = _pending(page, path, max(days.values()))
-    gaps |= {f"legislation.gov.uk has not worked this change into its text yet: {m}. Read it": False for m in missing}
+    # Such a text is not the law of the last date, however equal the words are: True, which makes the comparison incomplete.
+    gaps |= {f"legislation.gov.uk has not worked this change into its text yet: {m}. The words printed are not the law from then on: read the change itself": True for m in missing}
     if page.unrevised:
         notes.append("legislation.gov.uk keeps this instrument as it was first made and does not add later changes" + ("" if missing else "; it lists none that is still missing"))
     notes += [f"also said of this provision or act: {o}" for o in other[:5]] + ([f"and {len(other) - 5} more such changes, listed on the page"] if len(other) > 5 else [])

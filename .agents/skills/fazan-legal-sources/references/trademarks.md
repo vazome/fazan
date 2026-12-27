@@ -8,7 +8,7 @@
 | OEPM: Spain | `es` | yes | yes | `OEPM_USER`, `OEPM_PASSWORD` (OEPM web service form, "LOCALIZADOR MARCAS") |
 | INPI: France, plus copies of EU and WIPO international marks **in force** | `inpi` | yes (all three at once) | yes | `INPI_USERNAME`, `INPI_PASSWORD` (`https://data.inpi.fr`, then API access to "Marques"; password is set via the email link INPI sends) |
 | USPTO: United States | `us` | manual (`https://tmsearch.uspto.gov/`) | yes, by 8-digit serial number | `USPTO_API_KEY` (`https://account.uspto.gov/api-manager/`) |
-| UK IPO: United Kingdom | `uk` | manual (`https://www.gov.uk/search-for-trademark`) | manual | none (robots.txt blocks automated access) |
+| UK IPO: United Kingdom | `uk` | in a browser (`https://www.gov.uk/search-for-trademark`) | in a browser | none (no service for programs) |
 | WIPO Global Brand Database | `wipo` | manual (`https://branddb.wipo.int/`) | manual | none (terms forbid automated queries; international marks in force are also available via `inpi`) |
 
 ## Guided process
@@ -21,11 +21,14 @@ Follow these steps whenever the user asks to check a trademark:
 4. **Guide the user through unconfigured API registers (`eu`, `es`, `inpi`, `us`).** Offer two options and let the user decide:
    - **Check now in their browser:** run `fazan law trademark search "<name>" --office <office> --open` to open the official search page, let them search and print relevant marks to PDF, and ingest the PDFs as evidence (below).
    - **Set up a free API key:** share the registration link printed by `fazan doctor` (if the user wants broad coverage with one free account, mention INPI covers France, EU, and WIPO marks in force). The user creates the account and manages credentials however they already work (1Password, Bitwarden, system keychain, shell environment, or their app's secret prompt). Pass the variables only to the command that needs them. **Never ask for a key in chat, print one, or write one to a file.**
-5. **Guide the user through manual-only registers (`uk`, `wipo`, and `us` name searches).** Never use a headless browser, scraper, or automated query against them. Open the page for the user with `--open`:
+5. **Registers without a service for programs (`uk`, `wipo`, and `us` name searches).** Never use a headless browser or a scraper on them.
+   - **`uk` and `us`:** search in a browser that the user sees, one name at a time ([blocked-pages.md](blocked-pages.md)). A human check is the user's. Print each relevant mark to PDF and store it with `--via shared-browser`.
+   - **`wipo`:** its terms forbid automated queries, also single ones. The user types and sends the search; you can read the page that is then open.
+   - **No such browser, or the user prefers their own:** open the page for them with `--open`:
    ```bash
    fazan law trademark search "<name>" --office uk --open   # or wipo, us
    ```
-   The command exits `4` because Fazan looked nothing up. Ask the user to search there, complete any human check, print each relevant mark to PDF, and tell you the file path. Store each PDF as evidence and quote from its extracted text:
+   The command exits `4` because Fazan looked nothing up. The user searches there, completes any human check, prints each relevant mark to PDF, and tells you the file path. Store each PDF as evidence and quote from its extracted text:
    ```bash
    fazan sources add FILE.pdf "ADDRESS OF THE PAGE" --via user --expect "NUMBER OF THE MARK"
    fazan pdf-extract sources/FILE.pdf

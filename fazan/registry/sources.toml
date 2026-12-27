@@ -446,9 +446,19 @@ names = ["Internetowy System Aktów Prawnych", "Dziennik Ustaw", "ISAP", "Poland
 homepage = "https://isap.sejm.gov.pl"
 
 [[body]]
+id = "it-cc"
+names = ["Constitutional Court of Italy", "Italian Constitutional Court", "Corte costituzionale", "Tribunal Constitucional de Italia"]
+homepage = "https://www.cortecostituzionale.it"
+
+[[body]]
 id = "it-law"
 names = ["Normattiva", "Italy", "Italian", "Italia"]
 homepage = "https://www.normattiva.it"
+
+[[body]]
+id = "pt-tc"
+names = ["Constitutional Court of Portugal", "Portuguese Constitutional Court", "Tribunal Constitucional de Portugal"]
+homepage = "https://www.tribunalconstitucional.pt"
 
 [[body]]
 id = "pt-law"
@@ -484,6 +494,11 @@ homepage = "https://www.ris.bka.gv.at"
 id = "ie-law"
 names = ["Irish Statute Book", "Ireland", "Irish"]
 homepage = "https://www.irishstatutebook.ie"
+
+[[body]]
+id = "fr-cc"
+names = ["Conseil constitutionnel", "French Constitutional Council", "Constitutional Council of France", "Consejo Constitucional de Francia"]
+homepage = "https://www.conseil-constitutionnel.fr"
 
 [[body]]
 id = "fr-law"
@@ -529,6 +544,11 @@ homepage = "https://data.riksdagen.se"
 id = "fi-law"
 names = ["Finlex", "Finland", "Finnish", "Suomi"]
 homepage = "https://www.finlex.fi"
+
+[[body]]
+id = "cz-us"
+names = ["Constitutional Court of the Czech Republic", "Czech Constitutional Court", "Constitutional Court of Czechia", "Ústavní soud České republiky", "NALUS"]
+homepage = "https://www.usoud.cz"
 
 [[body]]
 id = "cz-law"
@@ -859,9 +879,9 @@ bodies = ["unhcr"]
 url = "https://www.refworld.org/"
 holds = "UNHCR guidelines, country information, case law"
 automation = "person_only"
-reason = "shows a human check, which only a person may complete"
-routes = ["web-archive", "user"]
-checked = 2026-12-23
+reason = "shows a human check, which only a person may complete. After that one document at a time can be read there"
+routes = ["web-archive", "shared-browser", "user"]
+checked = 2026-12-27
 
 # Free to use, but the imprint reserves text and data mining: single lookups only, no harvesting.
 [[source]]
@@ -995,8 +1015,9 @@ bodies = ["uk-ipo"]
 url = "https://trademarks.ipo.gov.uk/"
 holds = "UK trademarks. A person starts at https://www.gov.uk/search-for-trademark"
 automation = "person_only"
-reason = "robots.txt keeps all programs out, and no official service for programs was found"
-checked = 2026-12-25
+reason = "shows a check against programs that copy its data, and no official service for programs was found. Look up one name at a time; a human check is for the user"
+routes = ["shared-browser", "user"]
+checked = 2026-12-27
 
 [[source]]
 id = "un/wipo-brands"
@@ -1004,8 +1025,8 @@ bodies = ["WIPO"]
 url = "https://branddb.wipo.int/"
 holds = "trademarks of many offices and international registrations (Global Brand Database). The international ones in force: `fazan law trademark search \"<name>\" --office inpi`"
 automation = "person_only"
-reason = "the terms of use forbid automated queries and web scraping, and the page shows a human check"
-checked = 2026-12-25
+reason = "the terms of use forbid automated queries, also single ones, and the page shows a human check: the user types and sends the search. The page that is then open can be read in a browser shared with the user"
+checked = 2026-12-27
 
 [[source]]
 id = "eu/medicines"
@@ -1022,6 +1043,34 @@ url = "https://www.esma.europa.eu/publications-and-data/databases-and-registers"
 holds = "registers of prospectuses, funds, firms and sanctions"
 automation = "allowed"
 checked = 2026-12-25
+
+[[source]]
+id = "efta/court"
+bodies = ["EFTA_COURT"]
+url = "https://eftacourt.int/cases"
+command = "fazan law efta-court search \"<words>\""
+holds = "judgments, orders and advisory opinions of the EFTA Court on EEA law (Iceland, Liechtenstein, Norway) from 1994 on, in English, many also in Norwegian, Icelandic or German. The site states no terms of reuse"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "eu/eba-qa"
+bodies = ["EBA"]
+url = "https://www.eba.europa.eu/single-rule-book-qa"
+command = "fazan law eba-qa text <number, such as 2018_4233>"
+holds = "questions on EU banking and payment law with the answers of the EBA or the European Commission, by number. They explain the law and have no binding force. No search here: a person can search on the page"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "eu/epo-boards-of-appeal"
+bodies = ["EPOFF"]
+url = "https://www.epo.org/en/case-law-appeals/decisions"
+holds = "decisions of the EPO boards of appeal by number, such as T 0154/04, in the language of the proceedings"
+automation = "person_only"
+reason = "section 6 of the terms allows no copying of large parts of the databases, and no \"data mining, robots or similar tools for gathering and extracting data\": open one decision by its number, never a list"
+routes = ["shared-browser", "user"]
+checked = 2026-12-27
 
 [[source]]
 id = "eu/epc"
@@ -1092,8 +1141,9 @@ bodies = ["uk-courts"]
 url = "https://caselaw.nationalarchives.gov.uk/"
 holds = "judgments of the courts and tribunals of the UK"
 automation = "person_only"
-reason = "robots.txt refuses AI agents by name"
-checked = 2026-12-25
+reason = "robots.txt refuses AI crawlers by name. The licence allows reading, searching and downloading judgments one at a time; working through many of them by program needs a licence of its own"
+routes = ["shared-browser", "user"]
+checked = 2026-12-27
 
 [[source]]
 id = "uk/legislation"
@@ -1623,6 +1673,15 @@ automation = "allowed"
 checked = 2026-12-25
 
 [[source]]
+id = "it/constitutional-court"
+bodies = ["it-cc"]
+url = "https://dati.cortecostituzionale.it/"
+command = "fazan law const-courts text it <number>/<year>"
+holds = "judgments and orders of the Italian Constitutional Court from 1956 on, in Italian, from its open data (CC BY-SA 3.0), made anew once a week. The titles of the parts are left out. The site for readers, https://www.cortecostituzionale.it, asks programs for a human check: a person can search there"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
 id = "it/laws"
 bodies = ["it-law"]
 url = "https://www.normattiva.it/"
@@ -1631,6 +1690,15 @@ law = true
 legalize = "it"
 automation = "allowed"
 checked = 2026-12-25
+
+[[source]]
+id = "pt/constitutional-court"
+bodies = ["pt-tc"]
+url = "https://www.tribunalconstitucional.pt/tc/acordaos/"
+command = "fazan law const-courts text pt <number>/<year>"
+holds = "rulings (acórdãos) of the Constitutional Court of Portugal by number, in Portuguese, from 1983 on. Not the decisões sumárias of one judge. No search here: a person can search at https://www.tribunalconstitucional.pt/tc/juris-bd.html"
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "pt/laws"
@@ -1714,6 +1782,15 @@ routes = ["shared-browser", "user"]
 checked = 2026-12-25
 
 [[source]]
+id = "fr/constitutional-council"
+bodies = ["fr-cc"]
+url = "https://www.conseil-constitutionnel.fr/les-decisions"
+command = "fazan law const-courts text fr \"<number, such as 2023-849 DC>\""
+holds = "decisions of the Conseil constitutionnel by number, in French, from 1958 on. No search here: a person can search at https://www.conseil-constitutionnel.fr/les-decisions"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
 id = "fr/administrative-courts"
 bodies = ["fr-courts"]
 url = "https://opendata.justice-administrative.fr/"
@@ -1729,9 +1806,9 @@ url = "https://njt.hu/"
 holds = "Hungarian law with earlier wordings"
 law = true
 automation = "person_only"
-reason = "ends the connection of programs"
-routes = ["web-archive", "shared-browser", "user"]
-checked = 2026-12-25
+reason = "ends the connection of programs, and on 27 December 2026 also that of the built-in browser of an agent app"
+routes = ["web-archive", "user"]
+checked = 2026-12-27
 
 [[source]]
 id = "se/laws"
@@ -1753,6 +1830,15 @@ holds = "Finnish acts and decrees in Finnish, compared by date from the versions
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "cz/constitutional-court"
+bodies = ["cz-us"]
+url = "https://nalus.usoud.cz/"
+command = "fazan law const-courts text cz \"<number, such as Pl. ÚS 24/10>\""
+holds = "decisions of the Czech Constitutional Court by number or ECLI, in Czech. Not an authentic text. No search here: a person can search at https://nalus.usoud.cz/Search/Search.aspx"
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "cz/laws"
@@ -1842,8 +1928,9 @@ holds = "Norwegian acts and regulations in today's wording"
 law = true
 legalize = "no"
 automation = "person_only"
-reason = "robots.txt closes the pages of the laws to programs"
-checked = 2026-12-25
+reason = "robots.txt closes the pages of the laws to crawlers. Lovdata also gives today's acts and central regulations as free files (https://api.lovdata.no/), which no command reads yet"
+routes = ["shared-browser", "user"]
+checked = 2026-12-27
 
 [[source]]
 id = "eu/n-lex"

@@ -22,10 +22,10 @@ _SHA_RE = re.compile(r"^\s*Review of:\s*`?([0-9a-f]{12,64})`?", re.I | re.M)
 _CTX_RE = re.compile(r"^\s*Context:\s*`?([0-9a-f]{12,64})`?", re.I | re.M)
 _SUMMARY_RE = re.compile(r"(\d{1,6})\s+sentences?\s+read,\s*(\d{1,6})\s+without\s+a\s+problem", re.I)
 _SUMMARY_LINE_RE = re.compile(
-    r"^\s*(?:>\s*)?(?:[-*+]\s*)?(?:[*_`]*summary\s*:[*_`]*\s*)?[*_`]*\d{1,6}\s+sentences?\s+read,\s*\d{1,6}\s+without\s+a\s+problem\.?[*_`]*\.?\s*$",
+    r"^\s*(?:>\s*)?(?:[-*+]\s+|#{1,6}\s+)?(?:[*_`]*summary[*_`]*\s*[:—–-]?[*_`]*\s*)?[*_`]*\d{1,6}\s+sentences?\s+read,\s*\d{1,6}\s+without\s+a\s+problem\.?[*_`]*\.?\s*$",
     re.I | re.M,
 )
-_SUMMARY_HEAD_RE = re.compile(r"^\s*#{1,6}\s+summary\s*$", re.I | re.M)
+_SUMMARY_HEAD_RE = re.compile(r"^\s*(?:#{1,6}\s+)?[*_`]*summary[*_`]*\s*[:—–-]?[*_`]*\s*$", re.I | re.M)
 # Require Markdown heading prefix (`#`) so prose like "Part 3 of the Housing Act 1988" cannot split sections.
 _PART1_RE = re.compile(r"^\s*#{1,4}\s+part\s*1\b.*$", re.I | re.M)
 _PART2_RE = re.compile(r"^\s*#{1,4}\s+part\s*2\b.*$", re.I | re.M)
@@ -47,6 +47,14 @@ _LEAD_SUPPORTED_RE = re.compile(
 _CELL_ID_RE = re.compile(r"^\[?(R\d+)\]?(?:[:—\-].*)?$", re.I)
 _CELL_SUPPORTED_RE = re.compile(r"^(?:verdict\s*:\s*)?supported\.?$", re.I)
 _CELL_BAD_RE = re.compile(r"^(?:verdict\s*:\s*)?(partly|wrong|no source)(?:(?:\s*[:—\-.,;(]|\s+\S+).*)$|^(?:verdict\s*:\s*)?(partly|wrong|no source)$", re.I)
+# "supported (Art. 9)": only a place may stand in the brackets. "supported (except the date)" is no plain `supported`.
+_CELL_PLACE_RE = re.compile(r"^(?:verdict\s*:\s*)?supported\s*\((.*)\)\.?$", re.I)
+_PLACE_WORD_RE = re.compile(r"see|and|to|of|art(?:icles?|s)?\.?|sections?|ss?\.?|§+|para(?:graph)?s?\.?|points?|recitals?|annex|lines?|pp?\.?|(?:art\.|ss?\.|§+|p\.)?\(*\d[\w./()–-]*", re.I)
+_CELL_SOURCE_FINE_RE = re.compile(r"^no source (?:problems?|issues?|errors?)(?: found| identified)?\.?$", re.I)  # a note; beside `supported` only
+# Words that readers write for a bad verdict. They are none of the four, so they are told and not skipped.
+_SYNONYM = r"(?:verdict\s*:\s*)?(not (?:fully |quite )?supported|unsupported|partially supported|incorrect|inaccurate|false|misleading|contradicted|unverified|not verified)(?=\s*[:—–\-.,;(]|\s*$)"
+_CELL_SYNONYM_RE = re.compile(rf"^{_SYNONYM}", re.I)
+_LEAD_SYNONYM_RE = re.compile(rf"^\s*(?:[-*+]\s*|\d+\.\s*|#{{1,6}}\s*)?{_SYNONYM}", re.I)
 _TABLE_SEP_RE = re.compile(r"^\s*\|?[\s:\-|]+\|?\s*$")
 _HR_LINE_RE = re.compile(r"^\s*[-*_]{3,}\s*$")
 _NONE_PART3_FULL_RE = re.compile(
@@ -117,6 +125,13 @@ def candidate_sentence_count(text: str) -> int:
     return max(1, count)
 
 
+def _is_supported(cell: str) -> bool:
+    if _CELL_SUPPORTED_RE.match(cell):
+        return True
+    words = re.split(r"[\s,;]+", place[1].strip()) if (place := _CELL_PLACE_RE.match(cell)) else [""]
+    return any(re.search(r"\d", word) for word in words) and all(_PLACE_WORD_RE.fullmatch(word) for word in words)
+
+
 def _strip_md(text: str) -> str:
     """Strip inline Markdown emphasis and code ticks so `**Verdict:**`, `*wrong*`, and `` `wrong` `` normalize cleanly."""
     return text.replace("*", "").replace("_", "").replace("`", "")
@@ -161,11 +176,17 @@ def _extract_findings(section_text: str) -> tuple[list[tuple[str | None, str]], 
             cell_id: str | None = None
             cell_verdict: str | None = None
             has_verdict_cell = False
+            synonym = ""
+            fine = any(_is_supported(" ".join(cell.lower().split())) for cell in cells)
             for cell in cells:
                 if cell_id is None and (mc := _CELL_ID_RE.match(cell)):
                     cell_id = mc.group(1).upper()
                 low = " ".join(cell.lower().split())
-                if _CELL_SUPPORTED_RE.match(low):
+                if fine and _CELL_SOURCE_FINE_RE.match(low):
+                    continue
+                if other := _CELL_SYNONYM_RE.match(low):
+                    synonym = other[1]
+                if _is_supported(low):
                     has_verdict_cell = True
                     # Never let an explicit `supported` cell erase an already-recorded non-supported finding cell.
                     if cell_verdict not in _NON_OK_VERDICTS:
@@ -191,7 +212,12 @@ def _extract_findings(section_text: str) -> tuple[list[tuple[str | None, str]], 
             elif cell_id and not has_verdict_cell:
                 # A table row opening with R1/R3 without a verdict cell (common in Part 3 missing-issues tables).
                 found.append((cell_id, "issue"))
+            elif synonym:
+                unknown.append(synonym)
             continue
+
+        if (other := _LEAD_SYNONYM_RE.match(line)) and not _ANY_VERDICT_RE.search(line):
+            unknown.append(other[1].lower())
 
         # Check explicit Verdict: tokens on non-table lines first.
         for mv in _ANY_VERDICT_RE.finditer(line):

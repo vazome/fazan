@@ -48,11 +48,14 @@ def provision(pid: str, words: str, start: str = "", end: str = "", extra: str =
     return f'<P1group {marks}><Title>{title}</Title><P1 id="{pid}"><Pnumber>{mark}{pid.split("-")[-1]}</Pnumber><P1para><Text>{words}</Text></P1para></P1></P1group>'
 
 
-def effect(ref: str, kind: str, date: str, title: str = "Ports Act 2022") -> str:
+def effect(ref: str, kind: str, date: str, title: str = "Ports Act 2022", *, prospective: bool = False, spans: str = "") -> str:
+    """A change that the site has not worked in. `ref`: the parts it names, with spaces between them; none for "Act"."""
+    named = "".join(f'<ukm:Section Ref="{r}"/>' for r in ref.split()) + spans
+    starts = '<ukm:InForce Applied="false" Prospective="true" Qualification=""/>' * prospective + f'<ukm:InForce Date="{date}"/>' * bool(date)
     return (
         f'<ukm:UnappliedEffect Type="{kind}" RequiresApplied="true" AffectingURI="http://www.legislation.gov.uk/id/ukpga/2022/5" AffectingProvisions="s. 8" AffectedProvisions="s. 4">'
-        f'<ukm:AffectedProvisions><ukm:Section Ref="{ref}"/></ukm:AffectedProvisions><ukm:AffectingTitle>{title}</ukm:AffectingTitle>'
-        f'<ukm:InForceDates><ukm:InForce Date="{date}"/></ukm:InForceDates></ukm:UnappliedEffect>'
+        f'<ukm:AffectedProvisions>{named}</ukm:AffectedProvisions><ukm:AffectingTitle>{title}</ukm:AffectingTitle>'
+        f'<ukm:InForceDates>{starts}</ukm:InForceDates></ukm:UnappliedEffect>'
     )
 
 
@@ -173,6 +176,66 @@ class Uk(unittest.TestCase):
         (self.dir / "sources").rename(self.dir / "old")
         record, _ = self.run_uk("text", ACT, "--article", "4", "--as-of", "2023-01-01")
         self.assertIn("does not hold the changes", self.check(f'It says "{NEW}" [s. 4](sources/{Path(str(record["path"])).name}#day1).', "2023-01-01"))
+
+    def lacking(self, *effects: str, days: tuple[str, ...] = ("2021-01-01",)) -> dict[str, object]:
+        """A comparison of words that stand unchanged since 2020, when the site lists these changes as not worked in."""
+        self.site[f"{ACT}/section/4"] = page(ACT, provision("section-4", NEW, "2020-06-01"), effects="".join(effects))
+        return self.compare(*days)[0]
+
+    def test_a_change_in_force_that_the_text_lacks_makes_the_comparison_incomplete(self) -> None:
+        self.assertEqual(self.lacking()["decision"], "same")
+        for kind in ("words substituted", "inserted", "repealed"):
+            record = self.lacking(effect("section-4", kind, "2022-04-01", prospective=True))
+            self.assertEqual((record["decision"], len(record["gaps"])), ("incomplete", 1), kind)
+        said = f'It says "{NEW}" [s. 4](sources/{Path(str(record["path"])).name}#day1).'
+        self.assertIn("an incomplete comparison cannot pass", self.check(said, "2021-01-01"))
+        # Also when the change started before the first date, or the words differ anyway.
+        self.assertEqual(self.lacking(effect("section-4", "inserted", "2020-07-01"))["decision"], "incomplete")
+        self.assertEqual(self.lacking(effect("section-4", "inserted", "2022-04-01"), days=("2010-01-01",))["decision"], "incomplete")
+
+    def test_a_change_that_starts_after_the_last_date_leaves_the_comparison_as_it_is(self) -> None:
+        for late in (effect("section-4", "words substituted", "2027-01-01", prospective=True), effect("section-4", "words substituted", "", prospective=True)):
+            record = self.lacking(late)
+            self.assertEqual((record["decision"], record["gaps"]), ("same", []))
+            self.assertIn("Ports Act 2022", " ".join(record["notes"]))
+        # The last date can be a future one of the case.
+        self.assertEqual(self.lacking(effect("section-4", "words substituted", "2027-01-01"), days=("2021-01-01", "2027-02-01"))["decision"], "incomplete")
+
+    def test_a_change_without_a_day_or_a_provision_is_not_known_and_blocks(self) -> None:
+        for unknown, told in ((effect("section-4", "words inserted", ""), "does not say from which day"), (effect("", "words substituted", "2022-04-01"), "does not name the provisions")):
+            record = self.lacking(unknown)
+            self.assertEqual(record["decision"], "incomplete")
+            self.assertIn(told, record["gaps"][0])
+
+    def test_what_changes_no_words_of_the_provision_does_not_make_it_incomplete(self) -> None:
+        for other in (
+            effect("section-9", "words inserted", "2022-04-01"),
+            effect("section-4", "applied (with modifications)", "2022-04-01"),
+            effect("section-4", "savings for amendments by 2022 c. 5", "2022-04-01"),
+            effect("", "amendment to earlier affecting provision S.I. 2008/3 reg. 3(4)", "2022-04-01"),
+        ):
+            self.assertEqual(self.lacking(other)["decision"], "same", other)
+
+    def test_a_change_of_one_paragraph_of_a_schedule_is_not_one_of_its_neighbours(self) -> None:
+        def decision(refs: str, spans: str = "") -> object:
+            body = f'<Schedule id="schedule-2">{provision("schedule-2-paragraph-3", NEW, "2020-06-01")}</Schedule>'
+            self.site[f"{ACT}/schedule/2/paragraph/3"] = page(ACT, body, effects=effect(refs, "words substituted", "2022-04-01", spans=spans))
+            return self.compare("2021-01-01", article="schedule 2 paragraph 3")[0]["decision"]
+
+        run = '<ukm:SectionRange Start="schedule-2-paragraph-{}" End="schedule-2-paragraph-{}"/>'
+        self.assertEqual(decision("schedule-2 schedule-2-paragraph-6-2D"), "same")
+        self.assertEqual(decision("schedule-2", run.format("5", "7")), "same")
+        for refs, spans in (("schedule-2", ""), ("schedule-2 schedule-2-paragraph-3-1", ""), ("schedule-2 schedule-2-part-1", ""), ("schedule-2", run.format("2", "7")), ("schedule-2", run.format("2-1", "7-4"))):
+            self.assertEqual(decision(refs, spans), "incomplete", refs + spans)
+
+    def test_a_uk_comparison_from_before_this_is_made_again(self) -> None:
+        record = self.lacking()
+        said = f'It says "{NEW}" [s. 4](sources/{Path(str(record["path"])).name}#day1).'
+        self.assertNotIn("older version", self.check(said, "2021-01-01"))
+        manifest = Path(str(record["path"])).parent / "manifest.jsonl"
+        manifest = manifest if manifest.is_absolute() else self.dir / "sources/manifest.jsonl"
+        manifest.write_text(manifest.read_text().replace('"edition": 7', '"edition": 6'))
+        self.assertIn("older version", self.check(said, "2021-01-01"))
 
     def test_a_repeal_in_one_nation_only_is_an_open_point(self) -> None:
         note = [("n1", "F", "S. 4 revoked (S.) (1.6.2020) by some Order")]

@@ -13,6 +13,9 @@ Load this reference before you quote a figure on one of these topics. Search for
   - `une_rt_m` — unemployment, monthly
 - **INE:** consumer prices (`IPC`), harmonised prices (`IPCA`), movements in the active population (`EFPA`): `fazan stats ine tables IPC`, then `fazan stats ine table <id> --last 20`
 - **SEPE** (registered unemployment, benefits, contracts): `https://www.sepe.es/HomeSepe/que-es-el-sepe/estadisticas.html`
+- **ECB key rates and exchange rates of a day:** `fazan stats ecb rate --on <day>`, `fazan stats ecb fx USD --on <day>`; **Bank of England:** `fazan stats boe rate --on <day>`
+- **UK:** retail prices `fazan stats ons data CHAW --freq months`; **US:** consumer prices `fazan stats bls data CUUR0000SA0 --since 2024`, unemployment `LNS14000000`
+- **Other countries:** `fazan stats worldbank`, `oecd`, `imf`, `ilo` (each has `search`)
 - **Banco de España** (interest rates, credit, official reference rates): `https://www.bde.es/wbe/es/estadisticas/`
 
 ### 2. Crime and justice
@@ -55,4 +58,5 @@ Load this reference before you quote a figure on one of these topics. Search for
 3. **Recorded is not committed:** police figures depend on what people report and on how each country counts an offence. Do not rank countries by them without saying so.
 4. **Killed within 24 hours or 30 days:** road accident figures of different years and countries use different limits. Read the definition.
 5. **Asylum totals disagree:** OAR counts proposals per person, Eurostat separates first and repeated applications, UNHCR mixes cases and persons. Spain's "recognition rate" leaves out humanitarian reasons, its "protection rate" includes them.
-6. **Every figure:** name the source, the dataset code, the definition, the period and the day you took it. Compare provisional figures only up to the same day of the year.
+6. **The same country has several figures:** the World Bank, OECD, IMF and ILO often take a figure from the national office and adjust it. Quote the source that the law or contract names.
+7. **Every figure:** name the source, the dataset code, the definition, the period and the day you took it. Compare provisional figures only up to the same day of the year.

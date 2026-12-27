@@ -114,6 +114,30 @@ class WithoutPdftotext(unittest.TestCase):
         page = [*column([*LEFT, "for the pages 10-"]), *column(["2012 is the year of the note"], 60, 300), *column(["20 of the file", *RIGHT], 320)]
         self.assertNotIn("10-2012", self.read(made(page))[0])
 
+    def test_a_word_set_with_spaced_letters_is_one_word_when_the_document_has_it(self) -> None:
+        head = [(60, 700, "S"), (69, 700, "ubsection two tells of the kite.")]
+        self.assertIn("S ubsection", self.read(made(head, ink="3 Tc "))[0])  # nothing in the file shows such a word
+        told = made([*head, (60, 600, "The subsection applies to each kite.")], ink="3 Tc ")
+        self.assertEqual(self.read(told)[0].splitlines(), ["Subsection two tells of the kite.", "The subsection applies to each kite."])
+        # Not when both pieces are words of the document, nor when they stand further apart than its letters do.
+        for one, x, two, other in (("a", 68, "part of the kite.", "It flies apart from a part of the town."), ("S", 71.5, "ubsection two of it.", "The subsection applies.")):
+            text = self.read(made([(60, 700, one), (x, 700, two), (60, 600, other)], ink="3 Tc "))[0]
+            self.assertIn(f"{one} {two}", text)
+
+    def test_the_number_of_a_footnote_stands_apart_from_its_first_word(self) -> None:
+        def note(number: str, words: str, rise: str = "4 Ts") -> str:  # the number is small and raised
+            put = f"BT /F 6 Tf {rise} 60 300 Td ({number}) Tj /F 10 Tf 0 Ts ({words}) Tj ET "
+            return self.read(made(column(LEFT), ink=put))[0].splitlines()[-1]
+
+        self.assertEqual(note("101", "Employees may fly a kite."), "101 Employees may fly a kite.")
+        self.assertEqual(note("10", "12 kites were lost."), "10 12 kites were lost.")  # and not 1012 kites
+        # Other numbers before a letter stay as they are: on the line, or with a small ending.
+        self.assertEqual(note("101", "Employees may fly a kite.", "0 Ts"), "101Employees may fly a kite.")
+        for whole in ("5th kite", "300gg of kites", "12A of the act", "1012 kites"):
+            self.assertEqual(self.read(made([(60, 700, whole)]))[0], whole)
+        self.assertEqual(self.read(made([], ink="BT /F 10 Tf 60 700 Td (5) Tj /F 7 Tf 2 Ts (th) Tj /F 10 Tf 0 Ts ( kite) Tj ET "))[0], "5th kite")
+        self.assertEqual(self.read(made([], ink="BT /F 6 Tf 4 Ts 60 700 Td (2) Tj /F 10 Tf 0 Ts (H and more) Tj ET "))[0], "2H and more")
+
     def test_damage_behind_two_filters_is_found(self) -> None:
         import base64
         def packed(data: bytes) -> bytes:

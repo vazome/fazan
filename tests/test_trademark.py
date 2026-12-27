@@ -169,8 +169,8 @@ class TestSearch(MarkCase):
     def test_the_registry_names_the_command(self) -> None:
         for query in ("EUIPO", "OEPM", "USPTO", "INPI"):
             self.assertIn("fazan law trademark", " ".join(r["use"] for r in sources.find(query)), query)
-        for query, page in (("WIPO", "https://branddb.wipo.int/"), ("UK IPO", "https://trademarks.ipo.gov.uk/")):
-            self.assertIn(("PERSON", page), [(r["answer"], r["use"]) for r in sources.find(query)])
+        for query, answer, page in (("WIPO", "PERSON", "https://branddb.wipo.int/"), ("UK IPO", "AGENT", "https://trademarks.ipo.gov.uk/")):  # WIPO's terms forbid automated queries, also in a browser
+            self.assertIn((answer, page), [(r["answer"], r["use"]) for r in sources.find(query)])
         self.assertEqual(sources._source_for_url("https://euipo.europa.eu/eSearch/#details/trademarks/099000001")["id"], "eu/trademarks")
         self.assertIsNone(sources._source_for_url("https://euipo.europa.eu/ohimportal/en/guidelines"))  # EUIPO's other pages stay readable
 

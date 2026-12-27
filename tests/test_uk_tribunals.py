@@ -235,11 +235,11 @@ class TestRouting(EsCase):
             self.assertEqual(sources.find(f"https://www.gov.uk/{kind.folder}/a-v-b")[0]["use"], f"fazan law uk-tribunals text /{kind.folder}/a-v-b")
         self.assertEqual(sources.find("https://www.gov.uk/browse/benefits")[0]["answer"], "GENERIC")
         for number in ("[2031] UKSC 5", "[2031] UKUT 12 (IAC)", "[2031] EWCA Civ 7"):
-            self.assertEqual(sources.find(number)[0]["answer"], "PERSON", number)
+            self.assertEqual(sources.find(number)[0]["answer"], "AGENT", number)
         for body in ("Employment Tribunal", "CMA", "Employment Appeal Tribunal"):
             self.assertIn("uk-tribunals search", sources.find(body)[0]["use"], body)
-        self.assertEqual({r["answer"] for r in sources.find("Upper Tribunal")}, {"TOOL", "PERSON"})
-        self.assertEqual(sources.find("https://caselaw.nationalarchives.gov.uk/uksc/2031/5")[0]["answer"], "PERSON")
+        self.assertEqual({r["answer"] for r in sources.find("Upper Tribunal")}, {"TOOL", "AGENT"})
+        self.assertEqual(sources.find("https://caselaw.nationalarchives.gov.uk/uksc/2031/5")[0]["answer"], "AGENT")
 
 
 class TestSpeaker(EsCase):

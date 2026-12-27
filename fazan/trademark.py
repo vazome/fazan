@@ -489,7 +489,7 @@ def cmd_text(a: argparse.Namespace) -> None:
 def add_parser(top: Any) -> None:
     keys = "; ".join(f"{k}: {' and '.join(o.keys)}" for k, o in OFFICES.items() if o.keys)
     tm = top.add_parser("trademark", help="Trademark registers: search a name (EU, Spain, France with WIPO), save one record (also US); needs the office's free key").add_subparsers(dest="cmd", required=True)
-    about = f"Keys are read from the environment ({keys}). The registers for uk and wipo are for people: --open shows the page in your browser."
+    about = f"Keys are read from the environment ({keys}). The registers for uk and wipo have no service for programs: --open shows the page in your browser."
     open_help = "Also open the office's own search page in your browser, for you to search"
     p = tm.add_parser(
         "search", help="Marks in ONE register whose text contains, or is exactly, a name",

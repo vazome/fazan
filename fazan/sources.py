@@ -25,9 +25,9 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, at_courts, de_courts, eu, fr_courts, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus
+from fazan import _law, at_courts, const_courts, de_courts, eba_qa, efta_court, eu, fr_courts, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
-from fazan.act import BOE, recognise
+from fazan.act import BOE, EU_IN_BOE, EU_NUMBER, recognise
 
 TOOL = "sources"
 REGISTRY = Path(__file__).resolve().parent / "registry"
@@ -51,7 +51,7 @@ IDENTIFIERS = [
     ("UK tribunal", r"\[\d{4}\] (?:UKUT \d+(?: \((?:AAC|TCC)\))?|EAT \d+)", "[2023] UKUT 104 (AAC)", "TOOL", 'fazan law uk-tribunals text "{id}"'),
     # cases of the employment, employment appeal, administrative appeals, asylum support and residential property tribunals
     ("UK tribunal", r"(?:S/)?\d{7}/20\d\d|UKEAT(?:PA)?S?/\d{4}/\d\d(?:/\w{2,4})?|UA-\d{4}-(?:[A-Z]{2,3}-)?\d{6}-[A-Z]{1,5}|AS/\d\d/\d\d/\d{4,6}|[A-Z]{3}/\d\d[A-Z]{2}/[A-Z0-9]{3}/\d{4}/\d{4}", "2401491/2024", "TOOL", "fazan law uk-tribunals text {id}"),
-    ("UK judgment", r"\[\d{4}\] (?:UKSC|UKPC|UKFTT|UKUT|EWCA|EWHC|EWCOP|EWFC)\b[\w ()]*", "[2019] UKSC 5", "PERSON", "https://caselaw.nationalarchives.gov.uk/"),
+    ("UK judgment", r"\[\d{4}\] (?:UKSC|UKPC|UKFTT|UKUT|EWCA|EWHC|EWCOP|EWFC)\b[\w ()]*", "[2019] UKSC 5", "AGENT", "https://caselaw.nationalarchives.gov.uk/"),
     # a page of the United States Reports, the only report whose cases an official source finds by citation
     ("US Supreme Court", rf"{us_scotus.CITATION}(?: \(\d{{4}}\))?", "576 U.S. 644", "TOOL", 'fazan law us-courts text "{id}"'),
     ("US federal court", r"USCOURTS-[A-Z]+\d*-[\w-]+|(?:ca\d{1,2}|cadc|\d{1,2}(?:st|nd|rd|th) Cir\.|(?:D\.C\.|Fed\.) Cir\.),? (?:No\. ?)?\d\d-\d{1,5}|(?:[NSEWMC]\. ?)?D\. ?[A-Z][A-Z.' ]*\d{1,2}:\d\d-[A-Z]{2}-\d{1,6}", "N.D. CAL. 5:22-CV-08861", "TOOL", 'fazan law us-courts text "{id}"'),
@@ -68,6 +68,16 @@ IDENTIFIERS = [
     ("Austrian court", r"\d{1,2} ?O[BS](?:A|S)? ?\d{1,5}/\d\d ?[a-z]?|R[ao] ?\d{4}/\d\d/\d{4}|[GILW]\d{3} \d{7}-\d+(?:/\d+[EZ])?", "W101 2345895-1", "TOOL", 'fazan law at-courts text "{id}"'),
     ("ECLI", fr_courts.ECLI, "ECLI:FR:CECHR:2025:467982.20251024", "TOOL", "fazan law fr-courts text {id}"),
     ("French appeal court", fr_courts.APPEAL_NUMBER, "22PA01234", "TOOL", "fazan law fr-courts text {id}"),
+    ("Conseil constitutionnel", rf"{const_courts.FR_NUMBER}|{const_courts.FR_ECLI}", "2023-849 DC", "TOOL", 'fazan law const-courts text fr "{id}"'),
+    ("ECLI", const_courts.IT_ECLI, "ECLI:IT:COST:2020:1", "TOOL", "fazan law const-courts text it {id}"),
+    ("ECLI", const_courts.CZ_ECLI, "ECLI:CZ:US:2011:PL.US.24.10.1", "TOOL", "fazan law const-courts text cz {id}"),
+    ("Czech Constitutional Court", const_courts.CZ_NUMBER, "PL. ÚS 24/10", "TOOL", 'fazan law const-courts text cz "{id}"'),
+    ("EFTA Court", efta_court.CASE, "E-1/20", "TOOL", 'fazan law efta-court text "{id}"'),
+    ("EBA question", eba_qa.NUMBER, "2018_4233", "TOOL", "fazan law eba-qa text {id}"),
+    # the terms of the site keep out programs that gather its data: one decision, in a browser
+    ("EPO board of appeal", r"[DGJRTW] \d{1,4}/\d\d", "T 0154/04", "AGENT", "https://www.epo.org/en/case-law-appeals/decisions"),
+    # other courts of Portugal number their rulings the same way, so the name of the court has to be there
+    ("Portuguese Constitutional Court", rf"(?=.*(?:\bTC\b|TRIBUNAL CONSTITUCIONAL)){const_courts.PT_NUMBER}", "ACÓRDÃO DO TC 268/2023", "TOOL", 'fazan law const-courts text pt "{id}"'),
     ("US public law", rf"{us_docs.LAW}|1\d\d-\d{{1,4}}", "P.L. 116-283", "TOOL", 'fazan law us-docs text "{id}"'),
     ("US Statutes at Large", us_docs.STATUTE, "78 STAT. 241", "TOOL", 'fazan law us-docs text "{id}"'),
     ("Federal Register", rf"{us_docs.CITATION}|{us_docs.ORDER}", "89 FR 32842", "TOOL", 'fazan law us-docs text "{id}"'),
@@ -214,6 +224,8 @@ def find(query: str) -> list[dict[str, Any]]:
         # A number of a UK act can name a section and a day too, and the command reads both.
         number = query.rpartition("legislation.gov.uk/")[2].removeprefix("id/") if named.source == "uk" else f'"{named.id}"' if named.source == "eu" else shlex.quote(query if named.provision else named.id)
         return [{"answer": "TOOL", "scheme": {"boe": "BOE", "eu": "CELEX", "uk": "legislation.gov.uk"}.get(named.source, named.jurisdiction), "use": f"fazan law {named.source} text {number}"}]
+    if EU_IN_BOE.fullmatch(query):
+        return [{"answer": "TOOL", "scheme": "CELEX", "use": "fazan search --eu WORDS", "note": f"{query.upper()} {EU_NUMBER}"}]
     for scheme, pattern, _, answer, use in IDENTIFIERS:
         if re.fullmatch(pattern, query, re.I):
             return [{"answer": answer, "scheme": scheme, "use": use.format(id=query if scheme == "US case" else query.upper())}]  # "P.2D" is no abbreviation
@@ -230,6 +242,12 @@ def find(query: str) -> list[dict[str, Any]]:
             (rf"^{at_courts.ADDRESS}", "fazan law at-courts text {}"),
             (fr_courts.ADDRESS, "fazan law fr-courts text {}"),
             (nl_courts.ADDRESS, "fazan law nl-courts text {}"),
+            (const_courts.FR_ADDRESS, "fazan law const-courts text fr {}"),
+            (const_courts.IT_ADDRESS, 'fazan law const-courts text it "{}"'),
+            (const_courts.CZ_ADDRESS, "fazan law const-courts text cz {}"),
+            (efta_court.ADDRESS, "fazan law efta-court text https://eftacourt.int/cases/{}"),
+            (eba_qa.ADDRESS, "fazan law eba-qa text {}"),
+            (const_courts.PT_ADDRESS, "fazan law const-courts text pt {}"),
             (rf"^({us_docs.ADDRESS})$", 'fazan law us-docs text "{}"'),
             (us_cases.ADDRESS, "fazan law us-cases text {}"),
             (r"//www\.govinfo\.gov/(link/usreports/\d+/\d+|\S*?\bUSREPORTS-\d+-\d+(?:-\d+)?\b)", "fazan law us-courts text {}"),
@@ -306,10 +324,10 @@ def cmd_find(a: argparse.Namespace) -> None:
 # ---------------- checked download ----------------
 
 
-def _robots_allow(url: str) -> bool:
+def _robots_allow(url: str, *, foreign: bool = False) -> bool:
     parts = urlsplit(url)
     try:
-        status, body, _, _ = cached_get(f"{parts.scheme}://{parts.netloc}/robots.txt", ttl_s=86400, retries=0, timeout=20.0, tool=TOOL)
+        status, body, _, _ = cached_get(f"{parts.scheme}://{parts.netloc}/robots.txt", ttl_s=86400, retries=0, timeout=20.0, tool=TOOL, **({"foreign": True, "largest": 1_000_000} if foreign else {}))
     except SystemExit:
         return True  # no readable rules; the document request decides
     if status != 200:

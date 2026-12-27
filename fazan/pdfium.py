@@ -17,6 +17,7 @@ from typing import Any
 import zlib
 
 CUT = "\ufffe"  # where PDFium found a hyphen at the end of a line
+APART = "\ue0f0"  # a space that PDFium put itself between two letters no further apart than others in a word of that line: it can be a heading with spaced letters
 UNSURE = "[¬]"  # shown where nothing tells whether a word cut at a line end has a hyphen. A sign that no source prints, and between letters only
 _LOCK = threading.Lock()  # PDFium breaks when two threads use it, also for two files
 
@@ -130,23 +131,47 @@ def _lines(words: Any, text: str) -> tuple[list[_Line], list[_Line]]:
     """(the lines in the order of the file, those that stand turned beside them, such as a stamp in the margin)."""
     from pypdfium2 import raw
     found = [(m, int(raw.FPDFText_GetCharAngle(words, m.start() + len(m[1]) - len(m[1].lstrip())) / 1.5707 + 0.5) % 4) for m in re.finditer(rf"([^\r\n{CUT}]*)(\r\n|[\r\n{CUT}]|$)", text) if m[1].strip()]
+    text = text.replace(APART, " ")
     usual = max(range(4), key=lambda a: sum(len(m[1]) for m, turned in found if turned == a))
 
     def box(i: int, turned: int) -> tuple[float, float, float, float]:
         x0, y0, x1, y1 = words.get_charbox(i, loose=True)
         return ((x0, -y1, x1, -y0), (-y1, -x1, -y0, -x0), (-x1, y0, -x0, y1), (y0, x0, y1, x1))[turned]
 
+    def noted(word: str, at: int, turned: int) -> str:
+        """The first word of a line, with a space behind the small raised number of a footnote: "101Employees"."""
+        for n in range(1, len(digits[0]) + 1 if (digits := re.match(r"\d{1,3}", word)) else 0):
+            (_, top, _, bottom), (_, next_top, _, next_bottom) = box(at + n - 1, turned), box(at + n, turned) if n < len(word) else (0, 0, 0, 0)
+            tall = next_bottom - next_top
+            if bottom - top < 0.88 * tall and next_bottom - bottom > 0.2 * tall:
+                return f"{word[:n]} {word[n:]}" if re.match(r"\d|[^\W\d_]{2}", word[n:]) else word
+        return word
+
+    def closed(start: int, line: str, turned: int) -> str:
+        """The line with APART for each space that may stand inside a word."""
+        gap = lambda i, j: box(start + j, turned)[0] - box(start + i, turned)[2]  # noqa: E731
+        spaces = [m.start() for m in re.finditer(r"(?<=\S) (?=\S)", line)]
+        own = [n for n in spaces if raw.FPDFText_IsGenerated(words, start + n) == 1 and line[n - 1].isalpha() and line[n + 1].isalpha()]
+        if not own or len(own) == len(spaces):
+            return line  # only beside a space of the file itself can another one be called too narrow
+        room = 0.6 * min(gap(n - 1, n + 1) for n in spaces if n not in own)
+        letters = [gap(m.start(), m.start() + 1) for m in re.finditer(r"[^\W\d_](?=[^\W\d_])", line)]
+        near = {n for n in own if 0 <= gap(n - 1, n + 1) < room and gap(n - 1, n + 1) <= 1.1 * max(letters, default=room)}
+        return "".join(APART if n in near else c for n, c in enumerate(line))
+
     out: tuple[list[_Line], list[_Line]] = [], []
     for whole, turned in found:
         parts: list[list[Any]] = []
-        for word in re.finditer(r"\S+", whole[1]):
+        line = closed(whole.start(), whole[1], turned)
+        for word in re.finditer(rf"[^\s{APART}]+", line):
             a, b = box(whole.start() + word.start(), turned), box(whole.start() + word.end() - 1, turned)
             x0, top, x1, bottom = min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])
+            said = noted(word[0], whole.start() + word.start(), turned) if not re.search(r"\w", line[: word.start()]) else word[0]
             if parts and 0 <= x0 - parts[-1][3] < 1.2 * (bottom - top):
-                parts[-1][0] += f" {word[0]}"
+                parts[-1][0] += (APART if line[word.start() - 1] == APART else " ") + said
                 parts[-1][2:] = [min(parts[-1][2], top), max(parts[-1][3], x1), max(parts[-1][4], bottom)]
             else:
-                parts.append([word[0], x0, top, x1, bottom])
+                parts.append([said, x0, top, x1, bottom])
         for n, (said, x0, top, x1, bottom) in enumerate(parts):
             out[turned != usual].append(_Line(said + (" " if n + 1 < len(parts) else CUT if whole[2] == CUT else "\n"), x0, x1, top, bottom))
     return out
@@ -313,6 +338,7 @@ def _gap(some: list[int], lines: list[_Line]) -> float | None:
 _WORD = r"[^\W_]+"
 _AND = frozenset("and or und oder bzw. et ou y e o u i en of".split())
 _AT_END = re.compile(rf"([^\s{CUT}]*[^\s{CUT}-])( ?)(?:{CUT}|-(?= ?\n(?!\n)))\s*(?=([^\s{CUT}]+))")
+_PIECES = re.compile(rf"[^\W\d_]+(?:{APART}[^\W\d_]+)+")
 _NO_LETTER = re.compile(r"[\s\u00ad-]")
 # A hyphen after these can make another word of the same letters: "re-sign" and "resign", "co-op" and "coop".
 _FRONT = frozenset("re co pre pro ex over under extra".split())
@@ -322,11 +348,18 @@ class Hyphens:
     """Tells of a word that a line end cut whether its hyphen belongs to it, by the other words of the same document."""
 
     def __init__(self, texts: list[str]) -> None:
-        whole = re.sub(rf"\S*(?:{CUT}|[\u00ad-]\n)\s*\S*", " ", "\n".join(texts)).lower()
+        joined = "\n".join(texts)
+        whole = re.sub(rf"\S*(?:{CUT}|[\u00ad-]\n)\s*\S*", " ", _PIECES.sub(" ", joined)).lower()
         self.words = set(re.findall(_WORD, whole))
         self.sorted = sorted(self.words)
         self.pairs = set(re.findall(rf"(?=(?<![^\W_])({_WORD})-({_WORD}))", whole))
         self.pairs_begin = {(a, b[:3]) for a, b in self.pairs}
+
+    def whole(self, pieces: re.Match[str]) -> str:
+        """"S" and "ubsection" as one word, when the document has that word elsewhere and does not have one of the pieces."""
+        found = pieces[0].lower().split(APART)
+        one = len("".join(found)) > 2 and "".join(found) in self.words and (any(p not in self.words for p in found) or all(len(p) == 1 for p in found))
+        return pieces[0].replace(APART, "" if one else " ")
 
     def between(self, before: str, after: str) -> str:
         """What stands between the two halves: a hyphen, nothing or, when nothing tells, UNSURE."""
@@ -353,7 +386,7 @@ class Hyphens:
                 return f"{m[1]}-\n"
             said = self.between(m[1], m[3])
             return m[1] + (said if marks or said != UNSURE else "")
-        return _AT_END.sub(put, text).replace(CUT, "-\n")
+        return _AT_END.sub(put, _PIECES.sub(self.whole, text).replace(APART, " ")).replace(CUT, "-\n")
 
     def restored(self, text: str, blocks: list[list[str]], marks: bool) -> tuple[str, bool]:
         """(a page that `pdftotext` read, with the hyphens that it dropped at line ends, whether that is certain). blocks: the same page from `lines_of`.

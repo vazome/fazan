@@ -8,7 +8,10 @@ import re
 
 from fazan.us_states_table import STATES, State, named as named_in_a_state
 
-BOE = r"[A-Z]{2,8}-[A-Za-z]-\d{4}-\d{1,6}"  # with the regional acts BOE consolidates, such as DOGC-f-2017-90456
+BOE = r"(?!DOUE-)[A-Z]{2,8}-[A-Za-z]-\d{4}-\d{1,6}"  # with the regional acts BOE consolidates, such as DOGC-f-2017-90456
+# BOE lists EU acts under numbers of its own, and has no text of them that `fazan law` can read or compare.
+EU_IN_BOE = re.compile(r"DOUE-[A-Z]-\d{4}-\d{1,6}", re.I)
+EU_NUMBER = "is the number that BOE gives to an EU act: use its EU number (CELEX), such as 32019L0771. Find it with `fazan search --eu WORDS`"
 _CELEX = r"\d{4}[A-Z]{1,2}\d{4}(?:\(\d+\))?"
 _UK = r"[a-z]{2,5}/(?:\d{4}|[A-Z][A-Za-z0-9]*/[\w-]+)/\d+"  # ukpga/1988/50, or by the year of a reign before 1963: ukpga/Geo5/15-16/20
 _CFR_PART = r"\d+[a-z]?(?:-\d+[a-z]?)*"  # 541, 5b, 60-1

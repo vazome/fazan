@@ -8,10 +8,11 @@ import io
 import json
 from pathlib import Path
 import tempfile
+import time
 import unittest
 from unittest import mock
 
-from fazan import deadline, evidence, kit, recheck, review
+from fazan import deadline, doubts, evidence, kit, recheck, review
 from fazan._http import EXIT_BLOCKED, EXIT_OK, EXIT_USAGE
 
 
@@ -215,6 +216,63 @@ class TestDeadline(unittest.TestCase):
             self.assertEqual(recheck._compare(rec, [], "", tmp)["state"], "same")
             self.assertEqual(recheck._compare({**rec, "deadline": "2099-01-01"}, [], "", tmp)["state"], "changed")
             self.assertEqual(recheck._compare({"source_url": "fazan://deadline", "file": "fake.md"}, [], "", tmp)["state"], "not_rechecked")
+
+    def judged(self, *flags: str, **said: str) -> dict[str, dict]:
+        """What the check says of each sentence, beside a calculation: 14 days from 24 August 2026 end on 7 September, unless `flags` say otherwise."""
+        with tempfile.TemporaryDirectory() as tmp:
+            case, out = Path(tmp) / "case", {}
+            _run_cli("new", str(case), "delivery=2026-08-24")
+            self.assertEqual(_run_cli("deadline", *(flags or ("--from", "2026-08-24", "--days", "14", "--regime", "eu")), "--case", str(case))[0], EXIT_OK)
+            saved = next((case / "sources").glob("deadline_*.md")).name
+            for name, sentence in said.items():
+                (case / "answer.md").write_text(f"{sentence} [deadline](sources/{saved}).\n", encoding="utf-8")
+                out[name] = evidence.verify(case / "answer.md", {"delivery": "20260824", "notice": "20260901"})
+        return out
+
+    def assertSays(self, wanted: str, words: str = "", *flags: str, sentences: tuple[str, ...]) -> None:
+        """wanted: "blocked", "passed" (without a warning on dates) or "warned"."""
+        for name, report in self.judged(*flags, **{f"n{n}": x for n, x in enumerate(sentences)}).items():
+            with self.subTest(sentence=sentences[int(name[1:])]):
+                told = " ".join(p["problem"] for p in report["problems"]) + " ".join(w for w in report["warnings"] if "date" in w)
+                self.assertEqual("blocked" if report["result"] == "blocked" else "warned" if told else "passed", wanted, told)
+                self.assertIn(words, told)
+
+    def test_the_verb_may_after_a_number_is_no_month(self) -> None:
+        self.assertSays("passed", sentences=(
+            "The deadline under Article 5 may be extended.", "The deadline is 7 September 2026, and under Articles 3, 5 and 7 may change.", "The deadline in § 5 may move.",
+            "The deadline for those under 18 may be longer.",
+        ))
+        # Where it can be the month it still is, also in small letters.
+        self.assertSays("blocked", "2026-05-05", sentences=("The deadline is 5 may.", "The deadline is 5 May.", "The deadline is 5 may 2026.", "Under Article 5, the deadline is 5 may.", "Under Article 9, 5 may is the deadline."))
+
+    def test_long_runs_of_digits_and_spaces_do_not_stall_the_check(self) -> None:
+        start = time.monotonic()
+        for text in ("Article " + "1" * 20000, "Article 5" + " " * 20000 + "x", "Articles " + "1, " * 8000 + "x"):
+            self.assertNotIn("can", doubts._without_verb(text))
+        self.assertLess(time.monotonic() - start, 2)
+
+    def test_the_year_is_read_however_it_is_joined(self) -> None:
+        """Without its year the date took the year of the calculation, and a deadline of another year passed."""
+        self.assertSays("blocked", "2025-09-07", sentences=("The deadline is 7 September of 2025.", "The deadline is 7 September of the year 2025.", "El plazo termina el 7 de septiembre del año 2025.", "The deadline is September 7 of 2025."))
+        self.assertSays("passed", sentences=("The deadline is 7 September of 2026.", "El plazo termina el 7 de septiembre del año 2026."))
+
+    def test_a_day_that_no_calendar_has_is_no_deadline(self) -> None:
+        self.assertSays("blocked", "does not exist", sentences=("The deadline is 31 September 2026.", "The deadline is 31 September.", "The deadline is 29 February.", "El plazo termina el 31 de septiembre.", "Deadline: 2026-09-31."))
+        self.assertSays("warned", "does not exist", sentences=("The deadline is 7 September 2026, and the shop wrote on 31 September.",))
+        self.assertSays("passed", sentences=("The deadline is 7 September 2026, also for those over 65 may it be said.",))
+        self.assertSays("passed", "", "--from", "2028-02-14", "--days", "15", "--regime", "eu", sentences=("The deadline is 29 February.",))
+
+    def test_sentences_that_speak_of_the_deadline_and_give_another_day(self) -> None:
+        self.assertSays("warned", "2026-09-10", sentences=("The deadline expired before 10 September 2026.",))
+        self.assertSays("passed", sentences=("You met the deadline because your notice was 1 September 2026.", "The first day of the withdrawal period is 25 August 2026.", "El primer día del plazo es el 25 de agosto de 2026."))
+        # What such a sentence says is checked, and a claim about the last day behind it is still read.
+        self.assertSays("blocked", sentences=(
+            "The deadline expired before 7 September 2026.", "The deadline expired before 1 September 2026.", "The deadline had not expired before 10 September 2026.", "The deadline hadn't expired before 10 September 2026.",
+            "The deadline expires before 10 September 2026.", "No deadline ended before 10 September 2026.",
+            "The deadline, because your notice was 1 September 2026, is 10 September 2026.", "You met the deadline because the deadline was 10 September 2026.",
+            "The first day of the withdrawal period is 24 August 2026.", "The first day of the withdrawal period is 7 September 2026.", "The first day of the withdrawal period is 25 August 2026 and the last day is 10 September 2026.",
+            "The last day of the withdrawal period is 25 August 2026.",
+        ))
 
     def test_invalid_flags_note_injection_and_bad_case_are_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -454,6 +512,38 @@ class TestReview(unittest.TestCase):
                     rev.write_text(f"{header}### Part 2\n{p2}\n### Part 3\n{p3}\n{summary}\n", encoding="utf-8")
                     res = review.validate_review(ans, context_sha=ctx)
                     self.assertTrue(res["ok"], f"{label} falsely blocked: {res['problems']}")
+
+    def reviewed(self, part2: str, part3: str = "None identified.", summary: str = "2 sentences read, 2 without a problem") -> list[str]:
+        """What is wrong with a review that is right in all else."""
+        with tempfile.TemporaryDirectory() as tmp:
+            case, ans, sha, ctx = self._make_case(tmp, "The buyer has fourteen days to withdraw from it.\nThe seller has to pay the money back.\n")
+            (case / "review.md").write_text(
+                f"Review of: {sha[:12]}\nContext: {ctx[:12]}\n### Part 1\nLooked up the rule on withdrawal on my own.\n### Part 2\n{part2}\n### Part 3\n{part3}\n{summary}\n", encoding="utf-8"
+            )
+            return review.validate_review(ans, context_sha=ctx)["problems"]
+
+    def test_a_supported_row_can_name_the_place_and_have_a_note(self) -> None:
+        table = "| ID | Sentence | Verdict | Note |\n|---|---|---|---|\n"
+        for row in ("| R1 | It ends | supported (Art. 9) | |", "| R1 | It ends | Supported (see Article 9(1) and § 4, line 12). | |", "| R1 | It ends | supported | no source problem |", "| 1 | It ends | supported | No source problems found. |"):
+            self.assertEqual(self.reviewed(table + row), [], row)
+        for row in (
+            "| R1 | It ends | supported (partly) | |", "| R1 | It ends | supported (Art. 9, but not the date) | |", "| R1 | It ends | supported (not) | |", "| R1 | It ends | supported () | |",
+            "| R1 | It ends | supported (Art. 9) | wrong |", "| R1 | It ends | supported | no source |", "| R1 | It ends | supported | no source problem, date is wrong |", "| 1 | It ends | no source problem | |",
+        ):
+            self.assertNotEqual(self.reviewed(table + row), [], row)
+
+    def test_the_summary_line_can_be_written_in_several_ways(self) -> None:
+        line = "2 sentences read, 2 without a problem"
+        for summary in (f"**Summary**: {line}", f"### Summary:\n{line}", f"Summary — {line}", f"### Summary\n{line}", f"**Summary:** {line}", f"### Summary: {line}", f"**Summary**\n\n{line}.", f"- Summary: {line}"):
+            self.assertEqual(self.reviewed("No problems found.", summary=summary), [], summary)
+        for summary in (f"Summary — the rule on refunds is missing. {line}", f"### Summary:\nThe rule on refunds is missing.\n{line}"):
+            self.assertIn("without numbered IDs", " ".join(self.reviewed("No problems found.", summary=summary)), summary)
+
+    def test_a_bad_verdict_in_other_words_is_not_skipped(self) -> None:
+        for told in ("| 2 | It ends | not supported |", "| 2 | It ends | Incorrect: the date |", "| 2 | It ends | supported | incorrect |", "- Not supported: sentence 2", "- **incorrect** — sentence 2"):
+            self.assertIn("unrecognized verdict", " ".join(self.reviewed(told)), told)
+        # Words of the answer in a cell are no verdict.
+        self.assertEqual(self.reviewed("| 2 | Incorrect data must be put right | supported |\n| 3 | False statements are a crime | supported |"), [])
 
     def test_review_only_audit_naming_draft_md_passes_but_nested_draft_blocks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

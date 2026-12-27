@@ -144,8 +144,8 @@ class Decisions(Sites):
         self.pages[f"/{british.ORDER}/regulation/2/data.xml"] = british.page(british.ORDER, british.provision("regulation-2", "Section 2 of the Act comes into force on 1st June 2020."), born="2020-05-01")
         for day, effects, path, wanted, gaps in (
             ("2022-06-01", "", "schedule/1/paragraph/3", "same", 0),
-            ("2022-06-01", pending, "schedule/1/paragraph/3", "same", 1),  # the change is named, and the reader is sent to it
-            ("2010-01-01", pending, "schedule/1/paragraph/3", "choose", 1),
+            ("2022-06-01", pending, "schedule/1/paragraph/3", "incomplete", 1),  # a change in force that the text lacks
+            ("2010-01-01", pending, "schedule/1/paragraph/3", "incomplete", 1),
             ("2022-06-01", "", "schedule/9/paragraph/9", "incomplete", 1),
             ("2010-01-01", "", "schedule/9/paragraph/9", "incomplete", 1),
         ):

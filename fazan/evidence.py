@@ -511,6 +511,8 @@ class _Check:
             self.problem(c.rel, f"{c.rel} is a copy ({copy}), not the live official page: disclose that it is a copy or add `#copy`")
         if record.get("publication"):  # a document as published: what it cannot show of today's law
             self.warnings += [f"{c.rel}: {gap}" for gap in record.get("gaps") or []]
+        if c.source.kind == "data" and record.get("portal"):
+            self.warnings.append(f"{c.rel} is a file from an open data portal and no official text of a law: use it for facts and figures only")
         if record.get("machine_read"):
             self.warnings.append(f"{c.rel}: these words were read by a machine from pictures of the pages, with some letters wrong; compare each quotation with the PDF")
         if record.get("identity") == "unconfirmed":
@@ -792,7 +794,7 @@ class _Check:
             if f not in self.events and f.lower() not in purposes and (not self.general or re.fullmatch(r"\d{4}-?\d{2}-?\d{2}", f)) and f.replace("-", "") not in {*self.events.values(), day_of(c.source.record)}:
                 self.problem(c.rel, f"`#{f}` in the link to {c.rel} is no date of this case ({', '.join((*self.events, 'today'))})")
         if not days:
-            self.problem(c.rel, f"dated law citation {c.rel} needs a governing-date fragment ({', '.join(f'#{k}' for k in (*self.events, 'today'))})")
+            self.problem(c.rel, f"dated law citation {c.rel} needs a governing-date fragment ({', '.join(f'#{k}' for k in (*self.events, 'today'))})" + ("" if self.general or c.source.record.get("version_or_as_of") == "applicable" else ". It is also one wording only: cite the file that `fazan compare` makes for the dates of the case"))
         for day in days:
             self._check_day(c.rel, c.source, places, quote, day)
 
