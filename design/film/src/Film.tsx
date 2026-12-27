@@ -2,6 +2,7 @@ import { loadFont } from "@remotion/fonts";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { AbsoluteFill, Easing, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { AGENTS } from "./agents";
+import { ASCENT, DESCENT, EM, OUTLINES } from "./outlines";
 import { FLAGS } from "./places";
 import spain from "./flags/es.svg";
 
@@ -27,11 +28,12 @@ export const STILL = 23; // shown to people who asked their system for less moti
 // What Fazan is, in the scene before the logo.
 // Its lines, with their height on the page, their size, and when each one comes.
 const MOTTO: [string, number, number, number][] = [
-  ["Law for AI agents.", 312, 84, 0], ["Blocks made-up law and wrong dates.", 442, 44, 0.7], ["Saves tokens.", 508, 44, 1.3],
+  ["Law for AI agents.", 312, 84, 0], ["Blocks made-up facts and wrong dates.", 442, 42.6, 0.7], ["Saves tokens.", 508, 42.6, 1.3],
 ];
 // What the renter asks, and when each line starts. The first line is the question that the film opens on; the others are typed.
 const QUESTION: [number, string][] = [[0, "I rented in Madrid in February 2019."], [3, "I can stay 5 years, right?"], [4.45, "My landlord says 3."]];
 const QUESTION_AT = 343; // the middle of its first line, where the margin line starts to grow
+const LINE_HEIGHT = 1.3;
 const BIG = 0.86; // the size of the question at first, with which its longest line fits the page
 
 // What other people ask, in places whose law Fazan compares by date. The film flies through them to the renter's question, too fast
@@ -110,6 +112,30 @@ function distance(now: number) {
   return EYE.far ** (1 - interpolate(clock, [T.again - T.end, T.land], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: FLIGHT }));
 }
 
+/** Where each letter starts, and where the text ends, in units of the font. */
+function places(text: string, weight: number) {
+  const { letters, kerns } = OUTLINES[weight];
+  const at = [0];
+  [...text].forEach((letter, i) => at.push(at[i] + letters[letter][0] + (kerns[text.slice(i, i + 2)] ?? 0)));
+  return at;
+}
+
+const glyph = (weight: number, letter: string) => `letter-${weight}-${letter.charCodeAt(0)}`;
+
+/** A page for text that is zoomed, drawn as outlines: painted text would turn soft and sharp by turns on the way. `letters` are all that it needs. */
+const Sheet = ({ weight, letters, style, children }: { weight: number; letters: string; style?: CSSProperties; children: ReactNode }) => (
+  <svg width="1680" height="900" style={{ position: "absolute", left: 0, top: 0, overflow: "visible", fill: "var(--ink)", ...style }}>
+    <defs>{[...new Set(letters)].map((letter) => <path key={letter} id={glyph(weight, letter)} d={OUTLINES[weight].letters[letter][1]} />)}</defs>
+    {children}
+  </svg>
+);
+
+/** A line of text on a `Sheet`, of one unit a letter high, on the line y = 0. */
+const Drawn = ({ weight, children }: { weight: number; children: string }) => {
+  const at = places(children, weight);
+  return <g transform={`scale(${1 / EM} ${-1 / EM})`}>{[...children].map((letter, i) => letter !== " " && <use key={i} href={`#${glyph(weight, letter)}`} x={at[i]} />)}</g>;
+};
+
 /** The questions of other people, which fly past on all sides. */
 function Others() {
   const { now, go } = useGo();
@@ -117,16 +143,18 @@ function Others() {
   const far = distance(now);
   const come = now >= T.again ? go(T.again, 0.3, CLOCK) : 1;
   return (
-    <>
+    <Sheet weight={600} letters={OTHERS.map(([words]) => words).join("")}>
+      {/* From the farthest to the nearest, which is in front. */}
       {OTHERS.map(([words, x, y], i) => {
         const away = far - 1.25 - i * 0.22 - i * i * 0.004; // from the eye
         if (away < 0.16 || away > 5.5) return null;
         const seen = Math.min(1, (5.5 - away) / 2) * Math.min(1, (away - 0.16) / 0.24) * come;
+        const size = 66 / away;
         return (
-          <div key={words} style={{ position: "absolute", zIndex: OTHERS.length - i, left: EYE.x - 1000, top: EYE.y - 60, width: 2000, textAlign: "center", fontSize: 92, lineHeight: "120px", fontWeight: 600, whiteSpace: "nowrap", opacity: Math.max(UNSEEN, seen), transform: `translate(${x / away}px, ${y / away}px) scale(${0.72 / away})` }}>{words}</div>
+          <g key={words} opacity={seen} transform={`translate(${EYE.x + x / away - (places(words, 600)[words.length] / EM / 2) * size} ${EYE.y + y / away + 0.35 * size}) scale(${size})`}><Drawn weight={600}>{words}</Drawn></g>
         );
       })}
-    </>
+    </Sheet>
   );
 }
 
@@ -416,6 +444,7 @@ export function Film({ dark, logo, colors, tall }: { dark: boolean; logo: string
   const small = looping ? 0 : go(T.shrink, 1.1, MOVE);
   const size = mix(BIG, 0.58, small);
   const near = 1 / distance(now);
+  const top = mix(300, 34, small);
 
   // The page moves up from the case to the figures, past the margin line, which stays.
   const page = looping ? 0 : go(T.facts, 1.2, MOVE);
@@ -449,20 +478,23 @@ export function Film({ dark, logo, colors, tall }: { dark: boolean; logo: string
       {smear && <Smear id="page" by={speed / 4} />}
       {page < 1 && (
         <AbsoluteFill style={{ transform: `translateY(${-page * 900}px)`, filter: smear }}>
-            <div style={{ position: "absolute", inset: 0, transformOrigin: `${EYE.x}px ${EYE.y}px`, transform: near < 1 ? `scale(${near})` : undefined, opacity: looping ? Math.max(UNSEEN, go(T.again, 0.3)) : 1 }}>
-            <div style={{ position: "absolute", left: TEXT, top: 0, transform: `translateY(${mix(300, 34, small)}px)`}}>
-              {/* The word stands on the line of the first sentence, which shrinks. */}
-              <div style={{ position: "absolute", right: "100%", marginRight: TEXT - 208, top: 0, fontSize: 38, lineHeight: "73px", opacity: Math.max(UNSEEN, go(T.land, 0.4)) * (looping ? 0 : 1), transform: `translateY(${size * 80.8 - 52.2}px)` }}>You</div>
-              <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.3, whiteSpace: "nowrap", transform: `scale(${size})`, transformOrigin: "0 0" }}>
+            {/* The word stands on the line of the first sentence, which shrinks. */}
+            <div style={{ position: "absolute", left: 0, width: 208, textAlign: "right", top: 0, fontSize: 38, lineHeight: "73px", opacity: Math.max(UNSEEN, go(T.land, 0.4)) * (looping ? 0 : 1), transform: `translateY(${top + size * 80.8 - 52.2}px)` }}>You</div>
+            <Sheet weight={700} letters={QUESTION.map(([, words]) => words).join("")} style={{ opacity: looping ? go(T.again, 0.3) : 1 }}>
+              <g transform={`translate(${EYE.x + (TEXT - EYE.x) * near} ${EYE.y + (top - EYE.y) * near}) scale(${76 * size * near})`}>
                 {QUESTION.map(([from, words], i) => {
                   const next = QUESTION[i + 1]?.[0] ?? from + 1;
-                  return (i === 0 || (now >= from && !looping)) && (
-                    <div key={words}>{i ? words.slice(0, letters(now, from)) : words}{!looping && now >= T.land - 0.2 && now < next && <Cursor />}</div>
+                  if (i > 0 && (now < from || looping)) return null;
+                  const typed = i ? words.slice(0, letters(now, from)) : words;
+                  return (
+                    <g key={words} transform={`translate(0 ${i * LINE_HEIGHT + (LINE_HEIGHT + (ASCENT - DESCENT) / EM) / 2})`}>
+                      <Drawn weight={700}>{typed}</Drawn>
+                      {!looping && now >= T.land - 0.2 && now < next && <rect x={places(typed, 700)[typed.length] / EM + 0.05} y={-0.85} width={0.07} height={1.05} />}
+                    </g>
                   );
                 })}
-              </div>
-            </div>
-            </div>
+              </g>
+            </Sheet>
 
           {!looping && <>
           <Part from={T.agent} x={222 - MARK.size - 2 * MARK.step} y={312 - ICON.middle} style={{ width: 200, height: 140 }}><Icon who="agent" logo={svg} works /></Part>

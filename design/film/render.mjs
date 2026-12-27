@@ -122,7 +122,8 @@ window.__scanAll = () => {
   const unique = []; // [frame, ticks, hasImg, html, births]
   const born = new Map(); // when each element that is on the page came in
   let prev = null;
-  const norm = (s) => s.replace(/\\d+\\.\\d{3,}/g, (m) => Number(m).toFixed(2));
+  // A hundredth of a pixel does not show, but a hundredth of a size does: that is several pixels at the end of a line.
+  const norm = (s) => s.replace(/(scale\\()?(\\d+\\.\\d{3,})/g, (_, size = "", n) => size + Number(n).toFixed(size ? 4 : 2));
   for (let f = 0; f < total; f++) {
     flushSync(() => setSt({ frame: f, dark: false, pack: false }));
     const root = document.getElementById("root");
