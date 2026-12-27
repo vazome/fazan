@@ -4,7 +4,7 @@ description: Answer a legal question about dated facts, count a legal deadline, 
 license: MIT
 metadata:
   source: https://github.com/vazome/fazan
-compatibility: Requires the fazan command (https://github.com/vazome/fazan#install) and internet access to the official sites. PDFs need pdftotext (poppler). On Windows, run it in WSL.
+compatibility: Requires the fazan command (https://github.com/vazome/fazan#install) and internet access to the official sites. Only the laws of Indiana, Iowa and Maryland and some acts of Connecticut need pdftotext (poppler). On Windows, run it in WSL.
 ---
 
 # Legal research checked by program

@@ -248,7 +248,7 @@ class Section(Reader):
         page = fetch(self.state, change.text, ttl_s=KEPT_S)
         if page.status == 404:
             return None
-        text = _law.pdf_text(page.body) if page.status == 200 and page.body.startswith(b"%PDF") else ""
+        text = self.act_pdf(page.body) if page.status == 200 and page.body.startswith(b"%PDF") else ""
         if not re.search(rf"^\s*No\. {re.search(r'No. (\d+)', change.name)[1]}\b", text, re.M):
             self.broken(page, "another act")
         return re.sub(r"^\s*(?:No\. \d+\s*\n\s*\d{4}|No\. \d+|Page \d+ of \d+|VT LEG #.*)\s*$", "", text, flags=re.M)

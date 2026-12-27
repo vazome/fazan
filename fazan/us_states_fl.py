@@ -272,7 +272,7 @@ class Section(Reader):
         page = fetch(self.state, f"{ACTS}/{key.replace('-', '/')}")
         if page.status == 404:
             return None
-        text = _law.pdf_text(page.body) if page.status == 200 else ""
+        text = self.act_pdf(page.body) if page.status == 200 else ""
         if f"{key}" not in re.sub(r"[\u2010-\u2013]", "-", text):
             self.broken(page, "no text of this act")
         page_parts = re.compile(r"^\s*(?:CODING:.*|\d+|Ch\. \d{4}-\d+|LAWS OF FLORIDA|Ch\. \d{4}-\d+\s+LAWS OF FLORIDA.*)\s*$")

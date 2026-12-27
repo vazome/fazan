@@ -190,7 +190,7 @@ class Section(Reader):
             return None
         words = ""
         if page.status == 200 and page.body.startswith(b"%PDF"):
-            words = re.sub(r"^\s*(?:Underscores indicate new language\.|Overstrikes indicate deleted language\.|\d+)\s*$", "", _law.pdf_text(page.body), flags=re.M)
+            words = re.sub(r"^\s*(?:Underscores indicate new language\.|Overstrikes indicate deleted language\.|\d+)\s*$", "", self.act_pdf(page.body), flags=re.M)
         elif page.status == 200:
             root = _law._html_doc(re.sub(rb"<!--.*?-->", b"", page.body, flags=re.S), page.headers)
             words = root.text_content().replace("\xa0", " ") if root is not None else ""

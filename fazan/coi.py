@@ -220,7 +220,7 @@ def cmd_ecoi_text(a: argparse.Namespace) -> None:
             die(f"ecoi.net answered with a web page instead of the file: {url}", EXIT_UPSTREAM, tool=TOOL)
         name = safe_filename(stem + (ext or ".bin"))
         write_artifact(a.out, name, raw, kind="document", source_url=file_url, retrieved_at=answer[RETRIEVED_AT], **common, extra=extra)
-        words = pdf_text(raw) if is_pdf else ""
+        words = pdf_text(raw, marks=True) if is_pdf else ""
         if words:
             save_text(f"{stem}.md", words, raw, file_url, answer[RETRIEVED_AT], derived_from=name, **told_scans(raw, name))
         else:

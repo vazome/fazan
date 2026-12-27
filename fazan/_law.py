@@ -11,7 +11,7 @@ import warnings
 from lxml import etree, html as lxml_html
 
 from fazan._http import EXIT_USAGE, die, info, write_artifact
-from fazan import japanese
+from fazan import japanese, pdfium
 from fazan.act import PLACES
 
 TOOL = "law"
@@ -148,7 +148,8 @@ MIN_TEXT = 200  # characters; less means a scan
 
 
 def join_soft_hyphens(text: str) -> str:
-    """Undo line-end hyphenation marked with a soft hyphen (U+00AD), which would break exact-quote searches."""
+    """Undo line-end hyphenation marked with a soft hyphen (U+00AD), which would break exact-quote searches. No number is cut: there it is a hyphen that a PDF prints."""
+    text = re.sub(r"(?<=\d)\u00ad\s*(?=\d)", "-", text)
     return re.sub("\u00ad[ \\t]*\\n\\s*", "", text).replace("\u00ad", "")
 
 
@@ -156,21 +157,27 @@ def join_soft_hyphens(text: str) -> str:
 _NO_TEXT_LOST = re.compile(r"colou?r ?space|annotation|appearance|destination|link action|shading|pattern|image|JBIG2|CCITT|DCT|JPX|JPEG", re.I)
 
 
+NO_PDFTOTEXT = "pdftotext is not installed: sudo apt install poppler-utils, or brew install poppler"
+HYPHENS_LOST = "pdftotext may have dropped a hyphen at the end of a line on page(s) {}, and its place was not found: compare numbers and words with a hyphen with the PDF"
+HYPHENS_UNCHECKED = "pdftotext can drop a hyphen at the end of a line, and that could not be checked in this PDF: compare words with a hyphen with the page"
+
+
 def pdftotext(source: str, *options: str, body: bytes | None = None) -> tuple[str, str]:
     """(text in reading order, problem). A text that misses a part comes back as "" with the problem, never as the whole.
+    Each page ends with a form feed.
 
     source: a path, or "-" for body."""
-    if not shutil.which("pdftotext"):
-        return "", "pdftotext is not installed, so no PDF text can be read"
     try:
         run = subprocess.run(["pdftotext", "-enc", "UTF-8", *options, source, "-"], input=body, capture_output=True, timeout=120)
+    except FileNotFoundError:
+        return "", NO_PDFTOTEXT
     except subprocess.TimeoutExpired:
         return "", "pdftotext did not finish; the PDF has no text here"
     told = run.stderr.decode("utf-8", "replace").strip()
     damage = [line for line in told.splitlines() if "Error" in line and not _NO_TEXT_LOST.search(line)]
     if run.returncode or damage:
         return "", f"pdftotext could not read the whole PDF: {(damage or [told])[0][:200]}"
-    return run.stdout.decode("utf-8", "replace").replace("\f", "\n"), ""
+    return run.stdout.decode("utf-8", "replace"), ""
 
 
 def page_text(body: bytes) -> tuple[str, str]:
@@ -187,16 +194,39 @@ def page_text(body: bytes) -> tuple[str, str]:
     return text, "\n\n## Left out of the text above (menus, titles, side texts)\n\n" + "\n\n".join(rest) if rest else ""
 
 
-def pdf_text(body: bytes) -> str:
-    """The whole PDF in reading order, or "" with a warning."""
+def pdf_text(body: bytes, *, marks: bool = False) -> str:
+    """The whole PDF in reading order, or "" with a warning. PDFium reads it when `pdftotext` is missing.
+
+    marks: show the places where a word is cut at a line end and nothing tells whether it has a hyphen."""
     text, problem = pdftotext("-", body=body)
+    texts = text.split("\f")
+    if problem == NO_PDFTOTEXT:
+        pages, unread = pdfium.read(body, places=True)
+        unread = unread or pdfium.damage(body)
+        hyphens = pdfium.Hyphens([p.text for p in pages])
+        problem = f"the PDF cannot be read whole: {unread}" if unread else ""
+        texts = [] if unread else [hyphens.settled(p.text, marks) for p in pages]
+        if unsure := [str(n) for n, p in enumerate(pages, 1) if not p.ordered and not unread]:
+            info(f"WARNING: the order of the text on page(s) {', '.join(unsure)} is not certain (columns, tables, notes in the margin): compare quotations with the PDF", tool=TOOL)
+    elif text.strip() and len(pages := pdfium.lines_of(pdftotext("-", "-bbox-layout", body=body)[0])) == len(texts) - 1:
+        hyphens = pdfium.Hyphens(["\n".join(line for block in p for line in block) for p in pages])
+        mended = [hyphens.restored(t, p, marks) for t, p in zip(texts, pages)]
+        texts = [*(t for t, _ in mended), texts[-1]]
+        if lost := [str(n) for n, (_, whole) in enumerate(mended, 1) if not whole]:
+            info(f"WARNING: {HYPHENS_LOST.format(', '.join(lost))}", tool=TOOL)
+    elif text.strip():
+        info(f"WARNING: {HYPHENS_UNCHECKED}", tool=TOOL)
     if problem:
         info(f"WARNING: {problem}", tool=TOOL)
-    return join_soft_hyphens(text).strip()
+    return join_soft_hyphens("\n".join(texts)).strip()
 
 
 def scanned_pages(body: bytes) -> list[int]:
     """The pages of a PDF that show much more than their few readable words: scans, maps, text drawn as curves."""
+    def hidden(words: int, dark: float) -> bool:
+        # In real documents 100 printed words blacken about 2% of a page, and a logo or a line less than 1%.
+        return words < 80 and dark > 1.5 + 0.03 * words
+
     def run(*command: str) -> bytes:
         return subprocess.run(command, input=body, capture_output=True, timeout=120).stdout
 
@@ -206,20 +236,31 @@ def scanned_pages(body: bytes) -> list[int]:
             words = len(page.split())
             if words < 80:
                 dots = run("pdftoppm", "-gray", "-r", "20", "-f", str(n), "-l", str(n), "-").split(b"\n", 3)[3]
-                # In real documents 100 printed words blacken about 2% of a page, and a logo or a line less than 1%.
-                if 100 * sum(dot < 170 for dot in dots) / len(dots) > 1.5 + 0.03 * words:
+                if hidden(words, 100 * sum(dot < 170 for dot in dots) / len(dots)):
                     out.append(n)
-    except (OSError, IndexError, subprocess.TimeoutExpired):
+        return out
+    except FileNotFoundError:  # poppler is not installed
+        pages, problem = pdfium.read(body, dark=True)
+        out = [n for n, p in enumerate(pages, 1) if hidden(len(p.text.split()), p.dark)]
+    except (OSError, IndexError, subprocess.TimeoutExpired) as exc:
+        problem = str(exc)
+    if problem:
         info("WARNING: the PDF could not be searched for scanned pages: compare its text with the pages", tool=TOOL)
     return out
 
 
+def unordered(body: bytes) -> list[int]:
+    """The pages of a PDF whose order of lines is not certain, when PDFium read them."""
+    return [] if shutil.which("pdftotext") else [n for n, p in enumerate(pdfium.read(body, places=True)[0], 1) if not p.ordered]
+
+
 def told_scans(body: bytes, name: str) -> dict[str, list[int]]:
-    """Warn of the pages of a PDF whose words are not in its text; what to record about them."""
+    """Warn of the pages of a PDF whose words are not in its text; what to record about them, and about pages whose order is not certain."""
+    told = {"check_reading_order_pages": order} if (order := unordered(body)) else {}
     if not (scans := scanned_pages(body)):
-        return {}
+        return told
     info(f"WARNING: {name}: page(s) {', '.join(map(str, scans))} show more than can be read from them (scans, maps or drawn text), and that is missing from the text saved: read them with OCR", tool=TOOL)
-    return {"scanned_pages": scans}
+    return {**told, "scanned_pages": scans}
 
 
 def save_document(

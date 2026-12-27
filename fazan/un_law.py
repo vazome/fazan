@@ -50,7 +50,7 @@ def _docx_text(body: bytes) -> str:
 def _read(body: bytes, headers: dict[str, str]) -> tuple[str, str]:
     """(file ending, text) by the first bytes: Docstore sends .docx files as application/msword named .doc."""
     if body.lstrip().startswith(b"%PDF"):
-        return ".pdf", pdf_text(body)
+        return ".pdf", pdf_text(body, marks=True)
     if body.startswith(b"PK\x03\x04"):
         try:
             return ".docx", _docx_text(body)

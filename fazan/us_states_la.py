@@ -178,7 +178,7 @@ class Section(Reader):
         if found is None:
             return None
         page = fetch(self.state, f"{SITE}{found.rpartition('/')[2]}", ttl_s=KEPT_S)
-        words = _law.pdf_text(page.body) if page.status == 200 and page.body.startswith(b"%PDF") else ""
+        words = self.act_pdf(page.body) if page.status == 200 and page.body.startswith(b"%PDF") else ""
         if not words:
             self.broken(page, "no act")
         # Lines are numbered in the margin of some acts, and each page repeats the number of the bill.

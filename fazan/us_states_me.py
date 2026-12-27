@@ -207,7 +207,7 @@ class Section(Reader):
             if not row["DocumentId"]:
                 return "", session
             page = fetch(self.state, f"{LAWS}breeze/Law/getDocById/?{urlencode({'docId': row['DocumentId']})}", ttl_s=KEPT_S)
-            text = _law.pdf_text(page.body) if page.status == 200 and page.body.startswith(b"%PDF") else ""
+            text = self.act_pdf(page.body) if page.status == 200 and page.body.startswith(b"%PDF") else ""
             if not re.search(r"STATE OF MAINE", text):
                 self.broken(page, "no act")
             return re.sub(r"^[ \t]*(?:Page \d+ - \S+|PART [A-Z]+)[ \t]*$", "", text, flags=re.M), session

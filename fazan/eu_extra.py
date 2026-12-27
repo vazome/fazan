@@ -270,7 +270,7 @@ def cmd_ep_text(a: argparse.Namespace) -> None:
                 die(f"European Parliament HTTP {status} or an empty answer for {files['PDF']}", EXIT_UPSTREAM, tool=TOOL)
             extra |= {"record_url": record_url, "record_sha256": hashlib.sha256(record).hexdigest(), "derived_from": f"{stem}.pdf"}
             source_url, retrieved_at, source = pdf_url, answer[RETRIEVED_AT], pdf
-            text = pdf_text(pdf)
+            text = pdf_text(pdf, marks=True)
             extra |= told_scans(pdf, f"{stem}.pdf") if text else {}
         plain = re.sub(r"\s", "", text[:4000]).translate(dict.fromkeys(map(ord, "‐‑–"), "-"))
         extra |= {"title": title, "corrected_by": corrected_by, "identity": "confirmed" if any(n in plain for n in _ep_names(ep_id, r)) else "unconfirmed"}

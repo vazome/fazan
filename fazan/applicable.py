@@ -15,7 +15,7 @@ from typing import Any, Callable
 
 from fazan import _law
 from fazan._http import EXIT_USAGE, die, info, now_iso, safe_filename, write_artifact
-from fazan.passages import EDITION, is_note
+from fazan.passages import edition, is_note
 from fazan.stored import jurisdiction, official
 
 _DEFERRED_DELAY = re.compile(
@@ -184,7 +184,7 @@ def _save(out: str, events: dict[str, str], days: dict[str, str], c: Comparison)
         citation_url=c.citation_url,
         version_or_as_of="applicable",
         extra={
-            "id": c.act, "jurisdiction": place, "official": official({"source_url": c.source_url}), "article": c.article, "today": days["today"], "edition": EDITION, "events": events, **c.own, "act_status": c.act_status, "decision": c.decision, "notes": c.notes,
+            "id": c.act, "jurisdiction": place, "official": official({"source_url": c.source_url}), "article": c.article, "today": days["today"], "edition": edition(place), "events": events, **c.own, "act_status": c.act_status, "decision": c.decision, "notes": c.notes,
             **({} if c.doubts is None else {"doubts": c.doubts}), **({} if c.recent is None else {"recent": c.recent}),
             "rules_found": c.rules_found, "changing_acts": c.changing_acts, "gaps": gaps,
         },

@@ -14,15 +14,14 @@ import io
 import math
 from pathlib import Path
 import re
-import shutil
 from typing import Any
 
 import pdfplumber
 from pdfplumber.utils.exceptions import PdfminerException
 
-from fazan import passages, run_cli
+from fazan import passages, pdfium, run_cli
 from fazan._http import EXIT_NOT_FOUND, EXIT_USAGE, die, info, now_iso, safe_filename, write_artifact
-from fazan._law import join_soft_hyphens, pdftotext
+from fazan._law import HYPHENS_LOST, HYPHENS_UNCHECKED, NO_PDFTOTEXT, join_soft_hyphens, pdftotext
 from fazan.stored import load_manifest
 
 TOOL = "pdf-extract"
@@ -122,7 +121,7 @@ def _mark_hidden(text: str, hidden: list[str]) -> str:
     """The text of a page with its hidden words marked, or named at the top when they cannot be told from visible ones."""
     unplaced = []
     for words, times in sorted(Counter(hidden).items(), key=lambda kv: -len(kv[0])):
-        pattern = r"[\s\u00ad-]*".join(re.escape(c) for c in words if not re.match(r"[\s\u00ad-]", c))
+        pattern = r"(?:\[-\]|[\s\u00ad-])*".join(re.escape(c) for c in words if not re.match(r"[\s\u00ad-]", c))
         pieces = re.split(rf"({passages.HIDDEN.pattern})", text)
         if 0 < sum(len(re.findall(pattern, piece)) for piece in pieces[::2]) <= times:
             text = "".join(piece if n % 2 else re.sub(pattern, lambda m: _hide(m[0]), piece) for n, piece in enumerate(pieces))
@@ -161,6 +160,7 @@ def _main() -> None:
     fallback_pages: list[int] = []
     damaged_pages: list[int] = []
     hidden_pages: list[int] = []
+    lost_hyphens: list[int] = []
     full_text_accum: list[str] = []
 
     try:
@@ -170,23 +170,44 @@ def _main() -> None:
     with opened as pdf:
         total_pages = len(pdf.pages)
         selected = parse_pages(a.pages, total_pages)
+        layout, problem = pdftotext(str(pdf_path), "-bbox-layout")
+        by_pdfium, unread = problem == NO_PDFTOTEXT, ""
+        if by_pdfium:
+            pages, unread = pdfium.read(pdf_bytes, places=True)
+            unread = unread or pdfium.damage(pdf_bytes)
+            if not unread and len(pages) != total_pages:
+                unread = f"one program finds {len(pages)} pages in it and another {total_pages}"
+            hyphens = pdfium.Hyphens([p.text for p in pages])
+        else:
+            printed = pdfium.lines_of(layout)
+            hyphens = pdfium.Hyphens(["\n".join(line for block in p for line in block) for p in printed])
+            if len(printed) != total_pages:
+                printed = []
+                info(f"WARNING: {HYPHENS_UNCHECKED}", tool=TOOL)
         for pno in selected:
             pg = pdf.pages[pno - 1]
-            by_line = (pg.extract_text() or "").strip()
-            in_order, problem = pdftotext(str(pdf_path), "-f", str(pno), "-l", str(pno))
+            if by_pdfium:
+                in_order, problem = "" if unread else hyphens.settled(pages[pno - 1].text, True), unread
+            else:
+                in_order, problem = pdftotext(str(pdf_path), "-f", str(pno), "-l", str(pno))
+                if printed and not problem:
+                    in_order, whole = hyphens.restored(in_order, printed[pno - 1], True)
+                    if not whole:
+                        lost_hyphens.append(pno)
             in_order = in_order.strip()
-            if problem and shutil.which("pdftotext"):
+            if problem:
                 info(f"WARNING: page {pno}: {problem}", tool=TOOL)
                 damaged_pages.append(pno)
                 md_parts += [f"## Page {pno}", "", "_[This page is damaged and could not be read in full: read it in the PDF]_", ""]
                 continue
+            by_line = (pg.extract_text() or "").strip()
             if by_line and not in_order:
                 fallback_pages.append(pno)
                 txt = by_line
             else:
                 txt = in_order
                 # Both directions: one finds scrambled columns, the other text that pdftotext left out.
-                if min(_order_agreement(in_order, by_line), _order_agreement(by_line, in_order)) < 0.8:
+                if by_pdfium and not pages[pno - 1].ordered or min(_order_agreement(in_order, by_line), _order_agreement(by_line, in_order)) < 0.8:
                     order_conflicts.append(pno)
             txt = join_soft_hyphens(txt)
             if hidden := _hidden(pg):
@@ -246,11 +267,14 @@ def _main() -> None:
         extra["reading_order_hint"] = "Columns, forms, tables or missing text: compare quotations and figures on these pages with the PDF image"
     if hidden_pages:
         extra["hidden_text_pages"] = hidden_pages
+    if lost_hyphens:
+        extra["check_hyphens_pages"] = lost_hyphens
+        info(f"WARNING: {HYPHENS_LOST.format(', '.join(map(str, lost_hyphens)))}", tool=TOOL)
     if damaged_pages:
         extra["damaged_pages"] = damaged_pages
     if fallback_pages:
         extra["line_by_line_pages"] = fallback_pages
-        info("WARNING: pdftotext gave no text for some pages; two-column pages may be scrambled", tool=TOOL)
+        info("WARNING: some pages gave no text in reading order; two-column pages may be scrambled", tool=TOOL)
     if scanned_pages:
         extra["ocr_hint"] = "Low-text pages detected; render with pdftoppm -png and OCR with tesseract -l spa+eng"
 

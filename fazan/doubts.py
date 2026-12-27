@@ -8,7 +8,7 @@ from typing import Any
 from fazan import japanese, passages, us_reports
 from fazan._law import DAY, MONTHS, _iso_date, dates_in
 from fazan.deadline import REGIMES
-from fazan.quotes import LINK, around, cut, flat
+from fazan.quotes import LINK, around, cut, cut_words, flat
 
 _NO_BEFORE = re.compile(r"\b(?:no(?! obstante)|not|never|nor|neither|cannot|ni|nunca|tampoco|salvo|excepto|unless|except|ne)(?:,? \w+){0,3}\W*$", re.I)
 # "salvo que", "o en que", "unless": what the sentence goes on with can turn it round, or give another way.
@@ -149,6 +149,12 @@ def of_quotation(body: str, quote: str, line: int, told: str) -> str:
     if (more := _GOES_ON.search(rest)) and rest[more.start() : more.start() + 40].rstrip(".;: ") not in told:
         return f"the sentence goes on after this quotation, with \"{rest[max(0, more.start() - 60):more.start() + 160].strip()}\". Say it if it touches the case: {cut(quote)}"
     return ""
+
+
+def of_line_end(body: str, quote: str, line: int) -> str:
+    """Whether the quotation has a word that a line end of the PDF cuts, where nothing told if its hyphen belongs to it."""
+    found = cut_words(body, quote, line)
+    return f"the PDF cuts {', '.join(found)} at the end of a line, and the text does not tell whether the hyphen belongs to the word. Look at the page: {cut(quote)}" if found else ""
 
 
 def of_label(label: str, body: str, line: int, quote: str) -> str:

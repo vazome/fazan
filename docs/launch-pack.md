@@ -77,7 +77,7 @@ Full report, charts, and per-question failures: https://github.com/vazome/fazan/
 3. **Skill-trigger miss:** Our French Consumer Code prompt missed `fazan-legal-sources` in both runs (0/2).
 4. **Reading-comprehension ceiling:** Retrieval and quote checking do not fix reasoning. Even with the exact Spanish statute saved locally, Haiku + Fazan misread a transitional clause on paternity leave (`Q5`) and quoted "a los tres meses" from 25 March 2021 while writing `2021-09-25` instead of `2021-06-25` (`Q27`).
 
-Install: `uv tool install fazan && fazan setup` (Python 3.12+, `pdftotext`). Quotations and dates are checked by program; it gives legal information, not legal advice.
+Install: `uv tool install fazan && fazan setup` (Python 3.12+). Quotations and dates are checked by program; it gives legal information, not legal advice.
 
 ### Anticipated HN Q&A notes
 

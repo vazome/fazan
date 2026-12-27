@@ -17,7 +17,7 @@ from fazan import _law, passages
 from fazan._http import EXIT_BLOCKED, EXIT_INTERNAL, EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, NO_CACHE, OWN_FAULT, Call, die, emit, run_cache, with_ctx
 from fazan.eu_articles import article_lines
 from fazan.quotes import MIN_QUOTE, flat, in_note, locate, locate_all
-from fazan.stored import Problem, acts, load_manifest, local_day, official, read_source
+from fazan.stored import Problem, acts, jurisdiction, load_manifest, local_day, official, read_source
 
 TOOL = "evidence"
 _MODULES = {"law": "fazan.law", "coi": "fazan.coi", "sources": "fazan.sources", "archive": "fazan.archive", "stats": "fazan.stats"}
@@ -43,7 +43,7 @@ def _download_of(record: dict[str, Any]) -> dict[str, Any]:
 def _text_of(path: Path) -> str:
     """The text of a saved file without our header; "" for a PDF that cannot be read in full."""
     if path.suffix == ".pdf":
-        return _law.pdf_text(path.read_bytes())
+        return _law.pdf_text(path.read_bytes(), marks=True)
     text = path.read_text(encoding="utf-8", errors="replace")
     _, sep, after = text.partition("\n---\n")
     return after if sep and path.suffix == ".md" else text
@@ -154,7 +154,7 @@ def _compare(record: dict[str, Any], quotes: list[str], old_body: str, folder: s
         if changes:
             return {"state": "changed", "changes": changes}
         return {"state": "same", "note": "local deadline calculation recomputed and unchanged"}
-    if record.get("version_or_as_of") == "applicable" and record.get("edition") != passages.EDITION:
+    if record.get("version_or_as_of") == "applicable" and record.get("edition") != passages.edition(jurisdiction(record)):
         return {"state": "changed", "changes": ["the comparison was made by an older version of this tool, which could miss rules and judgments: compare again"]}
     text, record = record, _download_of(record)  # `text` is another file than the download when pdf-extract made it
     extracted = text["file"] != record["file"]
