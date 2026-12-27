@@ -212,6 +212,59 @@ class TestItaly(CourtCase):
         self.refused("legge 1/2023", archive(self.record()), EXIT_USAGE)
 
 
+class TestCzechia(CourtCase):
+    country = "cz"
+    TEXT = "Nález<br><br>pléna Ústavního soudu ze dne 22. března 2011 sp. zn. Pl. ÚS 901/10 ve věci papírového draka<br><br>Výrok<br>Drak patří tomu, kdo drží provázek.<br><br>Odůvodnění<br>1. Navrhovatel psal o větru.<br>2. Odlišně to vidí vítr."
+    OPINION = "<br><br>1. Odlišné stanovisko soudce Prvního<br><br>Drak patří větru, a nikomu jinému."
+
+    def page(self, body: str, sign: str = "Pl.ÚS 901/10 ze dne 22. 3. 2011") -> httpx.Response:
+        return html(
+            f"<html><body><form><table><tr><td><span id='lblRegistrySign'>{sign}</span></td></tr><tr><td><span id='lblPopularName'>Kauza Drak</span></td></tr><tr><td><span id='lblDecisionForm'>NÁLEZ</span></td></tr>"
+            f"<tr><td class='DocContent'><table><tr><td>{body}</td></tr></table></td></tr></table></form></body></html>"
+        )
+
+    def ask(self, number: str, page: httpx.Response, second: httpx.Response | None = None) -> tuple[int, list[dict], str]:
+        return self.run_cli(["const-courts", "text", "cz", number], lambda request: (second or self.page("", "")) if str(request.url).endswith("_2") else page)
+
+    def test_a_decision_is_saved_and_opinions_are_set_apart(self) -> None:
+        for asked in ("Pl. ÚS 901/10", "pl.ús 901/10", "sp. zn. Pl. US 901/10", "ECLI:CZ:US:2011:Pl.US.901.10.1", "https://nalus.usoud.cz/Search/GetText.aspx?sz=Pl-901-10_1"):
+            with self.subTest(asked):
+                code, rows, err = self.ask(asked, self.page(self.TEXT + self.OPINION))
+                self.assertEqual((code, len(rows)), (0, 2), err)
+                r = rows[1]
+                self.assertEqual((r["id"], r["kind"], r["official"], r["jurisdiction"], r["type"], r["decision_date"], r["separate_opinions"]), ("Pl. ÚS 901/10", "judgment", True, "cz", "Nález", "2011-03-22", 1))
+                self.assertIn("not an authentic text", r["credit"])
+        self.assertIn("> [NALUS note, not law] Known as: Kauza Drak", self.saved())
+        good = self.check("Drak patří tomu, kdo drží provázek")
+        self.assertEqual((good["result"], [w for w in good["warnings"] if "own" in w]), ("passed", []))
+        self.assertEqual(self.check("Drak patří tomu, kdo pustí provázek")["result"], "blocked")
+        self.assertIn("Separate opinion", " ".join(self.check("Drak patří větru, a nikomu jinému")["warnings"]))
+
+    def test_a_case_with_two_decisions_has_to_be_chosen(self) -> None:
+        second = self.page(self.TEXT.replace("22. března", "23. března"), "Pl.ÚS 901/10 ze dne 23. 3. 2011")
+        code, rows, err = self.ask("Pl. ÚS 901/10", self.page(self.TEXT), second)
+        self.assertEqual((code, rows, self.out.exists()), (EXIT_USAGE, [], False))
+        self.assertIn('"Pl. ÚS 901/10 #2"', err)
+        code, rows, err = self.ask("Pl. ÚS 901/10 #2", self.page(self.TEXT), second)
+        self.assertEqual((code, rows[1]["id"], rows[1]["decision_date"]), (0, "Pl. ÚS 901/10 #2", "2011-03-23"), err)
+
+    def test_the_senates_and_the_opinions_of_the_full_court_have_addresses(self) -> None:
+        for asked, address in {"III. ÚS 5/08": "3-5-08_1", "IV.ÚS 5/08": "4-5-08_1", "Pl. ÚS-st. 45/16": "St-45-16_1"}.items():
+            self.ask(asked, self.page("", ""))
+            self.assertEqual(self.requests[0].url.params["sz"], address)
+
+    def test_what_does_not_prove_itself_is_not_saved(self) -> None:
+        for name, page in {
+            "unknown": self.page("", ""), "another number": self.page(self.TEXT, "Pl.ÚS 902/10 ze dne 22. 3. 2011"), "another senate": self.page(self.TEXT, "I.ÚS 901/10 ze dne 22. 3. 2011"), "no day": self.page(self.TEXT, "Pl.ÚS 901/10"),
+            "another day in the text": self.page(self.TEXT.replace("22. března", "21. března")), "no text": self.page(""),
+        }.items():
+            with self.subTest(name):
+                self.refused("Pl. ÚS 901/10", page, EXIT_NOT_FOUND)
+        self.assertIn("as the ECLI says", self.refused("ECLI:CZ:US:2010:Pl.US.901.10.1", self.page(self.TEXT), EXIT_NOT_FOUND))
+        self.refused("Pl. ÚS 901/10", html("<h1>Vyhledávání</h1>"), EXIT_UPSTREAM)
+        self.refused("21 Cdo 1/2020", self.page(self.TEXT), EXIT_USAGE)
+
+
 class TestFind(CourtCase):
     def test_find_names_the_command(self) -> None:
         for asked, use in {
@@ -219,6 +272,8 @@ class TestFind(CourtCase):
             "https://www.tribunalconstitucional.pt/tc/acordaos/20230268.html": "pt 20230268",
             "ECLI:IT:COST:2020:1": "it ECLI:IT:COST:2020:1",
             "https://www.cortecostituzionale.it/actionSchedaPronuncia.do?anno=2020&numero=1": 'it "anno=2020&numero=1"',
+            "I. ÚS 1849/08": 'cz "I. ÚS 1849/08"',
+            "https://nalus.usoud.cz/Search/GetText.aspx?sz=Pl-19-08_1": "cz Pl-19-08_1",
             "2020-858/859 qpc": 'fr "2020-858/859 QPC"',
             "ECLI:FR:CC:2023:2023.849.DC": 'fr "ECLI:FR:CC:2023:2023.849.DC"',
             "https://www.conseil-constitutionnel.fr/decision/2023/2023849DC.htm": "fr 2023849DC",

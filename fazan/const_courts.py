@@ -316,6 +316,89 @@ def _it_read(ref: tuple[int, int, str]) -> Decision:
     )
 
 
+# ---------------- Czechia ----------------
+
+CZ = "https://nalus.usoud.cz/Search/GetText.aspx?sz="
+CZ_ADDRESS = r"//nalus\.usoud\.cz(?::443)?/Search/(?:GetText|ResultDetail)\.aspx\?(?:[^#\s]*&)?sz=((?:Pl|St|[1-4])-\d{1,5}-\d\d(?:_\d+)?)(?!\w)"
+CZ_NUMBER = r"(?:PL|I|II|III|IV)\. ?[ÚU]S(?: ?-? ?ST\.)? ?\d{1,5}/\d\d(?: ?#\d{1,2})?"
+CZ_ECLI = r"ECLI:CZ:US:\d{4}:(?:PL|[1-4])\.US\.\d{1,5}\.\d\d\.\d{1,2}"
+CZ_NOTE = note("NALUS")
+_SENATES = {"I": "1", "II": "2", "III": "3", "IV": "4"}
+_CZ_OPINION = re.compile(r"^\W*(?:(?:\d{1,2}|[IVX]{1,4})[.)]\s*)?(?:Společné |Částečně )*(?:Odlišn|Souhlasn|Konkurující|Doplňující|Disent)\w*(?: stanovisk\w*)?\b.{0,200}$", re.I)
+
+
+@dataclass(frozen=True)
+class CzechRef:
+    senate: str  # Pl, St (an opinion of the full court) or 1 to 4, as in the address
+    number: int
+    year: str  # two digits
+    nth: int = 0  # which decision in this case; 0: not said
+    decided: str = ""  # the year, when the ECLI gives it
+
+    @property
+    def name(self) -> str:
+        court = {"Pl": "Pl. ÚS", "St": "Pl. ÚS-st."}.get(self.senate) or f"{next(k for k, v in _SENATES.items() if v == self.senate)}. ÚS"
+        return f"{court} {self.number}/{self.year}"
+
+
+def _cz_parse(asked: str) -> CzechRef | None:
+    if m := re.search(CZ_ADDRESS, asked, re.I) or re.fullmatch(r"((?:Pl|St|[1-4])-\d{1,5}-\d\d(?:_\d+)?)", asked, re.I):
+        senate, number, rest = m[1].split("-")
+        year, _, nth = rest.partition("_")
+        return CzechRef(senate.capitalize(), int(number), year, int(nth or 0))
+    if re.fullmatch(CZ_ECLI, asked, re.I):
+        _, _, _, decided, rest = asked.split(":")
+        senate, _, number, year, nth = rest.split(".")
+        return CzechRef(senate.capitalize(), int(number), year, int(nth), decided)
+    m = re.fullmatch(r"(?:sp\. ?zn\. ?)?(PL|I|II|III|IV)\. ?[ÚU]S( ?-? ?ST\.)? ?(\d{1,5})/(\d\d)(?: ?#(\d{1,2}))?", asked, re.I)
+    if not m or m[2] and m[1].upper() != "PL":
+        return None
+    return CzechRef("St" if m[2] else "Pl" if m[1].upper() == "PL" else _SENATES[m[1].upper()], int(m[3]), m[4], int(m[5] or 0))
+
+
+def _cz_page(ref: CzechRef, nth: int) -> tuple[Page, str, str]:
+    """(the page, the number and the day in its head). For a number it does not have, the site gives a page with an empty head."""
+    page = _get(f"{CZ}{ref.senate}-{ref.number}-{ref.year}_{nth}", "Constitutional Court of Czechia")
+    if not (heads := page.doc.xpath('//*[@id="lblRegistrySign"]')) or not page.doc.xpath('//td[@class="DocContent"]'):
+        die(f"the site of the Constitutional Court of Czechia answered in a form this command does not know, which says nothing about the decision: {page.url}", EXIT_UPSTREAM, tool=TOOL)
+    number, _, day = " ".join(heads[0].text_content().split()).partition(" ze dne ")
+    return page, number, day
+
+
+def _cz_read(ref: CzechRef) -> Decision:
+    court = "Constitutional Court of Czechia"
+    page, number, day = _cz_page(ref, ref.nth or 1)
+    url = f"{CZ}{ref.senate}-{ref.number}-{ref.year}_{ref.nth or 1}"
+    if not number:
+        _absent(court, ref.name, url, "it has no number and no text, as for a number that the site does not know")
+    if re.sub(r"\s", "", number) != re.sub(r"\s", "", ref.name):
+        _absent(court, ref.name, url, f"it is headed {number}")
+    if not ref.nth and (second := _cz_page(ref, 2))[1]:
+        die(f"the case {ref.name} has more than one decision: of {day} (ask with \"{ref.name} #1\"), of {second[2]} (\"{ref.name} #2\"), and maybe later ones (#3 ...)", EXIT_USAGE, tool=TOOL)
+    said = lambda name: " ".join(" ".join(e.text_content() for e in page.doc.xpath(f'//*[@id="{name}"]')).split())  # noqa: E731
+    lines = lines_of(page.doc.xpath('//td[@class="DocContent"]')[0])
+    days, text = day_in(day), " ".join(lines)
+    if len(days) != 1 or days[0] not in day_in(text):
+        _absent(court, ref.name, url, f"the day in its head ({day or 'none'}) does not stand in its text")
+    if ref.decided and ref.decided != days[0][:4]:
+        _absent(court, ref.name, url, f"it was decided in {days[0][:4]}, not in {ref.decided} as the ECLI says")
+    # The page prints its own number in the first lines, when it prints one at all.
+    own = re.search(r"sp\. ?zn\. ?((?:Pl|I|II|III|IV)\. ?ÚS(?: ?-? ?st\.)? ?\d+/\d\d)", " ".join(lines[:3])[:1200])
+    if own and re.sub(r"\s", "", own[1]) != re.sub(r"\s", "", ref.name):
+        info(f"WARNING: the first lines of the text name {own[1]}: see that this is the decision you mean", tool=TOOL)
+    out: list[str] = []
+    for n, line in enumerate(lines):
+        if n > 5 and _CZ_OPINION.match(line) and not line.endswith((".", ",", ";", ":")):
+            out.append(SEPARATE)
+        out.append(line)
+    form, printed, known = said("lblDecisionForm"), said("lblParallelQuotation"), said("lblPopularName")
+    notes = [f"{CZ_NOTE}{label}: {words}" for label, words in (("Printed as", printed), ("Known as", known)) if words]
+    return Decision(
+        f"{ref.name}{f' #{ref.nth}' if ref.nth > 1 else ''}", days[0], form.capitalize(), [f"## Ústavní soud, {ref.name} ({form.lower()})", *out, *notes], page, url,
+        fields={"file_numbers": ref.name, "decision_in_the_case": ref.nth or 1, "printed_as": printed, "separate_opinions": out.count(SEPARATE)},
+    )
+
+
 COURTS = {
     "pt": Court(
         "Tribunal Constitucional (Portugal)", "Portuguese", "no: the official version is the one in the archives of the court",
@@ -328,6 +411,10 @@ COURTS = {
     "it": Court(
         "Corte costituzionale (Italy)", "Italian", "not said: open data of the court",
         "Corte costituzionale, dati aperti (https://dati.cortecostituzionale.it), CC BY-SA 3.0", "Name the source, say what you changed, and share a changed copy under the same licence", "1/2020", _it_parse, _it_read,
+    ),
+    "cz": Court(
+        "Ústavní soud (Czechia)", "Czech", "no: only the signed originals and official copies are authentic",
+        "Ústavní soud, NALUS (https://nalus.usoud.cz), available there free of charge; not an authentic text", "Free to use: name the source, say that it is free there, and that the text is not authentic", "Pl. ÚS 24/10", _cz_parse, _cz_read,
     ),
 }
 

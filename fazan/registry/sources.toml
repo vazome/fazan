@@ -546,6 +546,11 @@ names = ["Finlex", "Finland", "Finnish", "Suomi"]
 homepage = "https://www.finlex.fi"
 
 [[body]]
+id = "cz-us"
+names = ["Constitutional Court of the Czech Republic", "Czech Constitutional Court", "Constitutional Court of Czechia", "Ústavní soud České republiky", "NALUS"]
+homepage = "https://www.usoud.cz"
+
+[[body]]
 id = "cz-law"
 names = ["e-Sbírka", "Sbírka zákonů", "Czechia", "Czech Republic", "Czech", "Česko", "Česká republika"]
 homepage = "https://e-sbirka.gov.cz"
@@ -1795,6 +1800,15 @@ holds = "Finnish acts and decrees in Finnish, compared by date from the versions
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "cz/constitutional-court"
+bodies = ["cz-us"]
+url = "https://nalus.usoud.cz/"
+command = "fazan law const-courts text cz \"<number, such as Pl. ÚS 24/10>\""
+holds = "decisions of the Czech Constitutional Court by number or ECLI, in Czech. Not an authentic text. No search here: a person can search at https://nalus.usoud.cz/Search/Search.aspx"
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "cz/laws"

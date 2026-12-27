@@ -31,8 +31,19 @@ fazan law cz text "89/2012 Sb." --article "§ 2235" --as-of 20200115
 - "it got another number": the same rule can stand under another section on the other date. Compare that one too.
 - `Note` names judgments of the Constitutional Court on a request about your provision. Whether the court annulled it stands in the judgment.
 
+## Constitutional Court
+
+```bash
+fazan law const-courts text cz "Pl. ÚS 24/10"       # or "I. ÚS 1849/08", ECLI:CZ:US:2011:Pl.US.24.10.1, or the address in NALUS
+```
+
+- A case can have more than one decision. The command then lists the days: ask with `"Pl. ÚS 24/10 #2"`.
+- `Nález` is a judgment on the merits, `usnesení` an order, `Pl. ÚS-st.` an opinion of the full court.
+- Opinions of single judges (`odlišné stanovisko`) stand under "Separate opinion". Never quote them as the decision. What the parties and other courts said is not marked: read around the words you quote.
+- **Not authentic:** the court asks everybody who uses the text to name NALUS, to say that it is free there, and to say that the text is not authentic.
+
 ## What it does not cover
 
-- **Judgments**, except those titles. Say in the answer that courts were not searched, if they were not.
+- **Judgments of the other courts**, except those titles. Say in the answer that courts were not searched, if they were not.
 - **Pictures**, such as road signs: the tool marks the place and does not read them.
 - **Orders of regions and towns.**
