@@ -111,6 +111,10 @@ COUNTRIES = {
             "no", "Norway", "no/lov/2005-06-17-62", "14-9", (".lovdata.no",),
             "Contains data under the Norwegian licence for Open Government data (NLOD) 2.0 (https://data.norge.no/nlod/en/2.0) distributed by Lovdata (https://lovdata.no). A consolidated text: the act itself is the one in Norsk Lovtidend.", "Norwegian",
         ),
+        Country(
+            "se", "Sweden", "se/1982:80", "7", (".data.riksdagen.se",),
+            "Källa: Sveriges riksdag (https://data.riksdagen.se). The parliament's copy of the consolidated text of the government offices: only the act printed in Svensk författningssamling counts.", "Swedish",
+        ),
     )
 }
 PLACES: dict[str, Country | State] = {**COUNTRIES, **STATES}  # with the US states, which share the module `us_states`
@@ -214,6 +218,12 @@ _FORMS = (
         r"|https?://(?:www\.)?lovdata\.no/eli/(?P<eli>(?:lov|forskrift)/\d{4}/\d\d/\d\d(?:/\d+)?)(?:/nor)?(?:/html)?)"
         r"(?P<provision>/(?:§|%C2%A7)[^/?#\s]+)?(?:/ledd/\d+)?/?(?:[?#].*)?", re.I
     )),
+    # A Swedish act by its number in Svensk författningssamling, se/1982:80 or SFS 1982:80, or its address at the parliament.
+    ("se", "se", _ALL, re.compile(
+        r"(?:(?:se/|SFS ?)(?P<id>\d{4}:\d+)"
+        r"|https?://data\.riksdagen\.se/dokument/sfs-(?P<address>\d{4}-\d+)(?:\.\w+)?"
+        r"|https?://(?:www\.)?riksdagen\.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/[^/?#]*_sfs-(?P<eli>\d{4}-\d+))/?(?:[?#].*)?", re.I
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -264,6 +274,8 @@ def _written(source: str, number: str) -> str:
     if source == "no":
         kind, day = re.fullmatch(r"(lov|for)\w*[/-](.+)", number, re.I).groups()
         return f"no/{'lov' if kind.lower() == 'lov' else 'forskrift'}/{day.replace('/', '-')}"
+    if source == "se":
+        return f"se/{number.replace('-', ':')}"
     if source == "jp":
         return f"jp/{number.upper()}"
     if source == "us":

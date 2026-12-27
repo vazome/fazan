@@ -298,7 +298,7 @@ def find_law(country: str, words: str) -> list[dict[str, Any]]:
         return [{"answer": "UNKNOWN", "query": words, "note": "no title or number in the open dataset has all these words; this does not prove that there is no such law. Ask with fewer words, in the language of the law, or with its abbreviation"}, *place]
     rows = []
     for law in laws:
-        address = s["law_page"].format(number=law["number"].partition("-")[2]) if s.get("law_page") else law["address"]
+        address = law["address"]
         if not is_national_law(address):  # the dataset names no address, or one that we do not know as official
             address = s["url"]
         note = "a lead from an open dataset, which is not evidence: read and save the official text"
