@@ -86,7 +86,25 @@ CANADA: tuple[Region, ...] = (
         (r"https?://web2\.gov\.mb\.ca/laws/statutes/ccsm/(?P<id>[a-z]\d{1,3}(?:-\d{1,2})?)\.php(?:\?[^#\s]*)?(?:#(?P<provision>\d[\d.]*)?\S*)?",), capitals=False,
     ),
 )
-AUSTRIA: tuple[Region, ...] = ()
+AUSTRIA: tuple[Region, ...] = tuple(
+    Region(
+        code, name, "at_states", r"\d{8}", f"{code}/{number}", article, (".ris.bka.gv.at", ".data.bka.gv.at"),
+        f"Rechtsinformationssystem des Bundes (RIS), Bundeskanzleramt der Republik Österreich (https://www.ris.bka.gv.at), CC BY 4.0. Law of the state {german}. The consolidated text is informative: only the gazette of the state (Landesgesetzblatt) is authentic.",
+        "German", (rf"https?://(?:www\.|ogd\.)?ris\.bka\.gv\.at/GeltendeFassung\.wxe\?(?=[^#]*\bAbfrage={page}\b)(?:[^&#]*&)*Gesetzesnummer=(?P<id>\d{{8}})(?:&[^#]*)?",),
+    )
+    # `page` is what RIS calls the state in the addresses of its laws. The numbers of laws repeat from state to state.
+    for code, name, german, page, number, article in (
+        ("at-wien", "Vienna", "Wien", "LrW", "20000006", "63"),
+        ("at-noe", "Lower Austria", "Niederösterreich", "LrNO", "20001079", "14"),
+        ("at-ooe", "Upper Austria", "Oberösterreich", "LrOO", "10000411", "24"),
+        ("at-sbg", "Salzburg", "Salzburg", "LrSbg", "10000930", "4"),
+        ("at-tirol", "Tyrol", "Tirol", "LrT", "20000911", "28"),
+        ("at-vbg", "Vorarlberg", "Vorarlberg", "LrVbg", "20000734", "18"),
+        ("at-stmk", "Styria", "Steiermark", "LrStmk", "20000070", "19"),
+        ("at-ktn", "Carinthia", "Kärnten", "LrK", "10000201", "7"),
+        ("at-bgld", "Burgenland", "Burgenland", "LrBgld", "10000504", "21"),
+    )
+)
 GERMANY: tuple[Region, ...] = ()
 
 REGIONS = {r.code: r for r in (*AUSTRALIA, *CANADA, *SWITZERLAND, *AUSTRIA, *GERMANY)}

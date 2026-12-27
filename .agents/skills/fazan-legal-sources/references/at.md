@@ -30,7 +30,7 @@ fazan law at text at/10002531 --article 16 --as-of 20230701
 
 ## What it does not cover
 
-- **State law** (Landesrecht), such as building, nature protection or youth protection: RIS has it under "Landesrecht". Save the page with `fazan sources get`; its dates are then not checked.
+- **State law** (Landesrecht), such as building, nature protection or youth protection: it has commands of its own, see [at-states.md](at-states.md).
 - **What courts did to a provision:** RIS ends a wording on the day the VfGH annuls it, but `compare` does not fetch the reasons. Search the decisions yourself (below), or say in the answer that they were not searched.
 - The head of a law (its preamble and list of contents).
 

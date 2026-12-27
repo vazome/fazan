@@ -101,6 +101,14 @@ Looked at on 27 December 2026. "Built" means that a real comparison was run.
 | [Northern Territory](https://legislation.nt.gov.au/) | the page of an act gives today's text and a history; older reprints are a list of their own, not tested | not found | Word, PDF | to be shown | later: answered |
 | [New South Wales](https://legislation.nsw.gov.au/), [Australian Capital Territory](https://www.legislation.act.gov.au/) | not seen | not seen | a block page | none | not possible: they refuse programs |
 
+## Austrian states
+
+Tested on 27 December 2026. Regulations of single towns and the decisions about these laws are not covered.
+
+| States | Dated wording | Terms | Access | Level | Status |
+|---|---|---|---|---|---|
+| [Vienna, Lower Austria, Upper Austria, Salzburg, Tyrol, Vorarlberg, Styria, Carinthia and Burgenland](https://www.ris.bka.gv.at/Land/) (RIS) | per section, with begin and end, from the day each state took its law up; Lower Austria from 2015, Vienna mostly from 2014 | CC BY 4.0; one request in two seconds | API | compare by date, with days that stay open | built: compare by date. A day stays open where RIS lists a change and has no wording for it |
+
 ## US states: statutes
 
 Tested on 26 December 2026. The court rulings, regulations and local rules of the states are not covered.

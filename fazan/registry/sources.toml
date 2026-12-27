@@ -519,6 +519,51 @@ names = ["Rechtsinformationssystem des Bundes", "Austria", "Austrian", "Österre
 homepage = "https://www.ris.bka.gv.at"
 
 [[body]]
+id = "at-wien-law"
+names = ["Vienna", "Wien"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "at-noe-law"
+names = ["Lower Austria", "Niederösterreich"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "at-ooe-law"
+names = ["Upper Austria", "Oberösterreich"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "at-sbg-law"
+names = ["Salzburg", "Land Salzburg"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "at-tirol-law"
+names = ["Tyrol", "Tirol"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "at-vbg-law"
+names = ["Vorarlberg", "Land Vorarlberg"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "at-stmk-law"
+names = ["Styria", "Steiermark"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "at-ktn-law"
+names = ["Carinthia", "Kärnten"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "at-bgld-law"
+names = ["Burgenland", "Land Burgenland"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
 id = "ie-law"
 names = ["Irish Statute Book", "Ireland", "Irish"]
 homepage = "https://www.irishstatutebook.ie"
@@ -1889,10 +1934,109 @@ id = "at/laws"
 bodies = ["at-law"]
 url = "https://www.ris.bka.gv.at/"
 command = "fazan search --in at <words>, then fazan compare <number> <article>"
-holds = "Austrian federal law, each provision with its earlier wordings; of laws from before the 1990s often only those since RIS took them up. State law is on the site too, but the command does not read it"
+holds = "Austrian federal law, each provision with its earlier wordings; of laws from before the 1990s often only those since RIS took them up. The law of the nine states has commands of its own, such as `fazan search --in at-wien`"
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "at-wien/laws"
+bodies = ["at-wien-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-wien <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Vienna, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "at-noe/laws"
+bodies = ["at-noe-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-noe <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Lower Austria, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "at-ooe/laws"
+bodies = ["at-ooe-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-ooe <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Upper Austria, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "at-sbg/laws"
+bodies = ["at-sbg-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-sbg <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Salzburg, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "at-tirol/laws"
+bodies = ["at-tirol-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-tirol <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Tyrol, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "at-vbg/laws"
+bodies = ["at-vbg-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-vbg <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Vorarlberg, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "at-stmk/laws"
+bodies = ["at-stmk-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-stmk <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Styria, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "at-ktn/laws"
+bodies = ["at-ktn-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-ktn <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Carinthia, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "at-bgld/laws"
+bodies = ["at-bgld-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-bgld <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Burgenland, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "ie/laws"
