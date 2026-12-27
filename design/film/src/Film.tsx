@@ -19,11 +19,11 @@ export const DARK = { ground: "#0D1117", ink: "#F5F5F5", soft: "#A3A9B1", red: "
 // are in docs/research/measurements.md. What `fazan` prints is cut to a few easy words, because the film goes by once.
 // After the opening, every text stays for at least 0.25 seconds a word, the usual pace of silent reading (238 words a minute, Brysbaert 2019).
 export const T = {
-  land: 2.6, shrink: 6.3, agent: 7.1, draft: 8.2, check: 11.8, strike: 12.92, blocked: 13.2, compare: 14.9, time: 16.3, turn: 17.7, lands: 19.8, recheck: 23.2, match: 24.4,
+  land: 2.6, shrink: 6.3, agent: 7.1, draft: 8.2, check: 11.8, blocked: 13.35, compare: 14.9, time: 16.3, turn: 17.7, lands: 19.8, recheck: 23.2, match: 24.4,
   facts: 26.7, tokens: 27.7, motto: 31.1, logo: 36.3, close: 41.9, again: 43.1, end: 43.5,
 };
 // When the agent is at work: it thinks and answers until the check blocks it, looks the law up and puts the answer right, and checks again.
-const WORK = [[T.agent + 0.4, T.strike], [T.compare, T.lands + 2.6], [T.recheck - 0.3, T.match]];
+const WORK = [[T.agent + 0.4, T.blocked], [T.compare, T.lands + 2.6], [T.recheck - 0.3, T.match]];
 export const STILL = 22.6; // shown to people who asked their system for less motion
 // What Fazan is, in the scene before the logo.
 // Its lines, with their height on the page, their size, and when each one comes.
@@ -60,8 +60,7 @@ const REEL = Easing.bezier(0.2, 0.3, 0.2, 1);
 const FALL = Easing.bezier(0.55, 0, 0.75, 1);
 const TURN = Easing.bezier(0.5, 0, 0.1, 1);
 const FLIGHT = Easing.bezier(0.4, 0.35, 0.85, 1);
-const REACH = Easing.bezier(0.6, 0, 0.3, 1);
-const SWEEP = Easing.bezier(0.5, 0, 0.6, 1);
+const SWEEP = Easing.bezier(0.5, 0, 0.65, 0.95);
 const HIT = Easing.bezier(0.1, 0.9, 0.2, 1);
 const KICK = Easing.bezier(0.2, 1.5, 0.4, 1);
 const SPRING = Easing.bezier(0.3, 1.25, 0.4, 1);
@@ -167,19 +166,23 @@ function Others() {
 const Cursor = () => <span style={{ position: "relative", display: "inline-block", width: 0 }}><span style={{ position: "absolute", left: "0.05em", bottom: "-0.2em", width: "0.07em", height: "1.05em", background: "var(--ink)" }} /></span>;
 
 // Where the quotation stands in the answer: 375 is the width of “Spanish law: “” at 54 px.
-const QUOTE = { left: TEXT + 100 + 375, top: 312, strike: 40 };
+const QUOTE = TEXT + 100 + 375;
 const READ = { top: 232, height: 158 };
 
-/** `fazan check`: a copy of the margin line leaves it and reads the answer. At a wrong word it stops, falls into it and strikes it out. A right one it underlines on its way out. */
+/** `fazan check`: a copy of the margin line leaves it, reads the answer to its end and fades there. How far it is, or null when nothing is being read. */
 function reading(now: number) {
-  const run = (from: number, length: number, easing = MOVE) => interpolate(now, [from, from + length], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing });
-  const first = T.check + 0.46, second = T.recheck + 0.46;
-  if (now >= first && now < T.strike + 0.02) {
-    const fall = run(T.strike - 0.16, 0.16, FALL);
-    return { x: mix(240, QUOTE.left - 8, run(first, T.strike - 0.2 - first, REACH)), top: mix(READ.top, QUOTE.top + QUOTE.strike, fall), height: mix(READ.height, 6, fall) };
-  }
-  if (now >= second && now < second + 0.8) return { x: mix(240, 1700, run(second, 0.8, SWEEP)), top: READ.top, height: READ.height };
-  return null;
+  // The first time it goes slower, so that the words can be seen to turn red.
+  const [start, length] = now < T.compare ? [T.check + 0.46, 1.35] : [T.recheck + 0.46, 0.95];
+  if (now < start || now >= start + length) return null;
+  const x = mix(240, 1610, interpolate(now, [start, start + length], [0, 1], { easing: SWEEP }));
+  return { x, gone: Math.min(1, Math.max(0, (x - 1130) / 440)) };
+}
+
+/** How much of a quotation of this width the line has read, in pixels. */
+function read(now: number, width: number) {
+  const at = reading(now);
+  if (at) return Math.min(width, Math.max(0, at.x + 3.5 - QUOTE));
+  return (now >= T.blocked && now < T.recheck) || now >= T.match ? width : 0;
 }
 
 /** The reading line, with a trail as long as it is fast. */
@@ -189,10 +192,10 @@ function Reader({ red }: { red: string }) {
   if (!at) return null;
   const trail = Math.min(260, Math.max(0, at.x - (reading(now - 0.05)?.x ?? 240)) * 1.6);
   return (
-    <>
-      {trail > 1 && <div style={{ position: "absolute", left: 0, top: at.top, width: 260, height: at.height, opacity: 0.3, background: `linear-gradient(90deg, transparent ${100 - trail / 2.6}%, ${red})`, transform: `translateX(${at.x - 260}px)` }} />}
-      <div style={{ position: "absolute", left: 0, top: 0, width: 7, height: 1, transformOrigin: "0 0", background: red, transform: `translate(${at.x}px, ${at.top}px) scale(1, ${at.height})` }} />
-    </>
+    <div style={{ position: "absolute", left: 0, top: READ.top, width: 267, height: READ.height, opacity: 1 - at.gone, filter: at.gone > 0 ? `blur(${at.gone * 14}px)` : undefined, transform: `translateX(${at.x - 260}px)` }}>
+      {trail > 1 && <div style={{ position: "absolute", left: 0, top: 0, width: 260, height: "100%", opacity: 0.3, background: `linear-gradient(90deg, transparent ${100 - trail / 2.6}%, ${red})` }} />}
+      <div style={{ position: "absolute", right: 0, top: 0, width: 7, height: "100%", background: red }} />
+    </div>
   );
 }
 
@@ -250,8 +253,8 @@ type Checked = { wrong: string; right: string; widths: [number, number]; red?: s
 function Swap({ wrong, right, widths, red, at }: Checked) {
   const { now, go } = useGo();
   const roll = go(at, 1, MOVE);
-  // The line that reads leaves the right quotation underlined.
-  const under = !red || now < T.recheck ? 0 : Math.min(1, Math.max(0, ((reading(now)?.x ?? (now > T.recheck + 1 ? 1700 : 240)) - QUOTE.left) / widths[1]));
+  // The quotation is marked as far as the line has read it: the wrong one red and struck out, the right one underlined.
+  const marked = red ? read(now, widths[now < T.compare ? 0 : 1] + 8) : 0;
   const word: CSSProperties = { position: "absolute", left: 10, top: 0, fontWeight: 700 };
   // The edges get soft as the roll starts and hard again before it ends, so that no part of a letter snaps in.
   const edge = 22 * Math.min(1, roll * 6, (1 - roll) * 6);
@@ -260,13 +263,18 @@ function Swap({ wrong, right, widths, red, at }: Checked) {
     <span style={{ display: "inline-block", position: "relative", verticalAlign: "bottom", height: 73, width: mix(...widths, roll) }}>
       {/* The window is wider than the word, so that only its upper and lower edges, which are soft, cut the roll. */}
       <span style={{ position: "absolute", left: -10, top: 0, width: 360, height: 73, overflow: "hidden", maskImage: soft }}>
-        <span style={{ ...word, color: red && `color-mix(in srgb, ${red} ${go(T.strike - 0.06, 0.12) * 100}%, var(--ink))`, opacity: Math.max(UNSEEN, Math.min(1, (0.8 - roll) * 3)), transform: roll > 0 ? `translateY(${-roll * 100}%)` : undefined }}>
-          {wrong}
-          {red && <span style={{ position: "absolute", left: -4, right: -4, top: 40, height: 6, background: red, transformOrigin: "0 0", transform: `scaleX(${go(T.strike, 0.26, HIT)})` }} />}
+        <span style={{ ...word, opacity: Math.max(UNSEEN, Math.min(1, (0.8 - roll) * 3)), transform: roll > 0 ? `translateY(${-roll * 100}%)` : undefined }}>
+          <span style={{ clipPath: red && `inset(0 -10px 0 ${now >= T.compare ? widths[0] + 8 : marked}px)`, display: "inline-block" }}>{wrong}</span>
+          {red && (now >= T.compare || marked > 0) && (
+            <span style={{ position: "absolute", left: 0, top: 0, color: red, clipPath: `inset(0 ${widths[0] - (now >= T.compare ? widths[0] + 8 : marked)}px 0 -8px)` }}>
+              {wrong}
+              <span style={{ position: "absolute", left: -4, right: -4, top: 40, height: 6, background: red }} />
+            </span>
+          )}
         </span>
         <span style={{ ...word, transform: roll < 1 ? `translateY(${(1 - roll) * 100}%)` : undefined }}>
           {right}
-          {under > 0 && <span style={{ position: "absolute", left: 0, right: 0, top: 65, height: 5, background: "var(--ink)", transformOrigin: "0 0", transform: `scaleX(${under})` }} />}
+          {now >= T.recheck && marked > 0 && <span style={{ position: "absolute", left: 0, top: 65, width: Math.min(widths[1], marked), height: 5, background: "var(--ink)" }} />}
         </span>
       </span>
     </span>
@@ -515,7 +523,9 @@ export function Film({ dark, logo, colors, tall }: { dark: boolean; logo: string
   const small = looping ? 0 : go(T.shrink, 1.1, MOVE);
   const size = mix(BIG, 0.58, small);
   const near = 1 / distance(now);
-  const top = mix(300, 34, small);
+  const top = mix(300, 44, small);
+  // As it gets smaller, its last line finds room beside the one before: first to the right, then up.
+  const aside = looping ? 0 : go(T.shrink, 0.75, MOVE), up = looping ? 0 : go(T.shrink + 0.3, 0.8, MOVE);
 
   // The page moves up from the case to the figures, past the margin line, which stays.
   const page = looping ? 0 : go(T.facts, 1.2, MOVE);
@@ -558,7 +568,7 @@ export function Film({ dark, logo, colors, tall }: { dark: boolean; logo: string
                   if (i > 0 && (now < (i === 1 ? T.land : from) || looping)) return null;
                   const typed = i ? words.slice(0, letters(now, from)) : words;
                   return (
-                    <g key={words} transform={`translate(0 ${i * LINE_HEIGHT + (LINE_HEIGHT + (ASCENT - DESCENT) / EM) / 2})`}>
+                    <g key={words} transform={`translate(${i === 2 ? aside * places(QUESTION[1][1] + " ", 700).at(-1)! / EM : 0} ${(i === 2 ? 2 - up : i) * LINE_HEIGHT + (LINE_HEIGHT + (ASCENT - DESCENT) / EM) / 2})`}>
                       <Drawn weight={700}>{typed}</Drawn>
                       {i > 0 && now < next && <rect x={places(typed, 700)[typed.length] / EM + 0.05} y={-0.85} width={0.07} height={1.05} />}
                     </g>
@@ -574,10 +584,10 @@ export function Film({ dark, logo, colors, tall }: { dark: boolean; logo: string
             {/* The flag says whose law it is, and why the quotation is in Spanish. */}
             <Part from={T.draft + 2.3} y={324} how="fade"><div data-colors=""><Img src={spain} style={{ width: 78, height: 52, display: "block", borderRadius: 4 }} /></div></Part>
             <Answer from={T.draft + 2.35} next={T.check} x={TEXT + 100} y={312}>{["Spanish law: “", { wrong: "cinco años", right: "tres años", widths: CINCO, red: c.red, at: T.lands + 0.5 }, "”"]}</Answer>
-            <Command from={T.check} answer={T.check + 0.46} to={T.compare} y={412}>$ fazan check</Command>
+            <Command from={T.check} answer={T.check + 0.46} to={T.compare} y={420}>$ fazan check</Command>
           </div>
-          <Command from={T.compare} answer={T.time} to={T.recheck} y={412}>$ fazan compare BOE-A-1994-26003 9</Command>
-          <Command from={T.recheck} answer={T.recheck + 0.46} y={412}>$ fazan check</Command>
+          <Command from={T.compare} answer={T.time} to={T.recheck} y={420}>$ fazan compare BOE-A-1994-26003 9</Command>
+          <Command from={T.recheck} answer={T.recheck + 0.46} y={420}>$ fazan check</Command>
           <Reader red={c.red} />
           {band > 0 && (
             <div style={{ position: "absolute", left: 240, top: 535, width: 760, height: 126, overflow: "hidden" }}>
