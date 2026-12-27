@@ -2,11 +2,13 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import contextlib
+import html
 import io
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -100,6 +102,10 @@ class WithoutPdftotext(unittest.TestCase):
         left, right = ["The owner shall pay", "the rent of the kite", "on the first of May."], ["The guest shall keep", "no more than ten dogs", "in the open garden."]
         rows = [line for n in range(3) for line in (column(left)[n], column(right, 320)[n])]
         self.assertIn("not certain", self.read(made(rows))[1])
+        notes = [(60, 700, "The owner of the rented property shall pay"), (320, 700, "no rent"), (60, 688, "the full amount on the first day of May."), (320, 688, "is due.")]
+        self.assertIn("not certain", self.read(made(notes))[1])
+        uneven = [(60, 700, "The fee for the kite varies from 10-"), (320, 694, "30 euros may be deducted."), (60, 688, "20 euros on each day.")]
+        self.assertIn("not certain", self.read(made(uneven))[1])
         for page in ([*column(RIGHT[:3], 320), *column(LEFT)], [*column(RIGHT, 320), *column(LEFT[:3])]):
             text, err = self.read(made(page))
             self.assertTrue("not certain" in err or text.splitlines()[0] == LEFT[0], text)
@@ -116,7 +122,7 @@ class WithoutPdftotext(unittest.TestCase):
             whole = zlib.compress(words)
             put = base64.a85encode(whole[:9] + b"\x00\xff\x00" + whole[12:] if data else whole) + b"~>"
             old = b"<</Length %d>>stream\n%s" % (len(words), words)
-            return rebuilt(body.replace(old, b"<</Length %d/Filter[/ASCII85Decode/FlateDecode]>>stream\n%s" % (len(put), put)))
+            return rebuilt(body.replace(old, b"<</Length %d/Filter[/ASCII85Decode/FlateDecode]/DecodeParms[null]>>stream\n%s" % (len(put), put)))
         self.assertIn("The first page.", self.read(packed(b""))[0])
         self.assertEqual(self.read(packed(b"x"))[0], "")
         odd = rebuilt(made(column(["The first page."])).replace(b">>stream", b"/Filter/NoSuchThing>>stream"))
@@ -193,56 +199,65 @@ class LineEnds(unittest.TestCase):
                "Law 1164, by a nonMember State, for 100 200 euros and the windmill.\n\n\f")
     WHOLE = "a choice-of-court clause for the recognition of kites, see pages 10-20 and sections 5(1)-(3) of Law 116-4, by a non-Member State, for 100 - 200 euros and the wind"
 
-    def with_pdftotext(self, text: str, body: bytes, **how: bool) -> str:
-        with mock.patch.object(_law.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, text.encode(), b"")):
-            return said_by(_law.pdf_text, body, **how)[0]
+    def with_pdftotext(self, text: str, *blocks: list[str], **how: bool) -> tuple[str, str]:
+        """What is read when pdftotext prints this text, and these blocks of lines with their hyphens."""
+        page = "".join("<block x>" + "".join("<line x>" + "".join(f"<word x>{html.escape(w)}</word>" for w in line.split()) + "</line>" for line in block) + "</block>" for block in blocks)
+
+        def run(command: list[str], **_: object) -> subprocess.CompletedProcess:
+            return subprocess.CompletedProcess(command, 0, (f"<page x>{page}</page>" if "-bbox-layout" in command else text).encode(), b"")
+        with mock.patch.object(_law.subprocess, "run", run):
+            return said_by(_law.pdf_text, b"%PDF", **how)
 
     def test_hyphens_that_pdftotext_drops_come_back(self) -> None:
-        body = made(column(self.PAGE))
-        self.assertIn(self.WHOLE + f"{pdfium.UNSURE}mill.", self.with_pdftotext(self.DROPPED, body, marks=True))
-        self.assertIn(self.WHOLE + "mill.", self.with_pdftotext(self.DROPPED, body))
+        self.assertIn(f"{self.WHOLE}{pdfium.UNSURE}mill.", self.with_pdftotext(self.DROPPED, self.PAGE, marks=True)[0])
+        self.assertIn(f"{self.WHOLE}mill.", self.with_pdftotext(self.DROPPED, self.PAGE)[0])
         with without_pdftotext():
-            self.assertIn(self.WHOLE + f"{pdfium.UNSURE}mill.", said_by(_law.pdf_text, body, marks=True)[0])
+            self.assertIn(f"{self.WHOLE}{pdfium.UNSURE}mill.", said_by(_law.pdf_text, made(column(self.PAGE)), marks=True)[0])
 
     def test_a_right_number_is_found_and_a_wrong_one_is_not(self) -> None:
-        text = self.with_pdftotext(self.DROPPED, made(column(self.PAGE)), marks=True)
+        text = self.with_pdftotext(self.DROPPED, self.PAGE, marks=True)[0]
         quotes.locate(text, "of kites, see pages 10-20 and sections 5(1)-(3)")
         for wrong in ("of kites, see pages 1020 and sections", "signed a choice-ofcourt clause for", "by a nonMember State, for 100"):
             with self.assertRaises(quotes.Problem, msg=wrong):
                 quotes.locate(text, wrong)
 
-    def test_the_same_letters_without_a_line_end_stay(self) -> None:
-        page = ["Form 1020 is sent with the pages 10-", "20 of the file."]
-        self.assertIn("Form 1020 is sent with the pages 10-20 of", self.with_pdftotext("Form 1020 is sent with the pages 1020 of the file.\n\f", made(column(page))))
-
-    def test_a_hyphen_never_goes_into_another_number(self) -> None:
-        # The file tells the "30 euros" of the next column right behind the "10-" of the fee.
-        page = [(60, 700, "The surcharge of 1030 is due."), (60, 650, "The usual fee of 10-"), (320, 640, "30 euros for a kite"), (60, 638, "20 is due.")]
-        text, err = said_by(self.with_pdftotext, "The surcharge of 1030 is due.\n\nThe usual fee of 1020 is due.\n\n30 euros for a kite\n\f", made(page), marks=True)
-        self.assertIn("The surcharge of 1030 is due.", text)
-        self.assertIn("The usual fee of 10-20 is due.", text)
-
-    def test_a_line_that_stands_twice_is_told_and_not_guessed(self) -> None:
-        page = [(60, 700, "Kites over the open sea"), (60, 688, "the kind of pages 10-"), (60, 676, "20 is due."), (60, 600, "Boats"), (60, 588, "the kind of pages 1030 is due.")]
-        text = "Boats\nthe kind of pages 1030 is due.\n\nnew\nthe kind of pages 1020 is due.\n\f"
-        with mock.patch.object(_law.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, text.encode(), b"")):
-            read, err = said_by(_law.pdf_text, made(page))
-        self.assertIn("pages 1030 is", read)
-        self.assertIn("page(s) 1, ", err)
+    def test_a_hyphen_goes_to_its_own_place_among_equal_words(self) -> None:
+        for text, blocks, right in (
+            ("The fee is 1030 per day.\n\nThe fee is 1020 per day.\n\f", (["The fee is 1030 per day."], ["The fee is 10-", "20 per day."]), "The fee is 1030 per day.\n\nThe fee is 10-20 per day."),
+            ("The number is 10 20 today.\nThe number is 1030 today.\n\f", (["The number is 10 -", "20 today.", "The number is 10-", "30 today."],), "The number is 10 - 20 today.\nThe number is 10-30 today."),
+            ("From -50-20 units.\n\f", (["From -50-", "-20 units."],), "From -50--20 units."),
+            ("The pages 102012 is a year.\n\f", (["The pages 10-"], ["2012 is a year."]), "The pages 10-\n2012 is a year."),
+            ("See the pages 10-\n\f", (["See the pages 10-"],), "See the pages 10-"),
+            ("The kite-\n- first\n\f", (["The kite-", "- first"],), "The kite-\n- first"),
+        ):
+            self.assertEqual(self.with_pdftotext(text, *blocks), (right, ""))
 
     def test_a_hyphen_that_finds_no_place_is_told(self) -> None:
-        with mock.patch.object(_law.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"Quite other words 1020.\n\f", b"")):
-            self.assertIn("page(s) 1, ", said_by(_law.pdf_text, made(column(["See the pages 10-", "20 of the file."])))[1])
+        self.assertIn("page(s) 1, ", self.with_pdftotext("Quite other words 1020.\n\f", ["See the pages 10-", "20 of the file."])[1])
+        with mock.patch.object(_law.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"An older pdftotext.\n\f", b"")):
+            self.assertIn("could not be checked", said_by(_law.pdf_text, b"%PDF")[1])
 
     def test_another_word_does_not_settle_what_can_be_two_words(self) -> None:
-        for other in ("The director must resign today.", "The director must re-sign today."):
-            body = made(column([other, "The parties must re-", "sign the agreement."]))
+        for other, start, end in (("must resign today", "re", "sign the lease"), ("must re-sign today", "re", "sign the lease"), ("an automatic refund", "re", "fund the kite")):
+            lines = [f"The director has {other}.", f"The parties shall {start}-", f"{end} of recog\u00ad", "nised boats."]
+            text = self.with_pdftotext(f"{lines[0]}\nThe parties shall {start}{end} of recog\u00ad\nnised boats.\n\f", lines, marks=True)[0]
+            self.assertIn(f"shall {start}{pdfium.UNSURE}{end} of recognised boats", text)
             with without_pdftotext():
-                text = said_by(_law.pdf_text, body, marks=True)[0]
-            self.assertIn(f"must re{pdfium.UNSURE}sign the agreement", text)
+                self.assertIn(f"shall {start}{pdfium.UNSURE}{end}", said_by(_law.pdf_text, made(column(lines[:3])), marks=True)[0])
+
+    def test_a_hyphen_that_the_file_calls_soft_stays_in_a_number(self) -> None:
+        self.assertEqual(self.with_pdftotext("The pages 10\u00ad\n20 of the recog\u00ad\nnised file.\n\f", ["The pages 10\u00ad", "20 of the recog\u00ad", "nised file."])[0], "The pages 10-20 of the recognised file.")
+
+    @unittest.skipUnless(shutil.which("pdftotext"), "needs pdftotext")
+    def test_the_real_program_and_pdfium_agree(self) -> None:
+        body = made(column(self.PAGE), [*column([*LEFT, "for the pages 10-"]), *column(["2012 is the year of the note"], 60, 300), *column(["20 of the file", *RIGHT], 320)])
+        text = said_by(_law.pdf_text, body, marks=True)[0]
+        self.assertIn(f"{self.WHOLE}{pdfium.UNSURE}mill.", " ".join(text.split()))
+        self.assertNotIn("10-2012", text)
+        self.assertNotIn("102012", text)
 
     def test_signs_of_other_sources_are_no_line_ends(self) -> None:
-        for text, wrong in (("A charge of 10[-]20 units is due each year.", "A charge of 1020 units is due"), ("The kite re[-]sign clause holds each year.", "The kite resign clause holds")):
+        for text, wrong in (("A charge of 10[-]20 units is due each year.", "A charge of 1020 units is due"), (f"A charge of 10{pdfium.UNSURE}20 units is due each year.", "A charge of 1020 units is due"), ("The kite re[-]sign clause holds each year.", "The kite resign clause holds")):
             with self.assertRaises(quotes.Problem):
                 quotes.locate(text, wrong)
         literal = made(column([f"The wind{pdfium.UNSURE.encode('cp1252').decode('cp1252')}mill turns."]))
@@ -251,14 +266,10 @@ class LineEnds(unittest.TestCase):
 
     def test_many_digits_take_little_memory(self) -> None:
         tracemalloc.start()
-        pdfium.Hyphens([pdfium.Page("1" * 12000)])
+        pdfium.Hyphens(["1" * 12000])
         most = tracemalloc.get_traced_memory()[1]
         tracemalloc.stop()
         self.assertLess(most, 2_000_000)
-
-    def test_a_file_with_soft_hyphens_tells_the_others_apart(self) -> None:
-        body = made(column(["Kites of a well-", "known town in recog-", "nition of the wind."]))
-        self.assertIn("a well-known town in recognition of", self.with_pdftotext("Kites of a wellknown town in recog\u00ad\nnition of the wind.\n\f", body, marks=True))
 
     def test_an_open_place_allows_both_readings_and_is_told(self) -> None:
         text = f"The kite is flown beside the wind{pdfium.UNSURE}mill of the town, and never at night."
@@ -271,6 +282,14 @@ class LineEnds(unittest.TestCase):
         far = "\n".join(["The kite is flown beside the old church", *["and over many other places of the wide town"] * 12, f"and at last beside the wind{pdfium.UNSURE}mill of the town."])
         for quote in ("flown beside the old church [...] at last beside the windmill of", f"at last beside the wind{pdfium.UNSURE}mill of the town"):
             self.assertIn("wind-mill at the end", doubts.of_line_end(far, quote, quotes.locate(far, quote)), quote)
+
+    def test_each_place_has_its_own_reading(self) -> None:
+        text = f"The parties may re{pdfium.UNSURE}sign or they may re{pdfium.UNSURE}sign the lease. " + "The kite is flown at noon. " * 40 + f"The directors resign, re{pdfium.UNSURE}sign{pdfium.UNSURE}ing the lease."
+        for quote in ("may resign or they may re-sign the lease", "may re-sign or they may resign the lease", "The parties may resign [...] resign, re-signing the lease"):
+            self.assertIn("re-sign", doubts.of_line_end(text, quote, quotes.locate(text, quote)), quote)
+        for wrong in ("The directors re-sign, resigning the lease", "may re sign or they may resign the lease", "or they may re the lease or they"):
+            with self.assertRaises(quotes.Problem, msg=wrong):
+                quotes.locate(text, wrong)
 
 
 class Skills(unittest.TestCase):

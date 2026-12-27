@@ -89,23 +89,25 @@ def locate(body: str, quote: str, *, allow_short: bool = False) -> int:
     return locate_all(body, quote, allow_short=allow_short)[0]
 
 
-_LINE_END = re.compile(rf"([^\W\d_]+){re.escape(UNSURE)}(?=([^\W\d_]+))")
-
-
-def line_ends(text: str, parts: list[str]) -> str:
-    """The text of a PDF as the quotation reads the words cut at a line end, with a hyphen or without: the page allows both, and "Civil- und" too."""
-    def read(m: re.Match[str]) -> str:
-        said = next((mark for mark in (UNSURE, "-", "- ") if any(f"{m[1]}{mark}{m[2]}" in p for p in parts)), "")
-        return m[1] + said
-    return _LINE_END.sub(read, text) if UNSURE in text else text
+_CUT = "\ua7f7"  # stands for UNSURE while a quotation is looked for: one letter, which no law has
 
 
 def cut_words(body: str, quote: str, line: int) -> list[str]:
     """The words of a quotation that a line end of the PDF cuts, and nothing tells whether with a hyphen. line: where the quotation starts."""
-    parts = _parts(quote)
-    last = next((last for first, last, *_ in _finds(body, parts) if first == line), line)
-    passage = "\n".join(body.splitlines()[line:])[: sum(len(x) + 1 for x in body.splitlines()[line:last]) + 2 * len(parts[-1]) + 200]
-    return [f"{a}-{b}" for a, b in dict.fromkeys(_LINE_END.findall(passage)) if any(f"{a}{mark}{b}" in p for mark in ("", "-", "- ", UNSURE) for p in parts)]
+    return next((cuts for first, _, _, _, _, cuts in _finds(body, _parts(quote)) if first == line), [])
+
+
+def _place(text: str, part: str, start: int, *, values: bool) -> tuple[int, int]:
+    """(where these words begin, where they end), -1 when they are not there. A word that a line end cuts can be read with a hyphen and without: the page allows both."""
+    if _CUT not in text:
+        at = find_bounded(text, part, start, values=values)
+        return at, at + len(part)
+    letters = part.replace(UNSURE, _CUT)
+    said = "".join(re.escape(a) + (f"{_CUT}?" if a.isalpha() and b.isalpha() and _CUT not in (a, b) else "") for a, b in zip(letters, letters[1:] + " "))
+    for found in re.compile(re.sub(r"(?<=[^\W\d_])\\-(\\ )?(?=[^\W\d_])", lambda m: rf"(?:{m[0]}|{_CUT})", said)).finditer(text, start):
+        if _may_stop(text, found.start()) and _may_stop(text, found.end()) and not (values and (_cuts_value(text, found.start()) or _cuts_value(text, found.end()))):
+            return found.span()
+    return -1, -1
 
 
 def cut(text: str, size: int = 80) -> str:
@@ -117,30 +119,35 @@ def _parts(quote: str) -> list[str]:
     return [flat(p) for p in re.split(r"\[(?:\.\.\.|…)\]", quote)]
 
 
-def _finds(body: str, parts: list[str]) -> Iterator[tuple[int, int, str, str, str]]:
-    """(first line, last line, the text before, what [...] left out, the text after) of every place in the law's own words where all parts stand in order."""
-    body = line_ends(body, parts)
+def _finds(body: str, parts: list[str]) -> Iterator[tuple[int, int, str, str, str, list[str]]]:
+    """(first line, last line, the text before, what [...] left out, the text after, the words cut at a line end) of every place in the law's own words where all parts stand in order."""
+    body = body.replace(UNSURE, _CUT)
     values = f"\n{passages.ROWS}\n" in body
+    shown = lambda text: text.replace(_CUT, "")  # noqa: E731
     for start, run in _non_note_runs(body):
         text = flat("\n".join(run))
         ends = list(accumulate(len(flat(line)) + 1 if flat(line) else 0 for line in run))
-        first = find_bounded(text, parts[0], 0, values=values)
+        first, end = _place(text, parts[0], 0, values=values)
         while first >= 0:
-            at, end, skipped = first, first + len(parts[0]), []
+            at, skipped, quoted = first, [], [text[first:end]]
             for part in parts[1:]:
-                at = find_bounded(text, part, end, values=values) if at >= 0 else -1
-                skipped.append(text[end:at])
-                end = at + len(part)
+                before = end
+                at, end = _place(text, part, before, values=values)
+                if at < 0:
+                    break
+                skipped.append(shown(text[before:at]))
+                quoted.append(text[at:end])
             if at < 0:
                 break
             line, last = (start + bisect_right(ends, pos) for pos in (first, at))
-            yield line, last, text[:first], " [...] ".join(skipped), text[end:]
-            first = find_bounded(text, parts[0], first + 1, values=values)
+            cuts = [w.replace(_CUT, "-") for q in quoted for w in re.findall(rf"[^\W\d_{_CUT}]+(?:{_CUT}[^\W\d_{_CUT}]+)+", q)]
+            yield line, last, shown(text[:first]), " [...] ".join(skipped), shown(text[end:]), list(dict.fromkeys(cuts))
+            first, end = _place(text, parts[0], first + 1, values=values)
 
 
 def around(body: str, quote: str, line: int) -> tuple[str, str, str]:
     """What stands before a quotation that starts at this line, what its [...] left out, and what stands after it."""
-    return next(((before, skipped, after) for at, _, before, skipped, after in _finds(body, _parts(quote)) if at == line), ("", "", ""))
+    return next(((before, skipped, after) for at, _, before, skipped, after, _ in _finds(body, _parts(quote)) if at == line), ("", "", ""))
 
 
 def locate_all(body: str, quote: str, *, allow_short: bool = False) -> list[int]:

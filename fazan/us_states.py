@@ -39,6 +39,7 @@ OUR_NOTE = note("Fazan")
 MAX_ACTS = 4  # acts read for the rules of one comparison
 MAX_RULES = 8  # provisions printed of one act
 MAX_LISTED = 12
+_WORDS = re.compile(rf"[^\W\d_]+(?:{re.escape(UNSURE)}[^\W\d_]+)*")
 NO_WORDS, UNREAD = "[no words on this date]", "[not known]"
 
 
@@ -147,14 +148,25 @@ class Reader:
     def act_pdf(self, body: bytes) -> str:
         """The text of an act that is a PDF. A word that a line end cuts stands whole in it; `as_printed` shows that nothing tells whether it has a hyphen."""
         text = _law.pdf_text(body, marks=True)
-        self.__dict__.setdefault("_cut", {}).update({f"{a}{b}": f"{a}{UNSURE}{b}" for a, b in re.findall(rf"([^\W\d_]+){re.escape(UNSURE)}([^\W\d_]+)", text)})
+        self.__dict__.setdefault("_words", []).extend((w.replace(UNSURE, ""), w) for w in [*_WORDS.findall(text), "", "", ""])
         if pages := _law.unordered(body):
             self.__dict__.setdefault("_mixed", set()).add(f"the text of an act of {self.state.name} was read from a PDF without pdftotext, and the order of its page(s) {', '.join(map(str, pages))} is not certain: a rule can be missing or mixed with other text. Install pdftotext and compare again, or read the act")
         return text.replace(UNSURE, "")
 
     def as_printed(self, words: str) -> str:
-        cut = self.__dict__.get("_cut", {})
-        return re.sub(r"[^\W\d_]+", lambda m: cut.get(m[0], m[0]), words) if cut else words
+        """The words of a rule with the signs that `act_pdf` took out, each where the same words stand around it in the act."""
+        act, rule = self.__dict__.get("_words", []), _WORDS.findall(words)
+        cut = {plain for plain, shown in act if plain != shown}
+        around = lambda some, n: (some[max(0, n - 3) : n], some[n + 1 : n + 4])  # noqa: E731
+        plain, n = [p for p, _ in act], iter(range(len(rule)))
+        def shown(m: re.Match[str]) -> str:
+            here = next(n)
+            if m[0] not in cut:
+                return m[0]
+            same = [i for i, p in enumerate(plain) if p == m[0]]
+            beside = [i for i in same if any(a and a == b for a, b in zip(around(plain, i), around(rule, here)))]
+            return next((act[i][1] for i in beside or same if act[i][0] != act[i][1]), m[0])
+        return _WORDS.sub(shown, words)
 
     def rules(self, words: str) -> tuple[list[tuple[str, str]], list[str]]:
         """What of `act_text` says when an act starts and for whom, as `rules_of` gives it."""

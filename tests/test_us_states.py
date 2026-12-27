@@ -2916,7 +2916,7 @@ class Vermont(StateCase):
             '<li><a href="/statutes/chapter/06/011">Chapter 011: Stalls</a> <span>Contains: §§ 1101 - 1120</span></li></ul>'
         )
         self.site[f"{VERMONT}statutes/section/06/009/00977"] = self.html("<b>(Cite as: V.S.A. )</b>")
-        patch = mock.patch("fazan._law.pdf_text", lambda body, **_: body.decode().partition("\n")[2])
+        patch = mock.patch("fazan._law.pdf_text", lambda body, marks=False: body.decode().partition("\n")[2].replace("" if marks else UNSURE, ""))
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -2957,9 +2957,9 @@ class Vermont(StateCase):
     def test_a_word_cut_at_a_line_end_stays_open_in_a_rule(self) -> None:
         self.page(self.item("Added 1995, No. 5, § 1; amended 2023, No. 44 (Adj. Sess.), § 1, eff. May 2, 2024.", VERMONT_OATS))
         # The reader still finds the rule by a word that is cut, and the comparison shows that nothing tells which of two words it is.
-        self.law(2024, 44, "May 2, 2024", f"This act shall take effect on passage and shall app{UNSURE}ly only where the parties re{UNSURE}sign the sale.")
+        self.law(2024, 44, "May 2, 2024", f"This act shall take effect on passage and shall app{UNSURE}ly only where the directors resign from office, and the parties re{UNSURE}sign{UNSURE}ing the sale re{UNSURE}sign it.")
         record, text = self.compare("2024-05-02")
-        self.assertIn(f"shall app{UNSURE}ly only where the parties re{UNSURE}sign the sale", text.partition(RULES)[2])
+        self.assertIn(f"shall app{UNSURE}ly only where the directors resign from office, and the parties re{UNSURE}sign{UNSURE}ing the sale re{UNSURE}sign it.", text.partition(RULES)[2])
         self.assertEqual(record["rules_found"], 1)
         with mock.patch("fazan._law.unordered", return_value=[3]):
             self.assertIn("order of its page(s) 3 is not certain", " ".join(self.compare("2024-05-02")[0]["gaps"]))

@@ -170,23 +170,28 @@ def _main() -> None:
     with opened as pdf:
         total_pages = len(pdf.pages)
         selected = parse_pages(a.pages, total_pages)
-        by_pdfium = pdftotext(str(pdf_path), "-l", "1")[1] == NO_PDFTOTEXT
-        pages, unread = pdfium.read(pdf_bytes, places=by_pdfium)
-        if not unread and len(pages) != total_pages:
-            unread = f"one program finds {len(pages)} pages in it and another {total_pages}"
-        hyphens = pdfium.Hyphens(pages)
+        layout, problem = pdftotext(str(pdf_path), "-bbox-layout")
+        by_pdfium, unread = problem == NO_PDFTOTEXT, ""
         if by_pdfium:
+            pages, unread = pdfium.read(pdf_bytes, places=True)
             unread = unread or pdfium.damage(pdf_bytes)
-        elif unread:
-            info(f"WARNING: {HYPHENS_UNCHECKED}", tool=TOOL)
+            if not unread and len(pages) != total_pages:
+                unread = f"one program finds {len(pages)} pages in it and another {total_pages}"
+            hyphens = pdfium.Hyphens([p.text for p in pages])
+        else:
+            printed = pdfium.lines_of(layout)
+            hyphens = pdfium.Hyphens(["\n".join(line for block in p for line in block) for p in printed])
+            if len(printed) != total_pages:
+                printed = []
+                info(f"WARNING: {HYPHENS_UNCHECKED}", tool=TOOL)
         for pno in selected:
             pg = pdf.pages[pno - 1]
             if by_pdfium:
                 in_order, problem = "" if unread else hyphens.settled(pages[pno - 1].text, True), unread
             else:
                 in_order, problem = pdftotext(str(pdf_path), "-f", str(pno), "-l", str(pno))
-                if not unread:
-                    in_order, whole = hyphens.restored(in_order, pages[pno - 1], True)
+                if printed and not problem:
+                    in_order, whole = hyphens.restored(in_order, printed[pno - 1], True)
                     if not whole:
                         lost_hyphens.append(pno)
             in_order = in_order.strip()

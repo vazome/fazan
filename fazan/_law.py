@@ -148,7 +148,8 @@ MIN_TEXT = 200  # characters; less means a scan
 
 
 def join_soft_hyphens(text: str) -> str:
-    """Undo line-end hyphenation marked with a soft hyphen (U+00AD), which would break exact-quote searches."""
+    """Undo line-end hyphenation marked with a soft hyphen (U+00AD), which would break exact-quote searches. No number is cut: there it is a hyphen that a PDF prints."""
+    text = re.sub(r"(?<=\d)\u00ad\s*(?=\d)", "-", text)
     return re.sub("\u00ad[ \\t]*\\n\\s*", "", text).replace("\u00ad", "")
 
 
@@ -199,16 +200,16 @@ def pdf_text(body: bytes, *, marks: bool = False) -> str:
     marks: show the places where a word is cut at a line end and nothing tells whether it has a hyphen."""
     text, problem = pdftotext("-", body=body)
     texts = text.split("\f")
-    alone = problem == NO_PDFTOTEXT
-    pages, unread = pdfium.read(body, places=alone)
-    hyphens = pdfium.Hyphens(pages)
-    if alone:
+    if problem == NO_PDFTOTEXT:
+        pages, unread = pdfium.read(body, places=True)
         unread = unread or pdfium.damage(body)
+        hyphens = pdfium.Hyphens([p.text for p in pages])
         problem = f"the PDF cannot be read whole: {unread}" if unread else ""
         texts = [] if unread else [hyphens.settled(p.text, marks) for p in pages]
         if unsure := [str(n) for n, p in enumerate(pages, 1) if not p.ordered and not unread]:
             info(f"WARNING: the order of the text on page(s) {', '.join(unsure)} is not certain (columns, tables, notes in the margin): compare quotations with the PDF", tool=TOOL)
-    elif pages and len(pages) == len(texts) - 1:
+    elif text.strip() and len(pages := pdfium.lines_of(pdftotext("-", "-bbox-layout", body=body)[0])) == len(texts) - 1:
+        hyphens = pdfium.Hyphens(["\n".join(line for block in p for line in block) for p in pages])
         mended = [hyphens.restored(t, p, marks) for t, p in zip(texts, pages)]
         texts = [*(t for t, _ in mended), texts[-1]]
         if lost := [str(n) for n, (_, whole) in enumerate(mended, 1) if not whole]:

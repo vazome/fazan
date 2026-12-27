@@ -1,4 +1,4 @@
-"""PDFs read with PDFium, which is installed with Fazan: their words when `pdftotext` is missing, and the hyphens at line ends that `pdftotext` drops.
+"""PDFs read with PDFium, which is installed with Fazan, when `pdftotext` is missing. And the hyphens at line ends, for both programs.
 
 PDFium gives the words in the order of the file. That can be another order than a reader's, so each page is compared with the places of its lines.
 """
@@ -8,6 +8,7 @@ from bisect import bisect_left
 from collections import Counter
 from dataclasses import dataclass, replace
 from functools import lru_cache
+import html
 import io
 import math
 import re
@@ -77,7 +78,8 @@ def damage(body: bytes) -> str:
             if kind & {"no data", "Image", "Metadata", "XRef"} or (data := part.rawdata) is None:  # the last is never encrypted, and was read already
                 continue
             data = part.decipher(part.objid, part.genno, data, part.attrs) if part.decipher else data
-            for name in (getattr(packed, "name", str(packed)) for packed, _ in part.get_filters()):
+            packed = resolve1(part.get("Filter")) or []  # not get_filters(), which leaves out those without parameters
+            for name in (getattr(resolve1(x), "name", str(x)) for x in (packed if isinstance(packed, list) else [packed])):
                 if name in ("FlateDecode", "Fl"):
                     flate = zlib.decompressobj()
                     data = flate.decompress(data)
@@ -211,10 +213,10 @@ def _order(some: list[int], lines: list[_Line]) -> tuple[list[int], bool]:
     if _side_by_side(blocks, some, lines):
         return some, False
     if wanted == some or not columns and not _goes_back(some, lines):
-        return some, True  # nothing is told before what stands over it
+        return some, not _broken(some, lines)  # nothing is told before what stands over it
     # Columns are certain when the file has most of each in one piece; the rows of a table go across.
     whole = all(2 * max(map(len, _runs(block, some))) >= len(block) if columns and len(block) > 3 else len(_runs(block, some)) == 1 for block in blocks)
-    return (wanted, True) if whole else (some, False)
+    return (wanted, True) if whole and not _broken(wanted, lines) else (some, False)
 
 
 def _goes_back(some: list[int], lines: list[_Line]) -> bool:
@@ -229,15 +231,22 @@ def _goes_back(some: list[int], lines: list[_Line]) -> bool:
 
 def _side_by_side(blocks: list[list[int]], some: list[int], lines: list[_Line]) -> bool:
     """Whether running text stands beside other text in two rows or more: short columns or a table, and nothing tells which."""
-    note, at = _notes(some, lines), {n: i for i, n in enumerate(some)}
-    def apart(n: int) -> bool:  # a note in the margin that the file does not tell between two lines of the text
-        i = at[n]
-        return n in note and (i in (0, len(some) - 1) or some[i - 1] in note or some[i + 1] in note)
+    note = _notes(some, lines)
     rows = 0
     for block in blocks:
-        text = [n for n in block if len(re.findall(r"[^\W\d_]{2,}", lines[n].text)) > 1 and not apart(n)]
+        text = [n for n in block if len(re.findall(r"[^\W\d_]{2,}", lines[n].text)) > 1 and n not in note]
         rows += sum(len(row) > 1 for row in _rows(text, lines))
     return rows > 1
+
+
+def _broken(some: list[int], lines: list[_Line]) -> bool:
+    """Whether running text from beside a line comes between it and the line right under it."""
+    text = [len(re.findall(r"[^\W\d_]{2,}", lines[n].text)) > 1 for n in some]
+    for i, (a, b) in enumerate(zip(some, some[1:])):
+        x, y = lines[a], lines[b]
+        if text[i] and text[i + 1] and not x.shares_column(y) and any(lines[c].shares_column(x) and x.above(lines[c]) and lines[c].top - x.bottom < 0.8 * (x.bottom - x.top) for c in some[i + 2 : i + 6]):
+            return True
+    return False
 
 
 def _notes(some: list[int], lines: list[_Line]) -> set[int]:
@@ -304,18 +313,16 @@ def _gap(some: list[int], lines: list[_Line]) -> float | None:
 _WORD = r"[^\W_]+"
 _AND = frozenset("and or und oder bzw. et ou y e o u i en of".split())
 _AT_END = re.compile(rf"([^\s{CUT}]*[^\s{CUT}-])( ?)(?:{CUT}|-(?= ?\n(?!\n)))\s*(?=([^\s{CUT}]+))")
-_NO_LETTER = re.compile(rf"[\s{CUT}\u00ad-]+")
+_NO_LETTER = re.compile(r"[\s\u00ad-]")
 # A hyphen after these can make another word of the same letters: "re-sign" and "resign", "co-op" and "coop".
 _FRONT = frozenset("re co pre pro ex over under extra".split())
-_BEHIND_RE = re.compile("act|collect|count|cover|creat|form|lay|leas|mark|pos|place|present|press|sent|serv|sign|solv|sort|stor|strain|tract|treat")
 
 
 class Hyphens:
     """Tells of a word that a line end cut whether its hyphen belongs to it, by the other words of the same document."""
 
-    def __init__(self, pages: list[Page]) -> None:
-        self.pages = pages
-        whole = re.sub(rf"\S*(?:{CUT}|-\n)\S*", " ", "\n".join(p.text for p in pages)).lower()
+    def __init__(self, texts: list[str]) -> None:
+        whole = re.sub(rf"\S*(?:{CUT}|[\u00ad-]\n)\s*\S*", " ", "\n".join(texts)).lower()
         self.words = set(re.findall(_WORD, whole))
         self.sorted = sorted(self.words)
         self.pairs = set(re.findall(rf"(?=(?<![^\W_])({_WORD})-({_WORD}))", whole))
@@ -328,7 +335,7 @@ class Hyphens:
         if not before[-1].isalpha() or not after[0].isalpha() or before[-1].islower() and after[0].isupper():
             return "-"  # no word is cut there: "10-/20", "(1)-/(3)", "non-/Member"
         a, b = re.findall(_WORD, before)[-1].lower(), re.findall(_WORD, after)[0].lower()
-        if a in _FRONT and (b in self.words or a == "re" and _BEHIND_RE.match(b)):
+        if a in _FRONT:
             return UNSURE
         joined, apart = a + b in self.words, (a, b) in self.pairs
         if not joined and not apart and len(b) > 2:  # another form of the word can show it: "arrangement" for "arrange-/ments"
@@ -342,50 +349,51 @@ class Hyphens:
         def put(m: re.Match[str]) -> str:
             if m[2]:
                 return f"{m[1]} - "
-            if m[1][-1].isalpha() and m[3][0].isdigit():  # the number of a paragraph can stand there: "produc-/14 tion"
+            if m[1][-1].isalpha() and m[3][0].isdigit() or not re.search(_WORD, m[3]):  # the number of a paragraph can stand there: "produc-/14 tion"
                 return f"{m[1]}-\n"
             said = self.between(m[1], m[3])
             return m[1] + (said if marks or said != UNSURE else "")
         return _AT_END.sub(put, text).replace(CUT, "-\n")
 
-    def restored(self, text: str, page: Page, marks: bool) -> tuple[str, bool]:
-        """(a page that `pdftotext` read, with the hyphens that it dropped at line ends, whether all of them found their place).
+    def restored(self, text: str, blocks: list[list[str]], marks: bool) -> tuple[str, bool]:
+        """(a page that `pdftotext` read, with the hyphens that it dropped at line ends, whether that is certain). blocks: the same page from `lines_of`.
 
-        The place is told by the words before it on its line, which both programs read alike. What follows is read from `text`: PDFium can go on with another column."""
+        Both have the same letters in the same order, so the letters before a line end are counted to find its place."""
         text = text.replace(UNSURE, "(¬)")
-        there, _ = _letters(page.text)
-        here, at = _letters(text)
-        cuts = [(m, len(_letters(page.text[: m.end(1)])[0])) for m in _AT_END.finditer(page.text)]
-        edits, whole = set(), True
-        for m, end in cuts:
-            for size in (40, 24, 12, 8):
-                before = there[max(0, end - size) : end]
-                same = sum(there[:e].endswith(before) for _, e in cuts)
-                if len(before) > 3 and there.count(before) == here.count(before) == same:
-                    edits |= {self._edit(text, at[i.end() - 1] + 1, m, marks) for i in re.finditer(re.escape(before), here)}
-                    break
+        at = [n for n, c in enumerate(text) if not _NO_LETTER.match(c)]
+        lines = [(line.replace(UNSURE, "(¬)"), n) for n, block in enumerate(blocks) for line in block]
+        letters = [_NO_LETTER.sub("", line) for line, _ in lines]
+        if "".join(text[n] for n in at) != "".join(letters):
+            return text, False
+        out, done, count, whole = [], 0, 0, True
+        for n, (line, block) in enumerate(lines):
+            count += len(letters[n])
+            if not line.endswith("-"):
+                continue
+            follows, its_block = lines[n + 1] if n + 1 < len(lines) else ("", -1)
+            start, stop = at[count - 1] + 1 if count else 0, at[count] if count < len(at) else len(text)
+            found, ends, begins = text[start:stop].count("-"), len(line) - len(line.rstrip("-")), re.match(r"[\s-]*", follows)[0]
+            if start < done or not letters[n] or follows and not letters[n + 1] or found not in (ends + begins.count("-"), ends + begins.count("-") - 1):
+                whole &= found >= ends  # a line of signs only
+                continue
+            dropped, before = found < ends + begins.count("-"), line.rstrip("-")
+            if before.endswith(" "):
+                said = f" {'-' * ends} {begins}"
+            elif ends > 1 or " " in begins or not follows or its_block != block and not (before[-1].isalpha() and follows[0].isalpha()):
+                if not dropped:
+                    continue
+                said = f"{'-' * ends}\n{begins}"  # what stands behind it need not go on from here
             else:
-                whole &= not m[2] and self.between(m[1], m[3]) == ""
-        for start, stop, said in sorted(edits, reverse=True):
-            text = text[:start] + said + text[stop:]
-        return text, whole
-
-    def _edit(self, text: str, start: int, cut: re.Match[str], marks: bool) -> tuple[int, int, str]:
-        gap = re.compile(r"(-?)(\s*)").match(text, start)
-        after = re.compile(r"[^\s\u00ad]+").match(text, gap.end())
-        if text[start : start + 1] == "\u00ad" or re.compile(r"\s+-|-\S").match(text, start):
-            return start, start, ""  # it is there, or the file says that the word is only cut
-        if cut[2]:
-            return start, gap.end(), " - "
-        if not after or not gap[1] and gap[2]:
-            return start, start, "" if gap[1] else "-"
-        said = self.between(cut[1], cut[3] if after[0].startswith(cut[3]) else after[0])
-        if said == UNSURE and "\u00ad" in text:  # this file has a sign of its own where a word is only cut
-            said = "-"
-        return start, gap.end(), said if marks or said != UNSURE else ""
+                said = self.between(before.split()[-1], follows.split()[0])
+                said = (said if marks or said != UNSURE else "") + begins
+            out += [text[done:start], said]
+            done = stop
+        return "".join(out) + text[done:], whole
 
 
-def _letters(text: str) -> tuple[str, list[int]]:
-    """(a text without spaces and hyphens, the place of each letter in it)."""
-    at = [n for n, c in enumerate(text) if not _NO_LETTER.match(c)]
-    return "".join(text[n] for n in at), at
+def lines_of(layout: str) -> list[list[list[str]]]:
+    """The lines of each block of each page in what `pdftotext -bbox-layout` prints: in its usual order, and with their hyphens."""
+    return [
+        [[" ".join(html.unescape(word) for word in re.findall(r"<word [^>]*>(.*?)</word>", line, re.S)) for line in re.findall(r"<line .*?</line>", block, re.S)] for block in re.findall(r"<block .*?</block>", page, re.S)]
+        for page in re.split(r"<page ", layout)[1:]
+    ]
