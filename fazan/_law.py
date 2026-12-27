@@ -153,8 +153,9 @@ def join_soft_hyphens(text: str) -> str:
     return re.sub("\u00ad[ \\t]*\\n\\s*", "", text).replace("\u00ad", "")
 
 
-# Poppler reports a damaged part, leaves it out and still ends well. These parts hold no text.
-_NO_TEXT_LOST = re.compile(r"colou?r ?space|annotation|appearance|destination|link action|shading|pattern|image|JBIG2|CCITT|DCT|JPX|JPEG", re.I)
+# Poppler reports a damaged part, leaves it out and still ends well. These parts hold no text. Without the "default config" of its layers
+# a PDF shows them all: in four judgments of the EFTA Court, PDFium found the same words.
+_NO_TEXT_LOST = re.compile(r"colou?r ?space|annotation|appearance|destination|link action|shading|pattern|image|JBIG2|CCITT|DCT|JPX|JPEG|Expected the default config", re.I)
 
 
 NO_PDFTOTEXT = "pdftotext is not installed: sudo apt install poppler-utils, or brew install poppler"

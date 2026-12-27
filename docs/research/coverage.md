@@ -110,10 +110,10 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | 6 | US Supreme Court (GovInfo, supremecourt.gov) | works of the US government | PDF by citation, lists since 2018 | find and read | medium | built: read by citation from 1791 on, by docket number and name since October 2018 |
 | 7 | Lower US federal courts (GovInfo) | works of the US government | PDF by court and docket number; search with a free key | find and read | medium | built: 19 of 94 district courts have nothing there |
 | 8 | Polish courts (SAOS) | not read | API | find and read | small | later: a university runs the collection, not the courts, so it is no official source; the Supreme Administrative Court's own site cut the connection |
-| 9 | EFTA Court | not read | JSON, PDF | find and read | small | later |
-| 10 | European Banking Authority, questions and answers | reuse allowed | page by number | read by number | small | later |
-| 11 | EPO Boards of Appeal | site terms | page by number | read by number | small | later |
-| 12 | Constitutional courts of Czechia, Portugal, France, Italy | differ; Portuguese not found | page by number, or one large file | read by number | small each | later |
+| 9 | EFTA Court | not read | JSON, PDF | find and read | small | built: read by number, search by words, from 1994. Some old PDFs are scans and are not saved |
+| 10 | European Banking Authority, questions and answers | reuse allowed | page by number | read by number | small | built: read by number. The answers explain the law and bind nobody |
+| 11 | EPO Boards of Appeal | site terms | page by number | address only | small | not possible: [the terms](https://www.epo.org/en/terms-of-use/terms-and-conditions-use-website-european-patent-office) allow no "robots or similar tools for gathering and extracting data" |
+| 12 | Constitutional courts of Czechia, Portugal, France, Italy | differ; Portuguese not found | page by number, or one large file | read by number | small each | built: read by number, Portugal from 1983, France from 1958, Italy from 1956, Czechia. No search |
 | 13 | Status of Hague and UN treaties | not commercial | HTML | find and read | medium | later |
 
 ## Figures and open data

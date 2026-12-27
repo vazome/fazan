@@ -45,8 +45,8 @@ _COURT_DE = re.compile(
     rf"{_NUMBERED}(?:spruch|\w*feststellungen\b[^.]*|beweiswürdigung\b[^.]*|(?:rechtliche |in )?(?:beurteilung|erwägungen|würdigung)|rechtslage|ergebnis|(?:zur )?zulässigkeit\b[^.]*"
     r"|(?:zu|in) der sache|kosten\w*|in rechtlicher hinsicht\b[^.]*|(?:der|das|die) [\w ]{3,80} hat [\w ,/§]{0,60}erwogen)\W*$", re.I
 )
-# French administrative decisions first tell the procedure and what each side says, and give the court's own reasons from one line on. "Considérant que" opens the reasons in the older form.
-_REASONS_FR = re.compile(r"^\W*(?:considérant ce qui suit\W*$|considérant (?:que |qu'))", re.I)
+# French administrative decisions, and those of the Conseil constitutionnel since 2016, first tell the procedure and what each side says, and give the court's own reasons from one line on. "Considérant que" opens the reasons in the older form.
+_REASONS_FR = re.compile(r"^\W*(?:considérant ce qui suit\W*$|considérant (?:que |qu')|le conseil constitutionnel s['’]est fondé sur ce qui suit\W*$)", re.I)
 _CLAIM_FR = re.compile(
     r"(?<!ce que )(?<!ce qu')(?<!que le )(?<!que la )(?<!que l')(?<!comme le )(?<!\bque )(?<!\bayant )\b(?:f(?:ait|ont|aisait|aisaient) (?:\w+ )?valoir\b|(?:soutien(?:t|nent)|soutenai(?:t|ent)|allègu(?:e|ent)|prétend(?:ent)?"
     r"|(?:a|ont) (?:soutenu|fait valoir)|rapporteure? publi(?:c|que) (?:a |conclu)\w*)\b[^.;]{0,80}?(?:\bqu(?:e\b|')|:))", re.I

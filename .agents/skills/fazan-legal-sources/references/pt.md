@@ -29,7 +29,18 @@ fazan law pt text pt/lei/7/2009 --article 366 --as-of 20230410
 - Lines marked `Diário da República note, not law` are written by the editors.
 - The consolidated text has no legal value. When a word decides, quote the act in the gazette.
 
+## Constitutional Court
+
+```bash
+fazan law const-courts text pt 268/2023
+```
+
+- Rulings (`acórdãos`) by number and year. Fazan saves one only when its number, court and day can be read in the text.
+- Votes of single judges stand under "Separate opinion". Never quote them as the ruling. What the parties said is not marked: read around the words you quote.
+- The site says that the official version is the one in the archives of the court.
+- The decisions of a single judge (`decisões sumárias`) are not read. There is no search here: a person can use `https://www.tribunalconstitucional.pt/tc/juris-bd.html`.
+
 ## What it does not cover
 
-- Acts without a consolidated text, collective agreements, and judgments (dgsi.pt). Say in the answer that rulings were not searched.
+- Acts without a consolidated text, collective agreements, and judgments of the other courts (dgsi.pt). Say in the answer that rulings were not searched.
 - Provisions that got a new number: the tool follows the number, not the words.
