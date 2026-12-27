@@ -25,10 +25,11 @@ Read the reference of the source you use **before** citing from it: it holds the
 | The right command for a body, number or address | `fazan sources find "<name, number or URL>"` | |
 | Spanish law | `fazan search <words>`, `fazan law boe text <BOE-ID> --as-of YYYYMMDD --article "10,66 ter"` | [spain.md](references/spain.md) |
 | Constitutional Court, Catalan law, data protection | `fazan law es tc\|dogc\|aepd search\|text` | [spain.md](references/spain.md) |
-| Supreme Court and other Spanish courts (CENDOJ) | a browser shared with the user, one judgment at a time | [spain.md](references/spain.md) |
+| Supreme Court and other Spanish courts (CENDOJ) | open it yourself in a browser that the user sees, one judgment at a time | [spain.md](references/spain.md) |
 | EU law and EU Court | `fazan law eu search "<words>" [--sector 6]`, `fazan law eu text <CELEX> --as-of YYYYMMDD --lang ENG` | [eu.md](references/eu.md) |
 | UK acts and instruments | `fazan search --uk <words>`, `fazan law uk text ukpga/2015/15 --article 9 --as-of YYYYMMDD` | [uk.md](references/uk.md) |
 | UK tribunals (employment, benefits, tax, asylum support, rents) and CMA cases; no courts | `fazan law uk-tribunals search "<words>" [--kind KIND]`, `fazan law uk-tribunals text "[2023] UKUT 104 (AAC)"` | [uk.md](references/uk.md) |
+| UK courts (Supreme Court, Court of Appeal, High Court) | the same browser route, at `https://caselaw.nationalarchives.gov.uk/` | [uk.md](references/uk.md), [blocked-pages.md](references/blocked-pages.md) |
 | Swiss federal law | `fazan search --in ch <words>`, `fazan law ch text ch/220 --article 329g --as-of YYYYMMDD --lang de\|fr\|it` | [ch.md](references/ch.md) |
 | Austrian federal law | `fazan search --in at <words>`, `fazan law at text at/10002531 --article 16 --as-of YYYYMMDD` | [at.md](references/at.md) |
 | Austrian courts, tribunals and data protection authority | `fazan law at-courts search "<words>" [--court COURT]`, `fazan law at-courts text "10 Ob 23/21m"` | [at.md](references/at.md) |
@@ -70,7 +71,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | A page that blocks you | | [blocked-pages.md](references/blocked-pages.md) |
 | The meaning of a field or exit code | | [output.md](references/output.md) |
 
-- **`fazan sources find` answers:** `TOOL` or an address; `AGENT`: programs are refused, but you have other routes ([blocked-pages.md](references/blocked-pages.md)); `PERSON`: the user has to open it; `AMBIGUOUS`: choose from the list; `LEAD`: an open dataset (legalize) names this law; `UNKNOWN` is not proof that nothing exists.
+- **`fazan sources find` answers:** `TOOL` or an address; `AGENT`: programs are refused, but you can open it yourself in a browser that the user sees, or take another route ([blocked-pages.md](references/blocked-pages.md)); `PERSON`: the user has to open it; `AMBIGUOUS`: choose from the list; `LEAD`: an open dataset (legalize) names this law; `UNKNOWN` is not proof that nothing exists.
 - **A `LEAD` is not evidence.** Its days and acts can be wrong or missing, and an old law can be absent. Use it to open the official text, and take every date from there. Search in the language of the law; if the full name finds nothing, try the abbreviation. The words go to GitHub's search: never put names or facts of the case in them.
 - `fazan law eu search --author EDPS` lists what an EU body published, newest first.
 - **For a case with dates**, `fazan compare` (skill `fazan-legal-research`) fetches the wording of every date at once. Use `fazan law ... text` for whole acts, judgments and general questions.

@@ -119,7 +119,7 @@ fazan sources find Germany --law Arbeitszeitgesetz
 
 This looks for the words of the title, or the number, in the open dataset [legalize](https://github.com/legalize-dev), through GitHub's search. It works for Andorra, France, Germany, Ireland, Italy, Norway, Sweden and Uruguay. For other countries you get only the address of the official collection. The answer is a lead: the number of the law, the days on which the dataset lists a change, and the official address.
 
-The dataset has gaps and wrong dates, so read the official text and take the dates from there. `fazan check` blocks a quotation from the dataset itself. For the official text it compares the words and says that it did not check the dates. For France and Norway you open the official page yourself.
+The dataset has gaps and wrong dates, so read the official text and take the dates from there. `fazan check` blocks a quotation from the dataset itself. For the official text it compares the words and says that it did not check the dates. For France and Norway the official page is opened in a browser, by your agent or by you.
 
 ### Audit an existing draft
 
@@ -183,7 +183,7 @@ Statutes and court judgments need no keys. Optional sources — such as trademar
 | `fazan new`, `search`, `compare`, `deadline`, `check`, `review`, `recheck` | Run a case from start to finish (including deadline counting and second-reader checks) |
 | `fazan setup`, `fazan doctor` | Link agent skills; check dependencies, network access, and optional keys (`--json` supported) |
 | `fazan law` | Search and download legislation and judgments |
-| `fazan law trademark` | Check trademark registers (EU, Spain, France/WIPO, US single records; UK and WIPO open in your browser) |
+| `fazan law trademark` | Check trademark registers (EU, Spain, France/WIPO, US single records; UK and WIPO in a browser) |
 | `fazan sources` | Look up the official command or URL for a body, or a law of another country (`find COUNTRY --law WORDS`); fetch a public document |
 | `fazan coi` | Country-of-origin reports (ecoi.net) |
 | `fazan law open-data` | Data sets in the open data portals of the EU and of countries: search, show, save one file |

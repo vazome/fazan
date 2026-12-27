@@ -51,7 +51,7 @@ IDENTIFIERS = [
     ("UK tribunal", r"\[\d{4}\] (?:UKUT \d+(?: \((?:AAC|TCC)\))?|EAT \d+)", "[2023] UKUT 104 (AAC)", "TOOL", 'fazan law uk-tribunals text "{id}"'),
     # cases of the employment, employment appeal, administrative appeals, asylum support and residential property tribunals
     ("UK tribunal", r"(?:S/)?\d{7}/20\d\d|UKEAT(?:PA)?S?/\d{4}/\d\d(?:/\w{2,4})?|UA-\d{4}-(?:[A-Z]{2,3}-)?\d{6}-[A-Z]{1,5}|AS/\d\d/\d\d/\d{4,6}|[A-Z]{3}/\d\d[A-Z]{2}/[A-Z0-9]{3}/\d{4}/\d{4}", "2401491/2024", "TOOL", "fazan law uk-tribunals text {id}"),
-    ("UK judgment", r"\[\d{4}\] (?:UKSC|UKPC|UKFTT|UKUT|EWCA|EWHC|EWCOP|EWFC)\b[\w ()]*", "[2019] UKSC 5", "PERSON", "https://caselaw.nationalarchives.gov.uk/"),
+    ("UK judgment", r"\[\d{4}\] (?:UKSC|UKPC|UKFTT|UKUT|EWCA|EWHC|EWCOP|EWFC)\b[\w ()]*", "[2019] UKSC 5", "AGENT", "https://caselaw.nationalarchives.gov.uk/"),
     # a page of the United States Reports, the only report whose cases an official source finds by citation
     ("US Supreme Court", rf"{us_scotus.CITATION}(?: \(\d{{4}}\))?", "576 U.S. 644", "TOOL", 'fazan law us-courts text "{id}"'),
     ("US federal court", r"USCOURTS-[A-Z]+\d*-[\w-]+|(?:ca\d{1,2}|cadc|\d{1,2}(?:st|nd|rd|th) Cir\.|(?:D\.C\.|Fed\.) Cir\.),? (?:No\. ?)?\d\d-\d{1,5}|(?:[NSEWMC]\. ?)?D\. ?[A-Z][A-Z.' ]*\d{1,2}:\d\d-[A-Z]{2}-\d{1,6}", "N.D. CAL. 5:22-CV-08861", "TOOL", 'fazan law us-courts text "{id}"'),
@@ -74,8 +74,8 @@ IDENTIFIERS = [
     ("Czech Constitutional Court", const_courts.CZ_NUMBER, "PL. ÚS 24/10", "TOOL", 'fazan law const-courts text cz "{id}"'),
     ("EFTA Court", efta_court.CASE, "E-1/20", "TOOL", 'fazan law efta-court text "{id}"'),
     ("EBA question", eba_qa.NUMBER, "2018_4233", "TOOL", "fazan law eba-qa text {id}"),
-    # the terms of the site forbid programs to take its data
-    ("EPO board of appeal", r"[DGJRTW] \d{1,4}/\d\d", "T 0154/04", "PERSON", "https://www.epo.org/en/case-law-appeals/decisions"),
+    # the terms of the site keep out programs that gather its data: one decision, in a browser
+    ("EPO board of appeal", r"[DGJRTW] \d{1,4}/\d\d", "T 0154/04", "AGENT", "https://www.epo.org/en/case-law-appeals/decisions"),
     # other courts of Portugal number their rulings the same way, so the name of the court has to be there
     ("Portuguese Constitutional Court", rf"(?=.*(?:\bTC\b|TRIBUNAL CONSTITUCIONAL)){const_courts.PT_NUMBER}", "ACÓRDÃO DO TC 268/2023", "TOOL", 'fazan law const-courts text pt "{id}"'),
     ("US public law", rf"{us_docs.LAW}|1\d\d-\d{{1,4}}", "P.L. 116-283", "TOOL", 'fazan law us-docs text "{id}"'),

@@ -10,8 +10,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest import mock
-from urllib.parse import unquote
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 import httpx
 

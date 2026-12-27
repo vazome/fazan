@@ -6,7 +6,7 @@ Checked on 26 December 2026 by asking the official sources a few slow questions,
 
 - **Compare by date:** the official source gives the wording of a provision on a past date, so `fazan compare` can set the dates of a case side by side.
 - **Find and read:** a law or decision can be found and saved, without its earlier wordings. A court decision has one text and one date, so this is the most a court can have.
-- **Address only:** `fazan sources find` names the official site, and a person opens it.
+- **Address only:** `fazan sources find` names the official site. The agent opens it in a browser that the user sees, or the user does.
 - **Not possible:** the terms forbid it, a human check stands in front, the site refuses the connection, or it wants a key that nobody has given.
 
 A `robots.txt` alone does not close a source. It is written for crawlers, and Fazan asks one question for one person. Its pace is kept. Several sources first put down as closed for that reason were opened again and tested: the Dutch search, the German and Polish court decisions, the US regulations by day, and the laws of Belgium, Latvia and Lithuania.
@@ -112,7 +112,7 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | 8 | Polish courts (SAOS) | not read | API | find and read | small | later: a university runs the collection, not the courts, so it is no official source; the Supreme Administrative Court's own site cut the connection |
 | 9 | EFTA Court | not read | JSON, PDF | find and read | small | built: read by number, search by words, from 1994. Some old PDFs are scans and are not saved |
 | 10 | European Banking Authority, questions and answers | reuse allowed | page by number | read by number | small | built: read by number. The answers explain the law and bind nobody |
-| 11 | EPO Boards of Appeal | site terms | page by number | address only | small | not possible: [the terms](https://www.epo.org/en/terms-of-use/terms-and-conditions-use-website-european-patent-office) allow no "robots or similar tools for gathering and extracting data" |
+| 11 | EPO Boards of Appeal | [no robots or bulk copying](https://www.epo.org/en/terms-of-use/terms-and-conditions-use-website-european-patent-office) | page by number | one decision at a time in a browser | small | no command |
 | 12 | Constitutional courts of Czechia, Portugal, France, Italy | differ; Portuguese not found | page by number, or one large file | read by number | small each | built: read by number, Portugal from 1983, France from 1958, Italy from 1956, Czechia. No search |
 | 13 | Status of Hague and UN treaties | not commercial | HTML | find and read | medium | later |
 
@@ -143,14 +143,14 @@ Left out: the WHO, whose terms allow its data only for public health purposes, a
 | New Zealand | the API wants a personal key, the site a browser check | a free key |
 | Slovenia, PISRS | its interface for programs needs a permission and a key from the government's legislation office; the site then refused our requests | the permission |
 | South Korea | key and registered address | a key |
-| Hungary, njt.hu | ends the connection of programs | the publisher |
+| Hungary, njt.hu | ends the connection of programs, and of the browser of an agent app too | the publisher |
 | Iceland, Cyprus, Lithuania's e-tar.lt | a human check or a block page | the publisher |
 | Canada, laws-lois.justice.gc.ca | a browser check | not needed: the same department publishes the data |
 | Peru | did not answer | another try |
 | Colombia | the terms forbid reproduction | permission |
 | Singapore | the terms let programs in only from 3 to 7 in the morning, local time | a decision on waiting |
-| Norway, Lovdata | earlier wordings are a paid service | a subscription |
+| Norway, Lovdata | earlier wordings are a paid service. Today's acts and central regulations are free files under NLOD 2.0, found on 27 December 2026 and not built yet | a subscription, for earlier wordings |
 | Bulgaria, Greece | only the gazette is free | - |
-| UK Find Case Law | the licence lets a person read and download single judgments, but counts services built with AI as a use that needs a licence | a free licence from The National Archives |
-| Spanish CENDOJ | human check, and the terms forbid bulk download | a person opens each judgment |
+| UK Find Case Law | no command: the licence lets anybody read, search and download single judgments, and asks a licence for AI that works through many or for services built with it. One judgment at a time in a browser | a free licence from The National Archives |
+| Spanish CENDOJ | no command: refuses programs, and the terms forbid bulk download. One judgment at a time in a browser | - |
 | CNMC, International Criminal Court | their sites refuse AI agents or programs | the publisher |

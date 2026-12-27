@@ -879,9 +879,9 @@ bodies = ["unhcr"]
 url = "https://www.refworld.org/"
 holds = "UNHCR guidelines, country information, case law"
 automation = "person_only"
-reason = "shows a human check, which only a person may complete"
-routes = ["web-archive", "user"]
-checked = 2026-12-23
+reason = "shows a human check, which only a person may complete. After that one document at a time can be read there"
+routes = ["web-archive", "shared-browser", "user"]
+checked = 2026-12-27
 
 # Free to use, but the imprint reserves text and data mining: single lookups only, no harvesting.
 [[source]]
@@ -1015,8 +1015,9 @@ bodies = ["uk-ipo"]
 url = "https://trademarks.ipo.gov.uk/"
 holds = "UK trademarks. A person starts at https://www.gov.uk/search-for-trademark"
 automation = "person_only"
-reason = "robots.txt keeps all programs out, and no official service for programs was found"
-checked = 2026-12-25
+reason = "shows a check against programs that copy its data, and no official service for programs was found. Look up one name at a time; a human check is for the user"
+routes = ["shared-browser", "user"]
+checked = 2026-12-27
 
 [[source]]
 id = "un/wipo-brands"
@@ -1024,8 +1025,8 @@ bodies = ["WIPO"]
 url = "https://branddb.wipo.int/"
 holds = "trademarks of many offices and international registrations (Global Brand Database). The international ones in force: `fazan law trademark search \"<name>\" --office inpi`"
 automation = "person_only"
-reason = "the terms of use forbid automated queries and web scraping, and the page shows a human check"
-checked = 2026-12-25
+reason = "the terms of use forbid automated queries, also single ones, and the page shows a human check: the user types and sends the search. The page that is then open can be read in a browser shared with the user"
+checked = 2026-12-27
 
 [[source]]
 id = "eu/medicines"
@@ -1067,7 +1068,8 @@ bodies = ["EPOFF"]
 url = "https://www.epo.org/en/case-law-appeals/decisions"
 holds = "decisions of the EPO boards of appeal by number, such as T 0154/04, in the language of the proceedings"
 automation = "person_only"
-reason = "section 6 of the terms of the site allows no \"data mining, robots or similar tools for gathering and extracting data\" from its databases: ask the user to open the decision and save the PDF, then ingest it with `fazan sources add FILE URL --via user`"
+reason = "section 6 of the terms allows no copying of large parts of the databases, and no \"data mining, robots or similar tools for gathering and extracting data\": open one decision by its number, never a list"
+routes = ["shared-browser", "user"]
 checked = 2026-12-27
 
 [[source]]
@@ -1139,8 +1141,9 @@ bodies = ["uk-courts"]
 url = "https://caselaw.nationalarchives.gov.uk/"
 holds = "judgments of the courts and tribunals of the UK"
 automation = "person_only"
-reason = "robots.txt refuses AI agents by name"
-checked = 2026-12-25
+reason = "robots.txt refuses AI crawlers by name. The licence allows reading, searching and downloading judgments one at a time; working through many of them by program needs a licence of its own"
+routes = ["shared-browser", "user"]
+checked = 2026-12-27
 
 [[source]]
 id = "uk/legislation"
@@ -1803,9 +1806,9 @@ url = "https://njt.hu/"
 holds = "Hungarian law with earlier wordings"
 law = true
 automation = "person_only"
-reason = "ends the connection of programs"
-routes = ["web-archive", "shared-browser", "user"]
-checked = 2026-12-25
+reason = "ends the connection of programs, and on 27 December 2026 also that of the built-in browser of an agent app"
+routes = ["web-archive", "user"]
+checked = 2026-12-27
 
 [[source]]
 id = "se/laws"
@@ -1925,8 +1928,9 @@ holds = "Norwegian acts and regulations in today's wording"
 law = true
 legalize = "no"
 automation = "person_only"
-reason = "robots.txt closes the pages of the laws to programs"
-checked = 2026-12-25
+reason = "robots.txt closes the pages of the laws to crawlers. Lovdata also gives today's acts and central regulations as free files (https://api.lovdata.no/), which no command reads yet"
+routes = ["shared-browser", "user"]
+checked = 2026-12-27
 
 [[source]]
 id = "eu/n-lex"
