@@ -38,7 +38,7 @@ def questions(c):
     out = fill(c["ink"], d(ink, k, x, y)) + fill(c["red"], d(line, k, x, y) + d(face, k, x, y))
     scale = 64 / 232  # the capital is 232 high in WORDMARK, and starts at (600, 140)
     out += f'<g transform="translate({left - 2 - 600 * scale:.1f} {top - 140 * scale:.1f}) scale({scale:.4f})">{fill(c["ink"], WORDMARK)}</g>'
-    lines = ["Which law applied back then?", "When is the last day to appeal?", "Has the law changed since?"]
+    lines = ["Which law applies currently?", "When is the last day to appeal?", "Has the law changed since?"]
     return 246, "Fazan. " + " ".join(lines), out + "".join(text(left, bottom - 48 * (2 - i), q, 34, c["ink"]) for i, q in enumerate(lines))
 
 
