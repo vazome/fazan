@@ -1,6 +1,6 @@
 # US federal law: statutes (US Code) and regulations (eCFR)
 
-**Not here: state law, court rulings (for federal courts see the end of this page), laws outside the Code, rules of courts.** The statutes of some states are in [us-states.md](us-states.md). A question often needs the statute, the regulation made under it and rulings: say in the answer what you did not look into.
+**Not here: state law, court rulings (for federal courts and immigration appeals see the end of this page), laws outside the Code, rules of courts.** The statutes of some states are in [us-states.md](us-states.md). A question often needs the statute, the regulation made under it and rulings: say in the answer what you did not look into.
 
 ```bash
 fazan search --in us gun control act              # an act by its popular name, with the sections beside it
@@ -130,3 +130,17 @@ fazan law us-courts search "geofence warrant" --court ca4 --from 20230101    # n
 - **Whose words:** the line "KITE, Circuit Judge, dissenting:" begins a part of its own. When a paper holds a dissent that could not be placed, everything stands under "Speaker not told by the print", and you have to look in the PDF.
 - **`publication`** repeats what the paper says about its use ("not for publication", "nonprecedential"): tell it in the answer.
 - **`doubts`** can tell of a later step written on the paper ("VACATED BY ..."). When it is silent, that shows nothing: "NOT KNOWN" stands there too.
+
+## Immigration appeals
+
+```bash
+fazan law courts search us-bia '"notice to appear"'      # names and summaries of the newest eight volumes
+fazan law courts text us-bia "24 I&N Dec. 824"            # a decision by its first page
+```
+
+- **What there is:** precedent decisions of the Board of Immigration Appeals (BIA) and of the Attorney General, from volume 10 on. Unpublished decisions and those of immigration judges are not there.
+- **Was it overruled?** The tool reads what the lists of the Justice Department say of the decision, in its own entry and in later ones, and prints it. `check` repeats it. A decision can be overruled and restored years later: read each step, and tell the last one.
+- **When the lists are silent, that shows nothing.** They do not tell what the courts of appeals did. A court can reject a decision for the states of its own circuit only: look for the circuit of the case (`fazan law us-courts`), and say in the answer what you did not look into.
+- **Headnotes** are saved as a note. Quote the decision itself.
+- **Dissents and concurring opinions** stand under "Separate opinion". Name the member.
+- **Volumes 10 to 20 are scans** with wrong letters: compare each quotation with the PDF. When the day cannot be read, nothing is saved, and a person has to look.

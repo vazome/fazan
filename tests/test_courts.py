@@ -393,3 +393,85 @@ class TestShared(unittest.TestCase):
             ('https://vyhledavac.nssoud.cz/DokumentDetail/Index/91', 'text cz-admin ID=91'),
         ):
             self.assertEqual(sources.find(number)[0]["use"], f"fazan law courts {use}")
+
+class TestImmigrationAppeals(CourtCase):
+    country = "us-bia"
+    ROW = '<table><tr><td><strong>{name},</strong> {cite} ({by}){told}</td><td><a href="{file}">ID {serial}</a> (PDF)</td></tr></table><p>{summary}</p><hr>'
+    PDF = (
+        "Cite as 28 I&N Dec. 901 (BIA 2021)      Interim Decision #9011\n\nMatter of A-KITE-, Respondent\nDecided May 8, 2021\nU.S. Department of Justice\nExecutive Office for Immigration Review\nBoard of Immigration Appeals\n\n"
+        "(1) A kite is no aircraft for the summary.\nFOR RESPONDENT: Pro se\nBEFORE: Board Panel: WIND and ROPE, Board Members;\nDissenting Opinion: STRING, Board Member.\nWIND, Board Member:\n"
+        "The respondent argues that a kite is a home. We hold that a kite belongs to the person who holds\n901\n\fCite as 28 I&N Dec. 901 (BIA 2021)      Interim Decision #9011\nthe string, under section\n212\nof the Act.\n"
+        "DISSENTING OPINION: Ann String, Board Member\nI would hold that a kite belongs to nobody at all.\n902\n"
+    )
+
+    def row(self, cite: str, summary: str, name: str = "A-KITE-", by: str = "BIA 2021", told: str = "", file: str = "/eoir/media/9/dl?inline", serial: str = "9011") -> str:
+        return self.ROW.format(name=name, cite=cite.replace("&", "&amp;"), by=by, told=told, file=file, serial=serial, summary=summary)
+
+    def site(self, lists: dict[int, str], pdf: httpx.Response | None = None) -> Any:
+        def answer(request: httpx.Request) -> httpx.Response:
+            if "volume-" not in request.url.path:
+                return pdf or httpx.Response(200, content=b"%PDF-1.4 kite")
+            volume = int(request.url.path.rpartition("-")[2])
+            title = f"Executive Office for Immigration Review | Volume {volume}" if volume < 31 else "Department of Justice | Page not found"
+            return httpx.Response(200, headers={"content-type": "text/html; charset=UTF-8"}, text=f'<html><head><title>{title}</title></head><body><svg><title>Logo</title></svg><div class="field_body">{lists.get(volume, "")}</div></body></html>')
+        return answer
+
+    def lists(self, later: str = "Kites.", **own: str) -> dict[int, str]:
+        return {28: self.row("28 I&N Dec. 901", "A kite is no aircraft.", **own), 29: self.row("29 I&N Dec. 77", later, name="B-WIND-", by="A.G. 2025", serial="9099")}
+
+    def read(self, lists: dict[int, str], asked: str = "28 I&N Dec. 901", **more: Any) -> tuple[int, list[dict], str]:
+        return self.run_cli(["courts", "text", "us-bia", asked], self.site(lists, **more), pdf_text=self.PDF)
+
+    def test_a_decision_goes_over_its_pages_and_says_that_it_can_be_overruled(self) -> None:
+        for asked in ("28 I&N Dec. 901", "Matter of A-Kite-, 28 I. & N. Dec. 901, 902 (BIA 2021)", "28 I & N Dec 901"):
+            with self.subTest(asked):
+                code, rows, err = self.read(self.lists(), asked)
+                self.assertEqual(code, 0, err)
+                r = rows[1]
+                self.assertEqual((r["id"], r["decision_date"], r["court"], r["identity"], r["jurisdiction"], r["told_later"]), ("28 I&N Dec. 901", "2021-05-08", "Board of Immigration Appeals", "confirmed", "us", []))
+        self.assertIn("do not say that 28 I&N Dec. 901 was overruled", err)
+        self.assertIn("a court of appeals or a change of the law can have overruled this one", err)
+        good = self.check("a kite belongs to the person who holds the string, under section 212 of the Act")
+        self.assertEqual(good["result"], "passed", good)
+        self.assertIn("can have overruled this one", " ".join(good["warnings"]))
+        self.assertEqual(self.check("a kite belongs to the person who sold the string")["result"], "blocked")
+        self.assertIn("DISSENTING OPINION", " ".join(self.check("I would hold that a kite belongs to nobody at all")["warnings"]))
+        self.assertEqual(self.check("A kite is no aircraft for the summary")["result"], "blocked")  # a headnote
+
+    def test_what_the_lists_say_of_a_later_decision_reaches_the_reader_and_the_check(self) -> None:
+        _, rows, err = self.read(self.lists("(1) Matter of A-KITE-, 28 I&N Dec. 901 (BIA 2021), is overruled in its entirety."))
+        self.assertIn("is overruled in its entirety", err)
+        self.assertIn("B-WIND-, 29 I&N Dec. 77 (A.G. 2025)", rows[1]["told_later"][0])
+        self.assertNotIn("do not say that", err)
+        self.assertIn("is overruled in its entirety", " ".join(self.check("a kite belongs to the person who holds the string")["warnings"]))
+        self.assertEqual(self.read(self.lists("Matter of A-KITE-, 28 I&N Dec. 901 (BIA 2021), followed."))[1][1]["told_later"], [])
+
+    def test_a_row_that_also_links_the_decision_that_vacated_it(self) -> None:
+        told = ', <a href="/eoir/vll/other.pdf">vacated, 29 I&amp;N Dec. 77 (A.G. 2025)</a>'
+        _, rows, err = self.read(self.lists(told=told, file="/eoir/own.pdf"))
+        self.assertEqual((rows[1]["citation_url"], rows[1]["told_later"]), ("https://www.justice.gov/eoir/own.pdf", ["vacated, 29 I&N Dec. 77 (A.G. 2025)"]), err)
+
+    def test_nothing_is_saved_when_the_list_or_the_day_is_missing(self) -> None:
+        def ask(lists: dict[int, str], asked: str = "28 I&N Dec. 901", **more: Any) -> tuple[int, str]:
+            code, rows, err = self.read(lists, asked, **more)
+            self.assertEqual((rows, self.out.exists()), ([], False))
+            return code, err
+        code, err = ask(self.lists(), "28 I&N Dec. 902")
+        self.assertEqual(code, EXIT_NOT_FOUND)
+        self.assertIn("before this page begins 28 I&N Dec. 901", err)
+        self.assertEqual(ask(self.lists(), "9 I&N Dec. 12")[0], EXIT_NOT_FOUND)
+        self.assertEqual(ask(self.lists(by="BIA 2019"))[0], EXIT_NOT_FOUND)  # a scan with a wrong year
+        self.assertEqual(ask({})[0], EXIT_UPSTREAM)
+        self.assertEqual(ask({29: '<p><a href="/x.pdf">Kites</a></p>'})[0], EXIT_UPSTREAM)
+        self.assertEqual(ask(self.lists(), pdf=httpx.Response(200, text="<html>Sorry</html>"))[0], EXIT_UPSTREAM)
+        self.refused("28 Kite Dec. 901", self.site({}), EXIT_USAGE)
+
+    def test_search_reads_the_lists(self) -> None:
+        code, rows, err = self.find("aircraft", self.site(self.lists()))
+        self.assertEqual((code, [r["id"] for r in rows], rows[0]["fetch"]), (0, ["28 I&N Dec. 901"], 'fazan law courts text us-bia "28 I&N Dec. 901"'), err)
+        self.assertIn("volumes 28 to 29 were searched", err)
+        self.assertEqual(self.find("balloon", self.site(self.lists()))[0], EXIT_NOT_FOUND)
+        self.assertEqual(self.find("kite", self.site(self.lists()), "--from", "20200101")[0], EXIT_USAGE)
+
+    def test_find_names_the_command(self) -> None:
+        self.assertIn("us-bia", sources.find("27 I&N Dec. 825")[0]["use"])

@@ -199,6 +199,11 @@ names = ["US federal courts", "United States Courts of Appeals", "US Court of Ap
 homepage = "https://www.uscourts.gov"
 
 [[body]]
+id = "us-eoir"
+names = ["Executive Office for Immigration Review", "EOIR", "Board of Immigration Appeals", "BIA", "US immigration courts", "I&N Decisions"]
+homepage = "https://www.justice.gov/eoir"
+
+[[body]]
 id = "us-cases"
 names = ["Caselaw Access Project", "US case law", "US state courts", "US state cases", "Harvard Law School Library"]
 homepage = "https://case.law"
@@ -1681,6 +1686,15 @@ holds = "US federal statutes and the printed yearly editions of the regulations;
 law = true
 automation = "allowed"
 checked = 2026-12-25
+
+[[source]]
+id = "us/immigration-appeals"
+bodies = ["us-eoir"]
+url = "https://www.justice.gov/eoir/"
+command = "fazan law courts text us-bia \"<citation, such as 24 I&N Dec. 824>\""
+holds = "precedent decisions of the US Board of Immigration Appeals and of the Attorney General from volume 10 of the I&N Decisions on, by citation; a search by words reads the summaries of the newest eight volumes. The lists tell of later decisions of the same two that overruled one, never of what the courts of appeals did"
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "us/scotus"
