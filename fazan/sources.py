@@ -73,6 +73,7 @@ IDENTIFIERS = [
     ("ECLI", const_courts.CZ_ECLI, "ECLI:CZ:US:2011:PL.US.24.10.1", "TOOL", "fazan law const-courts text cz {id}"),
     ("Czech Constitutional Court", const_courts.CZ_NUMBER, "PL. ÚS 24/10", "TOOL", 'fazan law const-courts text cz "{id}"'),
     ("Swedish court", courts.SE_REPORT, "NJA 2020 S. 397", "TOOL", 'fazan law courts text se "{id}"'),
+    ("Hong Kong judgment", courts.HK_CITATION, "[2024] HKCFA 1", "TOOL", 'fazan law courts text hk "{id}"'),
     ("EFTA Court", efta_court.CASE, "E-1/20", "TOOL", 'fazan law efta-court text "{id}"'),
     ("EBA question", eba_qa.NUMBER, "2018_4233", "TOOL", "fazan law eba-qa text {id}"),
     # the terms of the site keep out programs that gather its data: one decision, in a browser
@@ -246,6 +247,7 @@ def find(query: str) -> list[dict[str, Any]]:
             (const_courts.FR_ADDRESS, "fazan law const-courts text fr {}"),
             (const_courts.IT_ADDRESS, 'fazan law const-courts text it "{}"'),
             (const_courts.CZ_ADDRESS, "fazan law const-courts text cz {}"),
+            (courts.HK_ADDRESS, "fazan law courts text hk DIS={}"),
             (efta_court.ADDRESS, "fazan law efta-court text https://eftacourt.int/cases/{}"),
             (eba_qa.ADDRESS, "fazan law eba-qa text {}"),
             (icj.ADDRESS, "fazan law icj list {}"),

@@ -120,11 +120,92 @@ class TestSweden(CourtCase):
         self.assertEqual(self.find("drak*", self.serve())[0], EXIT_USAGE)
 
 
+class TestHongKong(CourtCase):
+    country = "hk"
+    BODY = (
+        '<p><a href="/x.htm">Press Summary (English)</a></p><p>FACV No. 91 of 2024</p><p>[2024] HKCFA 901</p><p>IN THE COURT OF FINAL APPEAL</p>'
+        "<table><tr><td>Date of Hearing:</td><td>28 November 2023</td></tr><tr><td>Date of Judgment:</td><td>5 January 2024</td></tr></table>"
+        "<p>Chief Justice Kite:</p><p>1. The kite belongs to the person who holds the string.</p>{}"
+    )
+    DISSENT = "<p>Mr Justice Wind PJ (dissenting):</p><p>2. The kite belongs to nobody at all once it flies.</p><p>Chief Justice Kite:</p><p>3. By a majority the appeal is dismissed.</p>"
+
+    def page(self, body: str, title: str = "FACV91/2024 KITE v. STRING") -> httpx.Response:
+        return httpx.Response(200, headers={"content-type": "text/html;charset=UTF-8"}, text=f'<html><head><title>{title}</title></head><body><form name="search_body"><table><tr><td>{body}</td></tr></table></form></body></html>')
+
+    def site(self, body: str, known: tuple[str, ...] = ("[2024] HKCFA 901", courts.HK_EXAMPLE), **more: str) -> Any:
+        def answer(request: httpx.Request) -> httpx.Response:
+            if "jud_search_ncn" not in request.url.path:
+                return self.page(body, **more)
+            found = request.url.params["ncnValue"] in known and request.url.params.get("selDatabase") == "JU"
+            script = '<script>window.location.href="https://legalref.judiciary.hk/lrs/common/ju/ju_frame.jsp?DIS=91&currpage=T";</script>' if found else ""
+            return httpx.Response(200, headers={"content-type": "text/html"}, text=f"<html><head><title>Legal Reference System</title>{script}</head><body></body></html>")
+        return answer
+
+    def test_a_judgment_is_saved_by_citation_or_page(self) -> None:
+        for asked in ("[2024] HKCFA 901", "2024 hkcfa 901", "DIS=91", "https://legalref.judiciary.hk/lrs/common/ju/ju_frame.jsp?DIS=91&currpage=T"):
+            with self.subTest(asked):
+                code, rows, err = self.ask(asked, self.site(self.BODY.format("")))
+                self.assertEqual((code, len(rows)), (0, 2), err)
+                r = rows[1]
+                self.assertEqual((r["id"], r["kind"], r["jurisdiction"], r["decision_date"], r["file_numbers"], r["language"]), ("[2024] HKCFA 901", "judgment", "hk", "2024-01-05", "FACV 91/2024", "English"))
+        self.assertNotIn("Press Summary", self.saved())
+        self.assertEqual((self.check("The kite belongs to the person who holds the string")["result"], self.check("The kite belongs to the person who cuts the string")["result"]), ("passed", "blocked"))
+
+    def test_a_dissent_is_set_apart_and_the_majority_is_not(self) -> None:
+        self.ask("[2024] HKCFA 901", self.site(self.BODY.format(self.DISSENT)))
+        self.assertIn("Separate opinion", " ".join(self.check("The kite belongs to nobody at all once it flies")["warnings"]))
+        for own in ("The kite belongs to the person who holds the string", "By a majority the appeal is dismissed"):
+            self.assertNotIn("Separate opinion", " ".join(self.check(own)["warnings"]))
+        _, _, err = self.ask("[2024] HKCFA 901", self.site(self.BODY.format("<p>2. The court is divided, by a majority.</p>")))
+        self.assertIn("does not mark which judge", err)
+
+    def test_the_empty_page_means_nothing_found_only_when_the_site_finds_another(self) -> None:
+        self.assertIn("does not show that there is none", self.refused("[2024] HKCFA 902", self.site("x"), EXIT_NOT_FOUND))
+        self.assertIn("finds no citation at all", self.refused("[2024] HKCFA 902", self.site("x", known=()), EXIT_UPSTREAM))
+
+    def test_the_days(self) -> None:
+        for lines, day in (
+            (["Dates of hearing: 23 & 24 February 1993", "Date of judgment: 24 February 1993", "Date of reasons handed down: 25 June 1993"], "1993-02-24"), (["Date of Hearing: | 3 May 2020"], ""),
+            (["Date of Reasons for Judgment: | 9 May 2020"], "2020-05-09"), (["聆訊日期: | 2018年8月3日", "判案書日期: | 2019年1月14日"], "2019-01-14"), (["Date of Hearing and Judgment: 4 May 2020"], "2020-05-04"),
+        ):
+            with self.subTest(lines):
+                self.assertEqual(courts._hk_day(lines), day)
+
+    def test_what_does_not_prove_itself_is_not_saved(self) -> None:
+        whole = self.BODY.format("")
+        for body in (whole.replace("HKCFA 901", "HKCFA 902"), whole.replace("Date of Judgment", "Date of Filing"), whole.replace("January 2024", "January 2014"), ""):
+            self.refused("[2024] HKCFA 901", self.site(body), EXIT_NOT_FOUND)
+        self.refused("[2024] HKCFA 901", httpx.Response(500, text="<html>x</html>"), EXIT_UPSTREAM)
+        self.refused("[2024] EWCA 1", self.site(whole), EXIT_USAGE)
+
+    def test_search(self) -> None:
+        row = (
+            '<table><tr><td><div class="container-fluid"><div class="row"><div class="col-md-6"><a href="javascript:judpop1(\'x?\'+temp91);" class="searchfont result-caseno"><u>CACV91/2020</u></a></div>'
+            '<div class="col-md-4"><span>Date</span>: 24/02/2021</div></div><div class="col-md-12">KITE v. STRING</div></div></td></tr></table>'
+        )
+        page = lambda told, rows: httpx.Response(200, headers={"content-type": "text/html"}, text=f"<html><body><p>Print Result: {told}</p>{rows}</body></html>")  # noqa: E731
+        code, rows, err = self.find("kite", page("1 found", row))
+        self.assertEqual((code, rows[0]["id"], rows[0]["decision_date"], rows[0]["title"], rows[0]["fetch"]), (0, "CACV91/2020", "2021-02-24", "KITE v. STRING", 'fazan law courts text hk "DIS=91"'), err)
+        self.find('"adverse kite"', page("1 found", row))
+        asked = self.requests[0].url.params
+        self.assertEqual((asked["txtSearch"], asked["txtselectopt"]), ('"adverse kite"', "11"))  # with 1 the site takes a phrase for loose words
+        self.find("adverse kite", page("1 found", row))
+        self.assertEqual(self.requests[0].url.params["txtselectopt"], "1")  # and with 11 loose words for a phrase
+        self.assertEqual(self.find('"adverse kite" string', page("1 found", row))[0], EXIT_USAGE)
+        self.assertEqual(self.find("kite", page("0 found", "<p>No Record Found</p>"))[0], EXIT_NOT_FOUND)
+        self.assertEqual(self.find("kite", page("7 found", row))[0], EXIT_UPSTREAM)
+        self.assertEqual(self.find("kite", page("1 found", row), "--from", "20200101")[0], EXIT_USAGE)
+
+
 class TestShared(unittest.TestCase):
     def test_the_checker_knows_the_headings(self) -> None:
         self.assertTrue(all(doubts._by_party(h) and not doubts._by_court(h) for h in (courts.BELOW, courts.UNMARKED, courts.SEPARATE)))
         self.assertTrue(doubts._by_court(courts.OWN) and not doubts._by_party(courts.OWN))
 
     def test_find_knows_the_numbers(self) -> None:
-        for number, use in (("NJA 2020 s. 397", 'text se "NJA 2020 S. 397"'), ("AD 2022 nr 55", 'text se "AD 2022 NR 55"')):
+        for number, use in (
+            ("NJA 2020 s. 397", 'text se "NJA 2020 S. 397"'), ("AD 2022 nr 55", 'text se "AD 2022 NR 55"'),
+            ('[2024] HKCFA 1', 'text hk "[2024] HKCFA 1"'),
+            ('https://legalref.judiciary.hk/lrs/common/ju/ju_frame.jsp?DIS=91&currpage=T', 'text hk DIS=91'),
+        ):
             self.assertEqual(sources.find(number)[0]["use"], f"fazan law courts {use}")

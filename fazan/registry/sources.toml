@@ -229,6 +229,11 @@ names = ["Federal Register of Legislation", "Australia", "Office of Parliamentar
 homepage = "https://www.legislation.gov.au"
 
 [[body]]
+id = "hk-judiciary"
+names = ["Judiciary of Hong Kong", "Hong Kong Judiciary", "Court of Final Appeal", "HKCFA", "Hong Kong courts"]
+homepage = "https://www.judiciary.hk"
+
+[[body]]
 id = "au-qld-legislation"
 names = ["Queensland Legislation", "Queensland", "Office of the Queensland Parliamentary Counsel", "OQPC"]
 homepage = "https://www.legislation.qld.gov.au"
@@ -723,6 +728,7 @@ automation = "allowed"
 checked = 2026-12-23
 
 # shared_host: ec.europa.eu holds much else, so only addresses below this one belong to the register.
+
 [[source]]
 id = "eu/commission-infringements"
 bodies = ["COM"]
@@ -917,6 +923,7 @@ routes = ["web-archive", "shared-browser", "user"]
 checked = 2026-12-27
 
 # Free to use, but the imprint reserves text and data mining: single lookups only, no harvesting.
+
 [[source]]
 id = "at/ecoi"
 bodies = ["accord"]
@@ -1238,6 +1245,15 @@ holds = "Australian federal acts and instruments with every version since they w
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "hk/judgments"
+bodies = ["hk-judiciary"]
+url = "https://legalref.judiciary.hk/"
+command = "fazan law courts text hk \"<citation, such as [2024] HKCFA 1>\""
+holds = "judgments of the Hong Kong courts by neutral citation, and by words, 10 results at most, in English or Chinese. For private study and research. Not every ruling is published, and reasons for verdict and sentence are not searched"
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "au/qld-legislation"

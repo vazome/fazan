@@ -629,7 +629,7 @@ def _asked_words(query: str) -> str:
         if part.startswith('"'):
             continue
         if part in ("AND", "OR", "NOT", "NEAR"):
-            die(f"{part} is not a word this search takes: all the words must be in the decision. For one or the other search twice", EXIT_USAGE, tool=TOOL)
+            die(f"{part} is not a word this search takes: leave it out, and for one or the other search twice", EXIT_USAGE, tool=TOOL)
         if not re.fullmatch(r"\w+(?:[-/]\w+)*\*?", part):
             die(f"write {part!r} without its signs, or put it in quotes with the words beside it, such as '\"§ 57\"' or '\"čl. 36\"': a site that cannot read a sign says that it has nothing", EXIT_USAGE, tool=TOOL)
     return words
@@ -692,7 +692,7 @@ def register(top: Any, name: str, prefix: str, courts: dict[str, Court], about: 
     """The commands `fazan law <name> search|text` over a table of courts. notes: what the help of country, --from, --limit has to add."""
     names = "; ".join(f"{code} = {c.name}" for code, c in courts.items())
     sub = top.add_parser(name, help=f"{about}, by words or by number ({', '.join(courts)})").add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("search", help="Find decisions by words in their text", description=f"Lists the first decisions with all the words. {names}. " + " ".join(f"{code}: {c.about}." for code, c in courts.items()))
+    p = sub.add_parser("search", help="Find decisions by words in their text", description=f"Lists the first decisions that the site finds. {names}. " + " ".join(f"{code}: {c.about}." for code, c in courts.items()))
     p.add_argument("country", choices=list(courts))
     p.add_argument("query", help="words in the language of the court; a phrase, and what holds a sign, in quotes: '\"čl. 36\" soud'")
     p.add_argument("--from", dest="frm", help=f"YYYYMMDD: decided on or after this day{notes['days']}")
