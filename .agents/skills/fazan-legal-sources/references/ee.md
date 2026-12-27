@@ -32,4 +32,16 @@ fazan law ee text ee/13198023 --article 29 --as-of 20220910
 
 - **Regulations of towns and parishes:** the search leaves them out. The number of one works.
 - **Annexes** in a file, mostly PDF: the tool says that they exist and does not read them.
-- **Judgments.** Where the gazette notes a decision of the Supreme Court beside a provision, the tool shows the note. Say in the answer that rulings were not searched, if they were not.
+- **Judgments of the lower courts.** Where the gazette notes a decision of the Supreme Court beside a provision, the tool shows the note. Say in the answer that rulings were not searched, if they were not.
+
+## Supreme Court (Riigikohus)
+
+```bash
+fazan law courts search ee 'koer' --from 20150101    # the newest 25 at most
+fazan law courts text ee 3-2-1-25-10       # or 2-21-14760/58, or the address of the ruling
+```
+
+- **A case can hold several documents.** `5-19-29` lists them; ask with the number behind the slash.
+- **An opinion of a judge (`eriarvamus`, `konkureeriv arvamus`) has a number of its own.** Its text stands under "Separate opinion": never quote it as the ruling. Its day comes from the list of the case.
+- **Whose words:** under `MENETLUSOSALISTE PÕHJENDUSED` speak the parties, under `ASJAOLUD JA MENETLUSE KÄIK` stand the facts and the courts below. The court's own view is under `KOLLEEGIUMI SEISUKOHT` or `ÜLDKOGU SEISUKOHT`. `check` warns when a quotation stands elsewhere.
+- **The search looks for your words in this order, one after the other.** One word, or two that belong together, finds the most. "No decision" does not show that there is none: try other forms of the word.

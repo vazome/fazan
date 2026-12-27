@@ -197,6 +197,69 @@ class TestHongKong(CourtCase):
         self.assertEqual(self.find("kite", page("1 found", row), "--from", "20200101")[0], EXIT_USAGE)
 
 
+class TestEstonia(CourtCase):
+    country = "ee"
+    BODY = (
+        "<p>RIIGIKOHUS<br>TSIVIILKOLLEEGIUM</p><p>KOHTUOTSUS<br>Eesti Vabariigi nimel</p><table><tr><td>Kohtuasja number</td><td>2-21-901</td></tr><tr><td>Otsuse kuupäev</td><td>Tartu, 16. detsember 2024</td></tr></table>"
+        "<p>MENETLUSOSALISTE PÕHJENDUSED</p><p>3. Hageja leiab, et lohe kuulub tuulele ja mitte kellelegi teisele.</p><p>KOLLEEGIUMI SEISUKOHT</p><p>4. Lohe kuulub isikule, kes hoiab nööri käes.</p>"
+    )
+    CASE = "".join(f"<tr><td>{day}</td><td><a>{number}</a></td><td>{what}</td></tr>" for day, number, what in (("16.12.2024", "2-21-901/59", "Eriarvamus - Mari Maasikas"), ("16.12.2024", "2-21-901/58", "Kohtuotsus")))
+
+    def page(self, body: str, title: str = "2-21-901/58") -> httpx.Response:
+        return httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, text=f'<html><head><meta name="description" content="LahendiDokument"><title>{title}</title></head><body><div id="print_nupp">Prindi</div><div>{body}</div></body></html>')
+
+    def case(self) -> httpx.Response:
+        return httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, text=f'<html><body><div class="lahendi-erivaade__grupp"><table><tbody>{self.CASE}</tbody></table></div></body></html>')
+
+    def test_a_ruling_is_saved_with_what_proves_it(self) -> None:
+        for asked in ("2-21-901/58", "nr 2-21-901/58", "https://rikos.rik.ee/?asjaNr=2-21-901/58", "https://www.riigikohus.ee/et/lahendid/?asjaNr=2-21-901/58"):
+            with self.subTest(asked):
+                code, rows, err = self.ask(asked, self.page(self.BODY))
+                self.assertEqual((code, len(rows)), (0, 2), err)
+                self.assertEqual((rows[1]["id"], rows[1]["type"], rows[1]["jurisdiction"], rows[1]["decision_date"], rows[1]["kind"]), ("2-21-901/58", "Kohtuotsus", "ee", "2024-12-16", "judgment"))
+        good = self.check("Lohe kuulub isikule, kes hoiab nööri käes")
+        self.assertEqual((good["result"], [w for w in good["warnings"] if "own" in w]), ("passed", []))
+        self.assertEqual(self.check("Lohe kuulub isikule, kes lõikab nööri läbi")["result"], "blocked")
+        self.assertIn("PÕHJENDUSED", " ".join(self.check("lohe kuulub tuulele ja mitte kellelegi teisele")["warnings"]))
+
+    def test_the_opinion_of_a_judge_is_a_document_of_its_own_and_never_the_ruling(self) -> None:
+        body = "<p>Riigikohtunik Mari Maasika eriarvamus kohtuasjas nr 2-21-901</p><p>1. Kolleegium kohaldas valesti 22. jaanuari 2013. a määrust, sest lohe on vaba.</p>"
+        code, rows, err = self.ask("2-21-901/59", lambda request: self.case() if request.url.params["asjaNr"] == "2-21-901" else self.page(body, "2-21-901/59"))
+        self.assertEqual((code, rows[1]["type"], rows[1]["decision_date"]), (0, "Eriarvamus", "2024-12-16"), err)
+        self.assertIn("Separate opinion", " ".join(self.check("Kolleegium kohaldas valesti")["warnings"]))
+        _, _, err = self.ask("2-21-901/58", self.page(self.BODY + "<p>Eriarvamus 2-21-901/59</p>"))
+        self.assertIn("opinions of their own: Eriarvamus 2-21-901/59", err)
+
+    def test_a_case_with_several_documents_has_to_be_chosen(self) -> None:
+        err = self.refused("2-21-901", self.case(), EXIT_USAGE)
+        self.assertIn('Kohtuotsus of 2024-12-16 (ask with "2-21-901/58")', err)
+
+    def test_the_oldest_rulings_write_the_day_below_their_title(self) -> None:
+        body = "<p>3-2-1-901-96</p><p>K O H T U O T S U S</p><p>Tartus, 27. septembril 1996. a.</p><p>Riigikohtu tsiviilkolleegium leidis, et 19. märtsil 1986. a. valmis lohe.</p>"
+        code, rows, err = self.ask("3-2-1-901-96", self.page(body, "3-2-1-901-96"))
+        self.assertEqual((code, rows[1]["decision_date"], rows[1]["type"]), (0, "1996-09-27", "Kohtuotsus"), err)
+
+    def test_what_does_not_prove_itself_is_not_saved(self) -> None:
+        self.refused("2-21-901/58", self.page(self.BODY, "2-21-902/58"), EXIT_NOT_FOUND)
+        self.refused("2-21-901/58", self.page(self.BODY.replace("2-21-901", "2-21-902")), EXIT_NOT_FOUND)
+        self.refused("2-21-901/58", self.page(self.BODY.replace("Otsuse kuupäev", "Istung")), EXIT_NOT_FOUND)
+        self.refused("2-21-901/58", httpx.Response(200, text="<html><body>Hooldus</body></html>"), EXIT_UPSTREAM)
+        self.refused("2-21-901/58", self.results(0, ""), EXIT_NOT_FOUND)
+        self.refused("221901", self.page(self.BODY), EXIT_USAGE)
+
+    def results(self, total: int, rows: str) -> httpx.Response:
+        nothing = "" if total else "Antud otsing ei andud tulemusi."
+        return httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, text=f'<html><body><input name="asjaNr">{nothing}<table>{rows}</table><p>Tulemusi leiti kokku: {total}, lehe suurus: 25</p></body></html>')
+
+    def test_search(self) -> None:
+        row = "<tr><td>16.12.2024</td><td><a>2-21-901/58</a></td><td><b>Kohtuotsus</b> | Lohe</td><td>1</td></tr>"
+        code, rows, err = self.find("lohe", self.results(1, row), "--from", "20240101")
+        self.assertEqual((code, rows[0]["id"], rows[0]["decision_date"], self.requests[0].url.params["otsuseKpalgus"]), (0, "2-21-901/58", "2024-12-16", "01.01.2024"), err)
+        self.assertEqual(self.find("lohe", self.results(0, ""))[0], EXIT_NOT_FOUND)
+        self.assertEqual(self.find("lohe", self.results(3, row))[0], EXIT_UPSTREAM)
+        self.assertEqual(self.find("lohe", self.results(1, row), "--from", "20250101")[0], EXIT_UPSTREAM)
+
+
 class TestShared(unittest.TestCase):
     def test_the_checker_knows_the_headings(self) -> None:
         self.assertTrue(all(doubts._by_party(h) and not doubts._by_court(h) for h in (courts.BELOW, courts.UNMARKED, courts.SEPARATE)))
@@ -207,5 +270,6 @@ class TestShared(unittest.TestCase):
             ("NJA 2020 s. 397", 'text se "NJA 2020 S. 397"'), ("AD 2022 nr 55", 'text se "AD 2022 NR 55"'),
             ('[2024] HKCFA 1', 'text hk "[2024] HKCFA 1"'),
             ('https://legalref.judiciary.hk/lrs/common/ju/ju_frame.jsp?DIS=91&currpage=T', 'text hk DIS=91'),
+            ('https://rikos.rik.ee/?asjaNr=2-21-901/58', 'text ee 2-21-901/58'),
         ):
             self.assertEqual(sources.find(number)[0]["use"], f"fazan law courts {use}")

@@ -180,12 +180,23 @@ def of_label(label: str, body: str, line: int, quote: str) -> str:
     return ""
 
 
+# The parts of the rulings of Estonia's Supreme Court ("MENETLUSOSALISTE PÕHJENDUSED") and of Czech courts ("II. Dovolání a vyjádření k němu").
+_PARTY_EAST = re.compile(
+    rf"{_NUMBERED}(?:asjaolud ja [\w ]*käik|(?:menetlusosaliste|(?:kassatsiooni)?menetluse poolte|poolte) (?:põhjendused|seisukohad)|(?:maa|haldus|ringkonna)kohtu (?:lahend|otsus|määrus)\w*\b[^.]*"
+    r"|(?:dosavadní |předchozí )?(?:průběh|vymezení) (?:řízení|věci)\b[^.]*|(?:obsah )?(?:kasační stížnost|dovolání|žalob)\w*(?: a vyjádření\b[^.]*)?|vyjádření \w+\b[^.]*|rozhodnutí (?:krajského|městského|odvolacího) soudu\b[^.]*)\W*$", re.I
+)
+_COURT_EAST = re.compile(
+    rf"{_NUMBERED}(?:(?:\w*kolleegiumi|üldkogu|riigikohtu)(?: \w+)? seisukoht|resolutsioon|riigikohus (?:otsustab|määrab)"
+    r"|(?:právní )?(?:posouzení|hodnocení|úvahy)\b[^.]*(?:soudem|soudu)|(?:přípustnost|důvodnost)\b[^.]*|závěr\b[^.]*|náklady řízení)\W*$", re.I
+)
+
+
 def _by_party(line: str) -> bool:
-    return bool(_PARTY.match(line) or _PARTY_LINE.match(line) or _PARTY_DE.match(line))
+    return bool(_PARTY_EAST.match(line) or _PARTY.match(line) or _PARTY_LINE.match(line) or _PARTY_DE.match(line))
 
 
 def _by_court(line: str) -> bool:
-    return bool(_COURT.match(line) or _COURT_LINE.match(line) or _COURT_DE.match(line))
+    return bool(_COURT_EAST.match(line) or _COURT.match(line) or _COURT_LINE.match(line) or _COURT_DE.match(line))
 
 
 def _reported(lines: list[str], line: int, quote: str) -> bool:

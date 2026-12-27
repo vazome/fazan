@@ -248,6 +248,7 @@ def find(query: str) -> list[dict[str, Any]]:
             (const_courts.IT_ADDRESS, 'fazan law const-courts text it "{}"'),
             (const_courts.CZ_ADDRESS, "fazan law const-courts text cz {}"),
             (courts.HK_ADDRESS, "fazan law courts text hk DIS={}"),
+            (courts.EE_ADDRESS, "fazan law courts text ee {}"),
             (efta_court.ADDRESS, "fazan law efta-court text https://eftacourt.int/cases/{}"),
             (eba_qa.ADDRESS, "fazan law eba-qa text {}"),
             (icj.ADDRESS, "fazan law icj list {}"),

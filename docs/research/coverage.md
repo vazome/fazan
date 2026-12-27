@@ -163,6 +163,7 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | 15 | [International Court of Justice](https://www.icj-cij.org/decisions) | not commercial | HTML; the PDFs ask for a human check | list the decisions of a case | medium | built: the list, and filing of a PDF saved in a browser. Filing was tried on invented PDFs only |
 | 16 | [Swedish courts](https://www.domstol.se/om-webbplatsen-och-digitala-kanaler/oppna-data/) | open data, no licence named | JSON API: number, words, days; some judgments as PDF | find and read | small | built: reports since 1981, judgments of the highest courts since March 2025. In reports of the labour and environmental courts Fazan cannot tell who speaks, and says so |
 | 17 | [Hong Kong courts](https://legalref.judiciary.hk/) | private study and research; commercial use on request | HTML: neutral citation, words | find and read | small | built: read by citation, search by words, not by days |
+| 18 | [Supreme Court of Estonia](https://rikos.rik.ee/Lahendid) | no terms found | HTML: number, words, days | find and read | small | built: read by number, search by words and days, 25 results at most. The oldest ruling read is of 1996 |
 
 ## Figures and open data
 

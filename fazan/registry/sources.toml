@@ -594,6 +594,11 @@ names = ["Slov-Lex", "Zbierka zákonov", "Slovakia", "Slovak", "Slovak Republic"
 homepage = "https://www.slov-lex.sk"
 
 [[body]]
+id = "ee-riigikohus"
+names = ["Supreme Court of Estonia", "Riigikohus", "Estonian Supreme Court"]
+homepage = "https://www.riigikohus.ee"
+
+[[body]]
 id = "ee-law"
 names = ["Riigi Teataja", "Estonia", "Estonian", "Eesti"]
 homepage = "https://www.riigiteataja.ee"
@@ -1987,6 +1992,15 @@ holds = "Slovak acts, decrees and government orders in Slovak, also of Czechoslo
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "ee/supreme-court"
+bodies = ["ee-riigikohus"]
+url = "https://rikos.rik.ee/Lahendid"
+command = "fazan law courts text ee <number, such as 3-2-1-25-10>"
+holds = "rulings of the Supreme Court of Estonia by number, words and day, in Estonian, the oldest found is of 1996. Opinions of single judges are documents of their own. No lower courts"
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "ee/laws"
