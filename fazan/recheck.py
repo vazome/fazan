@@ -57,6 +57,8 @@ def fresh_command(record: dict[str, Any]) -> list[str] | None:
     allowed = _READONLY_SUB.get(command[0])
     if allowed is not None and (len(command) < 2 or command[1] not in allowed):
         return None
+    if command[:3] == ["law", "icj", "add"]:  # it reads a file that the user saved, and would find it unchanged for ever
+        return None
     then = _asked_on(record)
     out: list[str] = []
     skip = False

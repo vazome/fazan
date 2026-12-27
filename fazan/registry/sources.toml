@@ -1084,9 +1084,30 @@ checked = 2026-12-25
 id = "un/treaties"
 bodies = ["un-treaties"]
 url = "https://treaties.un.org/"
-holds = "which State is bound by a UN treaty, since when, with which reservations"
+command = "fazan law treaty un <number, such as V-2> <State>"
+holds = "which State joined a UN treaty, on which day, with which reservations and objections. The list gives the day of the deposit, not the day the treaty began to bind the State. Personal, non-commercial use only"
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-27
+
+[[source]]
+id = "hcch/status"
+bodies = ["HCCH"]
+url = "https://www.hcch.net/en/instruments/conventions"
+command = "fazan law treaty hague <number or words, such as 28> <State> --with <other State>"
+holds = "for which States a Hague convention is in force and since when (service abroad, taking of evidence, apostille, child abduction, protection of children), with reservations and with the States that accepted an accession. Not for commercial purposes"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "icj/decisions"
+bodies = ["ICJ"]
+url = "https://www.icj-cij.org/decisions"
+command = "fazan law icj list <number of the case, such as 178>"
+holds = "judgments, advisory opinions and orders of the International Court of Justice, with the opinions of single judges. The command names the files; a person opens the PDF, and `fazan law icj add` files it. Not for commercial purposes"
+automation = "person_only"
+reason = "the PDFs stand behind a check for people"
+routes = ["shared-browser"]
+checked = 2026-12-27
 
 [[source]]
 id = "un/wipolex"
