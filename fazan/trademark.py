@@ -417,7 +417,7 @@ def _us_text(number: str, a: argparse.Namespace) -> None:
         _none("us", f"no record {number}")
     if status != 200:
         _failed("us", f"HTTP {status}", keys)
-    text = pdf_text(body)
+    text = pdf_text(body, marks=True)
     identity = "confirmed" if re.search(rf"(?<!\d){number}(?!\d)", re.sub(r"(?<=\d)[/,](?=\d)", "", text)) else "unconfirmed"
     _law._warn_identity(identity, number)
     # shortcut: mark, owner and dates stay in the text of the PDF, read them into fields once USPTO publishes the format of its XML again

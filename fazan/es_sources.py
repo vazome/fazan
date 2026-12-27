@@ -210,7 +210,7 @@ def _save_pdf(a: argparse.Namespace, base: str, url: str, title: str, describe: 
         die(f"not found (HTTP {status}): {url}", EXIT_NOT_FOUND, tool=TOOL)
     if status != 200 or not body.strip():
         die(f"HTTP {status} or an empty answer for {url}", EXIT_UPSTREAM, tool=TOOL)
-    text = pdf_text(body)
+    text = pdf_text(body, marks=True)
     fields = describe(text)
     issue = re.search(r"/utilsEADOP/PDF/(\d+)/", final_url)  # the portal can answer with a page of another gazette
     if issue and fields["identity"] == "unconfirmed" and issue[1] != str(fields.get("dogc")):

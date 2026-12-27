@@ -18,6 +18,7 @@ from fazan import _law, applicable
 from fazan._http import EXIT_UPSTREAM, die
 from fazan.us import us_dates
 from fazan.us_states import TOOL, Change, Page, Reader, Wording, absent, fetch, flat, unknown
+from fazan.us_states_editions import layout
 from fazan.us_states_notes import KEPT_S
 from fazan.us_states_table import State
 
@@ -120,8 +121,7 @@ class Section(Reader):
             if known.status != 200 or not known.body.startswith(b"%PDF"):
                 self.broken(known, "no edition")
             return Edition(year, (), page)
-        text, problem = _law.pdftotext("-", "-layout", body=page.body) if page.status == 200 else ("", "no answer")
-        versions, odd = self._versions(text) if not problem else ((), "")
+        versions, odd = self._versions(layout(page.body)) if page.status == 200 else ((), "")
         if not versions and not odd:
             self.broken(page, "no text of the section")
         return Edition(year, versions, page, odd)

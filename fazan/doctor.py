@@ -88,7 +88,7 @@ def _site(name: str) -> Finding:
 def _pdf() -> Finding:
     if shutil.which("pdftotext"):
         return "Environment", "OK", "pdftotext (PDF text extraction)", ""
-    return "Environment", "MISSING", "pdftotext not found (needed to read PDFs)", "sudo apt install poppler-utils, or brew install poppler"
+    return "Environment", "OPTIONAL", "pdftotext not found: PDFs are read without it, but more pages will ask you to compare them, and the laws of Indiana, Iowa and Maryland and some acts of Connecticut need it", "sudo apt install poppler-utils, or brew install poppler"
 
 
 def _browser() -> Finding:

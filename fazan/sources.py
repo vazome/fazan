@@ -427,8 +427,6 @@ def _store(
     sample = body[:3000].decode("utf-8", "replace") if ext == ".txt" else text[:3000]
     if _CHALLENGE.search(sample):
         die(f"{final_url} shows a check for people instead of the document. {NEXT_ROUTES.format(url=url)}", EXIT_UPSTREAM, tool=TOOL)
-    if is_pdf and a.expect and not shutil.which("pdftotext"):
-        die("pdftotext is not installed, so this PDF cannot be read and nothing was saved: sudo apt install poppler-utils, or brew install poppler", EXIT_UPSTREAM, tool=TOOL)
     words = "" if not a.expect else _law.pdf_text(body) if is_pdf else text or body.decode("utf-8", "replace")
     if is_pdf and a.expect and not words:
         die("no text can be read in this PDF (a scan, or a damaged file), so nothing shows that it is the document: nothing was saved. Save the page as HTML, or read the PDF with OCR first", EXIT_UPSTREAM, tool=TOOL)

@@ -259,7 +259,7 @@ def cmd_text(a: argparse.Namespace) -> None:
     status, body, headers, final_url = _get(chosen["url"], accept="application/pdf")
     if status != 200 or not body.lstrip().startswith(b"%PDF"):  # the page names the file, so its absence is a fault of the site
         die(f"HTTP {status} or no PDF at {chosen['url']}", EXIT_UPSTREAM, tool=TOOL)
-    text = pdf_text(body)
+    text = pdf_text(body, marks=True)
 
     number = _number_in(title) or _number_in(name)
     wanted = None if address else asked

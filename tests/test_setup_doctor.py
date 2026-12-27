@@ -117,7 +117,7 @@ class TestDoctor(Home):
 
     def test_a_sandbox_or_a_missing_program_fails(self) -> None:
         code, out = self.doctor(reachable=False, programs=())
-        self.assertEqual((code, out.count("MISSING")), (EXIT_BLOCKED, 5))
+        self.assertEqual((code, out.count("MISSING")), (EXIT_BLOCKED, 4))
         # The shared network hint is printed once rather than repeated for every unreachable site.
         self.assertEqual(out.count("network_access = true"), 1)
         self.assertIn("poppler", out)
@@ -162,9 +162,9 @@ class TestHonestMessages(Home):
         pdf = self.home / "saved.pdf"
         pdf.write_bytes(b"%PDF-1.4 x")
         a = argparse.Namespace(file=str(pdf), url="https://www.boe.es/x.pdf", via="user", expect="Invented title", copied_at=None, out=str(self.home / "out"))
-        for installed, text, said in ((None, "", "pdftotext is not installed"), ("x", "", "no text can be read"), ("x", "other words", "it is not the document")):
+        for text, said in (("", "no text can be read"), ("other words", "it is not the document")):
             err = io.StringIO()
-            with self.subTest(said=said), mock.patch.object(sources.shutil, "which", return_value=installed), mock.patch.object(sources._law, "pdf_text", return_value=text), contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as stopped:
+            with self.subTest(said=said), mock.patch.object(sources._law, "pdf_text", return_value=text), contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as stopped:
                 sources.cmd_add(a)
             self.assertEqual(stopped.exception.code, EXIT_UPSTREAM)
             self.assertIn(said, err.getvalue())

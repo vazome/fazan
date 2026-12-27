@@ -15,6 +15,7 @@ from urllib.parse import unquote
 from fazan import japanese, passages
 from fazan._law import ORDINAL
 from fazan.act import recognise
+from fazan.pdfium import UNSURE
 from fazan.stored import Problem
 
 MIN_QUOTE = 20
@@ -88,6 +89,21 @@ def locate(body: str, quote: str, *, allow_short: bool = False) -> int:
     return locate_all(body, quote, allow_short=allow_short)[0]
 
 
+_LINE_END = re.compile(rf"([^\W_]+){re.escape(UNSURE)}(?=([^\W_]+))")
+
+
+def line_ends(text: str, parts: list[str]) -> str:
+    """The text of a PDF as the quotation reads the words cut at a line end, with a hyphen or without: the page allows both, and "Civil- und" too."""
+    def read(m: re.Match[str]) -> str:
+        said = next((mark for mark in (UNSURE, "-", "- ") if any(f"{m[1]}{mark}{m[2]}" in p for p in parts)), "")
+        return m[1] + said
+    return _LINE_END.sub(read, text) if UNSURE in text else text
+
+
+def cut_words(text: str) -> list[str]:
+    return [f"{a}-{b}" for a, b in _LINE_END.findall(text)]
+
+
 def cut(text: str, size: int = 80) -> str:
     """A quotation for a message, and whether there is more of it."""
     return repr(text if len(text) <= size else text[:size] + "…")
@@ -99,6 +115,7 @@ def _parts(quote: str) -> list[str]:
 
 def _finds(body: str, parts: list[str]) -> Iterator[tuple[int, int, str, str, str]]:
     """(first line, last line, the text before, what [...] left out, the text after) of every place in the law's own words where all parts stand in order."""
+    body = line_ends(body, parts)
     values = f"\n{passages.ROWS}\n" in body
     for start, run in _non_note_runs(body):
         text = flat("\n".join(run))

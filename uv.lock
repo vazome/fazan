@@ -353,6 +353,7 @@ dependencies = [
     { name = "httpx" },
     { name = "lxml" },
     { name = "pdfplumber" },
+    { name = "pypdfium2" },
     { name = "trafilatura" },
 ]
 
@@ -367,6 +368,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28" },
     { name = "lxml", specifier = ">=5.3" },
     { name = "pdfplumber", specifier = ">=0.11" },
+    { name = "pypdfium2", specifier = ">=5.0" },
     { name = "trafilatura", specifier = ">=2.0" },
 ]
 

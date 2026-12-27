@@ -43,7 +43,7 @@ def _download_of(record: dict[str, Any]) -> dict[str, Any]:
 def _text_of(path: Path) -> str:
     """The text of a saved file without our header; "" for a PDF that cannot be read in full."""
     if path.suffix == ".pdf":
-        return _law.pdf_text(path.read_bytes())
+        return _law.pdf_text(path.read_bytes(), marks=True)
     text = path.read_text(encoding="utf-8", errors="replace")
     _, sep, after = text.partition("\n---\n")
     return after if sep and path.suffix == ".md" else text

@@ -60,7 +60,9 @@ class Start:
 def layout(body: bytes) -> str:
     """A PDF with its indents, "" when it cannot be read."""
     text, problem = _law.pdftotext("-", "-layout", body=body)
-    return "" if problem else _law.join_soft_hyphens(text)
+    if problem == _law.NO_PDFTOTEXT:
+        die(f"this source prints its laws as PDFs whose indents count, and only pdftotext gives them. {problem}", EXIT_UPSTREAM, tool=_law.TOOL)
+    return "" if problem else _law.join_soft_hyphens(text.replace("\f", "\n"))
 
 
 def paragraphs(lines: list[str], begins: Callable[[str, str, str], bool]) -> list[str]:
