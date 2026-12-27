@@ -13,6 +13,7 @@ from typing import Any, Callable
 
 from fazan import _law
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, safe_filename
+from fazan.passages import note
 
 TOOL = "law"
 IMAGE = "[IMAGE: see the page]"
@@ -58,10 +59,10 @@ class Court:
 # ---------------- shared ----------------
 
 
-def _get(url: str, court: str) -> Page:
+def _get(url: str, court: str, hint: str = "") -> Page:
     status, body, headers, final = cached_get(url, timeout=90.0, ttl_s=_law.FRESH_S, min_interval_s=1.0, tool=TOOL)
     if status in (404, 410):
-        die(f"the site of the {court} has no page for this number: {url}. This does not show that there is no such decision", EXIT_NOT_FOUND, tool=TOOL)
+        die(f"the site of the {court} has no page for this number: {url}. This does not show that there is no such decision{hint}", EXIT_NOT_FOUND, tool=TOOL)
     doc = _law._html_doc(body, headers) if status == 200 and body.strip() else None
     if doc is None:
         die(f"the site of the {court} answered HTTP {status} without a page, which says nothing about the decision: {url}", EXIT_UPSTREAM, tool=TOOL)
@@ -163,10 +164,67 @@ def _pt_read(ref: tuple[int, int]) -> Decision:
     return Decision(f"Acórdão {asked}", day, "Acórdão", out, page, url, fields={"separate_opinions": out.count(SEPARATE)})
 
 
+# ---------------- France ----------------
+
+FR = "https://www.conseil-constitutionnel.fr/decision/"
+FR_ADDRESS = r"//(?:www\.)?conseil-constitutionnel\.fr/(?:decision/\d{4}/|node/)?(\d{4,}(?:_\d+)*[A-Z]{1,5}\d{0,2})(?:\.htm)?(?![\w.])"
+FR_NUMBER = r"\d{2}(?:\d\d)?-\d{1,5}(?:/\d{1,5})* (?:DC|QPC|LP|LOM|FNR|L|AN|SEN|PDR|ELEC|REF|ORGA|RIP|I|D|AR16)"
+FR_ECLI = r"ECLI:FR:CC:\d{4}:\d{2,4}\.\d+\.[A-Z]{1,4}\d{0,2}"
+FR_NOTE = note("Conseil constitutionnel")
+_FR_HEAD = re.compile(rf"Décision n° ({FR_NUMBER}) du (.+)")
+_FR_EDITORS = re.compile(r"(?:JORF n°|Journal officiel du |Recueil, p\.|ECLI ?:)")
+
+
+def _fr_parse(asked: str) -> str | None:
+    """The number as the site writes it: "2020-858/859 QPC", "71-44 DC"."""
+    if address := re.search(FR_ADDRESS, asked, re.I) or re.fullmatch(r"(\d{4,}(?:_\d+)*[A-Z]{1,5}\d{0,2})", asked, re.I):
+        # "7144DC" is 71-44 DC, "2023849DC" 2023-849 DC: the year has four digits since 2000
+        m = re.fullmatch(r"((?:20\d\d)|\d\d)(\d+(?:_\d+)*)([A-Z]+\d*)", address[1], re.I)
+        return f"{m[1]}-{m[2].replace('_', '/')} {m[3].upper()}" if m else None
+    if ecli := re.fullmatch(r"ECLI:FR:CC:\d{4}:(\d+)\.(\d+)\.(\w+)", re.sub(r"\s", "", asked), re.I):
+        return f"{ecli[1].removeprefix('19') if len(ecli[1]) == 4 else ecli[1]}-{ecli[2]} {ecli[3].upper()}"  # 1999.419.DC is 99-419 DC
+    text = re.sub(r"^(?:décision )?(?:n(?:°|o|º)s? ?)?(?=\d)", "", re.sub(r"\s*/\s*", "/", asked), flags=re.I).upper()
+    return text if re.fullmatch(FR_NUMBER, text) else None
+
+
+def _fr_read(number: str) -> Decision:
+    court = "Conseil constitutionnel"
+    short, count, kind = re.fullmatch(r"(\d+)-(\S+) (\w+)", number).groups()  # type: ignore[union-attr]
+    url = f"{FR}{_year(short)}/{short}{count.replace('/', '_')}{kind}.htm"
+    page = _get(url, court, ". A decision on joined cases has all their numbers: 2020-858/859 QPC")
+    heads = [" ".join(h.text_content().split()) for h in page.doc.xpath("//article//h1 | //h1")]
+    head = next((m for h in heads if (m := _FR_HEAD.fullmatch(h))), None)
+    places = page.doc.xpath('//article//div[contains(@class, "field--name-field-contenu-original")]')
+    lines = lines_of(places[0]) if places else []
+    if not head or not lines:
+        _absent(court, number, url, "it has no heading with a number, or no text")
+    ecli = re.search(r"ECLI ?: ?FR ?: ?CC ?: ?(\d{4}) ?: ?(\d+)\.(\d+)\.(\w+)", "\n".join(lines[-6:]))
+    if head[1] != number or ecli and (_year(ecli[2]), ecli[3], ecli[4]) != (_year(short), count.split("/")[0], kind):  # type: ignore[index]
+        _absent(court, number, url, f"it holds the decision {head[1]}{f', {ecli[0]}' if ecli else ''}")  # type: ignore[index]
+    text = " ".join(lines)
+    if not ecli and number not in text:
+        _absent(court, number, url, "its text does not carry the number")
+    days = day_in(head[2])  # type: ignore[index]
+    if len(days) != 1 or int(days[0][:4]) - _year(short) not in range(4):
+        _absent(court, number, url, "its heading has no day")
+    if days[0] not in day_in(text):
+        info(f"WARNING: the day {days[0]} stands in the heading of the page, not in the text of the decision", tool=TOOL)
+    # What follows the last words of the court: where it was printed, and its ECLI.
+    end = next((n for n in range(max(0, len(lines) - 6), len(lines)) if _FR_EDITORS.match(lines[n])), len(lines))
+    return Decision(
+        number, days[0], "Décision", [*lines[:end], *(FR_NOTE + line for line in lines[end:])], page, url,
+        fields={"ecli": re.sub(r"\s", "", ecli[0]) if ecli else None, "day_read_in": "text and heading" if days[0] in day_in(text) else "heading"},
+    )
+
+
 COURTS = {
     "pt": Court(
         "Tribunal Constitucional (Portugal)", "Portuguese", "no: the official version is the one in the archives of the court",
         "Tribunal Constitucional, Portugal (https://www.tribunalconstitucional.pt)", "Free to copy without aim of profit, with the source named", "268/2023", _pt_parse, _pt_read,
+    ),
+    "fr": Court(
+        "Conseil constitutionnel (France)", "French", "published by the court itself; of the laws it reprints, only the Journal officiel counts",
+        "Conseil constitutionnel (https://www.conseil-constitutionnel.fr)", "Free to copy: name the site, the number and the day, and do not change the words", "2023-849 DC", _fr_parse, _fr_read,
     ),
 }
 
@@ -189,7 +247,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         info(f"WARNING: {pictures} image(s) are not in the text saved: look at them on {d.citation_url}", tool=TOOL)
     if len(text) < _law.MIN_TEXT:
         info(f"WARNING: the text is very short, maybe not the whole decision: compare it with {d.citation_url}", tool=TOOL)
-    info("the parties' views are not marked in this text, and later decisions are not named: read around the words you quote", tool=TOOL)
+    info("read around the words you quote: the text also tells what the parties said. It names no later decision", tool=TOOL)
     _law.save_document(
         a.out,
         safe_filename(f"{a.country.upper()}_CC_{re.sub(r'^[^0-9]*(?=[0-9]+/)', '', d.id)}"),

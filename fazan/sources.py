@@ -68,6 +68,7 @@ IDENTIFIERS = [
     ("Austrian court", r"\d{1,2} ?O[BS](?:A|S)? ?\d{1,5}/\d\d ?[a-z]?|R[ao] ?\d{4}/\d\d/\d{4}|[GILW]\d{3} \d{7}-\d+(?:/\d+[EZ])?", "W101 2345895-1", "TOOL", 'fazan law at-courts text "{id}"'),
     ("ECLI", fr_courts.ECLI, "ECLI:FR:CECHR:2025:467982.20251024", "TOOL", "fazan law fr-courts text {id}"),
     ("French appeal court", fr_courts.APPEAL_NUMBER, "22PA01234", "TOOL", "fazan law fr-courts text {id}"),
+    ("Conseil constitutionnel", rf"{const_courts.FR_NUMBER}|{const_courts.FR_ECLI}", "2023-849 DC", "TOOL", 'fazan law const-courts text fr "{id}"'),
     # other courts of Portugal number their rulings the same way, so the name of the court has to be there
     ("Portuguese Constitutional Court", rf"(?=.*(?:\bTC\b|TRIBUNAL CONSTITUCIONAL)){const_courts.PT_NUMBER}", "ACÓRDÃO DO TC 268/2023", "TOOL", 'fazan law const-courts text pt "{id}"'),
     ("US public law", rf"{us_docs.LAW}|1\d\d-\d{{1,4}}", "P.L. 116-283", "TOOL", 'fazan law us-docs text "{id}"'),
@@ -232,6 +233,7 @@ def find(query: str) -> list[dict[str, Any]]:
             (rf"^{at_courts.ADDRESS}", "fazan law at-courts text {}"),
             (fr_courts.ADDRESS, "fazan law fr-courts text {}"),
             (nl_courts.ADDRESS, "fazan law nl-courts text {}"),
+            (const_courts.FR_ADDRESS, "fazan law const-courts text fr {}"),
             (const_courts.PT_ADDRESS, "fazan law const-courts text pt {}"),
             (rf"^({us_docs.ADDRESS})$", 'fazan law us-docs text "{}"'),
             (us_cases.ADDRESS, "fazan law us-cases text {}"),

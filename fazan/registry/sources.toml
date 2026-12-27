@@ -491,6 +491,11 @@ names = ["Irish Statute Book", "Ireland", "Irish"]
 homepage = "https://www.irishstatutebook.ie"
 
 [[body]]
+id = "fr-cc"
+names = ["Conseil constitutionnel", "French Constitutional Council", "Constitutional Council of France", "Consejo Constitucional de Francia"]
+homepage = "https://www.conseil-constitutionnel.fr"
+
+[[body]]
 id = "fr-law"
 names = ["Légifrance", "France", "French"]
 homepage = "https://www.legifrance.gouv.fr"
@@ -1726,6 +1731,15 @@ automation = "person_only"
 reason = "answers programs with an empty page"
 routes = ["shared-browser", "user"]
 checked = 2026-12-25
+
+[[source]]
+id = "fr/constitutional-council"
+bodies = ["fr-cc"]
+url = "https://www.conseil-constitutionnel.fr/les-decisions"
+command = "fazan law const-courts text fr \"<number, such as 2023-849 DC>\""
+holds = "decisions of the Conseil constitutionnel by number, in French, from 1958 on. No search here: a person can search at https://www.conseil-constitutionnel.fr/les-decisions"
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "fr/administrative-courts"

@@ -23,7 +23,19 @@ fazan law fr-courts text 24DA00814        # or an ECLI:FR:CE..., an id from the 
 
 ## What it does not cover
 
-- **The ordinary courts** (Cour de cassation, cours d'appel, tribunaux judiciaires), the asylum court (CNDA) and the Conseil constitutionnel. Say in the answer that they were not searched.
+- **The ordinary courts** (Cour de cassation, cours d'appel, tribunaux judiciaires), and the asylum court (CNDA). Say in the answer that they were not searched.
 - **Older decisions:** those of interest are on [ArianeWeb](https://www.conseil-etat.fr/arianeweb/), which the user opens.
 - **Later steps:** the site does not say whether a decision was appealed, quashed or corrected. Search its number to find decisions that name it, and say what you could not check.
 - **The search is that of the site's own page** and is not documented. If its answers change, the command fails and does not say "not found".
+
+# Conseil constitutionnel
+
+```bash
+fazan law const-courts text fr "2023-849 DC"        # or "2020-858/859 QPC", ECLI:FR:CC:..., or the address
+```
+
+- **The number** is the year, the count and the kind: `DC` (a law before it is signed), `QPC` (a question from a court), `L`, `LP` and others. Before 2000 the year has two digits: `71-44 DC`. Joined cases have all their numbers.
+- **The court's own reasons** begin after "s'est fondé sur ce qui suit". There too it first tells what a party claims ("Les requérants soutiennent que ..."). `check` warns when you quote that.
+- The abstracts, the press release and the commentary on the site are not the decision, and are not saved.
+- **The day** is the one on which the decision was made public. For some old ones it stands only in the heading of the page: the command says so.
+- There is no search here: a person can use `https://www.conseil-constitutionnel.fr/les-decisions`.
