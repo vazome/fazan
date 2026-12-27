@@ -446,6 +446,11 @@ names = ["Internetowy System Aktów Prawnych", "Dziennik Ustaw", "ISAP", "Poland
 homepage = "https://isap.sejm.gov.pl"
 
 [[body]]
+id = "it-cc"
+names = ["Constitutional Court of Italy", "Italian Constitutional Court", "Corte costituzionale", "Tribunal Constitucional de Italia"]
+homepage = "https://www.cortecostituzionale.it"
+
+[[body]]
 id = "it-law"
 names = ["Normattiva", "Italy", "Italian", "Italia"]
 homepage = "https://www.normattiva.it"
@@ -1631,6 +1636,15 @@ holds = "Polish law from the parliament. Search by title: https://api.sejm.gov.p
 law = true
 automation = "allowed"
 checked = 2026-12-25
+
+[[source]]
+id = "it/constitutional-court"
+bodies = ["it-cc"]
+url = "https://dati.cortecostituzionale.it/"
+command = "fazan law const-courts text it <number>/<year>"
+holds = "judgments and orders of the Italian Constitutional Court from 1956 on, in Italian, from its open data (CC BY-SA 3.0), made anew once a week. The titles of the parts are left out. The site for readers, https://www.cortecostituzionale.it, asks programs for a human check: a person can search there"
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "it/laws"

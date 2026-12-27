@@ -1,6 +1,10 @@
 """Offline tests for fazan/const_courts.py, on small invented decisions in the form of each court's site."""
 from __future__ import annotations
 
+import io
+import json
+import zipfile
+
 import httpx
 
 from fazan import evidence, recheck, sources
@@ -142,11 +146,79 @@ class TestFrance(CourtCase):
         self.refused("467982", self.page(whole), EXIT_USAGE)
 
 
+def archive(*records: dict, year: int = 2023, coding: str = "cp1252") -> httpx.Response:
+    inner, outer = io.BytesIO(), io.BytesIO()
+    with zipfile.ZipFile(inner, "w") as z:
+        z.writestr(f"Cc_Opendata_Pronunce_{year}.json", json.dumps({"elenco_pronunce": records}, ensure_ascii=False).encode(coding))
+    with zipfile.ZipFile(outer, "w") as z:
+        z.writestr("Cc_Opendata_Pronunce_1999_json.zip", b"x")
+        z.writestr(f"Cc_Opendata_Pronunce_{year}_json.zip", inner.getvalue())
+    return httpx.Response(200, content=outer.getvalue(), headers={"content-type": "application/zip"})
+
+
+class TestItaly(CourtCase):
+    country = "it"
+    END = (
+        "per questi motivi\r\n LA CORTE COSTITUZIONALE\r\n dichiara non fondata la questione sull'aquilone.\r\n Così deciso in Roma, nella sede della Corte costituzionale, Palazzo della Consulta, il 20 dicembre 2022.\r\n F.to:\r\n"
+        " Il Presidente\r\n Depositata in Cancelleria l' 8 gennaio 2023."
+    )
+
+    def record(self, **changed: str) -> dict:
+        return {
+            "collegio": "composta dai signori: Presidente;&#13;", "numero_pronuncia": "901", "anno_pronuncia": "2023", "data_decisione": "20/12/2022", "data_deposito": "08/01/2023", "ecli": "ECLI:IT:COST:2023:901",
+            "epigrafe": "ha pronunciato la seguente&#13;nel giudizio sull'aquilone.&#13;", "tipologia_pronuncia": "S", "dispositivo": self.END,
+            "testo": "1.- Il rimettente ritiene che l'aquilone sia del vento, e lo scrive in una lunga ordinanza che nessuno ha ancora letto fino in fondo.\r\n 2.- L’aquilone è di chi tiene il filo.&#13;", **changed,
+        }
+
+    def test_a_decision_is_cut_out_of_the_open_data(self) -> None:
+        for asked in ("901/2023", "sentenza n. 901 del 2023", "ECLI:IT:COST:2023:901", "https://www.cortecostituzionale.it/actionSchedaPronuncia.do?anno=2023&numero=901"):
+            with self.subTest(asked):
+                code, rows, err = self.ask(asked, archive(self.record(numero_pronuncia="900", ecli="ECLI:IT:COST:2023:900"), self.record()))
+                self.assertEqual((code, [r["format"] for r in rows]), (0, ["json", "markdown_from_json"]), err)
+                r = rows[1]
+                self.assertEqual((r["id"], r["kind"], r["official"], r["jurisdiction"], r["type"], r["decision_date"], r["filed"], r["day_read_in"]), ("ECLI:IT:COST:2023:901", "judgment", True, "it", "Sentenza", "2022-12-20", "2023-01-08", "text"))
+                self.assertEqual({q.url.host for q in self.requests}, {"dati.cortecostituzionale.it"})
+        self.assertIn("ha pronunciato la seguente\n\nnel giudizio", self.saved())
+        good = self.check("L’aquilone è di chi tiene il filo")
+        self.assertEqual(good["result"], "passed")
+        self.assertEqual(self.check("L’aquilone è di chi taglia il filo")["result"], "blocked")
+
+    def test_the_day_of_the_text_counts_and_not_that_of_the_data(self) -> None:
+        code, rows, err = self.ask("901/2023", archive(self.record(data_decisione="20/12/2023")))
+        self.assertEqual((code, rows[1]["decision_date"]), (0, "2022-12-20"))
+        self.assertIn("WARNING: the text says that the decision was made on 2022-12-20", err)
+        code, rows, err = self.ask("901/2023", archive(self.record(dispositivo="per questi motivi LA CORTE COSTITUZIONALE dichiara.")))
+        self.assertEqual((code, rows[1]["day_read_in"]), (0, "data of the court"))
+        self.assertIn("gives no day of decision", err)
+
+    def test_old_texts_cut_into_lines_become_paragraphs(self) -> None:
+        text = "Ritenuto in fatto:            \r\n     L'aquilone  vola  sopra  il  \r\n mare.&#13;"
+        self.ask("901/2023", archive(self.record(testo=text, dispositivo="per questi motivi\r\n        LA CORTE COSTITUZIONALE \r\n     dichiara  non  fondata \r\n la questione.\r\n     Così  deciso in Roma, il 20 \r\n dicembre 2022.")))
+        for line in ("ha pronunciato la seguente", "nel giudizio sull'aquilone.", "L'aquilone vola sopra il mare.", "dichiara non fondata la questione."):
+            self.assertIn(line, self.saved().splitlines())
+
+    def test_what_does_not_prove_itself_is_not_saved(self) -> None:
+        for name, answer, code in (
+            ("no such number", archive(self.record(numero_pronuncia="902", ecli="ECLI:IT:COST:2023:902")), EXIT_NOT_FOUND), ("another ECLI", archive(self.record(ecli="ECLI:IT:COST:2023:902")), EXIT_NOT_FOUND),
+            ("twice", archive(self.record(), self.record()), EXIT_NOT_FOUND), ("no court", archive(self.record(dispositivo="Così deciso il 20 dicembre 2022.")), EXIT_NOT_FOUND),
+            ("days of another year", archive(self.record(dispositivo=self.END.replace("2022", "2012"), data_decisione="20/12/2012")), EXIT_NOT_FOUND), ("no days", archive(self.record(dispositivo="LA CORTE COSTITUZIONALE", data_decisione="", data_deposito="")), EXIT_NOT_FOUND),
+            ("year missing", archive(self.record(), year=2022), EXIT_UPSTREAM), ("other fields", archive({"numero": "901"}), EXIT_UPSTREAM), ("no records", archive(), EXIT_UPSTREAM), ("a page", html("<p>Manutenzione</p>"), EXIT_UPSTREAM),
+            ("gone", httpx.Response(404, text="x"), EXIT_UPSTREAM),
+        ):
+            with self.subTest(name):
+                self.refused("901/2023", answer, code)
+        self.assertIn("is a sentenza", self.refused("ordinanza 901/2023", archive(self.record()), EXIT_USAGE))
+        self.refused("1/1950", archive(self.record()), EXIT_USAGE)
+        self.refused("legge 1/2023", archive(self.record()), EXIT_USAGE)
+
+
 class TestFind(CourtCase):
     def test_find_names_the_command(self) -> None:
         for asked, use in {
             "Acórdão do Tribunal Constitucional n.º 268/2023": 'pt "ACÓRDÃO DO TRIBUNAL CONSTITUCIONAL N.º 268/2023"',
             "https://www.tribunalconstitucional.pt/tc/acordaos/20230268.html": "pt 20230268",
+            "ECLI:IT:COST:2020:1": "it ECLI:IT:COST:2020:1",
+            "https://www.cortecostituzionale.it/actionSchedaPronuncia.do?anno=2020&numero=1": 'it "anno=2020&numero=1"',
             "2020-858/859 qpc": 'fr "2020-858/859 QPC"',
             "ECLI:FR:CC:2023:2023.849.DC": 'fr "ECLI:FR:CC:2023:2023.849.DC"',
             "https://www.conseil-constitutionnel.fr/decision/2023/2023849DC.htm": "fr 2023849DC",
