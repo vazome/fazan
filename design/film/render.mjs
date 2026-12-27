@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Draws the film: render.mjs [FOLDER] [--cache=FOLDER] [--preview | --video [--dark]]. film.sh calls it.
+// Draws the film: render.mjs [FOLDER] [--cache=FOLDER] [--apple | --preview | --video [--dark]]. film.sh calls it.
 // - `--video` draws a film.mp4 of 1920 by 1080 for places that take no AVIF. It does not loop: it starts with the first words and ends on the logo.
+// - `--apple` draws film-apple{,-dark}.avif for Safari. For every picture, Apple starts again from the last complete one, so a film with few of them
+//   plays at about 5 pictures a second. This one has a complete picture every 10, is narrower, and still weighs about twice as much.
 // - Several browsers each draw a run of frames in order, at the size of the film. Pictures go to ffmpeg through memory, not files.
 // - A drawing in four stand-in colours gives the light and the dark film at once (shm_unpack.c). Scenes with other colours (flags, or anything marked `data-colors`) are drawn twice.
 // - A picture that does not change is stored once, with a longer duration (mp4_vfr.mjs).
@@ -37,6 +39,7 @@ const args = process.argv.slice(2);
 const OUT_DIR = path.resolve(args.find((a) => !a.startsWith("--")) || path.resolve(FILM_DIR, "../../assets"));
 const VIDEO = args.includes("--video");
 const PREVIEW = VIDEO || args.includes("--preview"); // both are one theme, as an MP4
+const APPLE = !PREVIEW && args.includes("--apple");
 const PREVIEW_DARK = args.includes("--dark");
 const MP4_NAME = `${VIDEO ? "film" : "preview"}${PREVIEW_DARK ? "-dark" : ""}.mp4`;
 const cacheArg = args.find((a) => a.startsWith("--cache="));
@@ -54,7 +57,8 @@ const ENC_THREADS = Number(process.env.ENC_THREADS || 3);
 const W = VIDEO ? 1920 : 1680;
 const H = VIDEO ? 1080 : 900;
 const FPS = 60;
-const ENC_SIG = `v3_cu${CPU_USED}_crf${CRF}_lag${LAG}_${AOM_PARAMS}`;
+const APPLE_ARGS = ["-vf", "scale=1232:660:flags=lanczos:in_range=pc:out_range=pc", "-g", "10", "-keyint_min", "10"]; // the same shape as 1680 by 900
+const ENC_SIG = `v3_cu${CPU_USED}_crf${CRF}_lag${LAG}_${AOM_PARAMS}${APPLE ? APPLE_ARGS.join("_") : ""}`;
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 if (CACHE_DIR) fs.mkdirSync(CACHE_DIR, { recursive: true });
@@ -312,7 +316,8 @@ async function openWorker(idx) {
 // Boot Chrome workers and scan all frames in worker 0
 const tBoot0 = performance.now();
 const workers = await Promise.all(Array.from({ length: WORKERS }, (_, i) => openWorker(i)));
-const { still: STILL_FRAME, colors: COLORS, again: AGAIN, close: CLOSE } = workers[0].film;
+const { still, colors: COLORS, again: AGAIN, close: CLOSE } = workers[0].film;
+const STILL_FRAME = APPLE ? -1 : still; // the other run writes the stills
 const scanRes = await workers[0].send("Runtime.evaluate", {
   expression: `window.__scanAll()`,
   returnByValue: true,
@@ -380,6 +385,7 @@ function spawnFfmpegAv1(fifoPath, mp4Raw, threads) {
     "-i", fifoPath,
     "-video_track_timescale", String(FPS),
     "-color_range", "pc", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1",
+    ...(APPLE ? APPLE_ARGS : []),
     "-c:v", "libaom-av1", "-crf", String(CRF), "-cpu-used", String(CPU_USED),
     "-lag-in-frames", String(LAG),
     "-row-mt", "1", "-tiles", "2x2", "-threads", String(threads),
@@ -558,6 +564,7 @@ const pipeMs = performance.now() - tPipe0;
 
 // --- Stage 4: Zero-reencode concat into AVIF (or preview MP4) + still PNGs ---
 const tMux0 = performance.now();
+const avifName = (theme) => `${APPLE ? theme.replace("film", "film-apple") : theme}.avif`;
 function runCmd(cmd, args) {
   return new Promise((resolve, reject) => {
     const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
@@ -593,7 +600,7 @@ if (PREVIEW) {
         "-c", "copy",
         "-color_range", "pc", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1",
         "-loop", "0", "-f", "avif",
-        `${OUT_DIR}/${themeName}.avif`,
+        `${OUT_DIR}/${avifName(themeName)}`,
       ]);
       const stillRgb = `${WORK_DIR}/${themeName}_still.rgb`;
       if (fs.existsSync(stillRgb)) {
@@ -616,7 +623,7 @@ fs.rmSync(WORK_DIR, { recursive: true, force: true });
 console.log(
   `DONE in ${(totalMs / 1000).toFixed(2)}s (bundle=${(bundleMs / 1000).toFixed(2)}s, boot+scan=${(bootScanMs / 1000).toFixed(2)}s, render+encode=${(pipeMs / 1000).toFixed(2)}s, mux=${(muxMs / 1000).toFixed(2)}s, emitted=${totalEmitted})`
 );
-for (const name of PREVIEW ? [MP4_NAME] : ["film.avif", "film-dark.avif", "film.png", "film-dark.png"]) {
+for (const name of PREVIEW ? [MP4_NAME] : [avifName("film"), avifName("film-dark"), ...(APPLE ? [] : ["film.png", "film-dark.png"])]) {
   const p = `${OUT_DIR}/${name}`;
   if (fs.existsSync(p)) console.log(`  ${name.padEnd(16)}: ${fs.statSync(p).size.toLocaleString()} bytes`);
 }
