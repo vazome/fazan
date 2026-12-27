@@ -50,12 +50,13 @@ A `robots.txt` alone does not close a source. It is written for crawlers, and Fa
 | 17 | [Hong Kong](https://www.elegislation.gov.hk/) | per section, from 1997 | commercial use allowed; indemnity clause | parts of large zip files; the site itself sends programs to a browser check | English, Chinese | compare by date | medium | built: compare by date; the rules of amending ordinances stay an open point |
 | 18 | [Lithuania (e-Seimas)](https://e-seimas.lrs.lt/) | the site lists the editions of an act; texts not tested | CC BY 4.0 for the open data | HTML | Lithuanian | to be shown | large | later |
 | 19 | [Ireland (Revised Acts)](https://revisedacts.lawreform.ie/) | dated PDFs of whole acts | CC BY 4.0 | HTML, PDF | English | find and read; compare later | large | later |
-| 20 | [Germany](https://www.gesetze-im-internet.de/) | none: the new federal portal plans earlier versions for 2028 | licence not settled | API | German | find and read | small | later |
+| 20 | [Germany](https://www.gesetze-im-internet.de/) | none: the new federal portal plans earlier versions for 2028 | no licence named; the ministry offers the files for programs | XML | German | today's text; an earlier day only when the whole act was not changed since | small | built: `fazan law de`, today's text, earlier days mostly not proven |
 | 21 | [Poland](https://api.sejm.gov.pl/eli/) | none: consolidated announcements | not found | API, PDF | Polish | find and read | medium | later |
 | 22 | [Ukraine](https://zakon.rada.gov.ua/) | listed; answered "too many requests" when tested | CC BY 4.0 | API | Ukrainian | to be shown | medium | later |
 | 23 | [Brazil](https://normas.leg.br/) | every wording, but dated by the day the law was signed | CC BY 4.0 | API | Portuguese | find and read. By date it would be wrong: article 406 of the Civil Code is about two months early | small | later |
 | 24 | [Romania](https://legislatie.just.ro/) | pages by date, but a new date can be only a note of the editors | none found | HTML, SOAP | Romanian | find and read | large | later |
-| 25 | [Sweden](https://data.riksdagen.se/), [Denmark](https://www.retsinformation.dk/), [Croatia](https://narodne-novine.nn.hr/), [Malta](https://legislation.mt/), [Uruguay](https://www.impo.com.uy/), [Argentina](https://www.infoleg.gob.ar/), [Mexico](https://www.diputados.gob.mx/LeyesBiblio/), [India](https://www.indiacode.nic.in/), [South Africa](https://www.gov.za/documents/acts) | today's text, or as published | differ | HTML or API | own | find and read; `fazan sources get` does this already for most | small to medium | later |
+| 25 | [Norway](https://lovdata.no/) (free files at [api.lovdata.no](https://api.lovdata.no/)) and [Sweden](https://data.riksdagen.se/) | today's text, with the changes of each section | NLOD 2.0; Sweden asks to be named | files, JSON | own | today's text, proven back to the last change of the section | medium | built: `fazan law no`, `fazan law se` |
+| 25 | [Denmark](https://www.retsinformation.dk/), [Croatia](https://narodne-novine.nn.hr/), [Malta](https://legislation.mt/), [Uruguay](https://www.impo.com.uy/), [Argentina](https://www.infoleg.gob.ar/), [Mexico](https://www.diputados.gob.mx/LeyesBiblio/), [India](https://www.indiacode.nic.in/), [South Africa](https://www.gov.za/documents/acts) | today's text, or as published | differ | HTML or API | own | find and read; `fazan sources get` does this already for most | small to medium | later |
 
 ## US states: statutes
 
@@ -177,7 +178,7 @@ Checked on 27 December 2026. Keys stay with you: Fazan reads them from environme
 | [Peru](https://spij.minjus.gob.pe/) | did not answer | another try |
 | [Colombia](https://www.suin-juriscol.gov.co/) | the terms forbid reproduction | permission |
 | [Singapore](https://sso.agc.gov.sg/) | the terms let programs in only from 3 to 7 in the morning, local time | a decision on waiting |
-| [Norway, Lovdata](https://lovdata.no/) | earlier wordings are a paid service. Today's acts and central regulations are free files under NLOD 2.0, found on 27 December 2026 and not built yet | a subscription, for earlier wordings |
+| [Norway, Lovdata](https://lovdata.no/) | earlier wordings are a paid service. Today's acts and central regulations are free files under NLOD 2.0, and `fazan law no` reads them | a subscription, for earlier wordings |
 | [Bulgaria](https://dv.parliament.bg/), [Greece](https://www.et.gr/) | only the gazette is free | - |
 | [UK Find Case Law](https://caselaw.nationalarchives.gov.uk/) | no command: the licence lets anybody read, search and download single judgments, and asks a licence for AI that works through many or for services built with it. One judgment at a time in a browser | a free licence from The National Archives |
 | [Spanish CENDOJ](https://www.poderjudicial.es/search/indexAN.jsp) | no command: refuses programs, and the terms forbid bulk download. One judgment at a time in a browser | - |
