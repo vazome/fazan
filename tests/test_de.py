@@ -84,6 +84,18 @@ class Germany(CountryCase):
         self.put(state("Hinweis", "Änderung durch Art. 2 G v. 1.12.2026 I Nr. 408 noch nicht berücksichtigt"))
         self.assertIn("gives no day for its start", str(self.run_law("text", self.act, "--article", "2a")[0]["gaps"]))
 
+    def test_the_start_of_the_last_act_proves_no_earlier_day(self) -> None:
+        # An act passed before it can have started after it, and the head does not name that one.
+        self.put(state("Stand", "Zuletzt geändert durch Art. 3 G v. 1.3.2024 I Nr. 62 mWv 5.3.2024"))
+        self.assertEqual(self.compare("2024-06-01")[0]["decision"], "incomplete")
+        self.assertEqual(self.compare("2026-12-01")[0]["decision"], "same")
+
+    def test_a_change_that_the_source_has_not_finished(self) -> None:
+        self.put(state("Hinweis", "Änderung durch Art. 1 G v. 14.11.2026 I Nr. 383 textlich nachgewiesen, dokumentarisch noch nicht abschließend bearbeitet"))
+        record, _ = self.run_law("text", self.act, "--article", "2a")
+        self.assertEqual(record["act_status"], "in_force")
+        self.assertIn("has not finished its work", str(record["gaps"]))
+
     def test_an_act_that_has_not_started_is_not_todays_law(self) -> None:
         self.put("", proof="Textnachweis ab: 1.4.2027")
         self.assertIn("after that day", self.ends(EXIT_UPSTREAM, "text", self.act, "--article", "2a"))

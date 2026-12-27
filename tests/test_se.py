@@ -190,6 +190,16 @@ class Sweden(CountryCase):
             self.site[self.url] = body
             self.ends(EXIT_UPSTREAM, "text", self.act)
 
+    def test_a_later_start_told_after_the_first_sentence(self) -> None:
+        self.put(TEXT.replace("Denna lag träder i kraft den 1 maj 2022 i fråga om 2 § och i övrigt den 1 oktober 2022.", "1. Denna lag träder i kraft den 1 maj 2022.\n\n2. Bestämmelsen i 6 § träder i kraft den 1 oktober 2022."))
+        self.assertEqual(self.compare("2022-06-01", article="1:6")[0]["decision"], "incomplete")
+        self.assertEqual(self.compare("2022-10-01", article="1:6")[0]["decision"], "same")
+
+    def test_the_number_of_the_next_act_right_under_the_rules_of_the_one_before(self) -> None:
+        _, _, rules = se.sections(TEXT.replace("ingåtts före ikraftträdandet.\n\n2022:908\n", "ingåtts före ikraftträdandet.\n2022:908\n"))
+        self.assertEqual(len(rules["2020:903"]), 2)
+        self.assertIn("1 maj 2022", rules["2022:908"][0])
+
 
 if __name__ == "__main__":
     unittest.main()

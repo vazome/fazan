@@ -7,6 +7,7 @@ was not changed since, or when the file was already made. For all other days a c
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 import io
 import re
 from typing import Any
@@ -30,6 +31,7 @@ _DAY = r"(\d{1,2})\.(\d{1,2})\.(\d{4})"
 _ACT = re.compile(rf"(?P<by>(?:Art\.|§|Artikel)[^;]*? )?(?P<kind>(?:G|V|Bek|Gesetz|Verordnung|Beschl|BVerfGE)\b\.?) (?:v\.|vom) {_DAY}(?P<rest>[^;]*)")
 _FROM = re.compile(rf"\b(?:mWv|ab|mit Wirkung (?:vom|von)) {_DAY}")
 _MISSING = re.compile(r"noch nicht (?:berücksichtigt|eingearbeitet)|nicht ausführbar", re.I)
+_UNFINISHED = re.compile(r"noch nicht abschließend bearbeitet", re.I)
 _GONE = re.compile(r"^\(?\s*(?:weggefallen|aufgehoben|gegenstandslos)\b", re.I)
 _BLOCKS = {"P", "DL", "DT", "DD", "LA", "table", "row", "BR", "Title", "pre", "Ident", "Revision", "TOC"}
 _OUT = {"FnR", "Footnotes", "fussnoten"}
@@ -179,7 +181,8 @@ def read(asked: str, article: str | None) -> Law:
     if not re.fullmatch(r"\d{8}", shown):
         die(f"the file {url} does not say when it was made; try again later", EXIT_UPSTREAM, tool=TOOL)
     done, coming, told = changes(root)
-    done = [_begins(root), *done]
+    # The head names only the act passed last. One passed before it can have started later, so its day proves nothing earlier.
+    done = [_begins(root), *(replace(c, starts="") if c.starts <= shown else c for c in done)]
     link = f"{SITE}{slug}/"
     norms = root.findall("norm")
     chosen = _wanted(norms, article) if article else norms
@@ -190,7 +193,9 @@ def read(asked: str, article: str | None) -> Law:
         die(f"{url} has no text that can be read here: look at {link}", EXIT_UPSTREAM, tool=TOOL)
     if article and (m := re.fullmatch(r"(§|Art|Artikel)(\d+\w*)", provisions[0].pid)):
         link += f"{'__' if m[1] == '§' else 'art_'}{m[2]}.html"
-    return Law(named.id, title, link, url, retrieved, body, shown, "", tuple(provisions), one=bool(article), whole=True, limits=LIMITS)
+    unfinished = [t for t in told if _UNFINISHED.search(t)]
+    open_ = (f"the source says that it has not finished its work on {len(unfinished)} of the last changes: {unfinished[0]!r}. Compare the words with the act in the Bundesgesetzblatt",) if unfinished else ()
+    return Law(named.id, title, link, url, retrieved, body, shown, "", tuple(provisions), one=bool(article), whole=True, limits=(*LIMITS, *open_))
 
 
 def find_laws(query: str) -> list[dict[str, str]]:

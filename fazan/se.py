@@ -98,6 +98,8 @@ def sections(text: str) -> tuple[list[_Section], dict[str, str], dict[str, list[
         head, tail = text, ""
     rules: dict[str, list[str]] = {}
     act = ""
+    # Some files write the number of the next act right under the rules of the one before it.
+    tail = re.sub(r"\n[ \t]*(\d{4}:\d+)[ \t]*(?=\n)", r"\n\n\1\n", tail)
     for part in re.split(r"\n\s*\n", tail):
         if re.fullmatch(r"\s*\d{4}:\d+\s*", part):
             act = part.strip()
@@ -151,13 +153,13 @@ def _headings_off(paragraphs: list[str]) -> list[str]:
 
 def _start_of(rule: list[str]) -> tuple[str, bool]:
     """(the day on which an act had started with all its parts, "" when it does not say so, whether it started in parts)."""
-    told = [m[0] for words in rule for m in _STARTS.finditer(words)][:1]
-    if not told or "bestämmer" in told[0]:
+    told = [re.split(r"(?<=\d{4})\.\s", m[0])[0] for words in rule for m in _STARTS.finditer(words)]
+    if not told or any("bestämmer" in x for x in told):
         return "", False
-    first = re.split(r"(?<=\d{4})\.\s", told[0])[0]
-    days = _law.dates_in(first)
-    parts = bool(re.search(r"i fråga om|i övrigt|såvitt avser|utom", first))
-    return (max(days), parts) if days else ("", False)
+    first = _law.dates_in(told[0])
+    days = [d for x in told for d in _law.dates_in(x)]  # a later sentence can give one section a later start
+    parts = bool(re.search(r"i fråga om|i övrigt|såvitt avser|utom", told[0])) or bool(first) and max(days) > max(first)
+    return (max(days), parts) if first else ("", False)
 
 
 def _page(number: str) -> str:
