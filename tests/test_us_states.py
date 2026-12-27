@@ -5,6 +5,7 @@ import contextlib
 from datetime import datetime
 import io
 import json
+from pathlib import Path
 import re
 import struct
 import unittest
@@ -12,7 +13,7 @@ from unittest import mock
 from urllib.parse import parse_qsl
 import zipfile
 
-from fazan import law, us_states, us_states_mo, us_states_mt, us_states_ok, us_states_vt, us_states_wv
+from fazan import law, passages, recheck, us_states, us_states_mo, us_states_mt, us_states_ok, us_states_vt, us_states_wv
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT
 from fazan._law import _iso_date
 from fazan.act import recognise
@@ -2962,6 +2963,18 @@ class Vermont(StateCase):
         self.assertEqual(record["rules_found"], 1)
         with mock.patch("fazan._law.unordered", return_value=[3]):
             self.assertIn("order of its page(s) 3 is not certain", " ".join(self.compare("2024-05-02")[0]["gaps"]))
+
+    def test_a_comparison_from_before_the_hyphens_is_made_again(self) -> None:
+        self.page(self.item("Added 1995, No. 5, § 1; amended 2023, No. 44 (Adj. Sess.), § 1, eff. May 2, 2024.", VERMONT_OATS))
+        self.law(2024, 44, "May 2, 2024", "This act shall take effect on passage and shall apply only to a horse sold after 2020.")
+        record = self.compare("2024-05-02")[0]
+        self.assertEqual((record["edition"], passages.edition("us-tx"), passages.edition("es")), (passages.EDITION + 1, passages.EDITION, passages.EDITION))
+        said = f'"{VERMONT_OATS}" [§ 977]({self.file(record)}#day1). {self.told(record)} "shall apply only to a horse sold after 2020" [rule]({self.file(record)}#rule)'
+        self.assertEqual(self.check(said, "2024-05-02"), "passed ")
+        manifest = Path(record["path"]).parent / "manifest.jsonl"
+        manifest.write_text(manifest.read_text().replace(f'"edition": {passages.EDITION + 1}', f'"edition": {passages.EDITION}'))
+        self.assertIn("older version", self.check(said, "2024-05-02"))
+        self.assertEqual(recheck._compare({**record, "edition": passages.EDITION}, [], "", "")["state"], "changed")
 
     def test_an_act_without_a_day_is_read(self) -> None:
         self.page(self.item("Added 1995, No. 5, § 1; amended 2023, No. 44 (Adj. Sess.), § 1.", VERMONT_OATS))

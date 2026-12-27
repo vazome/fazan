@@ -925,7 +925,7 @@ class _Check:
     def check_comparison(self, comparison: Source, needs_rule: bool) -> None:
         name, record = self.shown(comparison), comparison.record
         self.check_origin(name, comparison)
-        if record.get("edition") != passages.EDITION:
+        if record.get("edition") != passages.edition(jurisdiction(record)):
             self.problem(name, f"{name} was made by an older version of `applicable`, which could miss rules and judgments: run it again")
         if record.get("decision") == "incomplete":
             self.problem(name, f"{name} is incomplete (see its GAP lines): resolve with another --lang or read by hand; an incomplete comparison cannot pass")

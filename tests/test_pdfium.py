@@ -222,6 +222,14 @@ class LineEnds(unittest.TestCase):
         self.assertIn("The surcharge of 1030 is due.", text)
         self.assertIn("The usual fee of 10-20 is due.", text)
 
+    def test_a_line_that_stands_twice_is_told_and_not_guessed(self) -> None:
+        page = [(60, 700, "Kites over the open sea"), (60, 688, "the kind of pages 10-"), (60, 676, "20 is due."), (60, 600, "Boats"), (60, 588, "the kind of pages 1030 is due.")]
+        text = "Boats\nthe kind of pages 1030 is due.\n\nnew\nthe kind of pages 1020 is due.\n\f"
+        with mock.patch.object(_law.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, text.encode(), b"")):
+            read, err = said_by(_law.pdf_text, made(page))
+        self.assertIn("pages 1030 is", read)
+        self.assertIn("page(s) 1, ", err)
+
     def test_a_hyphen_that_finds_no_place_is_told(self) -> None:
         with mock.patch.object(_law.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"Quite other words 1020.\n\f", b"")):
             self.assertIn("page(s) 1, ", said_by(_law.pdf_text, made(column(["See the pages 10-", "20 of the file."])))[1])
