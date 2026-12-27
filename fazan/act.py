@@ -107,6 +107,18 @@ COUNTRIES = {
             "hk", "Hong Kong", "hk/486", "64", (".resource.data.one.gov.hk", ".elegislation.gov.hk"),
             "Hong Kong e-Legislation, Department of Justice, Government of the Hong Kong Special Administrative Region, which owns the data, through DATA.GOV.HK (https://data.gov.hk). Laid out again here. This is not the verified copy: that one is the PDF on https://www.elegislation.gov.hk. The Chinese text is equally authentic.", "English",
         ),
+        Country(
+            "no", "Norway", "no/lov/2005-06-17-62", "14-9", (".lovdata.no",),
+            "Contains data under the Norwegian licence for Open Government data (NLOD) 2.0 (https://data.norge.no/nlod/en/2.0) distributed by Lovdata (https://lovdata.no). A consolidated text: the act itself is the one in Norsk Lovtidend.", "Norwegian",
+        ),
+        Country(
+            "se", "Sweden", "se/1982:80", "7", (".data.riksdagen.se",),
+            "Källa: Sveriges riksdag (https://data.riksdagen.se). The parliament's copy of the consolidated text of the government offices: only the act printed in Svensk författningssamling counts.", "Swedish",
+        ),
+        Country(
+            "de", "Germany", "de/bgb", "573c", (".gesetze-im-internet.de",),
+            "Gesetze im Internet, Bundesministerium der Justiz und für Verbraucherschutz and Bundesamt für Justiz (https://www.gesetze-im-internet.de). A consolidated text that is not official: the act itself is the one in the Bundesgesetzblatt. Federal law only.", "German",
+        ),
     )
 }
 PLACES: dict[str, Country | State] = {**COUNTRIES, **STATES}  # with the US states, which share the module `us_states`
@@ -201,6 +213,26 @@ _FORMS = (
         r"(?:hk/(?P<id>\d{4}/(?:ln|er)?\d+|A?\d+[A-Z]*)"
         r"|https?://(?:www\.)?elegislation\.gov\.hk/hk/(?:cap)?(?P<address>\d{4}/(?:ln|er)?\d+|A?\d+[A-Z]*))(?P<provision>/(?:sch|s)\w+)?(?:[!@?#].*)?", re.I
     )),
+    # A Norwegian act or central regulation by its day and number, no/lov/2005-06-17-62, as Lovdata cites it, LOV-2005-06-17-62, or its
+    # address. Old acts have no number: no/lov/1814-05-17.
+    ("no", "no", _ALL, re.compile(
+        r"(?:no/(?P<id>(?:lov|forskrift)/\d{4}-\d\d-\d\d(?:-\d+)?)"
+        r"|(?P<cited>(?:LOV|FOR)-\d{4}-\d\d-\d\d(?:-\d+)?)"
+        r"|https?://(?:www\.)?lovdata\.no/(?:dokument/(?:NL|SF|LTI)/)?(?P<address>(?:lov|forskrift)/\d{4}-\d\d-\d\d(?:-\d+)?)"
+        r"|https?://(?:www\.)?lovdata\.no/eli/(?P<eli>(?:lov|forskrift)/\d{4}/\d\d/\d\d(?:/\d+)?)(?:/nor)?(?:/html)?)"
+        r"(?P<provision>/(?:§|%C2%A7)[^/?#\s]+)?(?:/ledd/\d+)?/?(?:[?#].*)?", re.I
+    )),
+    # A Swedish act by its number in Svensk författningssamling, se/1982:80 or SFS 1982:80, or its address at the parliament.
+    ("se", "se", _ALL, re.compile(
+        r"(?:(?:se/|SFS ?)(?P<id>\d{4}:\d+)"
+        r"|https?://data\.riksdagen\.se/dokument/sfs-(?P<address>\d{4}-\d+)(?:\.\w+)?"
+        r"|https?://(?:www\.)?riksdagen\.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/[^/?#]*_sfs-(?P<eli>\d{4}-\d+))/?(?:[?#].*)?", re.I
+    )),
+    # A German federal law by the name of its folder on gesetze-im-internet.de, which is mostly its abbreviation, or its address there.
+    ("de", "de", _ALL, re.compile(
+        r"(?:de/(?P<id>[a-z0-9_][a-z0-9_-]*)"
+        r"|https?://(?:www\.)?gesetze-im-internet\.de/(?P<address>[a-z0-9_][a-z0-9_-]*))(?:/(?:(?P<provision>(?:__|art_)\d+[a-z]*)\.html|index\.html|xml\.zip|BJNR\w+\.html|[\w-]+\.pdf)?)?(?:[?#].*)?", re.I
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -248,6 +280,13 @@ def _written(source: str, number: str) -> str:
     if source == "sk":
         cited = re.match(r"(\d+)/(\d{4})\s?Z", number, re.I)
         return f"sk/{cited[2]}/{cited[1]}" if cited else f"sk/{number}"
+    if source == "no":
+        kind, day = re.fullmatch(r"(lov|for)\w*[/-](.+)", number, re.I).groups()
+        return f"no/{'lov' if kind.lower() == 'lov' else 'forskrift'}/{day.replace('/', '-')}"
+    if source == "se":
+        return f"se/{number.replace('-', ':')}"
+    if source == "de":
+        return f"de/{number.lower()}"
     if source == "jp":
         return f"jp/{number.upper()}"
     if source == "us":
