@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from unittest import mock
 from urllib.parse import unquote
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -274,7 +275,7 @@ class SdmxTest(Case):
     def test_dims_and_the_hourly_limit(self) -> None:
         self.assertEqual([r["dim"] for r in self.ask("oecd", "", command="dims")[1]], ["REF_AREA", "SEX"])
         self.assertEqual(self.ask("imf", "", "--dim", "ref_area", "--grep", "spain", command="dims")[1], [{"code": "ESP", "name": "Spain"}])
-        self.assertTrue(all(kw["quota"] == (60, 3600.0) for u, kw in self.asked if "oecd.org" in u))
+        self.assertEqual({kw["quota"] for u, kw in self.asked if urlsplit(u).hostname == "sdmx.oecd.org"}, {(60, 3600.0)})
 
 
 def key_rates(*entries: tuple[str, str, str]) -> str:
