@@ -26,6 +26,7 @@ Small follow-ups and known edge cases left for later passes.
 ## Maintenance and live checks
 
 - **EU acts under a BOE number:** `DOUE-L-…` numbers are recognised as Spanish law. Their EU number (CELEX) is the one to use.
+- **Changes in force that a text lacks:** the UK comparison is `incomplete` then. Austria, Belgium, Czechia and Finland (`at.py`, `be.py`, `cz.py`, `fi.py`) still list such a change as an open point beside `same`. For Austria the source does not tell whether the change touches the provision asked for, and for Belgium not always whether it has begun.
 - **Marks of a new source:** `passages.heading()` blocks an unknown mark in the brackets, but not one written into the name of the provision. Look at this when a country is added.
 - **Law finder (`fazan sources find COUNTRY --law`):** it reads the commit messages of the legalize project, so a change of their format breaks it. Finland, Estonia and Poland were left out because main acts were missing there on 25 December 2026.
 - **Trademark registers (`fazan law trademark`):** `--office euipo`, `oepm`, `uspto`, and `inpi` have not been run against live offices with real credentials yet. Compare the first live result from each office against that office's web page.
