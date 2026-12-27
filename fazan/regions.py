@@ -48,7 +48,6 @@ AUSTRALIA: tuple[Region, ...] = (
         (r"https?://www\.legislation\.tas\.gov\.au/view/(?:whole/)?(?:html|xml|pdf)/(?:inforce|repealed)/[\w-]+/(?P<id>(?:act|sr)-\d{4}-\w+)(?:/lh)?(?P<provision>#[^\s#]+)?",), False,
     ),
 )
-CANADA: tuple[Region, ...] = ()
 SWITZERLAND: tuple[Region, ...] = (
     _canton("ch-be", "Bern", "661.11", "20", "belex.sites.be.ch", "BELEX, Staatskanzlei des Kantons Bern", "German or French", www=True),
     _canton("ch-ag", "Aargau", "651.100", "45", "gesetzessammlungen.ag.ch", "Systematische Sammlung des Aargauischen Rechts (SAR), Kanton Aargau", "German"),
@@ -69,6 +68,23 @@ SWITZERLAND: tuple[Region, ...] = (
     _canton("ch-nw", "Nidwalden", "521.1", "35", "gesetze.nw.ch", "Nidwaldner Gesetzessammlung (NG), Kanton Nidwalden", "German"),
     _canton("ch-ow", "Obwalden", "641.4", "35", "gdb.ow.ch", "Gesetzesdatenbank des Kantons Obwalden (GDB)", "German", told=" Only the acts in the chronological collection count."),
     _canton("ch-ur", "Uri", "3.2211", "45", "rechtsbuch.ur.ch", "Urner Rechtsbuch (RB), Kanton Uri", "German"),
+)
+CANADA: tuple[Region, ...] = (
+    Region(
+        "ca-on", "Ontario", "ca_provinces", r"\d\d[a-z]\d{2,3}[a-z]?\d?|\d{6}", "ca-on/06r17", "49.1", (".ontario.ca",),
+        "© King's Printer for Ontario, e-Laws (https://www.ontario.ca/laws). This is not an official version of the law.", "English",
+        (r"https?://(?:www\.)?ontario\.ca/laws/(?:statute|regulation)/(?P<id>\d\d[a-z]\d{2,3}[a-z]?\d?|\d{6})(?:[?#]\S*)?",), capitals=False,
+    ),
+    Region(
+        "ca-bc", "British Columbia", "ca_provinces", r"\d{5}", "ca-bc/02078", "49", (".bclaws.gov.bc.ca",),
+        "These materials contain information that has been derived from information originally made available by the Province of British Columbia at: http://www.bclaws.gov.bc.ca and this information is being used in accordance with the King's Printer Licence – British Columbia available at: https://www.bclaws.gov.bc.ca/standards/Licence.html. They have not, however, been produced in affiliation with, or with the endorsement of, the Province of British Columbia and THESE MATERIALS ARE NOT AN OFFICIAL VERSION.", "English",
+        (r"https?://(?:www\.)?bclaws\.(?:gov\.bc\.)?ca/civix/document/id/complete/statreg/(?P<id>\d{5})_\d\d\w*(?:/xml)?(?:#(?:section(?P<provision>[\d.]+))?)?",),
+    ),
+    Region(
+        "ca-mb", "Manitoba", "ca_provinces", r"[a-z]\d{1,3}(?:-\d{1,2})?", "ca-mb/r119", "29.1", (".web2.gov.mb.ca",),
+        "Contains information from the Manitoba government, licensed under the OpenMB Information and Data Use Licence (Manitoba.ca/OpenMB). Manitoba Laws (https://web2.gov.mb.ca/laws). This is not an official version of the law.", "English",
+        (r"https?://web2\.gov\.mb\.ca/laws/statutes/ccsm/(?P<id>[a-z]\d{1,3}(?:-\d{1,2})?)\.php(?:\?[^#\s]*)?(?:#(?P<provision>\d[\d.]*)?\S*)?",), capitals=False,
+    ),
 )
 AUSTRIA: tuple[Region, ...] = ()
 GERMANY: tuple[Region, ...] = ()

@@ -209,6 +209,21 @@ names = ["Department of Justice Canada", "Justice Laws Website", "Canada", "Mini
 homepage = "https://laws-lois.justice.gc.ca"
 
 [[body]]
+id = "ca-on-elaws"
+names = ["e-Laws (Ontario)", "Ontario", "Government of Ontario", "Ontario legislation"]
+homepage = "https://www.ontario.ca/laws"
+
+[[body]]
+id = "ca-bc-laws"
+names = ["BC Laws", "British Columbia", "King's Printer for British Columbia"]
+homepage = "https://www.bclaws.gov.bc.ca"
+
+[[body]]
+id = "ca-mb-laws"
+names = ["Manitoba Laws", "Manitoba", "King's Printer for Manitoba"]
+homepage = "https://web2.gov.mb.ca/laws"
+
+[[body]]
 id = "au-register"
 names = ["Federal Register of Legislation", "Australia", "Office of Parliamentary Counsel (Australia)", "Commonwealth of Australia"]
 homepage = "https://www.legislation.gov.au"
@@ -1260,6 +1275,36 @@ law = true
 automation = "person_only"
 reason = "the site shows a browser check to programs and refuses AI agents; the command reads the department's own files instead"
 checked = 2026-12-26
+
+[[source]]
+id = "ca-on/e-laws"
+bodies = ["ca-on-elaws"]
+url = "https://www.ontario.ca/laws"
+command = "fazan search --in ca-on <words>, then fazan compare <number> <section>"
+holds = "Statutes and regulations of Ontario, with the whole text of each period that e-Laws keeps (the Residential Tenancies Act, 2006 from its start). The publisher works some weeks behind, and says up to which day. No court rulings, no federal law"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "ca-bc/bc-laws"
+bodies = ["ca-bc-laws"]
+url = "https://www.bclaws.gov.bc.ca/"
+command = "fazan search --in ca-bc <words>, then fazan compare <number> <section>"
+holds = "Acts of British Columbia: today's text, and earlier wordings back to 6 September 2000 where the published list of changes gives them in full. No regulations, no schedules, no repealed acts, no court rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "ca-mb/manitoba-laws"
+bodies = ["ca-mb-laws"]
+url = "https://web2.gov.mb.ca/laws/"
+command = "fazan search --in ca-mb <words>, then fazan compare <number> <section>"
+holds = "Acts of the Continuing Consolidation of Manitoba, with the whole text of each period from about 2009 on. A change made later for the past is not in the earlier texts. No regulations, no repealed acts, no court rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "us/usc"

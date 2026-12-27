@@ -1,6 +1,6 @@
 # Canadian federal law (Department of Justice)
 
-Acts and regulations of the federal Parliament and government, compared by date from about 2021. **Not here: provincial and territorial law, court rulings, the yearly amending acts.** Most private law, such as contracts, rent, jobs in most trades and family matters, is largely provincial: say in the answer what you did not look into.
+Acts and regulations of the federal Parliament and government, compared by date from about 2021. **Not here: provincial and territorial law (for Ontario, British Columbia and Manitoba see [ca-provinces.md](ca-provinces.md)), court rulings, the yearly amending acts.** Most private law, such as contracts, rent, jobs in most trades and family matters, is largely provincial: say in the answer what you did not look into.
 
 ```bash
 fazan search --in ca criminal code                 # gives numbers such as ca/C-46
