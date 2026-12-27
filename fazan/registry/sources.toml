@@ -1103,11 +1103,11 @@ checked = 2026-12-25
 id = "de/laws"
 bodies = ["de-law"]
 url = "https://www.gesetze-im-internet.de/"
-holds = "German federal law in today's wording only; one section: https://www.gesetze-im-internet.de/bgb/__433.html. The law of the states, such as Saxony, is not here"
+command = "fazan search --in de <words>, then fazan compare <number> <article>"
+holds = "German federal acts and ordinances in today's wording only. The source dates the last change of the whole act, not of a section: a comparison proves an earlier day only when the act was not changed since. The law of the states, such as Saxony, is not here"
 law = true
-legalize = "de"
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-27
 
 [[source]]
 id = "de/federal-courts"

@@ -84,7 +84,7 @@ class TestLegalize(unittest.TestCase):
         self.assertEqual(rows[0]["use"], "fazan sources get 'https://www.impo.com.uy/a;touch b'")
 
     def test_our_own_route_and_a_country_without_dataset_ask_nobody(self) -> None:
-        for country, use in (("Spain", "fazan law boe search"), ("United Kingdom", "fazan search --uk"), ("Netherlands", "fazan search --in nl"), ("Malta", "n-lex"), ("Finland", "fazan search --in fi"), ("Norway", "fazan search --in no"), ("Sweden", "fazan search --in se"), ("Denmark", "retsinformation.dk")):
+        for country, use in (("Spain", "fazan law boe search"), ("United Kingdom", "fazan search --uk"), ("Netherlands", "fazan search --in nl"), ("Malta", "n-lex"), ("Finland", "fazan search --in fi"), ("Norway", "fazan search --in no"), ("Sweden", "fazan search --in se"), ("Germany", "fazan search --in de"), ("Denmark", "retsinformation.dk")):
             _, rows, _ = self.run_find(country, "--law", "x", pages=[])
             self.assertIn(use, str(rows[0]["use"]))
 

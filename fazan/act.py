@@ -115,6 +115,10 @@ COUNTRIES = {
             "se", "Sweden", "se/1982:80", "7", (".data.riksdagen.se",),
             "Källa: Sveriges riksdag (https://data.riksdagen.se). The parliament's copy of the consolidated text of the government offices: only the act printed in Svensk författningssamling counts.", "Swedish",
         ),
+        Country(
+            "de", "Germany", "de/bgb", "573c", (".gesetze-im-internet.de",),
+            "Gesetze im Internet, Bundesministerium der Justiz und für Verbraucherschutz and Bundesamt für Justiz (https://www.gesetze-im-internet.de). A consolidated text that is not official: the act itself is the one in the Bundesgesetzblatt. Federal law only.", "German",
+        ),
     )
 }
 PLACES: dict[str, Country | State] = {**COUNTRIES, **STATES}  # with the US states, which share the module `us_states`
@@ -224,6 +228,11 @@ _FORMS = (
         r"|https?://data\.riksdagen\.se/dokument/sfs-(?P<address>\d{4}-\d+)(?:\.\w+)?"
         r"|https?://(?:www\.)?riksdagen\.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/[^/?#]*_sfs-(?P<eli>\d{4}-\d+))/?(?:[?#].*)?", re.I
     )),
+    # A German federal law by the name of its folder on gesetze-im-internet.de, which is mostly its abbreviation, or its address there.
+    ("de", "de", _ALL, re.compile(
+        r"(?:de/(?P<id>[a-z0-9_][a-z0-9_-]*)"
+        r"|https?://(?:www\.)?gesetze-im-internet\.de/(?P<address>[a-z0-9_][a-z0-9_-]*))(?:/(?:(?P<provision>(?:__|art_)\d+[a-z]*)\.html|index\.html|xml\.zip|BJNR\w+\.html|[\w-]+\.pdf)?)?(?:[?#].*)?", re.I
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -276,6 +285,8 @@ def _written(source: str, number: str) -> str:
         return f"no/{'lov' if kind.lower() == 'lov' else 'forskrift'}/{day.replace('/', '-')}"
     if source == "se":
         return f"se/{number.replace('-', ':')}"
+    if source == "de":
+        return f"de/{number.lower()}"
     if source == "jp":
         return f"jp/{number.upper()}"
     if source == "us":
