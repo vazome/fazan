@@ -120,6 +120,10 @@ COUNTRIES = {
             "de", "Germany", "de/bgb", "573c", (".gesetze-im-internet.de",),
             "Gesetze im Internet, Bundesministerium der Justiz und für Verbraucherschutz and Bundesamt für Justiz (https://www.gesetze-im-internet.de). A consolidated text that is not official: the act itself is the one in the Bundesgesetzblatt. Federal law only.", "German",
         ),
+        Country(
+            "li", "Liechtenstein", "li/1921.015", "7", (".gesetze.li",),
+            "Lilex, Rechtsdienst der Regierung des Fürstentums Liechtenstein (https://www.gesetze.li). Konsolidierte Rechtsvorschriften dienen ausschliesslich der Information und entfalten keine Rechtswirkung: only the act in the Landesgesetzblatt counts.", "German",
+        ),
     )
 }
 PLACES: dict[str, Country | State | Region] = {**COUNTRIES, **STATES, **REGIONS}  # the US states share the module `us_states`; a region names its module
@@ -234,6 +238,12 @@ _FORMS = (
         r"(?:de/(?P<id>[a-z0-9_][a-z0-9_-]*)"
         r"|https?://(?:www\.)?gesetze-im-internet\.de/(?P<address>[a-z0-9_][a-z0-9_-]*))(?:/(?:(?P<provision>(?:__|art_)\d+[a-z]*)\.html|index\.html|xml\.zip|BJNR\w+\.html|[\w-]+\.pdf)?)?(?:[?#].*)?", re.I
     )),
+    # An act of Liechtenstein by year and number in its gazette, li/1921.015, as people cite it, "LGBl. 1921 Nr. 15", or its address. Austrian
+    # states write the year last: "LGBl. Nr. 15/1921".
+    ("li", "li", _ALL, re.compile(
+        r"(?:li/(?P<id>\d{4}\.\d{1,3})|(?P<cited>LGBl\.? ?\d{4} Nr\.? ?\d{1,3})"
+        r"|(?:https?://)?(?:www\.)?gesetze\.li/(?:konso|chrono)/(?:html/|pdf/)?(?P<address>\d{4}(?:\.\d{1,3}|\d{6})))/?(?:[?#].*)?", re.I
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -291,6 +301,9 @@ def _written(source: str, number: str) -> str:
         return f"se/{number.replace('-', ':')}"
     if source == "de":
         return f"de/{number.lower()}"
+    if source == "li":
+        year, issue = re.search(r"(\d{4})(?:\.| Nr\.? ?|(?=\d{6}))(\d{1,3})", number, re.I).groups()
+        return f"li/{year}.{int(issue):03d}"
     if source == "jp":
         return f"jp/{number.upper()}"
     if source == "us":

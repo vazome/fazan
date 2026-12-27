@@ -564,6 +564,11 @@ names = ["Burgenland", "Land Burgenland"]
 homepage = "https://www.ris.bka.gv.at/Land/"
 
 [[body]]
+id = "li-law"
+names = ["Lilex", "Liechtenstein", "Liechtensteinisches Landesgesetzblatt"]
+homepage = "https://www.gesetze.li"
+
+[[body]]
 id = "ie-law"
 names = ["Irish Statute Book", "Ireland", "Irish"]
 homepage = "https://www.irishstatutebook.ie"
@@ -2034,6 +2039,16 @@ url = "https://www.ris.bka.gv.at/Land/"
 shared_host = true
 command = "fazan search --in at-bgld <words>, then fazan compare <number> <article>"
 holds = "law of the Austrian state Burgenland, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "li/laws"
+bodies = ["li-law"]
+url = "https://www.gesetze.li/"
+command = "fazan search --in li <words>, then fazan compare <number> <article>"
+holds = "acts and ordinances of Liechtenstein, each with the versions that the site keeps; of older acts often only those since about 2008"
 law = true
 automation = "allowed"
 checked = 2026-12-27
