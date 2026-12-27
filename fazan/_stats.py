@@ -39,11 +39,11 @@ class Answer:
         return " ".join(re.sub(r"<[^>]*>", " ", self.text[:4000]).split())[:300]
 
 
-def fetch(url: str, who: str, *, params: Any = None, accept: str = "application/json", ttl_s: int = 3600, may_fail: tuple[int, ...] = (), **how: Any) -> Answer:
+def fetch(url: str, who: str, *, params: Any = None, accept: str = "application/json", ttl_s: int = 3600, may_fail: tuple[int, ...] = (), pause: float = 1.0, **how: Any) -> Answer:
     """One request. Every status but 200 ends the run, except those in may_fail, which the caller explains."""
     largest = {} if how.get("json_body") is not None else {"largest": LARGEST}
     status, body, headers, final = cached_get(
-        url, params=params, headers={"Accept": accept}, timeout=120.0, ttl_s=ttl_s, min_interval_s=1.0, tool=TOOL, **largest, **how)
+        url, params=params, headers={"Accept": accept}, timeout=120.0, ttl_s=ttl_s, min_interval_s=pause, tool=TOOL, **largest, **how)
     got = Answer(status, body, headers.get(RETRIEVED_AT, ""), final)
     if status != 200 and status not in may_fail:
         stop(f"{who} HTTP {status}: {got.said()}")
