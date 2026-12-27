@@ -805,6 +805,14 @@ class TestEvidence(Case):
         with self.assertRaises(evidence.Problem):  # the second piece may not overlap the first
             quotes.locate(body, "The second rule of this act [...] rule of this act applies.")
 
+    def test_the_eu_answers_to_the_names_of_its_sites_and_can_be_asked_again(self) -> None:
+        for name in ("cellar", "eurlex"):
+            asked = ["law", name, "applicable", "32011L0083", "--event", "act=2024-01-01"]
+            self.assertEqual(recheck.fresh_command({"retrieved_at": NOW, "command": asked}), asked)
+            with mock.patch.object(applicable, "compare") as run:
+                self.assertEqual(recheck._fetch_again(asked, "out").code, 0)
+            self.assertEqual((run.call_args[0][0].celex, run.call_args[1]["country"]), ("32011L0083", eu_applicable.comparison))
+
     def test_recheck_asks_for_todays_law_again_and_blocks_mutating_commands(self) -> None:
         record = {"retrieved_at": NOW, "command": ["law", "boe", "text", "X", "--as-of", "2026-12-22", "--out", "s"]}
         with mock.patch("fazan._law._today8", lambda: "20261230"):

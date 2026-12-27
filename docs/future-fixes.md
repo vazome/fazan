@@ -5,8 +5,8 @@ Small follow-ups and known edge cases left for later passes.
 ## Deadline checker (`fazan/doubts.py`)
 
 - **Sentences that still block beside a right calculation:** "The deadline expires before 10 September 2026" (only the past, "expired before", is compared with the last day), and "The first day of the period is ..." when the rules start counting on a later working day. Say the last day itself.
-- **Dates with the month first:** `9/25/2026` is read as day and month, is no date, and is skipped without a word. `2026-09-25` and "25 September 2026" are read.
-- **"del año 2025" in a law:** the check of an answer reads "7 de septiembre del año 2025". `dates_in` in `fazan/_law.py`, which looks for later dates in transitional rules, does not. A correction there changes comparisons of every country, so `EDITION` has to go up with it.
+- **Dates that can be read in two ways:** `9/10/2026` is read with the day first, 9 October, also in an answer on US law. `9/25/2026` can only be 25 September, and is read so.
+- **"del año 2025" in a law:** the check of an answer reads "7 de septiembre del año 2025". `dates_in` in `fazan/_law.py`, which looks for later dates in transitional rules, does not. A correction there changes comparisons of every country, so `EDITION` has to go up with it. On 27 December 2026 the BOE's search gave 8 laws with such a date in five months tried. Four of them were compared, on five sets of dates, with and without the correction: nothing changed. Make it when a law is found where it matters.
 
 ## Second-reader validator (`fazan/review.py`)
 
@@ -24,7 +24,7 @@ Small follow-ups and known edge cases left for later passes.
 ## Maintenance and live checks
 
 - **Lettered points in PDFs:** `pdftotext` can move the last word of point (a) in front of it, seen in the UN decision CRC/C/88/D/104/2019. A right quotation across that line is then refused. `pdftotext -raw` reads this file well: compare both ways on many PDFs before a change.
-- **Guessed commands:** agents try `fazan law cellar` and `fazan law eurlex` for `fazan law eu`. A second name must also be accepted by `fazan recheck`.
+- **Search in constitutional courts (`const_courts.py`):** one page of results only. Portugal shows 10 and names no day. France cannot be asked by days and lists comments beside decisions, so few of its results are decisions. Its other pages stand behind an address that `robots.txt` closes.
 - **Changes in force that a text lacks:** a comparison is `incomplete` when such a change touches the provision, or can. Where a source cannot tell this of any law, the point stays open beside `same`, because every comparison would be "not known" otherwise. These are left:
   - Czechia: new acts on "some laws" that are not loaded yet. On 27 December 2026 the same two stood beside each of 15 laws looked at.
   - US states: the code of a state is worked in up to a day some weeks or months back (`stale` in `us_states.py`). Canada: the files are some weeks late (`LIMITS` in `ca.py`).

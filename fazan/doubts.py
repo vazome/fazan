@@ -520,12 +520,12 @@ def _parse_date_token(token: str, default_years: set[int] | None = None, prefer_
         except ValueError:
             return None
     if m := _SLASH_RE.fullmatch(tok):
-        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        if 1 <= mo <= 12 and 1 <= d <= 31:
+        one, two, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        for d, mo in ((one, two), (two, one)):  # the day first; 9/25/2026 can only have the month first
             try:
                 return date(y, mo, d).strftime("%Y%m%d")
             except ValueError:
-                return None
+                continue
         return None
     if m := _DMY_RE.fullmatch(tok):
         mo = _ABBR_MONTHS.get(m.group(2).lower())
@@ -552,6 +552,11 @@ def _no_such_day(token: str, default_years: set[int] | None) -> bool:
     """Whether a written date is on no calendar: 31 September, or 29 February when none of the years of the case has one."""
     if m := re.fullmatch(r"(\d{4})-(\d\d)-(\d\d)", token):
         years, month, day = {int(m[1])}, int(m[2]), int(m[3])
+    elif m := _SLASH_RE.fullmatch(token):
+        if _parse_date_token(token):
+            return False
+        month, day = sorted((int(m[1]), int(m[2])))  # neither order gives a day: the larger number is no month
+        years = {int(m[3])}
     elif m := _DMY_RE.fullmatch(token) or _MDY_RE.fullmatch(token):
         number, name = (m[1], m[2]) if m[1].isdigit() else (m[2], m[1])
         years, month, day = {int(m[3])} if m[3] else default_years or {2024}, _ABBR_MONTHS[name.lower()], int(number)

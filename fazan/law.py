@@ -62,7 +62,7 @@ def build_parser(kind: type[argparse.ArgumentParser] = argparse.ArgumentParser) 
     boe_applicable.add_parser(bs)
 
     # EU CELLAR
-    eu_p = top.add_parser("eu", help="EU legislation, consolidated versions, and CJEU case law via CELLAR")
+    eu_p = top.add_parser("eu", aliases=["cellar", "eurlex"], help="EU legislation, consolidated versions, and CJEU case law via CELLAR")
     es = eu_p.add_subparsers(dest="cmd", required=True)
 
     p = es.add_parser("search", help="Fast title search in CELLAR (legislation sector 3 or CJEU sector 6), or everything by one EU body")
