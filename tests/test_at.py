@@ -380,5 +380,14 @@ class At(CountryCase):
             self.search("Bergrecht")
         self.assertEqual(stop.exception.code, EXIT_NOT_FOUND)
 
+    def test_which_instructions_of_a_gazette_touch_a_provision(self) -> None:
+        def touches(words: str) -> bool:
+            return at._touches([at.Line("promkleinlsatz", "Das Mietengesetz wird wie folgt geändert:"), at.Line("novao1", words)], at.Place(section="12"))
+        for words in ("Die §§ 10–14 entfallen.", "Die §§ 10 - 14 entfallen.", "Die §§ 10 bis 14 entfallen.", "§§ 11 ff. lauten:", "In § 3 und in allen übrigen Bestimmungen wird „A“ durch „B“ ersetzt.",
+                      "In § 3 wird, wie im gesamten Gesetz, „A“ durch „B“ ersetzt.", "Im Gesetz wird „A“ durch „B“ ersetzt."):
+            self.assertTrue(touches(words), words)
+        for words in ("§ 13 lautet:", "In § 120 Abs. 1 entfällt ein Wort.", "Dem § 5 wird folgender Abs. 12 angefügt:", "Die §§ 13–20 entfallen.", "In § 5 wird „alle Mieter“ durch „Mieter“ ersetzt."):
+            self.assertFalse(touches(words), words)
+
 
 del CountryCase  # its own tests are none, and unittest would load it again here

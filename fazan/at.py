@@ -538,6 +538,8 @@ def _another_law(named: str, law: Law) -> bool:
 
 
 _OWN_NAME = re.compile(r"\b(?:Inhaltsverzeichnis|Titel des|Titel lautet|Kurztitel|Langtitel|Abkürzung|Promulgationsklausel)")
+# "§§ 11 ff.", "im gesamten Gesetz", "in allen übrigen Bestimmungen": more places than the numbers in the instruction.
+_MORE_PLACES = re.compile(r"\d\w* ?ff?\.|\b(?:gesamte[nrs]?|ganze[nrs]?|alle[nr]?|übrigen|sämtliche[nrs]?|(?:nach)?folgenden §+)(?!\w)")
 _ANY_PLACE = re.compile(r"§|\bArt(?:ikel|\.)|\bAnl(?:age|\.)|\bAnhang")
 
 
@@ -546,7 +548,10 @@ def _touches(part: list[Line], asked: Place) -> bool:
     ordered = [line for line in part[1:] if line.kind.startswith("novao")]
     if not ordered:
         return True
-    if any(names(line.words, asked) or not _ANY_PLACE.search(line.words) and not _OWN_NAME.search(line.words) for line in ordered):
+    # Only words outside quotation marks are the instruction itself, and "§§ 10–14" is "§§ 10 bis 14".
+    if any(_MORE_PLACES.search(re.sub(r"„[^“”]*[“”]", "", line.words)) or names(re.sub(r"(\d[a-z]?) ?[-–—] ?(?=\d)", r"\1 bis ", line.words), asked) for line in ordered):
+        return True
+    if any(not _ANY_PLACE.search(line.words) and not _OWN_NAME.search(line.words) for line in ordered):
         return True
     # A new chapter holds sections that no instruction names: they stand below it, each with its number.
     return any((found := re.match(r"„? ?((?:§|Art\.|Artikel|Anlage) ?\w+)", line.words)) and names(found[1], asked) for line in part[1:])
