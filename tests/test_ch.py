@@ -277,6 +277,13 @@ class Swiss(CountryCase):
         self.assertIn("blocked", self.check(f'Es gilt "{NEW}" [Art. 4]({self.file(record)}#day1).', "2025-02-01"))
         self.assertTrue(any("does not hold this change yet" in g for g in self.compare("2025-02-01")[0]["gaps"]))
 
+    def test_a_change_in_force_that_the_text_lacks_makes_the_comparison_incomplete(self) -> None:
+        self.assertEqual(self.compare("2025-02-01")[0]["decision"], "same")
+        for where, date, decision in (("art_4", "2024-09-01", "incomplete"), ("art_4", "", "incomplete"), ("art_4", "2027-09-01", "same"), ("art_5", "2024-09-01", "same")):
+            self.register.append((ACT, where, "eli/oc/2024/90/lvl_I", date, "1"))
+            self.assertEqual(self.compare("2025-02-01")[0]["decision"], decision, (where, date))
+            self.register.pop()
+
     def test_a_young_act_says_itself_when_it_starts(self) -> None:
         self.acts[0] |= {"born": "2020-05-01", "starts": "2021-01-01"}
         own = "Auf hängige Verfahren ist das bisherige Recht anwendbar."

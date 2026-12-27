@@ -249,7 +249,7 @@ def _take_quota(host: str, most: int, window_s: float, tool: str) -> None:
         except ValueError:
             used = []
         if len(used) >= most:
-            die(f"{host} allows {most} requests in {int(window_s // 3600)} h without a key, and they are used up: nothing was asked. "
+            die(f"{host} allows {most} requests in {int(window_s // 3600)} h, and they are used up: nothing was asked. "
                 f"The next one is free in {int((used[-most] + window_s - now) // 60) + 1} min", EXIT_UPSTREAM, tool=tool)
         fh.seek(0)
         fh.truncate()

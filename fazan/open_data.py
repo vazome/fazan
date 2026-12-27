@@ -1,4 +1,4 @@
-"""Data sets in the official open data portals of the EU and of countries: find one, see what it holds, and save one named file of it.
+"""Data sets in the official open data portals of the EU, of countries and of some regions and cities: find one, see what it holds, and save one named file of it.
 
 Registered as `fazan law open-data ...` by fazan/law.py. These are data and never law. A portal is a catalogue: its files mostly sit on
 hosts of others, so an address from it is opened only over https, on the open internet and up to a size, and nothing in it is run or
@@ -15,8 +15,8 @@ import re
 from typing import Any, Callable, NamedTuple
 from urllib.parse import quote, urljoin, urlsplit
 
-from fazan import sources
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, Stop, cached_get, die, foreign_fault, info, safe_filename, write_artifact
+from fazan import sources, us_data
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, Stop, cached_get, cached_post_json, die, foreign_fault, info, safe_filename, write_artifact
 from fazan._law import FRESH_S
 from fazan.es_sources import _row
 from fazan.stored import local_day
@@ -29,6 +29,9 @@ MAX_FILES = 200
 MAX_MB = 200
 MAX_HOPS = 5
 NOT_STATED = "not stated"
+IN_SHOW = "see `show`"  # the search of the portal does not tell it
+WHAT_TABLE = "table"
+ALL_ROWS = 50_000_000
 # No portal has a set with this word. One that finds sets for it does not look at the words it is asked for.
 NO_WORD = "zzqxkwv"
 
@@ -43,6 +46,7 @@ class Portal:
     langs: tuple[str, ...] = ("en",)
     pause: float = 1.0  # seconds between two requests
     stores: tuple[str, ...] = ()  # hosts where the portal itself keeps files; its terms cover them, and robots.txt is for crawlers
+    finder: str = ""  # address of its search, when that is on another host than `api`
 
 
 PORTALS = {
@@ -61,13 +65,31 @@ PORTALS = {
     "nl": Portal("Netherlands", "ckan", "https://data.overheid.nl/data", "https://data.overheid.nl/dataset/{name}", "", ("nl",)),
     "pt": Portal("Portugal", "udata", "https://dados.gov.pt/api/1", "", "https://dados.gov.pt/pt/termos-de-utilizacao", ("pt",)),
     "uk": Portal("United Kingdom", "ckan", "https://ckan.publishing.service.gov.uk", "https://www.data.gov.uk/dataset/{id}/{name}", "https://www.data.gov.uk/privacy-and-terms"),
+    "no": Portal("Norway", "norway", "https://resource.api.fellesdatakatalog.digdir.no/v1", "https://data.norge.no/en/datasets/{id}", "", ("nb", "nn", "no", "en"), finder="https://search.api.fellesdatakatalog.digdir.no/search/datasets"),
+    "se": Portal("Sweden", "sweden", "https://admin.dataportal.se/store", "https://www.dataportal.se/datasets/{id}", "", ("sv", "en")),
+    "ua": Portal("Ukraine", "ckan", "https://data.gov.ua", "https://data.gov.ua/dataset/{name}", "", ("uk",)),
+    "hk": Portal("Hong Kong, the entries in English", "ckan", "https://data.gov.hk/en-data", "https://data.gov.hk/en-data/dataset/{name}", "https://data.gov.hk/en/terms-and-conditions"),
+    "cl": Portal("Chile", "ckan", "https://datos.gob.cl", "https://datos.gob.cl/dataset/{name}", "", ("es",)),
+    "co": Portal("Colombia", "socrata", "https://www.datos.gov.co", "https://www.datos.gov.co/d/{id}", "https://herramientas.datos.gov.co/terminos", ("es",), finder="https://api.us.socrata.com/api/catalog/v1"),
+    "uy": Portal("Uruguay", "ckan", "https://catalogodatos.gub.uy", "https://catalogodatos.gub.uy/dataset/{name}", "https://www.gub.uy/terminos-condiciones-uso", ("es",)),
+    # Regions and cities: the code of the country, then the region as in ISO 3166-2, or the name of the city.
+    "es-an": Portal("Spain, Andalusia", "ckan", "https://www.juntadeandalucia.es/datosabiertos/portal", "https://www.juntadeandalucia.es/datosabiertos/portal/dataset/{name}", "https://www.juntadeandalucia.es/informacion/legal.html", ("es",)),
+    "es-ct": Portal("Spain, Catalonia", "socrata", "https://analisi.transparenciacatalunya.cat", "https://analisi.transparenciacatalunya.cat/d/{id}", "https://web.gencat.cat/es/generalitat/dades-indicadors/dades-obertes/llicencies", ("ca", "es"), finder="https://api.eu.socrata.com/api/catalog/v1"),
+    "es-md": Portal("Spain, region of Madrid", "ckan", "https://datos.comunidad.madrid", "https://datos.comunidad.madrid/dataset/{name}", "https://www.comunidad.madrid/servicios/informacion-atencion-ciudadano/aviso-legal-privacidad", ("es",)),
+    "es-barcelona": Portal("Spain, city of Barcelona", "ckan", "https://opendata-ajuntament.barcelona.cat/data", "https://opendata-ajuntament.barcelona.cat/data/en/dataset/{name}", "https://opendata-ajuntament.barcelona.cat/en/condicions-us", ("ca", "es", "en")),
+    "es-madrid": Portal("Spain, city of Madrid", "ckan", "https://datos.madrid.es", "https://datos.madrid.es/dataset/{name}", "https://datos.madrid.es/pages/condiciones-de-uso", ("es",)),
+    "ca-on": Portal("Canada, Ontario", "ckan", "https://data.ontario.ca", "https://data.ontario.ca/dataset/{name}", "https://www.ontario.ca/page/open-government-licence-ontario"),
+    "ca-qc": Portal("Canada, Quebec", "ckan", "https://www.donneesquebec.ca/recherche", "https://www.donneesquebec.ca/recherche/dataset/{name}", "https://www.donneesquebec.ca/licence/", ("fr",)),
+    "au-nsw": Portal("Australia, New South Wales", "ckan", "https://data.nsw.gov.au/data", "https://data.nsw.gov.au/data/dataset/{name}", "https://www.nsw.gov.au/copyright"),
+    "au-qld": Portal("Australia, Queensland", "ckan", "https://www.data.qld.gov.au", "https://www.data.qld.gov.au/dataset/{name}", "https://www.qld.gov.au/legal/copyright"),
+    "au-vic": Portal("Australia, Victoria", "ckan", "https://discover.data.vic.gov.au", "https://discover.data.vic.gov.au/dataset/{name}", "https://www.data.vic.gov.au/copyright"),
     # its robots.txt asks for ten seconds between two requests
     "us": Portal("United States", "us", "https://catalog.data.gov/api/v1", "https://catalog.data.gov/dataset/{id}", "https://data.gov/privacy-policy/", pause=10.0),
 }
 # Countries whose own portal is not read here. The EU portal collects their sets, and can be limited to them.
 THROUGH_EU = {
     "al": "Albania", "be": "Belgium", "bg": "Bulgaria", "cy": "Cyprus", "cz": "Czechia", "ee": "Estonia", "es": "Spain", "gr": "Greece", "hr": "Croatia", "hu": "Hungary", "is": "Iceland", "li": "Liechtenstein",
-    "lt": "Lithuania", "lv": "Latvia", "md": "Moldova", "me": "Montenegro", "mt": "Malta", "no": "Norway", "pl": "Poland", "ro": "Romania", "rs": "Serbia", "se": "Sweden", "si": "Slovenia", "sk": "Slovakia", "ua": "Ukraine",
+    "lt": "Lithuania", "lv": "Latvia", "md": "Moldova", "me": "Montenegro", "mt": "Malta", "pl": "Poland", "ro": "Romania", "rs": "Serbia", "si": "Slovenia", "sk": "Slovakia",
 }
 
 
@@ -149,10 +171,14 @@ def _dict(value: Any) -> dict[str, Any]:
 # ---------------- asking a portal ----------------
 
 
-def _ask(portal: Portal, path: str, params: dict[str, str] | None, *, ttl_s: int = FRESH_S) -> tuple[int, Any]:
-    """(status, JSON or None). Anything but a clear answer or a clear 404 ends the run: an error page must not look like no result."""
-    where = _host(portal.api)
-    status, body, _, final_url = cached_get(f"{portal.api}/{path}", params=params, headers={"Accept": "application/json"}, ttl_s=ttl_s, min_interval_s=portal.pause, largest=MAX_ANSWER, tool=TOOL)
+def _ask(portal: Portal, path: str, params: dict[str, str] | None, *, ttl_s: int = FRESH_S, question: Any = None) -> tuple[int, Any]:
+    """(status, JSON or None). Anything but a clear answer or a clear 404 ends the run: an error page must not look like no result.
+
+    path can be a whole address, of the finder of the portal. question is sent as JSON, to a portal that wants it so."""
+    url = path if path == portal.finder else f"{portal.api}/{path}"
+    where = _host(url)
+    how: dict[str, Any] = {"headers": {"Accept": "application/json"}, "ttl_s": ttl_s, "min_interval_s": portal.pause, "tool": TOOL}
+    status, body, _, final_url = cached_get(url, params=params, largest=MAX_ANSWER, **how) if question is None else cached_post_json(url, question, **how)
     if _host(final_url) != where:
         die(f"{where} sent us on to {final_url}, so its answer was not used", EXIT_UPSTREAM, tool=TOOL)
     if status not in (200, 404):
@@ -199,13 +225,14 @@ def _ckan_set(portal: Portal, r: dict[str, Any]) -> dict[str, Any]:
         for f in _dicts(r.get("resources"))
     ]
     start, end = _day(r.get("temporal_start")), _day(r.get("temporal_end"))
+    access = _text(r.get("access_level"))  # Ontario also lists sets that nobody may have yet
     return {
         "id": _text(r.get("id")), "name": _text(r.get("name")), "title": _text(r.get("title"), portal.langs) or _text(r.get("title_translated"), portal.langs) or _text(r.get("name")),
         "publisher": _first(_text(given.get("name"), portal.langs) if isinstance(given, dict) else _text(given), _text(extras.get("publisher_name")), _text(r.get("holder_name")), _text(body.get("title"), portal.langs)),
         "official": None, "updated": _first(_day(r.get("modified")), _day(r.get("last_modified")), _day(r.get("updated")), _day(extras.get("dcat_modified")), _day(extras.get("modified"))),
         "published": _first(_day(r.get("issued")), _day(r.get("date_published")), _day(r.get("date_released")), _day(extras.get("dcat_issued")), _day(extras.get("issued"))), "entry_changed": _day(r.get("metadata_modified")),
         "period": f"{start or '?'} to {end or '?'}" if start or end else "", "about": _text(r.get("notes_translated"), portal.langs) or _text(r.get("notes"), portal.langs) or _text(r.get("description"), portal.langs),
-        "licence": _licences(_licence(r.get("license_title") or r.get("license_id"), r.get("license_url")), files), "files": files,
+        "licence": _licences(_licence(r.get("license_title") or r.get("license_id"), r.get("license_url")), files), "files": files, "access": "" if access == "open" else access,
     }
 
 
@@ -360,7 +387,155 @@ def _us_one(portal: Portal, set_id: str) -> dict[str, Any] | None:
     return _us_set(portal, rows[0])
 
 
-READERS = {"ckan": (_ckan_search, _ckan_one), "udata": (_udata_search, _udata_one), "hub": (_hub_search, _hub_one), "us": (_us_search, _us_one)}
+# Norway. The search gives neither files nor licences, so a row of a search sends to `show` for them.
+
+
+def _norway_set(portal: Portal, r: dict[str, Any], files: list[dict[str, Any]] | None) -> dict[str, Any]:
+    time = next(iter(_dicts(r.get("temporal"))), {})
+    start, end = _day(time.get("startDate")), _day(time.get("endDate"))
+    body, access = _dict(r.get("publisher") or r.get("organization")), _text(_dict(r.get("accessRights")).get("code"))
+    return {
+        "id": _text(r.get("id")), "name": _text(r.get("id")), "title": _text(r.get("title"), portal.langs), "publisher": _first(_text(body.get("prefLabel"), portal.langs), _text(body.get("title"), portal.langs), _text(body.get("name"))),
+        "official": None, "updated": _first(_day(r.get("modified"))), "published": _first(_day(r.get("issued"))), "entry_changed": _day(_dict(r.get("harvest")).get("modified")), "period": f"{start or '?'} to {end or '?'}" if start or end else "",
+        "about": _text(r.get("description"), portal.langs), "licence": _licences("", files) if files is not None else IN_SHOW, "files": files, "access": "" if access == "PUBLIC" else access,
+    }
+
+
+def _norway_file(portal: Portal, f: dict[str, Any]) -> dict[str, Any]:
+    kinds = _dicts(f.get("fdkFormat"))
+    licence = next(iter(_dicts(f.get("license"))), {})
+    return _file(
+        portal, own_id="", name=_text(f.get("title"), portal.langs) or _text(f.get("description"), portal.langs)[:100], kind=next((_text(k.get("name") or k.get("code")) for k in kinds), ""),
+        address=f.get("downloadURL") or f.get("accessURL"), licence=_licence(_text(licence.get("prefLabel"), portal.langs) or licence.get("uri"), licence.get("uri")),
+    )
+
+
+def _norway_search(portal: Portal, words: str, limit: int, country: str, ttl_s: int) -> Found:
+    status, data = _ask(portal, portal.finder, None, ttl_s=ttl_s, question={"query": words, "pagination": {"size": limit, "page": 0}})
+    if status != 200:
+        _broken(portal, "HTTP 404 for a search")
+    return _found(portal, _dict(_dict(data).get("page")).get("totalElements"), _dict(data).get("hits"), limit, lambda p, r: _norway_set(p, r, None))
+
+
+def _norway_one(portal: Portal, set_id: str) -> dict[str, Any] | None:
+    status, data = _ask(portal, f"datasets/{quote(set_id, safe='')}", None)
+    if status == 404 and data == "" and re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", set_id):  # a real id gets an empty 404
+        return None
+    if status != 200 or not isinstance(data, dict):
+        _broken(portal, f"HTTP {status} for the set")
+    return _norway_set(portal, data, [_norway_file(portal, f) for f in _dicts(data.get("distribution"))])
+
+
+# Sweden. The portal answers with RDF: {address of a thing: {address of a property: [values]}}.
+_DCT, _DCAT, _RDF_TYPE = "http://purl.org/dc/terms/", "http://www.w3.org/ns/dcat#", "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
+
+
+def _rdf(thing: dict[str, Any], prop: str, langs: tuple[str, ...] = ()) -> str:
+    """The first value of a property, or the one in the first of these languages."""
+    values = [v for v in _dicts(thing.get(prop)) if isinstance(v.get("value"), str)]
+    return next((v["value"] for v in sorted(values, key=lambda v: langs.index(v["lang"]) if v.get("lang") in langs else len(langs))), "")
+
+
+def _things(graph: Any, kind: str) -> list[str]:
+    return [k for k, v in _dict(graph).items() if any(t.get("value") == kind for t in _dicts(_dict(v).get(_RDF_TYPE)))]
+
+
+def _swedish_set(portal: Portal, own_id: str, graph: dict[str, Any], files: list[dict[str, Any]] | None) -> dict[str, Any]:
+    about = _things(graph, f"{_DCAT}Dataset")
+    if len(about) != 1:
+        _broken(portal, f"{len(about)} data sets in one entry")
+    r = _dict(graph[about[0]])
+    body = _dict(graph.get(_rdf(r, f"{_DCT}publisher")))
+    access = _short(_rdf(r, f"{_DCT}accessRights"))
+    own = _rdf(r, f"{_DCT}license")
+    return {
+        "id": own_id, "name": own_id, "title": _text(_rdf(r, f"{_DCT}title", portal.langs)), "publisher": _first(_text(_rdf(body, "http://xmlns.com/foaf/0.1/name", portal.langs))), "official": None,
+        "updated": _first(_day(_rdf(r, f"{_DCT}modified"))), "published": _first(_day(_rdf(r, f"{_DCT}issued"))), "entry_changed": "", "period": "", "about": _text(_rdf(r, f"{_DCT}description", portal.langs)),
+        "licence": own or (_licences("", files) if files is not None else IN_SHOW), "files": files, "access": "" if access == "PUBLIC" else access,
+    }
+
+
+def _swedish_search(portal: Portal, words: str, limit: int, country: str, ttl_s: int) -> Found:
+    terms = [f'"{phrase or word}"' for phrase, word in re.findall(r'"([^"]*)"|([^\s"]+)', words) if re.search(r"\w", phrase or word)]
+    asked = " AND ".join([r"rdfType:http\://www.w3.org/ns/dcat#Dataset", "public:true", *(f"(title:{t} OR description:{t} OR tag.literal:{t})" for t in terms)])
+    status, data = _ask(portal, "search", {"type": "solr", "query": asked, "limit": str(limit)}, ttl_s=ttl_s)
+    rows = _dict(_dict(data).get("resource")).get("children")
+    if status != 200:
+        _broken(portal, "HTTP 404 for a search")
+
+    # A row names its publisher only by an address. One more question gives their names.
+    graphs = [_dict(r.get("metadata")) for r in _dicts(rows)]
+    bodies = sorted({_rdf(_dict(g[k]), f"{_DCT}publisher") for g in graphs for k in _things(g, f"{_DCAT}Dataset")} - {""})
+    bodies = [b for b in bodies if re.fullmatch(r"https?://[^\s\"\\]+", b)]
+    named: dict[str, Any] = {}
+    if bodies:
+        status, told = _ask(portal, "search", {"type": "solr", "query": "public:true AND resource:(" + " OR ".join(f'"{b}"' for b in bodies) + ")", "limit": "100"}, ttl_s=ttl_s)
+        for row in _dicts(_dict(_dict(told).get("resource")).get("children")) if status == 200 else []:
+            named |= {k: v for k, v in _dict(row.get("metadata")).items() if k in bodies}
+    return _found(portal, _dict(data).get("results"), rows, limit, lambda p, r: _swedish_set(p, f"{_text(r.get('contextId'))}_{_text(r.get('entryId'))}", {**named, **_dict(r.get("metadata"))}, None))
+
+
+def _swedish_one(portal: Portal, set_id: str) -> dict[str, Any] | None:
+    if not (m := re.fullmatch(r"(\d{1,9})_(\d{1,9})", set_id)):
+        die(f"{set_id!r} is not the id of a set in Sweden's portal: it looks like 91_139657", EXIT_USAGE, tool=TOOL)
+    status, data = _ask(portal, f"{m[1]}/metadata/{m[2]}", {"recursive": "dcat", "format": "application/rdf+json"})  # type: ignore[index]
+    if status == 404 and "No entry with id" in _text(_dict(data).get("error")):
+        return None
+    if status != 200 or not isinstance(data, dict):
+        _broken(portal, f"HTTP {status} for the set")
+    files = []
+    for key in _things(data, f"{_DCAT}Distribution"):
+        f = _dict(data[key])
+        files.append(_file(
+            portal, own_id="", name=_text(_rdf(f, f"{_DCT}title", portal.langs)) or _text(_rdf(f, f"{_DCT}description", portal.langs))[:100], kind=_short(_rdf(f, f"{_DCT}format")) or _short(_rdf(f, f"{_DCAT}mediaType")),
+            address=_rdf(f, f"{_DCAT}downloadURL") or _rdf(f, f"{_DCAT}accessURL"), size=_rdf(f, f"{_DCAT}byteSize"), updated=_rdf(f, f"{_DCT}modified"), licence=_licence(_rdf(f, f"{_DCT}license")),
+        ))
+    return _swedish_set(portal, set_id, data, files)
+
+
+# Socrata, the program behind the portals of `fazan law us-data`, whose reader says what a set is
+
+
+def _socrata_set(portal: Portal, about: dict[str, Any], published: str = "") -> dict[str, Any]:
+    files = []
+    if about["what"] == WHAT_TABLE:
+        # Without a limit the portal sends the first thousand rows and does not say that there are more.
+        files = [_file(portal, own_id="csv", name="All rows of the table", kind="CSV", address=f"resource/{about['id']}.csv?$limit={ALL_ROWS}", updated=about["updated"])]
+    return {
+        "id": about["id"], "name": about["id"], "title": about["title"], "publisher": about["publisher"], "official": about["official"], "updated": _first(_day(about["updated"])), "published": published or NOT_STATED, "entry_changed": "", "period": "",
+        "about": about.get("description", ""), "licence": NOT_STATED if about["licence"].lower() in (NOT_STATED, "see terms of use") else about["licence"], "files": files, "what": "" if files else about["what"],
+    }
+
+
+def _socrata_search(portal: Portal, words: str, limit: int, country: str, ttl_s: int) -> Found:
+    host = _host(portal.api)
+    status, data = _ask(portal, portal.finder, {"domains": host, "search_context": host, "q": words, "limit": str(limit)}, ttl_s=ttl_s)
+    rows = _dict(data).get("results")
+    if status != 200:
+        _broken(portal, "HTTP 404 for a search")
+
+    def one(portal: Portal, r: dict[str, Any]) -> dict[str, Any]:
+        about, more = _dict(r.get("resource")), _dict(r.get("metadata"))
+        if more.get("domain") != host:
+            _broken(portal, "a set of another portal")
+        kind = _text(about.get("type"))
+        return _socrata_set(portal, {
+            "id": _text(about.get("id")), "title": _text(about.get("name")), "what": us_data.WHAT.get(kind, kind), "publisher": _first(_text(about.get("attribution"))), "official": us_data._made_by(about.get("provenance")),
+            "updated": _text(about.get("data_updated_at")), "licence": us_data._licence(more.get("license")),
+        })
+
+    return _found(portal, _dict(data).get("resultSetSize"), rows, limit, one)
+
+
+def _socrata_one(portal: Portal, set_id: str) -> dict[str, Any] | None:
+    about = us_data._about(_host(portal.api), set_id)
+    return _socrata_set(portal, {**about, "what": about["what"] if about["what"] != WHAT_TABLE or about["has_rows"] else "table without rows to ask for"})
+
+
+READERS = {
+    "ckan": (_ckan_search, _ckan_one), "udata": (_udata_search, _udata_one), "hub": (_hub_search, _hub_one), "us": (_us_search, _us_one),
+    "norway": (_norway_search, _norway_one), "sweden": (_swedish_search, _swedish_one), "socrata": (_socrata_search, _socrata_one),
+}
 
 
 # ---------------- the commands ----------------
@@ -387,7 +562,7 @@ def _page(portal: Portal, s: dict[str, Any]) -> str:
 def _head(code: str, portal: Portal, s: dict[str, Any]) -> dict[str, Any]:
     """What a search and `show` both say about a set."""
     row = {k: s[k] for k in ("id", "title", "publisher", "official", "updated", "licence")}
-    row |= {k: s[k] for k in ("title_by_machine", "country", "from_portal", "access") if s.get(k)}
+    row |= {k: s[k] for k in ("title_by_machine", "country", "from_portal", "access", "what") if s.get(k)}
     return {**row, "portal": code, "portal_host": _host(portal.api), "citation_url": _page(portal, s)}
 
 
@@ -428,8 +603,8 @@ def cmd_search(a: argparse.Namespace) -> None:
         for s in found.sets:
             if not s["id"]:
                 _broken(portal, "a set without an id")
-            formats = sorted({f["format"] for f in s["files"]} - {NOT_STATED})
-            _row(**_head(code, portal, s), files=len(s["files"]), formats=formats[:10], matches=found.total, fetch=f"fazan law open-data show {code} {_quoted(s['id'])}")
+            told = {} if s["files"] is None else {"files": len(s["files"]), "formats": sorted({f["format"] for f in s["files"]} - {NOT_STATED})[:10]}
+            _row(**_head(code, portal, s), **told, matches=found.total, fetch=f"fazan law open-data show {code} {_quoted(s['id'])}")
     if not shown:
         die(f"No set matched {words!r} in {', '.join(a.portal)}. That does not show that no authority keeps such data: try other words, in the language of the country", EXIT_NOT_FOUND, tool=TOOL)
 
@@ -445,6 +620,7 @@ def _one(code: str, set_id: str) -> tuple[str, Portal, dict[str, Any]]:
     s = READERS[portal.reader][1](portal, set_id)
     if s is None:
         die(f"{_host(portal.api)} has no set {set_id!r}", EXIT_NOT_FOUND, tool=TOOL)
+        raise AssertionError("unreachable")
     if set_id not in (s["id"], s["name"]) or not s["id"]:
         die(f"{_host(portal.api)} answered with another set than {set_id!r}: {s['id']!r}", EXIT_UPSTREAM, tool=TOOL)
     if country and s["country"] != country:
@@ -595,7 +771,7 @@ def cmd_get(a: argparse.Namespace) -> None:
 
 
 def add_parser(top: Any) -> None:
-    about = "Data sets in the open data portals of the EU and of countries: find one, see its files and licence, save one file. No law"
+    about = "Data sets in the open data portals of the EU, of countries and of some regions and cities: find one, see its files and licence, save one file. No law"
     care = " Files can hold personal data: do not use this to look up private people."
     group = top.add_parser("open-data", help=about, description=f"{about}.{care} For tables of US cities and states, `fazan law us-data` reads single rows.").add_subparsers(dest="cmd", required=True)
     codes = f"{', '.join(PORTALS)}; through the EU portal: {', '.join(THROUGH_EU)}"

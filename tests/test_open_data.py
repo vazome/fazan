@@ -162,6 +162,145 @@ class TestSearch(PortalCase):
             self.assertEqual(self.ask("search", "kites", "--in", code_)[0], EXIT_USAGE)
 
 
+def norwegian(**other: object) -> dict:
+    return {"id": "0a1b2c3d-1111-2222-3333-444455556666", "title": {"en": None, "nb": "Drager"}, "publisher": {"name": "DRAGETILSYNET", "prefLabel": {"nb": "Dragetilsynet"}}, "accessRights": {"code": "RESTRICTED"}, "modified": "2024-05-05", "distribution": [
+        {"title": {"nb": "Drager CSV"}, "fdkFormat": [{"code": "CSV", "name": "CSV"}], "downloadURL": [AT], "license": [{"uri": "https://kites.example/nlod", "prefLabel": {"en": "Kite Licence"}}]}], **other}
+
+
+DCT, DCAT, TYPE = "http://purl.org/dc/terms/", "http://www.w3.org/ns/dcat#", "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
+
+
+def swedish(files: bool = True) -> dict:
+    """The graph of one entry. The publisher has a name only in the answer to another question."""
+    said = lambda *v: [{"type": "literal", "value": x, **({"lang": lang} if lang else {})} for x, lang in v]  # noqa: E731
+    graph = {"https://kites.example/set": {TYPE: said((f"{DCAT}Dataset", "")), f"{DCT}title": said(("Kites", "en"), ("Drakar", "sv")), f"{DCT}publisher": said(("https://kites.example/board", "")), f"{DCT}modified": said(("2026-05-28T08:00:00", ""))}}
+    if files:
+        graph["https://kites.example/file"] = {TYPE: said((f"{DCAT}Distribution", "")), f"{DCAT}accessURL": said((AT, "")), f"{DCT}format": said(("text/csv", "")), f"{DCT}license": said(("https://kites.example/cc0", ""))}
+        graph |= BOARD
+    return graph
+
+
+BOARD = {"https://kites.example/board": {"http://xmlns.com/foaf/0.1/name": [{"type": "literal", "value": "Drakverket"}]}}
+
+
+def swedish_rows(*graphs: dict) -> dict:
+    return {"offset": 0, "limit": 10, "results": len(graphs), "resource": {"children": [{"contextId": "91", "entryId": str(n), "metadata": g} for n, g in enumerate(graphs, 7)]}}
+
+
+class TestOtherForms(PortalCase):
+    """Norway, Sweden and the portals that run on Socrata."""
+
+    ID = norwegian()["id"]
+
+    def norway(self, *argv: str, found: object = None, one: object = None, control: object = None) -> tuple[int, list[dict], str]:
+        nothing = {"hits": [], "page": {"totalElements": 0}}
+
+        def search(request: httpx.Request) -> httpx.Response:
+            self.assertEqual(request.method, "POST")
+            asked = json.loads(request.content)["query"] != open_data.NO_WORD
+            given = (nothing if found is None else found) if asked else (nothing if control is None else control)
+            return given if isinstance(given, httpx.Response) else httpx.Response(200, json=given)
+
+        def file(request: httpx.Request) -> httpx.Response:
+            return search(request) if request.url.host == "search.api.fellesdatakatalog.digdir.no" else httpx.Response(200, content=CSV)
+
+        return self.ask(*argv, host="resource.api.fellesdatakatalog.digdir.no", api=one, file=file)
+
+    def test_norway(self) -> None:
+        code, (r,), err = self.norway("search", "drager", "--in", "no", found={"hits": [norwegian()], "page": {"totalElements": 5}})
+        self.assertEqual((code, r["title"], r["publisher"], r["matches"], r["access"], r["licence"]), (0, "Drager", "Dragetilsynet", 5, "RESTRICTED", "see `show`"), err)
+        self.assertNotIn("files", r)  # the search does not tell them, and none would be wrong
+        code, (r,), err = self.norway("get", "no", self.ID, self.norway("show", "no", self.ID, one=norwegian())[1][1]["file"], one=norwegian())
+        self.assertEqual((code, r["licence"], r["portal"]), (0, "Kite Licence (https://kites.example/nlod)", "no"), err)
+
+    def test_norway_when_it_fails(self) -> None:
+        good = {"hits": [norwegian()], "page": {"totalElements": 1}}
+        for wrong in (httpx.Response(405), httpx.Response(200, text="<html>x</html>"), {"hits": []}, {"page": {"totalElements": 0}}, {"hits": [], "page": {"totalElements": 4}}, {"hits": [norwegian(id="")], "page": {"totalElements": 1}}):
+            code, rows, err = self.norway("search", "drager", "--in", "no", found=wrong)
+            self.assertEqual((code, rows), (EXIT_UPSTREAM, []), err)
+        self.assertEqual(self.norway("search", "drager", "--in", "no", found=good, control=good)[0], EXIT_UPSTREAM)  # it ignores the words
+        self.assertEqual(self.norway("show", "no", self.ID, one=httpx.Response(404))[0], EXIT_NOT_FOUND)
+        for wrong in (httpx.Response(404, text="<html>gone</html>"), httpx.Response(500), norwegian(id="other")):
+            self.assertEqual(self.norway("show", "no", self.ID, one=wrong)[0], EXIT_UPSTREAM)
+
+    def sweden(self, *argv: str, found: object = None, one: object = None, control: int = 0) -> tuple[int, list[dict], str]:
+        def api(request: httpx.Request) -> httpx.Response:
+            query = request.url.params.get("query", "")
+            if request.url.path != "/store/search":
+                given = one
+            elif "resource:(" in query:
+                given = swedish_rows(BOARD)
+            else:
+                given = {**swedish_rows(), "results": control} if open_data.NO_WORD in query and not control else swedish_rows(swedish(False)) if open_data.NO_WORD in query else found
+            return given if isinstance(given, httpx.Response) else httpx.Response(200, json=given)
+
+        return self.ask(*argv, host="admin.dataportal.se", api=api)
+
+    def test_sweden(self) -> None:
+        code, (r,), err = self.sweden("search", 'drakar OR "röd drake"', "--in", "se", found=swedish_rows(swedish(False)))
+        self.assertEqual((code, r["id"], r["title"], r["publisher"], r["updated"]), (0, "91_7", "Drakar", "Drakverket", "2026-05-28"), err)
+        asked = self.requests[0].url.params["query"]
+        self.assertIn('AND (title:"OR" OR', asked)  # a word of the user is never an order to the search
+        self.assertIn('title:"röd drake"', asked)
+        code, rows, err = self.sweden("show", "se", "91_7", one=swedish())
+        self.assertEqual((code, rows[0]["publisher"], rows[1]["url"], rows[1]["licence"]), (0, "Drakverket", AT, "https://kites.example/cc0"), err)
+
+    def test_sweden_when_it_fails(self) -> None:
+        two = {**swedish(False), "https://kites.example/two": swedish(False)["https://kites.example/set"]}
+        for wrong in (httpx.Response(500), httpx.Response(200, text="<html>x</html>"), {"results": 3}, {"results": 3, "resource": {"children": []}}, swedish_rows(two), swedish_rows({})):
+            code, rows, err = self.sweden("search", "drakar", "--in", "se", found=wrong)
+            self.assertEqual((code, rows), (EXIT_UPSTREAM, []), err)
+        self.assertEqual(self.sweden("search", "drakar", "--in", "se", found=swedish_rows(swedish(False)), control=1)[0], EXIT_UPSTREAM)
+        self.assertEqual(self.sweden("show", "se", "91_7", one=httpx.Response(404, json={"status": 404, "error": "No entry with id '7' found in context '91'"}))[0], EXIT_NOT_FOUND)
+        for wrong in (httpx.Response(404, text="gone"), {}, two):
+            self.assertEqual(self.sweden("show", "se", "91_7", one=wrong)[0], EXIT_UPSTREAM)
+        for id_ in ("91", "../x", "91_7/x"):
+            self.assertEqual(self.sweden("show", "se", id_, one=swedish())[0], EXIT_USAGE)
+
+    def socrata(self, *argv: str, domain: str = "www.datos.gov.co", kind: str = "dataset", provenance: str = "official", control: int = 0, **about: object) -> tuple[int, list[dict], str]:
+        row = {"resource": {"id": "ab12-cd34", "name": "Cometas", "attribution": "Ministerio de Cometas", "type": kind, "provenance": provenance, "data_updated_at": "2026-12-02T20:19:55.000Z"}, "metadata": {"domain": domain, "license": "See Terms of Use"}}
+
+        def other(request: httpx.Request) -> httpx.Response:
+            if request.url.host == "api.us.socrata.com":
+                rows = [row] if request.url.params["q"] != open_data.NO_WORD or control else []
+                return httpx.Response(200, json={"results": rows, "resultSetSize": len(rows)})
+            return httpx.Response(200, content=CSV, headers={"content-type": "text/csv"})
+
+        def portal(request: httpx.Request) -> httpx.Response:
+            if request.url.path.startswith("/resource/"):
+                return httpx.Response(200, content=CSV, headers={"content-type": "text/csv"})
+            return httpx.Response(200, json={"id": "ab12-cd34", "name": "Cometas", "assetType": kind, "viewType": "tabular" if kind == "dataset" else "href", "provenance": provenance, "columns": [], **about})
+
+        return self.ask(*argv, host="www.datos.gov.co", api=portal, file=other)
+
+    def test_socrata(self) -> None:
+        code, (r,), err = self.socrata("search", "cometas", "--in", "co")
+        self.assertEqual((code, r["title"], r["official"], r["licence"], r["formats"]), (0, "Cometas", True, "not stated", ["CSV"]), err)
+        self.assertEqual(self.socrata("search", "cometas", "--in", "co", provenance="community")[1][0]["official"], False)
+        self.assertEqual(self.socrata("search", "cometas", "--in", "co", domain="data.kites.example")[0], EXIT_UPSTREAM)
+        self.assertEqual(self.socrata("search", "cometas", "--in", "co", control=1)[0], EXIT_UPSTREAM)
+        code, (r,), err = self.socrata("get", "co", "ab12-cd34", "csv", license={"name": "CC BY"})
+        self.assertEqual((code, r["licence"], r["official"]), (0, "CC BY", True), err)
+        self.assertIn("limit=50000000", str(self.requests[-1].url).replace("%24", "$"))  # else it sends a thousand rows and is silent about the others
+
+    def test_socrata_without_rows(self) -> None:
+        code, rows, err = self.socrata("show", "co", "ab12-cd34", kind="href")
+        self.assertEqual((code, len(rows), rows[0]["what"], rows[0]["files"]), (0, 1, "link to another site", 0), err)
+        self.assertEqual(self.socrata("show", "co", "ab12-cd34", id="zz12-cd34")[0], EXIT_UPSTREAM)
+
+    def test_a_set_that_nobody_may_have_yet(self) -> None:
+        for level, told in (("under_review", "under_review"), ("open", None)):
+            _, rows, _ = self.ask("search", "kites", "--in", "ca-on", host="data.ontario.ca", api=many(ckan(access_level=level)))
+            self.assertEqual(rows[0].get("access"), told)
+
+    def test_every_portal_has_a_reader_and_an_address_of_a_set(self) -> None:
+        for code_, p in open_data.PORTALS.items():
+            self.assertIn(p.reader, open_data.READERS)
+            for address in (p.api, p.page, p.terms, p.finder):
+                self.assertTrue(address == "" or address.startswith("https://"), (code_, address))
+            self.assertNotIn(code_, open_data.THROUGH_EU)
+
+
 class TestShow(PortalCase):
     def show(self, about: dict, **how: object) -> tuple[int, list[dict], str]:
         return self.ask("show", "uk", KITES, api={"success": True, "result": about}, **how)

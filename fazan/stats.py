@@ -1,4 +1,4 @@
-"""stats - Official statistics: Eurostat, INE, UNHCR, World Bank, OECD, IMF, ILO, ECB, Bank of England, ONS, BLS.
+"""stats - Official statistics: international bodies, central banks and national offices, and the interest rate of a day.
 
 Writes full CSV files to --out (default ./sources) and prints one compact JSON provenance
 line to stdout. Validates response bodies to prevent silent empty/global-total errors.
@@ -14,7 +14,7 @@ import re
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from fazan import run_cli, stats_national, stats_sdmx, stats_world
+from fazan import run_cli, stats_insee, stats_national, stats_pxweb, stats_rates, stats_sdmx, stats_tables, stats_world
 from fazan._http import (
     RETRIEVED_AT,
     EXIT_NOT_FOUND,
@@ -451,7 +451,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=cmd_ine_table)
 
-    for module in (stats_national, stats_world, stats_sdmx):
+    for module in (stats_national, stats_world, stats_sdmx, stats_pxweb, stats_rates, stats_insee, stats_tables):
         module.add_parsers(top)
     return ap
 

@@ -233,6 +233,31 @@ class Belgian(CountryCase):
         self.assertEqual(len(self.run_law("text", self.act, "--article", "2")[0]["unmerged_changes"]), 1, "an act that is not found can have begun")
         self.assertEqual(self.run_law("text", self.act, "--article", "2", "--as-of", "20220101")[0]["unmerged_changes"], [], "it was not published then")
 
+    def test_a_change_that_the_text_lacks_makes_the_comparison_incomplete(self) -> None:
+        search = f"{be.PAGES}rech_res.pl?language=fr&ddd=2026-07-01&ddf=2026-07-01&pdd=2026-07-20&pdf=2026-07-20&fr=f&trier=promulgation"
+        self.assertEqual(self.compare("2022-01-01")[0]["decision"], "same")
+        self.put(*self.now, listed=(("01-07-2026", "20-07-2026", "2"), ("03-02-2020", "10-02-2020", "2")))
+        self.site[search] = b"Justel </html>"  # nobody can tell when it begins
+        record, _ = self.compare("2022-01-01")
+        self.assertEqual((record["decision"], len(record["gaps"])), ("incomplete", 1))
+        self.assertIn("an incomplete comparison cannot pass", self.check(f'Le texte dit "{NEW}" [Art. 2]({self.file(record)}#day1).', "2022-01-01"))
+        self.site[search] = f'Justel <a href="article.pl?numac_search={LATER}&x" class="list-item--title">\n1 juillet 2026. - Loi sur les nuits au port</a></html>'.encode()
+        for begins, last, decision in (("1 août 2026", "2022-01-01", "incomplete"), ("1 janvier 2028", "2022-01-01", "same"), ("1 janvier 2028", "2028-02-01", "incomplete")):
+            self.put(article("4", "Dans l'article 2 de la loi sur les ports, un mot est remplacé."), numac=LATER, file="2026-07-01/03", start=begins, archives=0, listed=())
+            self.assertEqual(self.compare("2022-01-01", last)[0]["decision"], decision, (begins, last))
+        self.put(*self.now, listed=(("01-07-2026", "20-07-2026", "1"), ("03-02-2020", "10-02-2020", "2")))
+        self.assertEqual(self.compare("2022-01-01")[0]["decision"], "same", "it changes another article")
+
+    def test_older_words_that_lack_a_change_make_the_comparison_incomplete(self) -> None:
+        """The words of 2022 are those of an older version, which was kept before the change of 2021 was worked in."""
+        first, second = "L 2020-02-03/07, art. 5, 003; En vigueur : 01-01-2021", "L 2020-12-01/08, art. 9, 004; En vigueur : 01-01-2023"
+        self.put(article("2", NEW, first, second), archives=3)
+        self.archive(3, [("01-12-2020", "10-12-2020", [("2", "01-01-2023")]), ("03-02-2020", "10-02-2020", [("2", "01-01-2021")])], article("2", OLD))
+        self.put(article("9", "La présente loi entre en vigueur le 1er janvier 2023."), numac="2020009008", file="2020-12-01/08", start="1 janvier 2023", archives=0, listed=(), by="cn_search=2020120108")
+        self.assertEqual(self.compare("2022-01-01")[0]["decision"], "incomplete")
+        self.put(article("2", f"{NEW} (NOTE : la modification apportée par L 2016-03-13/07, art. 7 n'a pas pu être effectuée)", NOTE))
+        self.assertEqual(self.compare("2022-01-01")[0]["decision"], "incomplete", "the editors could not work it in")
+
     def test_annulled_words_images_and_changes_not_made(self) -> None:
         for words, told in (
             (f"{NEW} (NOTE : par son arrêt n° 9/2013 du 09-07-2013, la Cour constitutionnelle a annulé le mot \"nuit\")", "a court annulled"),

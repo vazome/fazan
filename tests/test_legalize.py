@@ -72,9 +72,9 @@ class TestLegalize(unittest.TestCase):
         self.assertEqual((rows[0]["title"], rows[0]["number"]), ("3 MAI 1978. - Loi relative aux vélos", "1978050303"))
 
     def test_words_cannot_command_the_search(self) -> None:
-        self.run_find("Germany", "--law", 'repo:x/y -"Miete" OR author:z', pages=[[]])
-        self.assertEqual(self.asked, ["repo:legalize-dev/legalize-de bootstrap repo x/y miete or author z"])
-        self.assertEqual(legalize.search("de", " :- "), ([], 0))
+        self.run_find("Italy", "--law", 'repo:x/y -"Miete" OR author:z', pages=[[]])
+        self.assertEqual(self.asked, ["repo:legalize-dev/legalize-it bootstrap repo x/y miete or author z"])
+        self.assertEqual(legalize.search("it", " :- "), ([], 0))
 
     def test_an_address_that_is_not_official_or_not_safe_is_not_handed_over(self) -> None:
         for address in ("https://example.org/{}", "", "javascript:x"):
@@ -83,22 +83,15 @@ class TestLegalize(unittest.TestCase):
         _, rows, _ = self.run_find("Uruguay", "--law", "Fietsenwet", pages=[[commit("bootstrap", "Fietsenwet", "BWBR1", "2020-01-01", address="https://www.impo.com.uy/a;touch b")], []])
         self.assertEqual(rows[0]["use"], "fazan sources get 'https://www.impo.com.uy/a;touch b'")
 
-    def test_the_registry_makes_the_address_where_the_one_of_the_dataset_does_not_open_the_law(self) -> None:
-        for country, number, use in (
-            ("Sweden", "SFS-1977-480", "fazan sources get https://data.riksdagen.se/dokument/sfs-1977-480.html"),
-        ):
-            _, rows, _ = self.run_find(country, "--law", number, pages=[[commit("bootstrap", "X", number, "2020-01-01", address="https://example.org/{}")], []])
-            self.assertEqual(rows[0]["use"], use)
-
     def test_our_own_route_and_a_country_without_dataset_ask_nobody(self) -> None:
-        for country, use in (("Spain", "fazan law boe search"), ("United Kingdom", "fazan search --uk"), ("Netherlands", "fazan search --in nl"), ("Malta", "n-lex"), ("Finland", "fazan search --in fi")):
+        for country, use in (("Spain", "fazan law boe search"), ("United Kingdom", "fazan search --uk"), ("Netherlands", "fazan search --in nl"), ("Malta", "n-lex"), ("Finland", "fazan search --in fi"), ("Norway", "fazan search --in no"), ("Sweden", "fazan search --in se"), ("Germany", "fazan search --in de"), ("Denmark", "retsinformation.dk")):
             _, rows, _ = self.run_find(country, "--law", "x", pages=[])
             self.assertIn(use, str(rows[0]["use"]))
 
     def test_nothing_found_and_a_refusal_are_told_apart(self) -> None:
-        code, rows, _ = self.run_find("Germany", "--law", "Fahrradgesetz", pages=[[]])
-        self.assertEqual((code, rows[0]["answer"], rows[1]["source"]), (EXIT_NOT_FOUND, "UNKNOWN", "de/laws"))
-        code, rows, err = self.run_find("Germany", "--law", "Fahrradgesetz", pages=[[]], status=403)
+        code, rows, _ = self.run_find("Italy", "--law", "Fahrradgesetz", pages=[[]])
+        self.assertEqual((code, rows[0]["answer"], rows[1]["source"]), (EXIT_NOT_FOUND, "UNKNOWN", "it/laws"))
+        code, rows, err = self.run_find("Italy", "--law", "Fahrradgesetz", pages=[[]], status=403)
         self.assertEqual((code, rows), (EXIT_UPSTREAM, []))
         self.assertIn("wait a minute", err)
 
@@ -106,7 +99,7 @@ class TestLegalize(unittest.TestCase):
         for s in sources.registry()[1]:
             if s.get("legalize"):
                 self.assertTrue(s.get("law") and not s.get("command"), s["id"])
-                self.assertTrue(sources.is_national_law(s.get("law_page", s["url"])), s["id"])
+                self.assertTrue(sources.is_national_law(s["url"]), s["id"])
 
     def test_text_saved_from_the_dataset_blocks_the_answer(self) -> None:
         text = "De eigenaar van een fiets zorgt voor een bel die op vijftig meter hoorbaar is."

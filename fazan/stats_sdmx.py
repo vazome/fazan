@@ -1,8 +1,8 @@
-"""OECD and IMF statistics for `fazan stats`: two publishers that describe their tables in SDMX."""
+"""Publishers that describe their tables in SDMX, for `fazan stats`: OECD, IMF, UNdata, ISTAT (Italy) and stats.swiss."""
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import difflib
 import re
 from typing import Any
@@ -22,6 +22,16 @@ class Publisher:
     page: str
     any_code: str  # what stands in the key for "every code"
     quota: tuple[int, float] | None = None
+    params: dict[str, str] = field(default_factory=dict)  # of the question for figures
+    cuts: bool = True  # whether it cuts the periods itself
+    table_column: str = "STRUCTURE_ID"  # which says in each row of figures what table it is from
+    csv: str = "text/csv"
+    pause: float = 1.0
+    title: str = ""
+
+    @property
+    def who(self) -> str:
+        return self.title or self.name.upper()
 
 
 # "API access is currently subject to a limit of 60 data downloads per hour":
@@ -37,6 +47,7 @@ OECD = Publisher(
     page="https://data-explorer.oecd.org/",
     any_code="",
     quota=(60, 3600.0),
+    params={"format": "csvfilewithlabels", "dimensionAtObservation": "AllDimensions"},
 )
 IMF = Publisher(
     name="imf",
@@ -47,7 +58,26 @@ IMF = Publisher(
     credit="Source: International Monetary Fund, name of the database, address. Commercial reuse: ask copyright@imf.org. https://www.imf.org/en/about/copyright-and-terms",
     page="https://data.imf.org/",
     any_code="*",
+    cuts=False,
 )
+
+
+def _nsi(name: str, title: str, base: str, credit: str, page: str, pause: float = 1.0) -> Publisher:
+    """An office that runs the SDMX server of the European Statistical System (NSI Web Service)."""
+    return Publisher(
+        name=name, title=title, credit=credit, page=page, any_code="", pause=pause, table_column="DATAFLOW",
+        catalogue=base + "dataflow/all/all/latest?detail=allstubs",
+        structure=base + "dataflow/{agency}/{id}/{version}?references=all&detail=referencepartial",
+        data=base + "data/{agency},{id},{version}/{key}",
+        accept="application/vnd.sdmx.structure+json;version=1.0", csv="application/vnd.sdmx.data+csv;version=1.0.0",
+    )
+
+
+UNDATA = _nsi("undata", "UNdata", "https://data.un.org/ws/rest/", "Source: UNdata, United Nations Statistics Division, with the agency that the table names. https://data.un.org/Host.aspx?Content=UNdataUse",
+              "https://data.un.org/")
+# ISTAT blocks an address for a day or two after more than five questions in a minute: https://www.istat.it/en/classifications-and-tools/sdmx-web-services/
+ISTAT = _nsi("istat", "ISTAT", "https://esploradati.istat.it/SDMXWS/rest/", "Source: Istat, CC BY 4.0: say what you changed. https://www.istat.it/en/legal-notice/", "https://esploradati.istat.it/databrowser/", pause=13.0)
+SWISS = _nsi("stats-swiss", "stats.swiss", "https://disseminate.stats.swiss/rest/", "Source: Federal Statistical Office (FSO), title and address of the table. https://www.bfs.admin.ch/en/terms-of-use", "https://stats.swiss/")
 
 
 @dataclass(frozen=True)
@@ -70,20 +100,20 @@ class Dim:
 
 
 def _json(pub: Publisher, url: str, ttl_s: int) -> tuple[dict[str, Any], Answer]:
-    got = fetch(url, pub.name.upper(), accept=pub.accept, ttl_s=ttl_s, quota=pub.quota, no_wait_429=True, may_fail=(404,))
+    got = fetch(url, pub.who, accept=pub.accept, ttl_s=ttl_s, quota=pub.quota, pause=pub.pause, no_wait_429=True, may_fail=(404,))
     if got.status == 404:
-        stop(f"{pub.name.upper()} does not describe this table: {got.said()}", EXIT_NOT_FOUND)
-    j = parse_json(got.body, pub.name.upper(), tool=TOOL)
+        stop(f"{pub.who} does not describe this table: {got.said()}", EXIT_NOT_FOUND)
+    j = parse_json(got.body, pub.who, tool=TOOL)
     data = j.get("data") if isinstance(j, dict) else None
     if not isinstance(data, dict):
-        stop(f"{pub.name.upper()} sent an unexpected description: {str(j)[:200]}")
+        stop(f"{pub.who} sent an unexpected description: {str(j)[:200]}")
     return data, got
 
 
 def _catalogue(pub: Publisher) -> list[Table]:
     flows = _json(pub, pub.catalogue, 86400)[0].get("dataflows") or []
     if not flows:
-        stop(f"{pub.name.upper()} sent an empty list of tables")
+        stop(f"{pub.who} sent an empty list of tables")
     return [Table(f["agencyID"], f["id"], f["version"], f.get("name") or "") for f in flows]
 
 
@@ -95,11 +125,11 @@ def _table(pub: Publisher, text: str) -> Table:
     agency, id_, version = m.groups()
     found = [t for t in _catalogue(pub) if t.id.lower() == id_.lower() and (not agency or t.agency.lower() == agency.lower())]
     if not found:
-        stop(f"{pub.name.upper()} lists no table {text}: `fazan stats {pub.name} search` finds one", EXIT_NOT_FOUND)
+        stop(f"{pub.who} lists no table {text}: `fazan stats {pub.name} search` finds one", EXIT_NOT_FOUND)
     if len(found) > 1:
-        stop(f"{pub.name.upper()} lists {id_} more than once: write {' or '.join(f'{t.agency},{t.id}' for t in found[:6])}", EXIT_USAGE)
+        stop(f"{pub.who} lists {id_} more than once: write {' or '.join(f'{t.agency},{t.id}' for t in found[:6])}", EXIT_USAGE)
     if version and version != found[0].version:
-        stop(f"{pub.name.upper()} lists version {found[0].version} of {id_}, not {version}", EXIT_NOT_FOUND)
+        stop(f"{pub.who} lists version {found[0].version} of {id_}, not {version}", EXIT_NOT_FOUND)
     return found[0]
 
 
@@ -125,7 +155,7 @@ def read_dims(data: dict[str, Any], who: str) -> list[Dim]:
 
 
 def _describe(pub: Publisher, t: Table) -> list[Dim]:
-    return read_dims(_json(pub, pub.structure.format(agency=t.agency, id=t.id, version=t.version), 7 * 86400)[0], pub.name.upper())
+    return read_dims(_json(pub, pub.structure.format(agency=t.agency, id=t.id, version=t.version), 7 * 86400)[0], pub.who)
 
 
 def _find_dim(dims: list[Dim], name: str) -> Dim:
@@ -164,7 +194,7 @@ def cmd_search(a: argparse.Namespace) -> None:
     pub: Publisher = a.pub
     tables = sorted(_catalogue(pub), key=lambda t: "VINTAGE" in t.id.upper())  # the IMF also keeps the tables as they were in past months
     show([{"table": f"{t.agency},{t.id}", "title": t.name, "version": t.version} for t in tables if matches(query, t.id, t.name)],
-         a.limit, f"{query!r} among the {len(tables)} tables of the {pub.name.upper()}")
+         a.limit, f"{query!r} among the {len(tables)} tables of {pub.who}")
 
 
 def cmd_dims(a: argparse.Namespace) -> None:
@@ -179,32 +209,31 @@ def cmd_dims(a: argparse.Namespace) -> None:
 
 def cmd_data(a: argparse.Namespace) -> None:
     pub: Publisher = a.pub
-    who = pub.name.upper()
+    who = pub.who
     in_order(a.since, a.until)
     t = _table(pub, a.table)
     dims = _describe(pub, t)
     chosen = choose(dims, a.filter)
     key = ".".join("+".join(chosen.get(d.id, [])) or pub.any_code for d in dims)
-    params: dict[str, str] = {}
-    if pub is OECD:
-        params = {"format": "csvfilewithlabels", "dimensionAtObservation": "AllDimensions"}
+    params = dict(pub.params)
+    if pub.cuts:
         params |= {k: v for k, v in (("startPeriod", a.since), ("endPeriod", a.until)) if v}
-    got = fetch(pub.data.format(agency=t.agency, id=t.id, version=t.version, key=key), who, params=params, accept="text/csv",
-                quota=pub.quota, no_wait_429=True, may_fail=(404,))
+    got = fetch(pub.data.format(agency=t.agency, id=t.id, version=t.version, key=key), who, params=params, accept=pub.csv,
+                quota=pub.quota, pause=pub.pause, no_wait_429=True, may_fail=(404,))
     if got.status == 404:
         stop(f"{who} has no figure for this question in {t.ref}: {got.said()}. Fewer filters show what there is", EXIT_NOT_FOUND)
     ids = [d.id for d in dims]
-    rows: list[Row] = read_csv(got, who, ("STRUCTURE_ID", "TIME_PERIOD", "OBS_VALUE", *ids))
+    rows: list[Row] = read_csv(got, who, (pub.table_column, "TIME_PERIOD", "OBS_VALUE", *ids))
     # The IMF answers a question without a result with one row of empty cells.
     rows = [r for r in rows if r["TIME_PERIOD"]]
     content: str | bytes = got.body
-    if pub is IMF and rows and (a.since or a.until):
+    if not pub.cuts and rows and (a.since or a.until):
         # The IMF compares periods as words: asked for 2025 it finds no month of 2025, and asked from 2040 on it sends every year.
         rows = within(rows, "TIME_PERIOD", a.since, a.until, who)
         if not rows:
-            stop(f"IMF has figures for these codes, but none from {a.since or 'the start'} to {a.until or 'the latest'}", EXIT_NOT_FOUND)
+            stop(f"{who} has figures for these codes, but none from {a.since or 'the start'} to {a.until or 'the latest'}", EXIT_NOT_FOUND)
         content = to_csv(rows)
-    facts = check(rows, who, series=ids, wanted={"STRUCTURE_ID": [t.ref], **chosen}, since=a.since, until=a.until)
+    facts = check(rows, who, series=ids, wanted={pub.table_column: [t.ref], **chosen}, since=a.since, until=a.until)
     if open_dims := [d for d in ids if len({r[d] for r in rows}) > 1 and d not in chosen]:
         facts["several_values_in"] = open_dims
         info(f"the file holds several values of {', '.join(open_dims)}: say which one you quote, or add --filter", tool=TOOL)
@@ -214,7 +243,10 @@ def cmd_data(a: argparse.Namespace) -> None:
 
 def add_parsers(top: Any) -> None:
     for pub, help_, example in ((OECD, "OECD statistics (Data Explorer); at most 60 requests an hour, as the OECD asks", "OECD.SDD.TPS,DSD_LFS@DF_IALFS_UNE_M"),
-                                (IMF, "IMF statistics", "IMF.STA,CPI")):
+                                (IMF, "IMF statistics", "IMF.STA,CPI"),
+                                (UNDATA, "UNdata: tables that UN agencies share as SDMX (a small part of data.un.org)", "ESTAT,DF_SEEA_AEA"),
+                                (ISTAT, "Italian statistics (ISTAT); each request waits 13 seconds, as ISTAT asks", "IT1,167_744"),
+                                (SWISS, "Swiss federal statistics on stats.swiss; older tables: `fazan stats bfs`", "CH1.AHBB,DF_AHBB_BEITRAG")):
         sub = top.add_parser(pub.name, help=help_).add_subparsers(dest="cmd", required=True)
         add_search(sub, "search", "Find a table by the words of its title (list kept for a day)").set_defaults(fn=cmd_search, pub=pub)
         p = sub.add_parser("dims", help="The dimensions of a table, or the codes of one of them, for --filter")

@@ -22,8 +22,8 @@ Finlex keeps a version of an act for each act that changed it. Its number names 
 - **"the words of ... are not known":** the versions begin around 2015, for many acts later. For an older day the tool shows the words only when neither the marks in the text nor the list of changes tells of a change since. Otherwise read the changing acts, from the newest back.
 - **"different days":** the note in the text and the list of changes do not agree, often because a decree set the start later. Read the changing act.
 - **"gives no single day for the start":** parts of a changing act began on days of their own, or the list has no day. Its rules in the comparison say more.
-- **"the newest version of Finlex prints other words for this date":** the editors put a change they had left out of an older version into the later ones. Compare the two, and the changing act.
-- **"this change is not in the text yet":** a newer act with the title of this one changes it, and Finlex has not worked it in. Open the act named.
+- **"the newest version of Finlex prints other words for this date":** the editors put a change they had left out of an older version into the later ones. The comparison is `incomplete`. Compare the two, and the changing act.
+- **"this change is not in the text yet":** a newer act with the title of this one changes it, and Finlex has not worked it in. When it has begun, or gives no day, the comparison is `incomplete`. Open the act named.
 - **"a part is an image":** road signs, forms and formulas. Open the page.
 - **"was not in force on ...":** `text` gives no words for a day after the end of an act. For an old case name a day on which it was in force.
 

@@ -29,7 +29,7 @@ class Home(unittest.TestCase):
         held = tempfile.TemporaryDirectory()
         self.addCleanup(held.cleanup)
         self.home = Path(held.name)
-        names = {n: "" for o in doctor.trademark.OFFICES.values() for n in o.keys} | dict.fromkeys((*doctor.ARCHIVE_KEYS, doctor.us_lower.KEY), "")
+        names = {n: "" for o in doctor.trademark.OFFICES.values() for n in o.keys} | dict.fromkeys((*doctor.ARCHIVE_KEYS, doctor.us_lower.KEY, doctor.stats_national.BLS_KEY), "")
         env = mock.patch.dict(os.environ, {"HOME": str(self.home), "XDG_CACHE_HOME": str(self.home / "cache"), **names})
         env.start()
         self.addCleanup(env.stop)

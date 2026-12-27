@@ -272,9 +272,11 @@ class Usc(CountryCase):
     # -- what the text of today lacks
 
     def test_a_newer_law_that_the_text_lacks_is_told(self) -> None:
+        self.assertEqual(self.compare("2022-05-01")[0]["decision"], "same")
         self.rows += "46    77                            119-155  12                       9\n46    77           nt new           119-163  13                       9\n46    77                            119-100  1                        9\n"
         record, _ = self.compare("2022-05-01")
         gaps = self.gaps(record)
+        self.assertEqual(record["decision"], "incomplete")
         self.assertIn("NOT IN THE TEXT of 2026-12-25: Pub. L. 119-155, § 12: https://www.govinfo.gov/link/plaw/119/public/155", gaps)
         self.assertIn("a new note under § 77 is not shown here, and can say to which cases a change applies: Pub. L. 119-163, § 13", gaps)
         self.assertNotIn("119-100", gaps, "the text says that it holds this one")

@@ -27,9 +27,9 @@ ANNULLED = "ANNULLED IN PART"  # in the heading of a provision with a note about
 SECTION = "## In force on "  # + YYYYMMDD (event): the date the wording below was printed for
 FOOTNOTES = "### Footnotes"  # after them the articles of an EU act are over
 EDITION = 6  # of `applicable`: raise it when a comparison finds more than before, and older files are refused
-# What edition 7 corrected: "10-/101" in the acts of these US states, which are PDFs, was read as "10101", and a comparison of UK law
-# was called `same` when the text lacked a change that was in force.
-_AGAIN = frozenset("uk us-fl us-la us-md us-me us-mt us-sd us-vt".split())
+# What edition 7 corrected: "10-/101" in the acts of these US states, which are PDFs, was read as "10101", and a comparison of the law of
+# these other countries was called `same` when the text lacked a change that was in force.
+_AGAIN = frozenset("at be ch cz fi pt sk uk us us-fl us-la us-md us-me us-mt us-sd us-vt".split())
 WHOLE = "act"  # the provision of BOE's opening note, which speaks of the act as a whole
 RULES = "## Transitional and application rules"
 COURTS = "## Court rulings and pending challenges"

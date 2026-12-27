@@ -256,6 +256,16 @@ class TestDeadline(unittest.TestCase):
         self.assertSays("blocked", "2025-09-07", sentences=("The deadline is 7 September of 2025.", "The deadline is 7 September of the year 2025.", "El plazo termina el 7 de septiembre del año 2025.", "The deadline is September 7 of 2025."))
         self.assertSays("passed", sentences=("The deadline is 7 September of 2026.", "El plazo termina el 7 de septiembre del año 2026."))
 
+    def test_a_date_with_the_month_first_is_read(self) -> None:
+        """It was no date with the day first, and was skipped without a word."""
+        self.assertSays("blocked", "2026-09-25", sentences=("The deadline is 9/25/2026.", "The deadline expires on 09/25/2026."))
+        self.assertSays("warned", "2026-09-25", sentences=("The deadline is 7 September 2026, and the shop wrote on 9/25/2026.",))
+        self.assertSays("passed", "", "--from", "2026-09-11", "--days", "14", "--regime", "eu", sentences=("The deadline is 9/25/2026.", "The deadline is 25/9/2026."))
+        self.assertSays("blocked", "2026-07-09", sentences=("The deadline is 9/7/2026.",))
+        self.assertSays("passed", sentences=("The deadline is 7/9/2026.",))  # where both can be the month, the day is first, as before
+        self.assertSays("blocked", "does not exist", sentences=("The deadline is 31/09/2026.", "The deadline is 2/30/2026."))
+        self.assertSays("passed", sentences=("The deadline is 7 September 2026, see file 40/50/2026.",))
+
     def test_a_day_that_no_calendar_has_is_no_deadline(self) -> None:
         self.assertSays("blocked", "does not exist", sentences=("The deadline is 31 September 2026.", "The deadline is 31 September.", "The deadline is 29 February.", "El plazo termina el 31 de septiembre.", "Deadline: 2026-09-31."))
         self.assertSays("warned", "does not exist", sentences=("The deadline is 7 September 2026, and the shop wrote on 31 September.",))

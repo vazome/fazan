@@ -114,12 +114,20 @@ fazan check --require-review   # blocks if review.md is missing, stale, or has u
 ### Find a law of another country
 
 ```bash
-fazan sources find Germany --law Arbeitszeitgesetz
+fazan sources find Ireland --law "Unfair Dismissals Act"
 ```
 
-This looks for the words of the title, or the number, in the open dataset [legalize](https://github.com/legalize-dev), through GitHub's search. It works for Andorra, France, Germany, Ireland, Italy, Norway, Sweden and Uruguay. For other countries you get only the address of the official collection. The answer is a lead: the number of the law, the days on which the dataset lists a change, and the official address.
+This looks for the words of the title, or the number, in the open dataset [legalize](https://github.com/legalize-dev), through GitHub's search. It works for Andorra, France, Ireland, Italy and Uruguay. For other countries you get only the address of the official collection. The answer is a lead: the number of the law, the days on which the dataset lists a change, and the official address.
 
-The dataset has gaps and wrong dates, so read the official text and take the dates from there. `fazan check` blocks a quotation from the dataset itself. For the official text it compares the words and says that it did not check the dates. For France and Norway the official page is opened in a browser, by your agent or by you.
+The dataset has gaps and wrong dates, so read the official text and take the dates from there. `fazan check` blocks a quotation from the dataset itself. For the official text it compares the words and says that it did not check the dates. For France the official page is opened in a browser, by your agent or by you.
+
+### Read a law of Norway, Sweden or Germany
+
+```bash
+fazan compare no/lov/2005-06-17-62 14-9
+```
+
+The official sources of these three countries give only today's text. For an earlier day you get the words only when the source shows that nothing changed them since. Otherwise the answer is `NOT KNOWN`, with the acts that changed them. In Norway and Sweden each section names its changes, so many sections are proven for years back. In Germany only the last change of the whole act is named, so earlier days are mostly not proven.
 
 ### Audit an existing draft
 
@@ -186,8 +194,9 @@ Statutes and court judgments need no keys. Optional sources — such as trademar
 | `fazan law trademark` | Check trademark registers (EU, Spain, France/WIPO, US single records; UK and WIPO in a browser) |
 | `fazan sources` | Look up the official command or URL for a body, or a law of another country (`find COUNTRY --law WORDS`); fetch a public document |
 | `fazan coi` | Country-of-origin reports (ecoi.net) |
-| `fazan law open-data` | Data sets in the open data portals of the EU and of countries: search, show, save one file |
-| `fazan stats` | Official figures: Eurostat, INE, UNHCR, World Bank, OECD, IMF, ILO, ECB, Bank of England, ONS (UK) and BLS (US). `ecb rate`, `ecb fx` and `boe rate` give the interest or exchange rate of one day |
+| `fazan law open-data` | Data sets in the open data portals of the EU, of countries and of some regions: search, show, save one file |
+| `fazan law treaty` | Whether a state is bound by a Hague convention or a UN treaty, and since when |
+| `fazan stats` | Official figures: Eurostat, INE, UNHCR, World Bank, OECD, IMF, ILO, ECB, Bank of England, ONS (UK), BLS (US), Banco de España, Bundesbank, US Federal Reserve, and the offices of 13 more countries. `rate` gives the interest rate of one day (`ecb`, `boe`, `bde`, `bundesbank`, `fed`), and `ecb fx` the exchange rate |
 | `fazan archive` | Historical web captures (Wayback Machine, Arquivo.pt) |
 | `fazan pdf-extract` | Extract text and tables from PDFs. `wind[¬]mill` in a text: a line of the page ends there, and nothing tells whether the word has a hyphen |
 | `fazan evidence` | Run the quote checker outside a case folder |

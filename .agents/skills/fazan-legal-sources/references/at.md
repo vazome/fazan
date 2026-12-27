@@ -17,7 +17,7 @@ fazan law at text at/10002531 --article 16 --as-of 20230701
 
 - **`RIS has no wording this old`:** RIS took up older laws as they stood on one day, often around 1990, and does not hold every wording before it. The provision may well have been in force. Look in the gazette of the time.
 - **"RIS shows no rule that names that act":** an act changed the provision, and no transitional rule of it was found under the law. Open the act at the address given and read its last provisions.
-- **"has not worked this act into the law yet":** a gazette of the last year changes the law, and RIS does not list it yet. Open it and see whether it is about your provision. Older gazettes are not searched.
+- **"has not worked this act into the law yet":** a gazette of the last year changes the law, and RIS does not list it yet. The tool reads its instructions ("§ 408 Abs. 1 lautet:"). When one names your provision, or names none at all, `compare` is `incomplete`: open the gazette and read the change and its start. When none does, or it starts after your last date, a note tells it. Older gazettes are not searched.
 - **`RIS has 2 texts for this date`:** two wordings overlap. The tool does not choose.
 - **`NOT IN FORCE on this date`:** the last wording had ended. A wording that a later act stopped before its first day is left out: it was never in force.
 - **Attached files and pictures:** some annexes are only a PDF, and road signs are images. The text says where one is missing.

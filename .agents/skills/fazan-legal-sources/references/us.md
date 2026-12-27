@@ -21,7 +21,7 @@ Today's text is that of uscode.house.gov, which names the last public law in it.
 ## What stops you, and why
 
 - **"laws signed after ... are not in the text":** the site runs some days behind. Look on congress.gov for a newer law, or say that you did not, with the link of the open point. `fazan law us text` for these days is blocked in `check`: use `fazan compare`, or `--as-of` the day named.
-- **"NOT IN THE TEXT":** an official table says that a newer law changed the section. Open the law named and quote the change from there.
+- **"NOT IN THE TEXT":** an official table says that a newer law changed the section. Open the law named and quote the change from there. `compare` is `incomplete` then.
 - **"CHECK: part of these words may start after this date":** one law changed the section in steps. Read its notes under the rules.
 - **"CHECK: the notes give no certain day":** the start depends on an event, such as a rule of an agency. Find that day yourself.
 - **"no note says when these changes start":** the words are shown from the day the law was enacted, which is the general rule. Read the law when its start matters.
@@ -49,7 +49,7 @@ The Code of Federal Regulations, section by section, as it stood on each day sin
 - **"speaks of a court":** a later rule carries out or mentions a judgment. Read it before you rely on the words printed before it.
 - **"cannot show":** the record begins on 2017-01-03. The comparison names the printed yearly edition for that year, which shows one day only.
 - **"NOT IN THE TEXT":** eCFR does not put every temporary or emergency change into the words: it can only link to it. Open the rule named and quote the change from there.
-- **"not in the text yet":** eCFR runs some days behind. A rule on the same part has started since: see whether it changes your section.
+- **"not in the text yet":** eCFR runs some days behind. A rule on the same part has started since: see whether it changes your section. `compare` is `incomplete` until you know.
 - **"no rule in the Federal Register could be tied to it":** read the history at the end of the section and open the rules it names.
 
 ## Which date counts

@@ -487,8 +487,9 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
             gaps[f"{w.unread}. Compare it by eye" + (f"; Fedlex names changes of this provision after that day, from {', '.join(known)}" if known else "")] = True
         gaps |= {f"on {_law._iso_date(day)}: {doubt}": False for doubt in w.doubts}
         if w.version:
-            gaps |= {f"the text for {_law._iso_date(day)} does not hold this change yet: {m}. Read it": False for m in _pending(register, w.version, day, key)}
-    gaps |= {f"Fedlex lists a change of this provision by {WEB}{_gazette(c.by)} without a date: read when it starts": False for c in register if not c.date}
+            # Such words are not the law of the day, however equal they are: True, which makes the comparison incomplete.
+            gaps |= {f"the text for {_law._iso_date(day)} does not hold this change yet: {m}. Read it": True for m in _pending(register, w.version, day, key)}
+    gaps |= {f"Fedlex lists a change of this provision by {WEB}{_gazette(c.by)} without a date: read when it starts": True for c in register if not c.date}
     names = {day: [n for n, d in days.items() if d == day] for day in found}
     body = [line for words, same in by_words.items() for line in (*(f"{SECTION}{day} ({name})" for day in same for name in names[day]), "", words, "")]
 

@@ -22,7 +22,7 @@ class Case(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.out = tmp.name
-        env = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp.name})
+        env = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp.name, stats_national.BLS_KEY: ""})
         env.start()
         self.addCleanup(env.stop)
         today = mock.patch.object(stats_national, "_today", return_value=date(2026, 12, 27))

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import date, datetime, timedelta
+import os
 import re
 from typing import Any
 from urllib.parse import urlsplit
@@ -10,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 from lxml import etree
 
-from fazan._http import EXIT_NOT_FOUND, EXIT_USAGE, info, parse_json
+from fazan._http import EXIT_CREDS, EXIT_NOT_FOUND, EXIT_USAGE, info, parse_json
 from fazan._stats import (TOOL, Answer, Row, add_out, add_period, add_search, check, day_arg, days, fetch, in_order, matches, period_arg, read_csv, save,
                           show, stop, to_csv, within, words, year_arg)
 
@@ -23,6 +24,9 @@ ONS = "https://www.ons.gov.uk"
 ONS_SEARCH = "https://api.beta.ons.gov.uk/v1/search"
 ONS_CREDIT = "Source: Office for National Statistics, licensed under the Open Government Licence v3.0. https://www.ons.gov.uk/help/termsandconditions"
 BLS = "https://api.bls.gov/publicAPI/v1/timeseries/data/"  # version 1 is the one for users without a key
+BLS_KEYED = "https://api.bls.gov/publicAPI/v2/timeseries/data/"
+BLS_KEY = "BLS_API_KEY"
+BLS_GET_KEY = "https://data.bls.gov/registrationEngine/"
 BLS_CREDIT = ("Source: U.S. Bureau of Labor Statistics, public domain; give the day you took the data. BLS.gov cannot vouch for the data or analyses derived from "
               "these data after the data have been retrieved from BLS.gov. https://www.bls.gov/developers/termsOfService.htm")
 
@@ -340,12 +344,24 @@ def cmd_bls_data(a: argparse.Namespace) -> None:
     since, until = int(a.since), int(a.until or _today("America/New_York").year)
     if since > until:
         stop(f"--since {since} is later than --until {until}", EXIT_USAGE)
-    # Asked for more, the BLS sends the first ten years only, and calls the answer a success.
-    if until - since > 9 or len(ids) > 25:
-        stop("the BLS gives at most 10 years and 25 series in one answer without a key: ask in parts", EXIT_USAGE)
-    got = fetch(BLS, "BLS", json_body={"seriesid": ids, "startyear": str(since), "endyear": str(until)}, quota=(25, 86400.0), no_wait_429=True)
+    key = os.environ.get(BLS_KEY, "").strip()
+    # Asked for more, the BLS sends the first years only, and calls the answer a success. Limits: https://www.bls.gov/developers/api_faqs.htm
+    years, most, daily = (20, 50, 500) if key else (10, 25, 25)
+    if until - since >= years or len(ids) > most:
+        stop(f"the BLS gives at most {years} years and {most} series in one answer {'with' if key else 'without'} a key: ask in parts"
+             + ("" if key else f", or set {BLS_KEY} to a free key ({BLS_GET_KEY}) for 20 years and 50 series"), EXIT_USAGE)
+    question: dict[str, Any] = {"seriesid": ids, "startyear": str(since), "endyear": str(until)}
+    if key:  # its answer can repeat the key, so it is not kept on the disk
+        got = fetch(BLS_KEYED, "BLS", json_body={**question, "annualaverage": True, "registrationkey": key}, ttl_s=0, quota=(daily, 86400.0), no_wait_429=True, may_fail=(400, 401, 403))
+        got = Answer(got.status, got.body.replace(key.encode(), b"(your key)"), got.retrieved_at, got.url)
+        if got.status != 200:
+            stop(f"BLS HTTP {got.status}: {got.said()}")
+    else:
+        got = fetch(BLS, "BLS", json_body=question, quota=(daily, 86400.0), no_wait_429=True)
     j = parse_json(got.body, "BLS", tool=TOOL)
     said = [str(m) for m in (j.get("message") or [])] if isinstance(j, dict) else []
+    if key and any("(your key)" in m or "key" in m.lower() and "invalid" in m.lower() for m in said):
+        stop(f"the BLS did not accept the key in {BLS_KEY}. A key must be renewed once a year: {BLS_GET_KEY}", EXIT_CREDS)
     if not isinstance(j, dict) or j.get("status") != "REQUEST_SUCCEEDED":
         stop(f"BLS did not answer the question: {'; '.join(said) or str(j)[:200]}")
     if none := [m for m in said if "does not exist" in m]:
@@ -405,8 +421,8 @@ def add_parsers(top: Any) -> None:
     add_out(p)
     p.set_defaults(fn=cmd_ons_data)
 
-    bls = top.add_parser("bls", help="US Bureau of Labor Statistics; 25 requests a day without a key").add_subparsers(dest="cmd", required=True)
-    p = bls.add_parser("data", help="One or more series as CSV, at most 10 years at a time")
+    bls = top.add_parser("bls", help=f"US Bureau of Labor Statistics; 25 requests a day, 500 with a free key in {BLS_KEY}").add_subparsers(dest="cmd", required=True)
+    p = bls.add_parser("data", help="One or more series as CSV, at most 10 years at a time (20 with a key)")
     p.add_argument("series", help="Series or comma list. CUUR0000SA0: consumer prices, all items, not adjusted; LNS14000000: unemployment rate. Others: https://data.bls.gov/")
     p.add_argument("--since", required=True, type=year_arg, help="First year")
     p.add_argument("--until", type=year_arg, help="Last year (default: this year)")

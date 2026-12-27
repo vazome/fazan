@@ -1,6 +1,7 @@
 # Italy: decisions of the Constitutional Court
 
 ```bash
+fazan law const-courts search it "aquilone"      # decisions since 2001; for older ones give --from
 fazan law const-courts text it 1/2020        # or "sentenza n. 1 del 2020", or ECLI:IT:COST:2020:1
 ```
 

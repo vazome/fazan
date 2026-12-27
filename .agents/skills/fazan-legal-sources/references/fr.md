@@ -38,4 +38,4 @@ fazan law const-courts text fr "2023-849 DC"        # or "2020-858/859 QPC", ECL
 - **The court's own reasons** begin after "s'est fondé sur ce qui suit". There too it first tells what a party claims ("Les requérants soutiennent que ..."). `check` warns when you quote that.
 - The abstracts, the press release and the commentary on the site are not the decision, and are not saved.
 - **The day** is the one on which the decision was made public. For some old ones it stands only in the heading of the page: the command says so.
-- There is no search here: a person can use `https://www.conseil-constitutionnel.fr/les-decisions`.
+- **Search:** `fazan law const-courts search fr "<words>"` reads the first page of results of the site. It cannot be asked by days, and it counts comments too, so few of its results are decisions.

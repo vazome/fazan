@@ -7,8 +7,6 @@
 # law:        true = the laws of a country; of a page saved from there with `sources get`, `check` says that it did not check the dates.
 # legalize:   the repository of the country in the open project legalize, where `find COUNTRY --law` looks for titles and numbers. Only where
 #             the main acts are in it: on 25 December 2026 several were missing for Poland, Finland and Estonia.
-# law_page:   the official address of a law, made from its number there after the first hyphen, where the address in the dataset is dead or
-#             opens only a part of the law.
 # checked:    the day somebody last opened the address. Nothing here proves that a source is complete.
 
 [[body]]
@@ -596,8 +594,13 @@ names = ["Lovdata", "Norway", "Norwegian", "Norge"]
 homepage = "https://lovdata.no"
 
 [[body]]
+id = "dk-law"
+names = ["Retsinformation", "Lovtidende", "Denmark", "Danish", "Danmark"]
+homepage = "https://www.retsinformation.dk"
+
+[[body]]
 id = "eu-n-lex"
-names = ["N-Lex", "Bulgaria", "Croatia", "Cyprus", "Denmark", "Danish", "Greece", "Greek", "Lithuania", "Malta", "Romania", "Slovenia"]
+names = ["N-Lex", "Bulgaria", "Croatia", "Cyprus", "Greece", "Greek", "Lithuania", "Malta", "Romania", "Slovenia"]
 homepage = "https://n-lex.europa.eu"
 
 # ---------------- EU ----------------
@@ -895,7 +898,7 @@ checked = 2026-12-23
 
 [[source]]
 id = "un/unhcr-statistics"
-bodies = ["unhcr"]
+bodies = ["unhcr", "UNHCR"]
 url = "https://api.unhcr.org/"
 holds = "refugee and asylum statistics"
 command = "fazan stats unhcr applications --coa ESP --from 2015 --to 2025"
@@ -1084,9 +1087,30 @@ checked = 2026-12-25
 id = "un/treaties"
 bodies = ["un-treaties"]
 url = "https://treaties.un.org/"
-holds = "which State is bound by a UN treaty, since when, with which reservations"
+command = "fazan law treaty un <number, such as V-2> <State>"
+holds = "which State joined a UN treaty, on which day, with which reservations and objections. The list gives the day of the deposit, not the day the treaty began to bind the State. Personal, non-commercial use only"
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-27
+
+[[source]]
+id = "hcch/status"
+bodies = ["HCCH"]
+url = "https://www.hcch.net/en/instruments/conventions"
+command = "fazan law treaty hague <number or words, such as 28> <State> --with <other State>"
+holds = "for which States a Hague convention is in force and since when (service abroad, taking of evidence, apostille, child abduction, protection of children), with reservations and with the States that accepted an accession. Not for commercial purposes"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "icj/decisions"
+bodies = ["ICJ"]
+url = "https://www.icj-cij.org/decisions"
+command = "fazan law icj list <number of the case, such as 178>"
+holds = "judgments, advisory opinions and orders of the International Court of Justice, with the opinions of single judges. The command names the files; a person opens the PDF, and `fazan law icj add` files it. Not for commercial purposes"
+automation = "person_only"
+reason = "the PDFs stand behind a check for people"
+routes = ["shared-browser"]
+checked = 2026-12-27
 
 [[source]]
 id = "un/wipolex"
@@ -1100,11 +1124,11 @@ checked = 2026-12-25
 id = "de/laws"
 bodies = ["de-law"]
 url = "https://www.gesetze-im-internet.de/"
-holds = "German federal law in today's wording only; one section: https://www.gesetze-im-internet.de/bgb/__433.html. The law of the states, such as Saxony, is not here"
+command = "fazan search --in de <words>, then fazan compare <number> <article>"
+holds = "German federal acts and ordinances in today's wording only. The source dates the last change of the whole act, not of a section: a comparison proves an earlier day only when the act was not changed since. The law of the states, such as Saxony, is not here"
 law = true
-legalize = "de"
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-27
 
 [[source]]
 id = "de/federal-courts"
@@ -1814,12 +1838,11 @@ checked = 2026-12-27
 id = "se/laws"
 bodies = ["se-law"]
 url = "https://data.riksdagen.se/"
-holds = "Swedish acts and regulations in today's wording, from the parliament: https://data.riksdagen.se/dokument/sfs-1977-480.html is SFS 1977:480. A changed section ends with the act that last changed it"
+command = "fazan search --in se <words>, then fazan compare <number> <article>"
+holds = "Swedish acts and ordinances in today's wording, also repealed ones, from the parliament's copy. A changed section names the act that last changed it: a comparison proves the words back to that change, and shows no older ones"
 law = true
-legalize = "se"
-law_page = "https://data.riksdagen.se/dokument/sfs-{number}.html"
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-27
 
 [[source]]
 id = "fi/laws"
@@ -1924,12 +1947,21 @@ checked = 2026-12-26
 id = "no/laws"
 bodies = ["no-law"]
 url = "https://lovdata.no/"
-holds = "Norwegian acts and regulations in today's wording"
+command = "fazan search --in no <words>, then fazan compare <number> <article>"
+holds = "Norwegian acts and central regulations in today's wording, from Lovdata's free files. A provision names its changes, mostly with their days: a comparison proves the words back to the last one, and shows no older ones. No local regulations, no judgments"
 law = true
-legalize = "no"
 automation = "person_only"
-reason = "robots.txt closes the pages of the laws to crawlers. Lovdata also gives today's acts and central regulations as free files (https://api.lovdata.no/), which no command reads yet"
+reason = "robots.txt closes the pages of the laws to crawlers. `fazan law no` reads the free files of https://api.lovdata.no/ instead"
 routes = ["shared-browser", "user"]
+checked = 2026-12-27
+
+[[source]]
+id = "dk/laws"
+bodies = ["dk-law"]
+url = "https://www.retsinformation.dk/"
+holds = "Danish acts and orders as published; no command compares them by date. An act and its number: https://www.retsinformation.dk/eli/lta/2017/1002/xml is no. 1002 of 2017. A consolidated act (lovbekendtgørelse, LBK) is a text of its own day: the head of its XML lists the acts that changed it later (Change, Ref_Text), and those words are not in it"
+law = true
+automation = "allowed"
 checked = 2026-12-27
 
 [[source]]
@@ -1941,3 +1973,372 @@ law = true
 automation = "allowed"
 shared_host = true
 checked = 2026-12-25
+
+# ---------------- statistics ----------------
+# One entry for each publisher of `fazan stats`. Terms: docs/source-terms.md.
+
+[[source]]
+id = "eu/eurostat"
+bodies = ["ESTAT"]
+url = "https://ec.europa.eu/eurostat/"
+holds = "statistics of the EU and its member states"
+command = "fazan stats eurostat search \"<words>\""
+automation = "allowed"
+shared_host = true
+checked = 2026-12-27
+
+[[source]]
+id = "eu/ecb-statistics"
+bodies = ["ECB"]
+url = "https://data-api.ecb.europa.eu/"
+holds = "key interest rates and euro reference exchange rates of a day, and all other series of the ECB"
+command = "fazan stats ecb rate --on 2026-07-01, fazan stats ecb fx USD --on 2026-12-22"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "un/world-bank-data"
+bodies = ["WB"]
+url = "https://api.worldbank.org/"
+holds = "indicators by country and year"
+command = "fazan stats worldbank search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "un/ilostat"
+bodies = ["ILO"]
+url = "https://rplumber.ilo.org/"
+holds = "labour statistics by country"
+command = "fazan stats ilo search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "oecd/statistics"
+bodies = ["OECD"]
+url = "https://sdmx.oecd.org/"
+holds = "statistics of the OECD countries"
+command = "fazan stats oecd search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "imf/statistics"
+bodies = ["IMF"]
+url = "https://api.imf.org/"
+holds = "prices, exchange rates, debt and other figures by country"
+command = "fazan stats imf search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "un/undata"
+bodies = ["UNSD"]
+url = "https://data.un.org/"
+holds = "the few tables that UN agencies share there as SDMX"
+command = "fazan stats undata search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "un/sdg"
+bodies = ["UNSD"]
+url = "https://unstats.un.org/sdgapi/"
+holds = "figures for the Sustainable Development Goals by country and year, for example poverty or homicide"
+command = "fazan stats sdg search \"<words>\""
+automation = "allowed"
+shared_host = true
+checked = 2026-12-27
+
+[[body]]
+id = "es-ine"
+names = ["INE", "Instituto Nacional de Estadística", "National Statistics Institute of Spain", "Spanish Statistical Office"]
+homepage = "https://www.ine.es/"
+
+[[source]]
+id = "es/ine"
+bodies = ["es-ine"]
+url = "https://servicios.ine.es/"
+holds = "Spanish statistics: prices (IPC), work, population, courts"
+command = "fazan stats ine ops --grep \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "es-bde"
+names = ["Banco de España", "Bank of Spain", "BdE", "Euríbor", "IRPH", "interés legal del dinero", "interés legal", "interés de demora"]
+homepage = "https://www.bde.es/"
+
+[[source]]
+id = "es/bde"
+bodies = ["es-bde"]
+url = "https://www.bde.es/webbe/es/estadisticas/"
+holds = "legal interest, late-payment interest and the official reference rates of home loans in Spain on a day; other series by code"
+command = "fazan stats bde rate --rate legal --on 2026-11-20"
+automation = "allowed"
+shared_host = true
+checked = 2026-12-27
+
+[[body]]
+id = "de-bundesbank"
+names = ["Deutsche Bundesbank", "Bundesbank", "Basiszinssatz"]
+homepage = "https://www.bundesbank.de/"
+
+[[source]]
+id = "de/bundesbank"
+bodies = ["de-bundesbank"]
+url = "https://api.statistiken.bundesbank.de/"
+holds = "the Basiszinssatz (section 247 BGB) of a day from 2002; other series by code"
+command = "fazan stats bundesbank rate --on 2026-12-20"
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "uk-bank-of-england"
+names = ["Bank of England", "BoE", "Bank Rate"]
+homepage = "https://www.bankofengland.co.uk/"
+
+[[source]]
+id = "uk/bank-of-england"
+bodies = ["uk-bank-of-england"]
+url = "https://www.bankofengland.co.uk/boeapps/database/"
+holds = "Bank Rate of a day from 1975; other series by code"
+command = "fazan stats boe rate --on 2025-02-07"
+automation = "allowed"
+shared_host = true
+checked = 2026-12-27
+
+[[body]]
+id = "uk-ons"
+names = ["ONS", "Office for National Statistics"]
+homepage = "https://www.ons.gov.uk/"
+
+[[source]]
+id = "uk/ons"
+bodies = ["uk-ons"]
+url = "https://www.ons.gov.uk/"
+holds = "UK time series such as retail prices (RPI), consumer prices (CPI) and national product"
+command = "fazan stats ons search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "us-bls"
+names = ["BLS", "Bureau of Labor Statistics", "US Bureau of Labor Statistics"]
+homepage = "https://www.bls.gov/"
+
+[[source]]
+id = "us/bls"
+bodies = ["us-bls"]
+url = "https://api.bls.gov/"
+holds = "US consumer prices, unemployment and other series by code"
+command = "fazan stats bls data CUUR0000SA0 --since 2024"
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "us-federal-reserve"
+names = ["Federal Reserve", "Federal Reserve Board", "Board of Governors of the Federal Reserve System", "Federal Reserve Bank of New York", "federal funds rate", "prime rate"]
+homepage = "https://www.federalreserve.gov/"
+
+[[source]]
+id = "us/federal-reserve"
+bodies = ["us-federal-reserve"]
+url = "https://www.federalreserve.gov/datadownload/"
+holds = "federal funds rate of a day, bank prime rate, and the one-year Treasury yield that sets interest on federal judgments"
+command = "fazan stats fed rate --rate treasury-1y --on 2026-12-22"
+automation = "allowed"
+shared_host = true
+checked = 2026-12-27
+
+[[body]]
+id = "fr-insee"
+names = ["INSEE", "Institut national de la statistique et des études économiques", "National Institute of Statistics and Economic Studies", "indice de référence des loyers"]
+homepage = "https://www.insee.fr/"
+
+[[source]]
+id = "fr/insee"
+bodies = ["fr-insee"]
+url = "https://api.insee.fr/"
+holds = "French time series such as the rent index (IRL) and consumer prices"
+command = "fazan stats insee search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "it-istat"
+names = ["ISTAT", "Istituto nazionale di statistica", "Italian National Institute of Statistics"]
+homepage = "https://www.istat.it/"
+
+[[source]]
+id = "it/istat"
+bodies = ["it-istat"]
+url = "https://esploradati.istat.it/"
+holds = "Italian statistics"
+command = "fazan stats istat search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "nl-cbs"
+names = ["CBS", "Statistics Netherlands", "Centraal Bureau voor de Statistiek"]
+homepage = "https://www.cbs.nl/"
+
+[[source]]
+id = "nl/cbs"
+bodies = ["nl-cbs"]
+url = "https://datasets.cbs.nl/"
+holds = "Dutch statistics, with Dutch titles"
+command = "fazan stats cbs search \"<Dutch words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ca-statcan"
+names = ["Statistics Canada", "StatCan", "Statistique Canada"]
+homepage = "https://www.statcan.gc.ca/"
+
+[[source]]
+id = "ca/statcan"
+bodies = ["ca-statcan"]
+url = "https://www150.statcan.gc.ca/"
+holds = "Canadian statistics"
+command = "fazan stats statcan search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "se-scb"
+names = ["Statistics Sweden", "SCB", "Statistikmyndigheten SCB", "Statistiska centralbyrån"]
+homepage = "https://www.scb.se/"
+
+[[source]]
+id = "se/scb"
+bodies = ["se-scb"]
+url = "https://statistikdatabasen.scb.se/"
+holds = "Swedish statistics"
+command = "fazan stats scb search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "no-ssb"
+names = ["Statistics Norway", "SSB", "Statistisk sentralbyrå"]
+homepage = "https://www.ssb.no/"
+
+[[source]]
+id = "no/ssb"
+bodies = ["no-ssb"]
+url = "https://data.ssb.no/"
+holds = "Norwegian statistics"
+command = "fazan stats ssb search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "fi-statfin"
+names = ["Statistics Finland", "StatFin", "Tilastokeskus"]
+homepage = "https://stat.fi/"
+
+[[source]]
+id = "fi/statfin"
+bodies = ["fi-statfin"]
+url = "https://pxdata.stat.fi/"
+holds = "Finnish statistics"
+command = "fazan stats statfin search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "is-statice"
+names = ["Statistics Iceland", "Hagstofa Íslands"]
+homepage = "https://statice.is/"
+
+[[source]]
+id = "is/statice"
+bodies = ["is-statice"]
+url = "https://px.hagstofa.is/"
+holds = "Icelandic statistics"
+command = "fazan stats statice search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ee-statee"
+names = ["Statistics Estonia", "Statistikaamet"]
+homepage = "https://www.stat.ee/"
+
+[[source]]
+id = "ee/statee"
+bodies = ["ee-statee"]
+url = "https://andmed.stat.ee/"
+holds = "Estonian statistics"
+command = "fazan stats statee search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "lv-statlv"
+names = ["Central Statistical Bureau of Latvia", "Centrālā statistikas pārvalde"]
+homepage = "https://stat.gov.lv/"
+
+[[source]]
+id = "lv/statlv"
+bodies = ["lv-statlv"]
+url = "https://data.stat.gov.lv/"
+holds = "Latvian statistics"
+command = "fazan stats statlv search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "si-statsi"
+names = ["Statistical Office of the Republic of Slovenia", "Statistics Slovenia", "SURS", "Statistični urad Republike Slovenije"]
+homepage = "https://www.stat.si/"
+
+[[source]]
+id = "si/statsi"
+bodies = ["si-statsi"]
+url = "https://pxweb.stat.si/"
+holds = "Slovenian statistics"
+command = "fazan stats statsi search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-stats-swiss"
+names = ["Federal Statistical Office of Switzerland", "Swiss Federal Statistical Office", "BFS", "Bundesamt für Statistik", "Office fédéral de la statistique", "stats.swiss"]
+homepage = "https://www.bfs.admin.ch/"
+
+[[source]]
+id = "ch/stats-swiss"
+bodies = ["ch-stats-swiss"]
+url = "https://disseminate.stats.swiss/"
+holds = "Swiss federal statistics, the newer tables"
+command = "fazan stats stats-swiss search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "ch/bfs"
+bodies = ["ch-stats-swiss"]
+url = "https://www.pxweb.bfs.admin.ch/"
+holds = "Swiss federal statistics, tables with a number such as px-x-0304010000_101, which the site shows"
+command = "fazan stats bfs dims px-x-0304010000_101"
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "mk-makstat"
+names = ["State Statistical Office of North Macedonia", "MakStat"]
+homepage = "https://www.stat.gov.mk/"
+
+[[source]]
+id = "mk/makstat"
+bodies = ["mk-makstat"]
+url = "https://makstat.stat.gov.mk/"
+holds = "statistics of North Macedonia"
+command = "fazan stats makstat search \"<words>\""
+automation = "allowed"
+checked = 2026-12-27

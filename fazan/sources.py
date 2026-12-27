@@ -25,7 +25,7 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, at_courts, const_courts, de_courts, eba_qa, efta_court, eu, fr_courts, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus
+from fazan import _law, at_courts, const_courts, de_courts, eba_qa, efta_court, eu, fr_courts, icj, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.act import BOE, EU_IN_BOE, EU_NUMBER, recognise
 
@@ -247,6 +247,8 @@ def find(query: str) -> list[dict[str, Any]]:
             (const_courts.CZ_ADDRESS, "fazan law const-courts text cz {}"),
             (efta_court.ADDRESS, "fazan law efta-court text https://eftacourt.int/cases/{}"),
             (eba_qa.ADDRESS, "fazan law eba-qa text {}"),
+            (icj.ADDRESS, "fazan law icj list {}"),
+            (r"//www\.icj-cij\.org/sites/default/files/case-related/(\d+)/", "fazan law icj list {}"),
             (const_courts.PT_ADDRESS, "fazan law const-courts text pt {}"),
             (rf"^({us_docs.ADDRESS})$", 'fazan law us-docs text "{}"'),
             (us_cases.ADDRESS, "fazan law us-cases text {}"),
@@ -298,7 +300,7 @@ def find_law(country: str, words: str) -> list[dict[str, Any]]:
         return [{"answer": "UNKNOWN", "query": words, "note": "no title or number in the open dataset has all these words; this does not prove that there is no such law. Ask with fewer words, in the language of the law, or with its abbreviation"}, *place]
     rows = []
     for law in laws:
-        address = s["law_page"].format(number=law["number"].partition("-")[2]) if s.get("law_page") else law["address"]
+        address = law["address"]
         if not is_national_law(address):  # the dataset names no address, or one that we do not know as official
             address = s["url"]
         note = "a lead from an open dataset, which is not evidence: read and save the official text"

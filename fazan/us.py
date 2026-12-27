@@ -599,17 +599,20 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     if untied and not unread:
         gaps[f"eCFR has a new wording from {', '.join(map(_law._iso_date, untied))}, and no rule in the Federal Register could be tied to it, so nothing says which cases it covers. Look at the history on {place.cited}"] = False
     late = _late(documents, covered, last)
-    gaps |= {f"not in the text yet: {told}. Read whether it changes {_label(place.name, place.kind)}": False for told in late}
+    # Words that lack a change in force are not the law of the day, however equal they are: True, which makes the comparison incomplete.
+    gaps |= {f"not in the text yet: {told}. Read whether it changes {_label(place.name, place.kind)}": True for told in late}
     apart: dict[str, list[str]] = {}  # changes in force that the words of some days leave out
+    unknown: set[str] = set()  # those of them whose rule was not found
     coming: list[str] = []
     for day, w in found.items():
         missing, later_ones = _linked(w, documents, day)
         coming += later_ones if day == last else []
         for told, d in missing.items():
             apart.setdefault(told, []).append(day)
+            unknown |= set() if d else {told}
             if d and all(d != x for x, _ in tied):
                 tied.append((d, True))
-    gaps |= {f"NOT IN THE TEXT of {', '.join(map(_law._iso_date, when))}: {told}": False for told, when in apart.items()}
+    gaps |= {f"NOT IN THE TEXT of {', '.join(map(_law._iso_date, when))}: {told}": told in unknown for told, when in apart.items()}
     rules: list[str] = []
     for d, sure in tied:
         if _COURT.search(f"{d.title} {d.action} {d.dates} {d.abstract}"):
