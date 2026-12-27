@@ -8,10 +8,11 @@ import io
 import json
 from pathlib import Path
 import tempfile
+import time
 import unittest
 from unittest import mock
 
-from fazan import deadline, evidence, kit, recheck, review
+from fazan import deadline, doubts, evidence, kit, recheck, review
 from fazan._http import EXIT_BLOCKED, EXIT_OK, EXIT_USAGE
 
 
@@ -243,6 +244,12 @@ class TestDeadline(unittest.TestCase):
         ))
         # Where it can be the month it still is, also in small letters.
         self.assertSays("blocked", "2026-05-05", sentences=("The deadline is 5 may.", "The deadline is 5 May.", "The deadline is 5 may 2026.", "Under Article 5, the deadline is 5 may.", "Under Article 9, 5 may is the deadline."))
+
+    def test_long_runs_of_digits_and_spaces_do_not_stall_the_check(self) -> None:
+        start = time.monotonic()
+        for text in ("Article " + "1" * 20000, "Article 5" + " " * 20000 + "x", "Articles " + "1, " * 8000 + "x"):
+            self.assertNotIn("can", doubts._without_verb(text))
+        self.assertLess(time.monotonic() - start, 2)
 
     def test_the_year_is_read_however_it_is_joined(self) -> None:
         """Without its year the date took the year of the calculation, and a deadline of another year passed."""

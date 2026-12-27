@@ -124,10 +124,11 @@ _WEEKDAYS = {name: n % 7 for n, name in enumerate("monday tuesday wednesday thur
 _OF_YEAR = r",?\s+(?:(?:of|in|del?|en)\s+)?(?:(?:(?:the|el)\s+)?(?:year|año)\s+|l['’]année\s+)?"
 _DAY = re.compile(rf"\b(?:({'|'.join(_WEEKDAYS)}),?\s+)?(?:the |el |le )?(\d{{1,2}})(?:st|nd|rd|th|er|º)?\s+(?:de\s+)?({'|'.join(MONTHS)})\b(?:{_OF_YEAR}(\d{{4}}))?", re.I)
 # "Article 5 may be extended": the verb, not the month. Only a small "may" without a year, after the number of a provision or before "be" or "have".
+_NUMBERED_PART = r"\d{1,4}[a-z]?(?:\(\w{1,5}\)){0,4}"
 _MAY = re.compile(
-    r"((?:\b(?i:articles?|arts?\.?|(?:sub)?sections?|ss?\.|(?:sub)?paragraphs?|paras?\.?|rules?|regulations?|regs?\.?|clauses?|chapters?|parts?|points?|schedules?|annex(?:es)?)|§+)\s*"
-    r"(?:(?:\d+\w*(?:\(\w+\))*\s*,\s*)*\d+\w*(?:\(\w+\))*\s*,?\s*(?:and|or|to|-|–)\s*)?\d{1,2}\s+)may\b(?!,?\s+(?:of\s+)?\d{4}\b)"
-    r"|(\b\d{1,2}\s+)may\b(?=\s+(?:(?:not|only|also|still|then|therefore|never)\s+)?(?:be|have)\b)"
+    r"((?:\b(?i:articles?|arts?\.?|(?:sub)?sections?|ss?\.|(?:sub)?paragraphs?|paras?\.?|rules?|regulations?|regs?\.?|clauses?|chapters?|parts?|points?|schedules?|annex(?:es)?)|§{1,2})\s{0,3}"
+    rf"(?:(?:{_NUMBERED_PART},\s{{0,3}}){{0,20}}{_NUMBERED_PART},?\s{{0,3}}(?:and|or|to|-|–)\s{{0,3}})?\d{{1,2}}\s{{1,3}})may\b(?!,?\s+(?:of\s+)?\d{{4}}\b)"
+    r"|(\b\d{1,2}\s{1,3})may\b(?=\s+(?:(?:not|only|also|still|then|therefore|never)\s+)?(?:be|have)\b)"
 )
 _DEADLINE_CUE = re.compile(
     r"\b(?:deadlines?|last day|final day|expires?(?:\s+on)?|expired(?:\s+on)?|time limits?|due(?:\s+by|\s+on)?|have\s+until|until|must\s+(?:file|submit|send|appeal|respond|withdraw)\s+(?:within|by)|within\s+\d+\s+(?:calendar\s+|working\s+|business\s+)?(?:days?|months?|years?)"
