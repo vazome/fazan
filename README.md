@@ -1,4 +1,4 @@
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/questions-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/questions.svg" alt="Fazan. Which law applied back then? When is the last day to appeal? Has the law changed since?" width="840"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/questions-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/questions.svg" alt="Fazan. Which law applies currently? When is the last day to appeal? Has the law changed since?" width="840"></picture>
 
 [![PyPI version](https://img.shields.io/pypi/v/fazan?label=PyPI)](https://pypi.org/project/fazan/)
 [![Tests](https://img.shields.io/github/actions/workflow/status/vazome/fazan/ci.yml?branch=main&label=tests)](https://github.com/vazome/fazan/actions/workflows/ci.yml)

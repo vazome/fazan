@@ -1,4 +1,4 @@
-"""Draws the three pictures of the README: questions, dates and quote, for light and dark pages. Run: design/build.sh"""
+"""Draws the three pictures of the README: questions, dates and quote, for light and dark pages, and the social image. Run: design/build.sh"""
 from functools import cache
 from build import GREEN, RED, RED2, CREAM, W, SVGPathPen, TTFont, TransformPen, d, fill, instantiateVariableFont, mark, n, name as WORDMARK, save
 
@@ -38,7 +38,7 @@ def questions(c):
     out = fill(c["ink"], d(ink, k, x, y)) + fill(c["red"], d(line, k, x, y) + d(face, k, x, y))
     scale = 64 / 232  # the capital is 232 high in WORDMARK, and starts at (600, 140)
     out += f'<g transform="translate({left - 2 - 600 * scale:.1f} {top - 140 * scale:.1f}) scale({scale:.4f})">{fill(c["ink"], WORDMARK)}</g>'
-    lines = ["Which law applied back then?", "When is the last day to appeal?", "Has the law changed since?"]
+    lines = ["Which law applies currently?", "When is the last day to appeal?", "Has the law changed since?"]
     return 246, "Fazan. " + " ".join(lines), out + "".join(text(left, bottom - 48 * (2 - i), q, 34, c["ink"]) for i, q in enumerate(lines))
 
 
@@ -76,3 +76,8 @@ for draw in (questions, dates, quote):
     for ending, colors in (("", LIGHT), ("-dark", DARK)):
         height, title, body = draw(colors)
         save(f"{draw.__name__}{ending}.svg", f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 {height}"><title>{title}</title>{body}</svg>\n')
+
+# social image: the questions on the dark ground of GitHub, in the middle of the card. The red line runs from edge to edge.
+_, title, body = questions(DARK)
+k = 1100 / 782.6  # the picture is 782.6 wide up to its longest question
+save("../design/social.svg", f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640"><title>{title}</title>{fill("#0D1117", "M0 0h1280v640H0z")}<g transform="translate(90 {320 - 123 * k:.1f}) scale({k:.4f})">{body}</g></svg>\n')
