@@ -10,10 +10,12 @@ import fcntl
 import functools
 import hashlib
 import http.cookiejar
+import ipaddress
 import json
 import os
 from pathlib import Path
 import re
+import socket
 import ssl
 import sys
 import threading
@@ -24,6 +26,7 @@ from urllib.parse import urlsplit
 import uuid
 
 import certifi
+import httpcore
 import httpx
 
 EXIT_OK = 0
@@ -318,24 +321,90 @@ def ssl_context(*, fnmt: bool = False, rsa_exchange: bool = False) -> ssl.SSLCon
     return ctx
 
 
-def make_client(timeout: float = 60.0, follow_redirects: bool = True, on_redirect: Callable[[str], None] | None = None) -> httpx.Client:
+def is_public(address: str) -> bool:
+    """Whether a numeric address is one of the open internet. IPv6 forms that carry an IPv4 address are judged by that one too."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address):
+        inner = ip.ipv4_mapped or ip.sixtofour or (ip.teredo or [None, None])[1]
+        if ip in ipaddress.ip_network("64:ff9b::/96"):  # the way of an IPv6 network to IPv4
+            inner = ipaddress.ip_address(int(ip) & 0xFFFFFFFF)
+        if inner is not None:
+            return is_public(str(inner))
+    return ip.is_global and not ip.is_multicast
+
+
+def foreign_fault(url: str) -> str:
+    """Why an address that somebody else wrote is not opened, or "". Where its name leads is checked again when connecting."""
+    try:
+        parts = urlsplit(url)
+        host, _ = parts.hostname, parts.port
+    except ValueError:
+        return "it is not a web address"
+    if parts.scheme != "https":
+        return "only https addresses are opened"
+    if not host or re.search(r"[\s\\]", url):
+        return "it is not a web address"
+    if parts.username is not None or parts.password is not None:
+        return "it carries a name or a password"
+    return ""
+
+
+class _PublicOnly(httpcore.SyncBackend):
+    """Connects to the open internet only. The name is looked up once and the connection goes to the address that was checked, so
+    that a second look-up cannot lead elsewhere. The certificate is still checked against the name."""
+
+    def connect_tcp(self, host: str, port: int, timeout: float | None = None, local_address: str | None = None, socket_options: Any = None) -> httpcore.NetworkStream:
+        try:
+            places = list(dict.fromkeys(str(row[4][0]) for row in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)))
+        except (OSError, UnicodeError) as exc:
+            raise httpcore.ConnectError(f"{host} has no address: {exc}") from exc
+        if inside := next((p for p in places if not is_public(p)), None):
+            die(f"{host} leads to {inside}, which is not on the open internet: it was not opened", EXIT_UPSTREAM)
+        failed: Exception = httpcore.ConnectError(f"{host} has no address")
+        for place in places:
+            try:
+                return super().connect_tcp(place, port, timeout, local_address, socket_options)
+            except (httpcore.ConnectError, httpcore.ConnectTimeout) as exc:
+                failed = exc
+        raise failed
+
+
+def _transport(context: ssl.SSLContext, foreign: bool) -> httpx.HTTPTransport:
+    transport = httpx.HTTPTransport(verify=context)
+    if foreign:
+        if not hasattr(transport._pool, "_network_backend"):  # httpx has no public place for it; without it nothing is checked
+            raise RuntimeError("this version of httpx cannot be told which addresses to refuse")
+        transport._pool._network_backend = _PublicOnly()
+    return transport
+
+
+def make_client(timeout: float = 60.0, follow_redirects: bool = True, on_redirect: Callable[[str], None] | None = None, foreign: bool = False) -> httpx.Client:
     def redirected(answer: httpx.Response) -> None:
-        if on_redirect and answer.has_redirect_location:
-            on_redirect(str(answer.request.url.join(answer.headers["location"])))
+        if not answer.has_redirect_location:
+            return
+        place = str(answer.request.url.join(answer.headers["location"]))
+        if foreign and follow_redirects and (fault := foreign_fault(place)):
+            die(f"the site sent us on to {place}: {fault}", EXIT_UPSTREAM)
+        if on_redirect:
+            on_redirect(place)
 
     return httpx.Client(
         event_hooks={"response": [redirected]},
         timeout=httpx.Timeout(timeout, connect=20.0),
         follow_redirects=follow_redirects,
         headers={"User-Agent": USER_AGENT},
-        verify=ssl_context(),
+        # A proxy would look up the names itself, unchecked, so an address of somebody else never goes through one.
+        **({"transport": _transport(ssl_context(), True), "trust_env": False} if foreign else {"verify": ssl_context()}),
         # Some .gob.es servers omit FNMT's intermediate. httpx picks the mount per request, so after a redirect
         # the new host is verified with its own context.
         # shortcut: requests to these hosts ignore HTTPS_PROXY, pass proxy= to the transports if one is ever needed.
         mounts={
-            "https://*.gob.es": httpx.HTTPTransport(verify=ssl_context(fnmt=True)),
+            "https://*.gob.es": _transport(ssl_context(fnmt=True), foreign),
             # The DOGC's file server has a valid certificate but offers only AES256-SHA, which Python leaves out by default.
-            "https://portaldogc.gencat.cat": httpx.HTTPTransport(verify=ssl_context(rsa_exchange=True)),
+            "https://portaldogc.gencat.cat": _transport(ssl_context(rsa_exchange=True), foreign),
         },
     )
 
@@ -537,6 +606,7 @@ def cached_get(
     span: tuple[int | None, int] | None = None,
     largest: int | None = None,
     quota: tuple[int, float] | None = None,
+    foreign: bool = False,
     tool: str = "tool",
 ) -> tuple[int, bytes, dict[str, str], str]:
     """HTTP GET with optional disk cache, shared per-host rate limit, and 429 backoff.
@@ -550,7 +620,11 @@ def cached_get(
     a 200. A server that ignores the wish ends the run (exit 4) before it can send the whole file.
     largest ends the run (exit 4) when a GET answer has more bytes than this, without reading on.
     quota is (requests, seconds): how many the publisher allows in a time. Answers from the cache do not count.
+    foreign marks an address that somebody else wrote, such as one in a catalogue: only https, and only hosts on the open internet,
+    also after a redirect.
     """
+    if foreign and (fault := foreign_fault(url)):
+        die(f"{url!r} was not opened: {fault}", EXIT_UPSTREAM, tool=tool)
     if span:
         headers = {**(headers or {}), "Range": f"bytes=-{span[1]}" if span[0] is None else f"bytes={span[0]}-{span[1]}", "Accept-Encoding": "identity"}
     accept = next((v for k, v in (headers or {}).items() if k.lower() == "accept"), "")
@@ -621,7 +695,7 @@ def cached_get(
         host = urlsplit(url).hostname or "default"
         last_err: str | None = None
         req_timeout = httpx.Timeout(timeout, connect=20.0)
-        use_pool = make_client is _DEFAULT_MAKE_CLIENT and on_redirect is None and not sensitive
+        use_pool = make_client is _DEFAULT_MAKE_CLIENT and on_redirect is None and not sensitive and not foreign
         for attempt in range(retries + 1):
             # Allow the normal queue, but do not sit out another process's 429 pause with --no-wait.
             if not rate_limit(host, min_interval_s, max_wait_s=30.0 if no_wait_429 else None):
@@ -640,7 +714,7 @@ def cached_get(
                     else:
                         r = client.post(url, params=params, headers=headers, json=json_body, timeout=req_timeout, follow_redirects=follow_redirects)
                 else:
-                    with make_client(timeout=timeout, follow_redirects=follow_redirects, on_redirect=on_redirect) as client:
+                    with make_client(timeout=timeout, follow_redirects=follow_redirects, on_redirect=on_redirect, **({"foreign": True} if foreign else {})) as client:
                         if span:
                             r = _part(client, url, _most(span), params=params, headers=headers)
                         elif largest:

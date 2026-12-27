@@ -511,6 +511,8 @@ class _Check:
             self.problem(c.rel, f"{c.rel} is a copy ({copy}), not the live official page: disclose that it is a copy or add `#copy`")
         if record.get("publication"):  # a document as published: what it cannot show of today's law
             self.warnings += [f"{c.rel}: {gap}" for gap in record.get("gaps") or []]
+        if c.source.kind == "data" and record.get("portal"):
+            self.warnings.append(f"{c.rel} is a file from an open data portal and no official text of a law: use it for facts and figures only")
         if record.get("machine_read"):
             self.warnings.append(f"{c.rel}: these words were read by a machine from pictures of the pages, with some letters wrong; compare each quotation with the PDF")
         if record.get("identity") == "unconfirmed":

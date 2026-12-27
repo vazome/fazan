@@ -62,6 +62,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Is a name registered as a trademark | `fazan law trademark search "<name>" --office eu\|es\|inpi`, `fazan law trademark text <number> --office eu\|es\|inpi\|us` | [trademarks.md](references/trademarks.md) |
 | Country information | `fazan coi ecoi search`, `fazan coi ecoi text` | [international.md](references/international.md) |
 | Statistics, interest and exchange rates of a day, tables in PDFs | `fazan stats eurostat\|ine\|unhcr\|worldbank\|oecd\|imf\|ilo\|ecb\|boe\|ons\|bls`, `fazan pdf-extract` | [statistics.md](references/statistics.md) |
+| Data sets of national open data portals (facts, no law) | `fazan law open-data search "<words>" --in es`, then `show`, `get` | [open-data.md](references/open-data.md) |
 | Prices, wages, crime, asylum and other figures by topic | as above | [data-by-topic.md](references/data-by-topic.md) |
 | An old version of a web page | `fazan archive` | skill `fazan-web-archives` |
 | One other public document | `fazan sources get URL --expect "<words only it has>"` | |

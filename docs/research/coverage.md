@@ -130,8 +130,9 @@ Tested on 27 December 2026. They are data, never law.
 | World Bank | indicators by country and year | `fazan stats worldbank search`, `data` |
 | ILO | labour statistics (ILOSTAT) | `fazan stats ilo search`, `data` |
 | OECD, IMF | tables of their public catalogues | `fazan stats oecd`, `imf`: `search`, `dims`, `data` |
+| Open data portals of the EU and 15 countries, and 25 more countries through the EU portal | find a set, see its licence and files, save one file | `fazan law open-data` |
 
-Left out: the WHO, whose terms allow its data only for public health purposes, and the BIS, whose service did not answer.
+Left out: the WHO, whose terms allow its data only for public health purposes, and the BIS, whose service did not answer. Among the portals: Mexico, whose terms allow personal use only; Israel and the UN's HDX, whose terms we could not read; Australia and New Zealand, which show a browser check; Brazil, which wants a key.
 
 ## Not possible now, and why
 

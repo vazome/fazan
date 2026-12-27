@@ -79,6 +79,20 @@ The MIT licence covers Fazan's code. The texts it downloads belong to their publ
 | [ILO](https://www.ilo.org/rights-and-permissions) (ILOSTAT: `rplumber.ilo.org`) | Yes, for data published since 3 May 2023 | CC BY 4.0: credit the source. Older data: check the licence |
 | [OECD](https://www.oecd.org/en/about/terms-conditions.html) (`sdmx.oecd.org`) | Yes, unless the dataset says otherwise | Cite dataset, address and day of access, and ask the same of those you pass it to. Some data belong to others. [60 downloads an hour](https://www.oecd.org/en/data/insights/data-explainers/2024/11/Api-best-practices-and-recommendations.html), which Fazan counts |
 | [IMF](https://www.imf.org/en/about/copyright-and-terms) (`api.imf.org`) | Ask first (copyright@imf.org) | Name the IMF, the database and the address, say what you changed. No bulk download by programs, no training of language models |
+| [data.europa.eu](https://data.europa.eu/en/copyright-notice) (EU portal, also used for Spain, Belgium, Poland and others) | Yes for the catalogue; differs by set | Catalogue entries are CC0. Each set has its own licence; where none is stated, look at the original source |
+| [open.canada.ca](https://open.canada.ca/en/open-government-licence-canada) (Canada) | Yes, under this licence | Credit the source, link the licence. Personal information is not covered |
+| [opendata.swiss](https://opendata.swiss/en/terms-of-use) (Switzerland) | Differs by set | Four kinds of terms: some ask for the source, some for permission before commercial use |
+| [GovData](https://www.govdata.de/nutzungshinweise) (Germany) | Differs by set | The provider of each set decides |
+| [data.gouv.fr](https://www.data.gouv.fr/pages/legal/cgu) (France, files on `static.data.gouv.fr`) | Differs by set | The portal's own content is under the Licence Ouverte. Private people publish there too |
+| [data.gov.ie](https://data.gov.ie/pages/opendatalicence) (Ireland) | Yes for most sets | CC BY at least: credit the source. Some sets have another licence |
+| [dati.gov.it](https://www.dati.gov.it/note-legali) (Italy) | Yes, unless a set says otherwise | CC BY 4.0: credit the source, link the page where possible |
+| [e-Gov Data Portal](https://data.e-gov.go.jp/info/terms) (Japan) | Differs by set | Public Data License 1.0 for the site: credit the source, say what you changed |
+| [data.public.lu](https://data.public.lu/en/pages/legal/terms/) (Luxembourg) | Differs by set | The site's own content is CC0. Each set names its licence |
+| [dados.gov.pt](https://dados.gov.pt/pt/termos-de-utilizacao) (Portugal) | Yes for sets of public bodies | CC BY 4.0 unless stated otherwise: credit the source |
+| [data.gov.uk](https://www.data.gov.uk/privacy-and-terms) (UK) | Differs by set | Lawful use only. Many sets are under the Open Government Licence |
+| [data.gov](https://data.gov/privacy-policy/) (US) | Federal data mostly yes; others differ | Look at the terms of each set. Fazan waits ten seconds between two requests |
+| [data.gv.at](https://www.data.gv.at/info/nutzungsbedingungen) (Austria) | Differs by set | The page of terms did not load for us on 27 December 2026 |
+| [data.overheid.nl](https://data.overheid.nl) (Netherlands), [avoindata.suomi.fi](https://avoindata.suomi.fi) (Finland), [opendata.dk](https://www.opendata.dk) (Denmark) | Differs by set | No page of terms for the portal found on 27 December 2026. Each set names its licence |
 | [Wayback Machine](https://archive.org/about/terms.php) | Scholarship and research only | Respect the rights of the archived page's owner |
 | [Arquivo.pt](https://sobre.arquivo.pt/en/legal-information/terms-and-conditions/) | **No** | Education and research only, no redistribution. Cite it as [source: Arquivo.pt, dd/mm/yyyy] |
 | [legalize](https://github.com/legalize-dev) on GitHub (other countries) | See the LICENSE of each country | Not official: it only shows which law to look for |
