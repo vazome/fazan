@@ -506,6 +506,38 @@ class TestReview(unittest.TestCase):
                     res = review.validate_review(ans, context_sha=ctx)
                     self.assertTrue(res["ok"], f"{label} falsely blocked: {res['problems']}")
 
+    def reviewed(self, part2: str, part3: str = "None identified.", summary: str = "2 sentences read, 2 without a problem") -> list[str]:
+        """What is wrong with a review that is right in all else."""
+        with tempfile.TemporaryDirectory() as tmp:
+            case, ans, sha, ctx = self._make_case(tmp, "The buyer has fourteen days to withdraw from it.\nThe seller has to pay the money back.\n")
+            (case / "review.md").write_text(
+                f"Review of: {sha[:12]}\nContext: {ctx[:12]}\n### Part 1\nLooked up the rule on withdrawal on my own.\n### Part 2\n{part2}\n### Part 3\n{part3}\n{summary}\n", encoding="utf-8"
+            )
+            return review.validate_review(ans, context_sha=ctx)["problems"]
+
+    def test_a_supported_row_can_name_the_place_and_have_a_note(self) -> None:
+        table = "| ID | Sentence | Verdict | Note |\n|---|---|---|---|\n"
+        for row in ("| R1 | It ends | supported (Art. 9) | |", "| R1 | It ends | Supported (see Article 9(1) and § 4, line 12). | |", "| R1 | It ends | supported | no source problem |", "| 1 | It ends | supported | No source problems found. |"):
+            self.assertEqual(self.reviewed(table + row), [], row)
+        for row in (
+            "| R1 | It ends | supported (partly) | |", "| R1 | It ends | supported (Art. 9, but not the date) | |", "| R1 | It ends | supported (not) | |", "| R1 | It ends | supported () | |",
+            "| R1 | It ends | supported (Art. 9) | wrong |", "| R1 | It ends | supported | no source |", "| R1 | It ends | supported | no source problem, date is wrong |", "| 1 | It ends | no source problem | |",
+        ):
+            self.assertNotEqual(self.reviewed(table + row), [], row)
+
+    def test_the_summary_line_can_be_written_in_several_ways(self) -> None:
+        line = "2 sentences read, 2 without a problem"
+        for summary in (f"**Summary**: {line}", f"### Summary:\n{line}", f"Summary — {line}", f"### Summary\n{line}", f"**Summary:** {line}", f"### Summary: {line}", f"**Summary**\n\n{line}.", f"- Summary: {line}"):
+            self.assertEqual(self.reviewed("No problems found.", summary=summary), [], summary)
+        for summary in (f"Summary — the rule on refunds is missing. {line}", f"### Summary:\nThe rule on refunds is missing.\n{line}"):
+            self.assertIn("without numbered IDs", " ".join(self.reviewed("No problems found.", summary=summary)), summary)
+
+    def test_a_bad_verdict_in_other_words_is_not_skipped(self) -> None:
+        for told in ("| 2 | It ends | not supported |", "| 2 | It ends | Incorrect: the date |", "| 2 | It ends | supported | incorrect |", "- Not supported: sentence 2", "- **incorrect** — sentence 2"):
+            self.assertIn("unrecognized verdict", " ".join(self.reviewed(told)), told)
+        # Words of the answer in a cell are no verdict.
+        self.assertEqual(self.reviewed("| 2 | Incorrect data must be put right | supported |\n| 3 | False statements are a crime | supported |"), [])
+
     def test_review_only_audit_naming_draft_md_passes_but_nested_draft_blocks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             text = (
