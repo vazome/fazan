@@ -7,6 +7,12 @@
   - **European Social Charter (HUDOC-ESC):** `fazan law hudoc search "<words>" --site esc [--respondent ESP] [--lang ENG|FRE|ALL]` · `fazan law hudoc text "<itemid>" --site esc` — collective complaints (`cc-206-2022-dmerits-en`), conclusions (`XXII-3/def/ESP/2/1/EN`) and state reports (PDF). Preserves adoption (`escdatedec`) and publication (`escpublicationdate`) dates separately; cite the complaint number (or conclusions cycle, state and article) and both dates when relevant.
   - Exit code `4` with "a page without text" is usually a scanned old decision: read it on the HUDOC site. `identity: unconfirmed` is normal for old Commission decisions, some translations and advisory opinions; check the parties and date.
   - Always cite case name, application number (`appno`), date, **ECLI**, and `hudoc.echr.coe.int/eng?i=<itemid>`.
+- **EFTA Court** (EEA law for Iceland, Liechtenstein and Norway):
+  - `fazan law efta-court search "<words>" [--lang en|no|is|de] [--limit 10]` · `fazan law efta-court text E-1/20 [--lang no] [--document ID]`
+  - The number begins with `E-`; `C-1/20` is the Court of Justice of the EU. Decisions on joined cases are found by each number. When a case has a judgment and an order, the command lists them: choose with `--document`.
+  - The answer to a national court is an advisory opinion, though the paper is headed "Judgment": say which it is (`procedure` in the record).
+  - The number and the day are read in the PDF. Some old PDFs are scans or damaged: then nothing is saved, and the user can open the page named.
+  - The text tells first what the parties said. Read around the words before you write "the Court held".
 - **Country of origin information (ecoi.net, Austrian Red Cross / ACCORD — direct keyless CLI):**
   - `fazan coi ecoi search "<words>" [--country KEN|Syria] [--type "Response"] [--source UNHCR] [--lang en] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--sort relevance] [--limit 10]` (AND/OR/NOT, phrases, wildcards; also searches thesaurus synonyms; newest first)
   - `fazan coi ecoi text <number|ecoi.net address> [--out ./sources]` — saves the text (`.md`), and the PDF when ecoi.net hosts one. Exit `3` with a `fazan sources get` hint means ecoi.net only links to the publisher.

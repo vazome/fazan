@@ -1044,6 +1044,15 @@ automation = "allowed"
 checked = 2026-12-25
 
 [[source]]
+id = "efta/court"
+bodies = ["EFTA_COURT"]
+url = "https://eftacourt.int/cases"
+command = "fazan law efta-court search \"<words>\""
+holds = "judgments, orders and advisory opinions of the EFTA Court on EEA law (Iceland, Liechtenstein, Norway) from 1994 on, in English, many also in Norwegian, Icelandic or German. The site states no terms of reuse"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
 id = "eu/epc"
 bodies = ["EPOFF"]
 url = "https://www.epo.org/en/legal/epc"
