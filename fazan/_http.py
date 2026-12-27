@@ -235,6 +235,24 @@ def back_off(host: str, seconds: float) -> None:
         _write_times(fh, slot, max(paused_until, time.time() + min(seconds, MAX_PAUSE_S)))
 
 
+def _take_quota(host: str, most: int, window_s: float, tool: str) -> None:
+    """Count one request to a host that allows only so many in a time, for all processes together; end the run when none is left."""
+    with _host_lock(f"{host}.quota").open("a+", encoding="utf-8") as fh:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+        fh.seek(0)
+        now = time.time()
+        try:
+            used = [t for t in map(float, fh.read().split()) if now - window_s < t <= now]
+        except ValueError:
+            used = []
+        if len(used) >= most:
+            die(f"{host} allows {most} requests in {int(window_s // 3600)} h without a key, and they are used up: nothing was asked. "
+                f"The next one is free in {int((used[-most] + window_s - now) // 60) + 1} min", EXIT_UPSTREAM, tool=tool)
+        fh.seek(0)
+        fh.truncate()
+        fh.write(" ".join(map(repr, [*used, now])))  # not rounded: a time rounded up would lie in the future and not count
+
+
 def _retry_after_s(value: str | None) -> float:
     """Seconds asked for by a Retry-After header, given as a number or as an HTTP date; 0 if absent or unreadable."""
     if not value:
@@ -518,6 +536,7 @@ def cached_get(
     fixed: bool = False,
     span: tuple[int | None, int] | None = None,
     largest: int | None = None,
+    quota: tuple[int, float] | None = None,
     tool: str = "tool",
 ) -> tuple[int, bytes, dict[str, str], str]:
     """HTTP GET with optional disk cache, shared per-host rate limit, and 429 backoff.
@@ -530,6 +549,7 @@ def cached_get(
     span asks for some bytes of a large file: (first, last), or (None, n) for the last n. The answer has status 206 and is kept like
     a 200. A server that ignores the wish ends the run (exit 4) before it can send the whole file.
     largest ends the run (exit 4) when a GET answer has more bytes than this, without reading on.
+    quota is (requests, seconds): how many the publisher allows in a time. Answers from the cache do not count.
     """
     if span:
         headers = {**(headers or {}), "Range": f"bytes=-{span[1]}" if span[0] is None else f"bytes={span[0]}-{span[1]}", "Accept-Encoding": "identity"}
@@ -606,6 +626,8 @@ def cached_get(
             # Allow the normal queue, but do not sit out another process's 429 pause with --no-wait.
             if not rate_limit(host, min_interval_s, max_wait_s=30.0 if no_wait_429 else None):
                 die(f"{host} is in a rate-limit pause started by another process", EXIT_UPSTREAM, tool=tool)
+            if quota:
+                _take_quota(host, *quota, tool)
             try:
                 if use_pool:
                     client = _pool_client()

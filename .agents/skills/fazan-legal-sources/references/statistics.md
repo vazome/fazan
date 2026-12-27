@@ -3,7 +3,18 @@
   - **Eurostat SDMX 3.0 CSV:** `fazan stats eurostat search "<terms>"` · `fazan stats eurostat data <code> --filter geo=ES --since 2020`
   - **UNHCR Refugee Data Finder:** `fazan stats unhcr applications|decisions|population --coa DEU [--coo SYR] --from 2018 --to 2025` *(automatically maps ISO3 `ESP` → UNHCR `SPA` and asserts `coa_iso` matches; never call UNHCR raw with `coa=ESP`)*
   - **INE Spain:** `fazan stats ine ops [--grep ...]` · `fazan stats ine tables <op>` · `fazan stats ine table <id> --last 20`
-  - **World Bank (no wrapper needed):** `https://api.worldbank.org/v2/country/ESP/indicator/<CODE>?format=json&per_page=200`
+  - **Key interest rate or exchange rate of a day** (late-payment interest, amounts in another currency):
+    - `fazan stats ecb rate --on 2026-07-01 [--rate main|deposit|lending]` gives the rate, since when it applied, the next change and the series read. From 28 June 2000 to 14 October 2008 the main rate is a minimum bid rate; the marginal rate of each tender is another figure and is not in this series. Read which one the law names.
+    - `fazan stats ecb fx USD --on 2026-12-22` gives the euro reference rate. A weekend or holiday has none: the command ends with exit 3 and names the days around it. Do not pick one yourself: the contract or the law says which day counts.
+    - `fazan stats boe rate --on 2025-02-08` gives Bank Rate (daily list from 1975). For a weekend it says from which working day the rate was read.
+  - **Other ECB and Bank of England series:** `fazan stats ecb search "<words>"` · `fazan stats ecb data EXR/M.USD.EUR.SP00.A --since 2025` · `fazan stats boe data IUDBEDR --since 2025`
+  - **ONS (UK):** `fazan stats ons search "<words>"` · `fazan stats ons data CHAW --freq months --since 2025-01`. A code can stand in several datasets of different age: write `ABMI/QNA`.
+  - **BLS (US):** `fazan stats bls data CUUR0000SA0 --since 2024`. At most 10 years at a time and 25 requests a day. It has no search: series are on `https://data.bls.gov/`.
+  - **World Bank:** `fazan stats worldbank search "<words>"` · `fazan stats worldbank data FP.CPI.TOTL.ZG --area ESP,FRA --since 2020 --until 2024`
+  - **ILO (labour):** `fazan stats ilo search "<words>"` · `fazan stats ilo data UNE_DEAP_SEX_AGE_RT_A --area ESP --filter sex=SEX_T --since 2023`. Years to come are estimates.
+  - **OECD and IMF:** `search`, then `dims <table>` for the names and codes, then `data`, for example `fazan stats oecd data OECD.SDD.TPS,DSD_LFS@DF_IALFS_UNE_M --filter REF_AREA=ESP --filter SEX=_T --since 2026-01`; `fazan stats imf dims IMF.STA,CPI`. The OECD allows 60 requests an hour. IMF tables with `VINTAGE` in the name show the figures as they were in that month.
+  - **What the record says:** `complete: false` with `notes` means that an area, a period or a value is missing: repeat it when you quote. `several_values_in` means that the file mixes, for example, monthly and quarterly figures.
+  - **WHO figures** have no command: the WHO allows the use of its data "for public health purposes" only.
   - **OpenAlex (legal/historical scholarship):** `https://api.openalex.org/works?search=<terms>` (calls without a key share a tight daily budget per IP address).
 - **PDFs & Scanned Filings:**
   - `fazan pdf-extract <file.pdf> [--normalize-es] [--pages 1-10] [--out ./sources]` → produces page-numbered Markdown + CSV tables (never `.xlsx`).
