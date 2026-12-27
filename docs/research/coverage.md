@@ -58,6 +58,34 @@ A `robots.txt` alone does not close a source. It is written for crawlers, and Fa
 | 25 | [Norway](https://lovdata.no/) (free files at [api.lovdata.no](https://api.lovdata.no/)) and [Sweden](https://data.riksdagen.se/) | today's text, with the changes of each section | NLOD 2.0; Sweden asks to be named | files, JSON | own | today's text, proven back to the last change of the section | medium | built: `fazan law no`, `fazan law se` |
 | 25 | [Denmark](https://www.retsinformation.dk/), [Croatia](https://narodne-novine.nn.hr/), [Malta](https://legislation.mt/), [Uruguay](https://www.impo.com.uy/), [Argentina](https://www.infoleg.gob.ar/), [Mexico](https://www.diputados.gob.mx/LeyesBiblio/), [India](https://www.indiacode.nic.in/), [South Africa](https://www.gov.za/documents/acts) | today's text, or as published | differ | HTML or API | own | find and read; `fazan sources get` does this already for most | small to medium | later |
 
+## Swiss cantons
+
+Tested on 27 December 2026. 19 of the 26 cantons publish their laws with one program, LexWork, which gives each version of a law as JSON with its first and last day. One module reads them all, `fazan law ch-be` and so on. Texts from before a canton went over to it are PDFs and are not compared: the year below is the one of the first readable text of the tax act.
+
+| Canton | Dated texts | Language of the texts | State |
+|---|---|---|---|
+| [Bern](https://www.belex.sites.be.ch) | the tax act: readable since 2016 | German or French | built: compare by date |
+| [Aargau](https://gesetzessammlungen.ag.ch) | the tax act: readable since 2010 | German | built: compare by date |
+| [Basel-Stadt](https://www.gesetzessammlung.bs.ch) | the tax act: readable since 2011 | German | built: compare by date |
+| [Basel-Landschaft](https://bl.clex.ch) | the tax act: readable since 2011 | German | built: compare by date |
+| [St. Gallen](https://www.gesetzessammlung.sg.ch) | the tax act: readable since 2013 | German | built: compare by date |
+| [Glarus](https://gesetze.gl.ch) | the tax act: readable since 2013 | German | built: compare by date |
+| [Graubünden](https://www.gr-lex.gr.ch) | the tax act: readable since 2014 | German or Italian | built: compare by date |
+| [Luzern](https://srl.lu.ch) | the tax act: readable since 2016 | German | built: compare by date |
+| [Solothurn](https://bgs.so.ch) | the tax act: readable since 2011 | German | built: compare by date |
+| [Thurgau](https://www.rechtsbuch.tg.ch) | the tax act: readable since 2013 | German | built: compare by date |
+| [Valais](https://lex.vs.ch) | the tax act: readable since 2018 | German or French | built: compare by date |
+| [Fribourg](https://bdlf.fr.ch) | the tax act: readable since 2018 | German or French | built: compare by date |
+| [Appenzell Ausserrhoden](https://ar.clex.ch) | the tax act: readable since 2011 | German | built: compare by date |
+| [Appenzell Innerrhoden](https://ai.clex.ch) | the tax act: readable since 2017 | German | built: compare by date |
+| [Zug](https://bgs.zg.ch) | the tax act: readable since 2012 | German | built: compare by date |
+| [Schaffhausen](https://rechtsbuch.sh.ch) | the tax act: readable since 2024 | German | built: compare by date |
+| [Nidwalden](https://gesetze.nw.ch) | the tax act: readable since 2021 | German | built: compare by date |
+| [Obwalden](https://gdb.ow.ch) | the tax act: readable since 2013 | German | built: compare by date |
+| [Uri](https://rechtsbuch.ur.ch) | the tax act: readable since 2025 | German | built: compare by date |
+| [Zürich](https://www.zh.ch/de/politik-staat/gesetze-beschluesse/gesetzessammlung.html) | each version of an act with its last day, since about 1995 | German | not built: every version is a PDF. A comparison is possible with a reader for these PDFs; the terms were not read |
+| Schwyz, Vaud, Neuchâtel, Genève, Jura, Ticino | not looked at | German, French, Italian | not built: not known to use LexWork |
+
 ## US states: statutes
 
 Tested on 26 December 2026. The court rulings, regulations and local rules of the states are not covered.

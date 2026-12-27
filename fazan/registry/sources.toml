@@ -2342,3 +2342,290 @@ holds = "statistics of North Macedonia"
 command = "fazan stats makstat search \"<words>\""
 automation = "allowed"
 checked = 2026-12-27
+
+# The Swiss cantons whose collections run on LexWork: one module reads them all.
+
+[[body]]
+id = "ch-be-law"
+names = ["Bern", "Berne", "Canton of Bern", "Kanton Bern", "Canton de Berne", "BELEX"]
+homepage = "https://www.belex.sites.be.ch"
+
+[[source]]
+id = "ch/be-laws"
+bodies = ["ch-be-law"]
+url = "https://www.belex.sites.be.ch/"
+command = "fazan search --in ch-be <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Bern in German and French, compared by date from the first text that is no PDF (the tax act: 2016). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-ag-law"
+names = ["Aargau", "Kanton Aargau", "Canton of Aargau", "Argovia"]
+homepage = "https://gesetzessammlungen.ag.ch"
+
+[[source]]
+id = "ch/ag-laws"
+bodies = ["ch-ag-law"]
+url = "https://gesetzessammlungen.ag.ch/"
+command = "fazan search --in ch-ag <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Aargau, compared by date from the first text that is no PDF (the tax act: 2010). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-bs-law"
+names = ["Basel-Stadt", "Kanton Basel-Stadt", "Basel", "Basle", "Bâle-Ville"]
+homepage = "https://www.gesetzessammlung.bs.ch"
+
+[[source]]
+id = "ch/bs-laws"
+bodies = ["ch-bs-law"]
+url = "https://www.gesetzessammlung.bs.ch/"
+command = "fazan search --in ch-bs <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Basel-Stadt, compared by date from the first text that is no PDF (the tax act: 2011). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-bl-law"
+names = ["Basel-Landschaft", "Kanton Basel-Landschaft", "Baselland", "Bâle-Campagne"]
+homepage = "https://bl.clex.ch"
+
+[[source]]
+id = "ch/bl-laws"
+bodies = ["ch-bl-law"]
+url = "https://bl.clex.ch/"
+command = "fazan search --in ch-bl <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Basel-Landschaft, compared by date from the first text that is no PDF (the tax act: 2011). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-sg-law"
+names = ["St. Gallen", "St.Gallen", "Sankt Gallen", "Kanton St. Gallen", "Saint-Gall"]
+homepage = "https://www.gesetzessammlung.sg.ch"
+
+[[source]]
+id = "ch/sg-laws"
+bodies = ["ch-sg-law"]
+url = "https://www.gesetzessammlung.sg.ch/"
+command = "fazan search --in ch-sg <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of St. Gallen, compared by date from the first text that is no PDF (the tax act: 2013). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-gl-law"
+names = ["Glarus", "Kanton Glarus", "Canton of Glarus"]
+homepage = "https://gesetze.gl.ch"
+
+[[source]]
+id = "ch/gl-laws"
+bodies = ["ch-gl-law"]
+url = "https://gesetze.gl.ch/"
+command = "fazan search --in ch-gl <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Glarus, compared by date from the first text that is no PDF (the tax act: 2013). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-gr-law"
+names = ["Graubünden", "Kanton Graubünden", "Grisons", "Grigioni", "Bündner Rechtsbuch"]
+homepage = "https://www.gr-lex.gr.ch"
+
+[[source]]
+id = "ch/gr-laws"
+bodies = ["ch-gr-law"]
+url = "https://www.gr-lex.gr.ch/"
+command = "fazan search --in ch-gr <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Graubünden in German and Italian, compared by date from the first text that is no PDF (the tax act: 2014). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-lu-law"
+names = ["Luzern", "Lucerne", "Kanton Luzern"]
+homepage = "https://srl.lu.ch"
+
+[[source]]
+id = "ch/lu-laws"
+bodies = ["ch-lu-law"]
+url = "https://srl.lu.ch/"
+command = "fazan search --in ch-lu <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Luzern, compared by date from the first text that is no PDF (the tax act: 2016). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-so-law"
+names = ["Solothurn", "Kanton Solothurn", "Soleure"]
+homepage = "https://bgs.so.ch"
+
+[[source]]
+id = "ch/so-laws"
+bodies = ["ch-so-law"]
+url = "https://bgs.so.ch/"
+command = "fazan search --in ch-so <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Solothurn, compared by date from the first text that is no PDF (the tax act: 2011). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-tg-law"
+names = ["Thurgau", "Kanton Thurgau", "Thurgovia"]
+homepage = "https://www.rechtsbuch.tg.ch"
+
+[[source]]
+id = "ch/tg-laws"
+bodies = ["ch-tg-law"]
+url = "https://www.rechtsbuch.tg.ch/"
+command = "fazan search --in ch-tg <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Thurgau, compared by date from the first text that is no PDF (the tax act: 2013). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-vs-law"
+names = ["Valais", "Wallis", "Canton du Valais", "Kanton Wallis"]
+homepage = "https://lex.vs.ch"
+
+[[source]]
+id = "ch/vs-laws"
+bodies = ["ch-vs-law"]
+url = "https://lex.vs.ch/"
+command = "fazan search --in ch-vs <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Valais in German and French, compared by date from the first text that is no PDF (the tax act: 2018). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-fr-law"
+names = ["Fribourg", "Kanton Freiburg", "Canton de Fribourg", "BDLF"]
+homepage = "https://bdlf.fr.ch"
+
+[[source]]
+id = "ch/fr-laws"
+bodies = ["ch-fr-law"]
+url = "https://bdlf.fr.ch/"
+command = "fazan search --in ch-fr <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Fribourg in German and French, compared by date from the first text that is no PDF (the tax act: 2018). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-ar-law"
+names = ["Appenzell Ausserrhoden", "Kanton Appenzell Ausserrhoden", "Appenzell Outer Rhodes"]
+homepage = "https://ar.clex.ch"
+
+[[source]]
+id = "ch/ar-laws"
+bodies = ["ch-ar-law"]
+url = "https://ar.clex.ch/"
+command = "fazan search --in ch-ar <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Appenzell Ausserrhoden, compared by date from the first text that is no PDF (the tax act: 2011). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-ai-law"
+names = ["Appenzell Innerrhoden", "Kanton Appenzell Innerrhoden", "Appenzell Inner Rhodes"]
+homepage = "https://ai.clex.ch"
+
+[[source]]
+id = "ch/ai-laws"
+bodies = ["ch-ai-law"]
+url = "https://ai.clex.ch/"
+command = "fazan search --in ch-ai <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Appenzell Innerrhoden, compared by date from the first text that is no PDF (the tax act: 2017). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-zg-law"
+names = ["Zug", "Kanton Zug", "Canton of Zug"]
+homepage = "https://bgs.zg.ch"
+
+[[source]]
+id = "ch/zg-laws"
+bodies = ["ch-zg-law"]
+url = "https://bgs.zg.ch/"
+command = "fazan search --in ch-zg <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Zug, compared by date from the first text that is no PDF (the tax act: 2012). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-sh-law"
+names = ["Schaffhausen", "Kanton Schaffhausen", "Schaffhouse"]
+homepage = "https://rechtsbuch.sh.ch"
+
+[[source]]
+id = "ch/sh-laws"
+bodies = ["ch-sh-law"]
+url = "https://rechtsbuch.sh.ch/"
+command = "fazan search --in ch-sh <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Schaffhausen, compared by date from the first text that is no PDF (the tax act: 2024). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-nw-law"
+names = ["Nidwalden", "Kanton Nidwalden", "Nidwald"]
+homepage = "https://gesetze.nw.ch"
+
+[[source]]
+id = "ch/nw-laws"
+bodies = ["ch-nw-law"]
+url = "https://gesetze.nw.ch/"
+command = "fazan search --in ch-nw <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Nidwalden, compared by date from the first text that is no PDF (the tax act: 2021). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-ow-law"
+names = ["Obwalden", "Kanton Obwalden", "Obwald"]
+homepage = "https://gdb.ow.ch"
+
+[[source]]
+id = "ch/ow-laws"
+bodies = ["ch-ow-law"]
+url = "https://gdb.ow.ch/"
+command = "fazan search --in ch-ow <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Obwalden, compared by date from the first text that is no PDF (the tax act: 2013). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-ur-law"
+names = ["Uri", "Kanton Uri", "Canton of Uri"]
+homepage = "https://rechtsbuch.ur.ch"
+
+[[source]]
+id = "ch/ur-laws"
+bodies = ["ch-ur-law"]
+url = "https://rechtsbuch.ur.ch/"
+command = "fazan search --in ch-ur <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Uri, compared by date from the first text that is no PDF (the tax act: 2025). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27

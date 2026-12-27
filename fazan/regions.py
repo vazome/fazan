@@ -26,10 +26,39 @@ class Region:
     capitals: bool | None = None  # True: letters in a number are capitals; False: small; None: kept as they were written
 
 
+def _canton(code: str, name: str, example: str, article: str, host: str, credit: str, language: str, www: bool = False, form: str = r"\d+[a-z]?(?:\.\d+)*[a-z]?(?:-[A-Z]?\d+)?", capitals: bool | None = None, told: str = "") -> Region:
+    """A canton whose collection runs on LexWork, where all addresses look the same."""
+    site = ("(?:www.)?" if www else "") + re.escape(host)
+    return Region(
+        code, name, "ch_cantons", form, f"{code}/{example}", article, (f".{host}",), f"{credit} (https://{'www.' if www else ''}{host}).{told}", language,
+        (rf"https?://{site}/(?:app|api)/(?:de|fr|it|rm)/texts_of_law/(?P<id>{form})(?:/versions/\d+)?/?(?:[?#].*)?", rf"https?://{site}/data/(?P<id>{form})(?:/(?:de|fr|it|rm))?/?"), capitals,
+    )
+
+
 # Kept by country, so that two people who add regions do not write in the same place.
 AUSTRALIA: tuple[Region, ...] = ()
 CANADA: tuple[Region, ...] = ()
-SWITZERLAND: tuple[Region, ...] = ()
+SWITZERLAND: tuple[Region, ...] = (
+    _canton("ch-be", "Bern", "661.11", "20", "belex.sites.be.ch", "BELEX, Staatskanzlei des Kantons Bern", "German or French", www=True),
+    _canton("ch-ag", "Aargau", "651.100", "45", "gesetzessammlungen.ag.ch", "Systematische Sammlung des Aargauischen Rechts (SAR), Kanton Aargau", "German"),
+    _canton("ch-bs", "Basel-Stadt", "640.100", "19", "gesetzessammlung.bs.ch", "Systematische Gesetzessammlung des Kantons Basel-Stadt", "German", www=True, form=r"(?:[A-Z]{3}-)?\d+(?:\.\d+)*(?:\.?[A-Z])?"),
+    _canton("ch-bl", "Basel-Landschaft", "331", "62", "bl.clex.ch", "Systematische Gesetzessammlung des Kantons Basel-Landschaft (SGS)", "German"),
+    _canton("ch-sg", "St. Gallen", "811.1", "45", "gesetzessammlung.sg.ch", "Gesetzessammlung des Kantons St.Gallen (sGS)", "German", www=True),
+    _canton("ch-gl", "Glarus", "VI-C.1.1", "34", "gesetze.gl.ch", "Gesetzessammlung des Kantons Glarus (GS)", "German", form=r"[IVX]+-[A-Z](?:\.\d+)+", capitals=True),
+    _canton("ch-gr", "Graubünden", "720.000", "36", "gr-lex.gr.ch", "Bündner Rechtsbuch (BR), Kanton Graubünden", "German or Italian", www=True, told=" It has no legal effect: only the text published in the Kantonsamtsblatt counts."),
+    _canton("ch-lu", "Luzern", "620", "42", "srl.lu.ch", "Systematische Rechtssammlung des Kantons Luzern (SRL)", "German"),
+    _canton("ch-so", "Solothurn", "614.11", "43", "bgs.so.ch", "Bereinigte Gesetzessammlung des Kantons Solothurn (BGS)", "German"),
+    _canton("ch-tg", "Thurgau", "640.1", "34", "rechtsbuch.tg.ch", "Thurgauer Rechtsbuch (RB), Kanton Thurgau", "German", www=True),
+    _canton("ch-vs", "Valais", "642.1", "29", "lex.vs.ch", "Systematische Gesetzessammlung des Kantons Wallis (SGS)", "German or French"),
+    _canton("ch-fr", "Fribourg", "631.1", "36", "bdlf.fr.ch", "BDLF, Datenbank der freiburgischen Gesetzgebung (SGF)", "German or French", told=" Where the two differ, the text in the Amtliche Sammlung (ASF) counts."),
+    _canton("ch-ar", "Appenzell Ausserrhoden", "621.11", "35", "ar.clex.ch", "Bereinigte Gesetzessammlung des Kantons Appenzell Ausserrhoden (bGS)", "German"),
+    _canton("ch-ai", "Appenzell Innerrhoden", "640.000", "35", "ai.clex.ch", "Gesetzessammlung des Kantons Appenzell Innerrhoden (GS)", "German"),
+    _canton("ch-zg", "Zug", "632.1", "30", "bgs.zg.ch", "Bereinigte Gesetzessammlung des Kantons Zug (BGS)", "German"),
+    _canton("ch-sh", "Schaffhausen", "641.100", "35", "rechtsbuch.sh.ch", "Schaffhauser Rechtsbuch (SHR), Kanton Schaffhausen", "German"),
+    _canton("ch-nw", "Nidwalden", "521.1", "35", "gesetze.nw.ch", "Nidwaldner Gesetzessammlung (NG), Kanton Nidwalden", "German"),
+    _canton("ch-ow", "Obwalden", "641.4", "35", "gdb.ow.ch", "Gesetzesdatenbank des Kantons Obwalden (GDB)", "German", told=" Only the acts in the chronological collection count."),
+    _canton("ch-ur", "Uri", "3.2211", "45", "rechtsbuch.ur.ch", "Urner Rechtsbuch (RB), Kanton Uri", "German"),
+)
 AUSTRIA: tuple[Region, ...] = ()
 GERMANY: tuple[Region, ...] = ()
 
