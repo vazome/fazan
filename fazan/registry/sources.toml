@@ -679,6 +679,11 @@ names = ["Butlletí Oficial del Principat d'Andorra", "BOPA", "Andorra", "Andorr
 homepage = "https://www.bopa.ad"
 
 [[body]]
+id = "mx-law"
+names = ["Cámara de Diputados", "LeyesBiblio", "Leyes Federales de México", "Mexico", "Mexican", "México"]
+homepage = "https://www.diputados.gob.mx/LeyesBiblio/index.htm"
+
+[[body]]
 id = "uy-law"
 names = ["IMPO", "Uruguay", "Uruguayan"]
 homepage = "https://www.impo.com.uy"
@@ -2228,6 +2233,16 @@ law = true
 legalize = "ad"
 automation = "browser"
 checked = 2026-12-25
+
+[[source]]
+id = "mx/laws"
+bodies = ["mx-law"]
+url = "https://www.diputados.gob.mx/LeyesBiblio/index.htm"
+command = "fazan search --in mx <words>, then fazan compare <number> <article>"
+holds = "Federal laws of Mexico in force, in today's wording, from the Chamber of Deputies. Each article names the days on which its changes were published: a comparison proves the words back to the last change, and shows no older ones. No laws of the states, no repealed laws"
+law = true
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "uy/laws"

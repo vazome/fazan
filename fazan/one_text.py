@@ -1,4 +1,4 @@
-"""What places share whose official source has only today's text: Norway, Sweden, Germany and Bayern.
+"""What places share whose official source has only today's text: Norway, Sweden, Germany, Mexico and Bayern.
 
 Such a text is the law of an earlier day only when nothing changed the provision after that day. So each country says which acts
 changed a provision, or the whole act when its source does not go further, and since when the source shows these words. Here that is
@@ -72,6 +72,7 @@ class Provision:
     gone: bool = False  # the source says that it is repealed
     repealed: str = ""  # the day from which the whole act is repealed, when the source keeps such acts
     open: tuple[str, ...] = ()  # for the reader to judge
+    doubt: str = ""  # why the words printed may not be the law on any day, such as a judgment: marks them, so that quoting them blocks
 
 
 @dataclass(frozen=True)
@@ -157,7 +158,7 @@ def _stale(law: Law, day: str) -> dict[str, bool]:
 def _printed(code: str, p: Provision, w: Wording) -> str:
     source = PLACES[code].hosts[0].removeprefix(".")
     lines = w.lines or ((UNREAD,) if w.state == "unknown" else (NO_WORDS,))
-    head = heading(f"{p.pid} — {p.label}{f': {p.title}' if p.title else ''}", [w.mark])
+    head = heading(f"{p.pid} — {p.label}{f': {p.title}' if p.title else ''}", [w.mark, *([f"CHECK: {p.doubt}"] if p.doubt and w.lines else [])])
     return "\n".join([head, *lines, *([""] if p.notes else []), *(f"{note(source)}{n}" for n in p.notes)])
 
 

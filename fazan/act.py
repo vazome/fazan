@@ -132,6 +132,10 @@ COUNTRIES = {
             "li", "Liechtenstein", "li/1921.015", "7", (".gesetze.li",),
             "Lilex, Rechtsdienst der Regierung des Fürstentums Liechtenstein (https://www.gesetze.li). Konsolidierte Rechtsvorschriften dienen ausschliesslich der Information und entfalten keine Rechtswirkung: only the act in the Landesgesetzblatt counts.", "German",
         ),
+        Country(
+            "mx", "Mexico", "mx/lft", "76", (".diputados.gob.mx",),
+            "Cámara de Diputados del H. Congreso de la Unión, Leyes Federales Vigentes (https://www.diputados.gob.mx/LeyesBiblio/). A compilation for information only (sólo de carácter informativo): the act itself is the one in the Diario Oficial de la Federación. Federal law only.", "Spanish",
+        ),
     )
 }
 PLACES: dict[str, Country | State | Region] = {**COUNTRIES, **STATES, **REGIONS}  # the US states share the module `us_states`; a region names its module
@@ -260,6 +264,8 @@ _FORMS = (
         r"(?:li/(?P<id>\d{4}\.\d{1,3})|(?P<cited>LGBl\.? ?\d{4} Nr\.? ?\d{1,3})"
         r"|(?:https?://)?(?:www\.)?gesetze\.li/(?:konso|chrono)/(?:html/|pdf/)?(?P<address>\d{4}(?:\.\d{1,3}|\d{6})))/?(?:[?#].*)?", re.I
     )),
+    # A federal law of Mexico by the name of its page at the Chamber of Deputies, which is mostly its abbreviation, or the address of that page.
+    ("mx", "mx", _ALL, re.compile(r"(?:mx/|https?://(?:www\.)?diputados\.gob\.mx/LeyesBiblio/ref/)(?P<id>[a-z][a-z0-9_]*)(?:\.htm)?(?:[?#].*)?", re.I)),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -317,11 +323,11 @@ def _written(source: str, number: str) -> str:
         return f"no/{'lov' if kind.lower() == 'lov' else 'forskrift'}/{day.replace('/', '-')}"
     if source == "se":
         return f"se/{number.replace('-', ':')}"
-    if source == "de":
-        return f"de/{number.lower()}"
     if source == "li":
         year, issue = re.search(r"(\d{4})(?:\.| Nr\.? ?|(?=\d{6}))(\d{1,3})", number, re.I).groups()
         return f"li/{year}.{int(issue):03d}"
+    if source in ("de", "mx"):
+        return f"{source}/{number.lower()}"
     if source == "jp":
         return f"jp/{number.upper()}"
     if source == "us":
