@@ -18,6 +18,22 @@
   - The question and its background are the words of the person who asked. `check` warns when you quote them.
   - An answer with the status `Archive` may no longer hold. A rejected question has no answer, and is not saved. No search here: a person can use `https://www.eba.europa.eu/single-rule-book-qa`.
 - **EPO boards of appeal** (`T 0154/04`, `G 1/21`): the terms of epo.org forbid programs to take data from its databases, so Fazan has no command. Ask the user to open `https://www.epo.org/en/case-law-appeals/decisions` and to save the PDF.
+- **Is a state bound by a treaty, and since when?** The two lists show today's state only.
+  - **Hague conventions** (service abroad, taking of evidence, apostille, child abduction, protection of children): `fazan law treaty hague 28 Morocco --with Spain`. The first word is the HCCH's number, or words such as `"child abduction"`; `--help` lists the 17 it knows.
+    - **Always give both states with `--with`.** Some accessions (`A*`) count only between the state and those that accepted it, from a day of their own. The day in the main table then proves nothing for the pair.
+    - `A**`: a state objected. Read which one, and whether it withdrew the objection later: the apostille between India and Germany is such a case.
+    - The reservations and declarations are saved with it: Germany, for example, does not allow service by post. Quote them from there.
+    - Names are those of the HCCH. "Not a name in the table" does not show that the state is no party.
+    - It waits ten seconds between two pages, as the site asks. The terms do not allow commercial purposes.
+  - **UN treaties:** `fazan law treaty un V-2 Spain`. The number is chapter and number in the UN Treaty Collection: `V-2` refugees, `IV-3` and `IV-4` the two Covenants, `IV-11` rights of the child, `XXII-1` arbitral awards. Look others up at `https://treaties.un.org/Pages/ParticipationStatus.aspx`.
+    - It gives the day of the **deposit**. The treaty began to bind the state later: count that with its final clauses.
+    - A signature alone does not bind. Read the notes below the state: withdrawals stand there.
+    - Objections of other states are named and not printed. Personal, non-commercial use only.
+- **International Court of Justice:** `fazan law icj list 178 [--date 2022-07-22]`
+  - The number is that of the case on the site: `https://www.icj-cij.org/list-of-all-cases`. The list names judgments, orders and advisory opinions, with the opinions of single judges apart (`added_to`).
+  - **The PDFs stand behind a check for people.** Ask the user to open the one you need, or open it in a browser they can see, and to save it. Then `fazan law icj add FILE.pdf ADDRESS`, with the address of the English PDF from the list. It compares day, parties and kind with the page of the case. When it cannot (some old decisions name the parties in another way), use `fazan sources add` and tell the user.
+  - **A dissent, a separate opinion or a declaration is not the Court.** Name the judge. `check` warns when such words are quoted as the Court's.
+  - An advisory opinion has no binding force of its own. The printed version is the official one. The terms do not allow commercial purposes.
 - **Country of origin information (ecoi.net, Austrian Red Cross / ACCORD — direct keyless CLI):**
   - `fazan coi ecoi search "<words>" [--country KEN|Syria] [--type "Response"] [--source UNHCR] [--lang en] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--sort relevance] [--limit 10]` (AND/OR/NOT, phrases, wildcards; also searches thesaurus synonyms; newest first)
   - `fazan coi ecoi text <number|ecoi.net address> [--out ./sources]` — saves the text (`.md`), and the PDF when ecoi.net hosts one. Exit `3` with a `fazan sources get` hint means ecoi.net only links to the publisher.
@@ -28,7 +44,6 @@
   - `fazan law un search "<words>" [--committee CESCR] [--state Spain] [--limit 10]` — catalogue of the UN Digital Library in English (title, subjects, state, parties): all words must match, it does not search the decisions' text, and it lacks many before 2000. Nothing found proves nothing: the full-text search at `https://juris.ohchr.org` is for the user or a browser shared with the user.
   - Cite committee, parties or communication number, symbol, date of adoption and `citation_url`. Never cite a search row as the decision.
 - **International treaties & COI portals (no keyless CLI — use built-in fetch or `agent-browser`; if blocked, follow the reference for a page that blocks you, named in SKILL.md):**
-  - **UN Treaty Collection** (`treaties.un.org`): ratification status, reservations, entry into force.
   - **UNHCR Refworld** (`refworld.org`): COI reports, UNHCR legal guidelines, jurisprudence.
   - **UN Official Document System (ODS)** (`documents.un.org`): UN resolutions and committee observations.
   - **ReliefWeb:** v1 is decommissioned (`410`); v2 requires an approved `RELIEFWEB_APPNAME`—do not call v1/v2 anonymously.
