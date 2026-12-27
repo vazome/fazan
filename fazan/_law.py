@@ -96,7 +96,7 @@ _SLOVAK = re.compile(rf"\b(\d{{1,2}})\.\s*({'|'.join(_SLOVAK_MONTHS)})(?:r?(?:a|
 
 
 def dates_in(text: str) -> list[str]:
-    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Danish, Norwegian, Swedish, Finnish, Estonian, Czech, Slovak, Latvian or Japanese, as YYYYMMDD."""
+    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Danish, Norwegian, Swedish, Finnish, Estonian, Czech, Slovak, Latvian, Japanese or Chinese (years of the Republic), as YYYYMMDD."""
     estonian = {f"{before or after}{_ESTONIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for before, d, m, after in _ESTONIAN.findall(text) if before or after}
     czech = {f"{y}{_CZECH_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _CZECH.findall(text)}
     slovak = {f"{y}{_SLOVAK_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _SLOVAK.findall(text)}

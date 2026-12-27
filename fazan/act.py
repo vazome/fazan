@@ -109,6 +109,10 @@ COUNTRIES = {
             "Hong Kong e-Legislation, Department of Justice, Government of the Hong Kong Special Administrative Region, which owns the data, through DATA.GOV.HK (https://data.gov.hk). Laid out again here. This is not the verified copy: that one is the PDF on https://www.elegislation.gov.hk. The Chinese text is equally authentic.", "English",
         ),
         Country(
+            "tw", "Taiwan", "tw/N0030001", "24", (".law.moj.gov.tw",),
+            "全國法規資料庫 (Laws & Regulations Database), Ministry of Justice of the Republic of China (Taiwan) (https://law.moj.gov.tw), Open Government Data License, version 1.0 (https://data.gov.tw/license). Laid out again here. Where the text differs from the one the authority promulgated, that one counts.", "Chinese",
+        ),
+        Country(
             "no", "Norway", "no/lov/2005-06-17-62", "14-9", (".lovdata.no",),
             "Contains data under the Norwegian licence for Open Government data (NLOD) 2.0 (https://data.norge.no/nlod/en/2.0) distributed by Lovdata (https://lovdata.no). A consolidated text: the act itself is the one in Norsk Lovtidend.", "Norwegian",
         ),
@@ -218,6 +222,10 @@ _FORMS = (
         r"(?:hk/(?P<id>\d{4}/(?:ln|er)?\d+|A?\d+[A-Z]*)"
         r"|https?://(?:www\.)?elegislation\.gov\.hk/hk/(?:cap)?(?P<address>\d{4}/(?:ln|er)?\d+|A?\d+[A-Z]*))(?P<provision>/(?:sch|s)\w+)?(?:[!@?#].*)?", re.I
     )),
+    # The pcode of a law on the database of the Ministry of Justice of Taiwan, or an address there, which can name one article.
+    ("tw", "tw", _ALL, re.compile(
+        r"(?:tw/|https?://law\.moj\.gov\.tw/(?:ENG/)?LawClass/Law\w+\.aspx\?(?:[^#\s]*&)?pcode=)(?P<id>[A-Z]\d{7})(?:&(?!flno=)[^&#\s]*)*(?P<provision>&flno=\d+(?:-\d+)*)?(?:&[^#\s]*)?(?:#\S*)?", re.I
+    )),
     # A Norwegian act or central regulation by its day and number, no/lov/2005-06-17-62, as Lovdata cites it, LOV-2005-06-17-62, or its
     # address. Old acts have no number: no/lov/1814-05-17.
     ("no", "no", _ALL, re.compile(
@@ -281,6 +289,8 @@ def recognise(text: str) -> Act | None:
 def _written(source: str, number: str) -> str:
     if source == "ch":  # by its number in the Swiss collection, or by its address when another act has taken the number over
         return f"ch/{number}"
+    if source == "tw":
+        return f"tw/{number.upper()}"
     if source == "au":
         return f"au/{number.upper()}"
     if source == "hk":

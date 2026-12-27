@@ -2939,6 +2939,21 @@ checked = 2026-12-27
 # German states: fazan/de_laender.py and fazan/de_by.py.
 
 [[body]]
+id = "tw-law"
+names = ["Laws & Regulations Database of the Republic of China", "Taiwan", "Taiwanese", "全國法規資料庫", "臺灣", "台灣"]
+homepage = "https://law.moj.gov.tw"
+
+[[source]]
+id = "tw/laws"
+bodies = ["tw-law"]
+url = "https://law.moj.gov.tw/"
+command = "fazan search --in tw <words>, then fazan compare <number> <article>"
+holds = "Acts and regulations of the central government of Taiwan in Chinese, compared by date, with the texts the site keeps after each change. The start of a change comes from the history of the act; where that leaves it open, the tool says so. Annexes that are files are not read. No interpretations or judgments, no local rules, and not the English translations, which are not the law"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
 id = "de-nw-law"
 names = ["Nordrhein-Westfalen", "North Rhine-Westphalia", "NRW", "Land Nordrhein-Westfalen", "RECHT.NRW"]
 homepage = "https://recht.nrw.de"

@@ -52,6 +52,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Estonian laws and national regulations | `fazan search --in ee <words>`, `fazan law ee text ee/13198023 --article 29 --as-of YYYYMMDD` | [ee.md](references/ee.md) |
 | Hong Kong ordinances and the laws made under them (no Basic Law, no rulings) | `fazan search --in hk <words>`, `fazan law hk text hk/486 --article 64 --as-of YYYYMMDD` | [hk.md](references/hk.md) |
 | Japanese laws, cabinet orders, ordinances and rules | `fazan search --in jp <words>`, `fazan law jp text jp/129AC0000000089 --article 4 --as-of YYYYMMDD` | [jp.md](references/jp.md) |
+| Acts and regulations of Taiwan, in Chinese | `fazan search --in tw <words>`, `fazan law tw text tw/N0030001 --article 24 --as-of YYYYMMDD` | [tw.md](references/tw.md) |
 | Latvian laws and government regulations | `fazan search --in lv <words>`, `fazan law lv text lv/26019 --article 155 --as-of YYYYMMDD` | [lv.md](references/lv.md) |
 | Portuguese acts with a consolidated text | `fazan search --in pt <words>`, `fazan law pt text pt/lei/7/2009 --article 366 --as-of YYYYMMDD` | [pt.md](references/pt.md) |
 | Finnish acts and decrees | `fazan search --in fi <words>`, `fazan law fi text fi/2001/55 --article 7:2 --as-of YYYYMMDD` | [fi.md](references/fi.md) |
