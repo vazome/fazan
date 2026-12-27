@@ -451,6 +451,11 @@ names = ["Normattiva", "Italy", "Italian", "Italia"]
 homepage = "https://www.normattiva.it"
 
 [[body]]
+id = "pt-tc"
+names = ["Constitutional Court of Portugal", "Portuguese Constitutional Court", "Tribunal Constitucional de Portugal"]
+homepage = "https://www.tribunalconstitucional.pt"
+
+[[body]]
 id = "pt-law"
 names = ["Diário da República", "Portugal", "Portuguese"]
 homepage = "https://diariodarepublica.pt"
@@ -1631,6 +1636,15 @@ law = true
 legalize = "it"
 automation = "allowed"
 checked = 2026-12-25
+
+[[source]]
+id = "pt/constitutional-court"
+bodies = ["pt-tc"]
+url = "https://www.tribunalconstitucional.pt/tc/acordaos/"
+command = "fazan law const-courts text pt <number>/<year>"
+holds = "rulings (acórdãos) of the Constitutional Court of Portugal by number, in Portuguese, from 1983 on. Not the decisões sumárias of one judge. No search here: a person can search at https://www.tribunalconstitucional.pt/tc/juris-bd.html"
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "pt/laws"

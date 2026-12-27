@@ -25,7 +25,7 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, at_courts, de_courts, eu, fr_courts, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus
+from fazan import _law, at_courts, const_courts, de_courts, eu, fr_courts, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.act import BOE, recognise
 
@@ -68,6 +68,8 @@ IDENTIFIERS = [
     ("Austrian court", r"\d{1,2} ?O[BS](?:A|S)? ?\d{1,5}/\d\d ?[a-z]?|R[ao] ?\d{4}/\d\d/\d{4}|[GILW]\d{3} \d{7}-\d+(?:/\d+[EZ])?", "W101 2345895-1", "TOOL", 'fazan law at-courts text "{id}"'),
     ("ECLI", fr_courts.ECLI, "ECLI:FR:CECHR:2025:467982.20251024", "TOOL", "fazan law fr-courts text {id}"),
     ("French appeal court", fr_courts.APPEAL_NUMBER, "22PA01234", "TOOL", "fazan law fr-courts text {id}"),
+    # other courts of Portugal number their rulings the same way, so the name of the court has to be there
+    ("Portuguese Constitutional Court", rf"(?=.*(?:\bTC\b|TRIBUNAL CONSTITUCIONAL)){const_courts.PT_NUMBER}", "ACÓRDÃO DO TC 268/2023", "TOOL", 'fazan law const-courts text pt "{id}"'),
     ("US public law", rf"{us_docs.LAW}|1\d\d-\d{{1,4}}", "P.L. 116-283", "TOOL", 'fazan law us-docs text "{id}"'),
     ("US Statutes at Large", us_docs.STATUTE, "78 STAT. 241", "TOOL", 'fazan law us-docs text "{id}"'),
     ("Federal Register", rf"{us_docs.CITATION}|{us_docs.ORDER}", "89 FR 32842", "TOOL", 'fazan law us-docs text "{id}"'),
@@ -230,6 +232,7 @@ def find(query: str) -> list[dict[str, Any]]:
             (rf"^{at_courts.ADDRESS}", "fazan law at-courts text {}"),
             (fr_courts.ADDRESS, "fazan law fr-courts text {}"),
             (nl_courts.ADDRESS, "fazan law nl-courts text {}"),
+            (const_courts.PT_ADDRESS, "fazan law const-courts text pt {}"),
             (rf"^({us_docs.ADDRESS})$", 'fazan law us-docs text "{}"'),
             (us_cases.ADDRESS, "fazan law us-cases text {}"),
             (r"//www\.govinfo\.gov/(link/usreports/\d+/\d+|\S*?\bUSREPORTS-\d+-\d+(?:-\d+)?\b)", "fazan law us-courts text {}"),
