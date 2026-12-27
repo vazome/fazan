@@ -306,10 +306,10 @@ def cmd_find(a: argparse.Namespace) -> None:
 # ---------------- checked download ----------------
 
 
-def _robots_allow(url: str) -> bool:
+def _robots_allow(url: str, *, foreign: bool = False) -> bool:
     parts = urlsplit(url)
     try:
-        status, body, _, _ = cached_get(f"{parts.scheme}://{parts.netloc}/robots.txt", ttl_s=86400, retries=0, timeout=20.0, tool=TOOL)
+        status, body, _, _ = cached_get(f"{parts.scheme}://{parts.netloc}/robots.txt", ttl_s=86400, retries=0, timeout=20.0, tool=TOOL, **({"foreign": True, "largest": 1_000_000} if foreign else {}))
     except SystemExit:
         return True  # no readable rules; the document request decides
     if status != 200:
