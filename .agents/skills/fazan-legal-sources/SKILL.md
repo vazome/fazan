@@ -50,6 +50,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Latvian laws and government regulations | `fazan search --in lv <words>`, `fazan law lv text lv/26019 --article 155 --as-of YYYYMMDD` | [lv.md](references/lv.md) |
 | Portuguese acts with a consolidated text | `fazan search --in pt <words>`, `fazan law pt text pt/lei/7/2009 --article 366 --as-of YYYYMMDD` | [pt.md](references/pt.md) |
 | Finnish acts and decrees | `fazan search --in fi <words>`, `fazan law fi text fi/2001/55 --article 7:2 --as-of YYYYMMDD` | [fi.md](references/fi.md) |
+| Norwegian acts and central regulations, today's text; proven back to the last change | `fazan search --in no <words>`, `fazan law no text no/lov/2005-06-17-62 --article 14-9` | [no.md](references/no.md) |
 | German federal courts (BGH, BVerfG, BVerwG, BFH, BAG, BSG, BPatG) | `fazan law de-courts search "<German words>" [--court BGH]`, `fazan law de-courts text "VIII ZR 220/10"` | [de.md](references/de.md) |
 | French administrative courts (Conseil d'État, appeal courts, tribunals; no Cour de cassation) | `fazan law fr-courts search "<French words>" [--court CE]`, `fazan law fr-courts text 24DA00814` | [fr.md](references/fr.md) |
 | US Supreme Court, by citation, docket number or name | `fazan law us-courts text "576 U.S. 644"`, `fazan law us-courts search "<name or words>"` | [us.md](references/us.md) |

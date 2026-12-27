@@ -1924,11 +1924,11 @@ checked = 2026-12-26
 id = "no/laws"
 bodies = ["no-law"]
 url = "https://lovdata.no/"
-holds = "Norwegian acts and regulations in today's wording"
+command = "fazan search --in no <words>, then fazan compare <number> <article>"
+holds = "Norwegian acts and central regulations in today's wording, from Lovdata's free files. A provision names its changes, mostly with their days: a comparison proves the words back to the last one, and shows no older ones. No local regulations, no judgments"
 law = true
-legalize = "no"
 automation = "person_only"
-reason = "robots.txt closes the pages of the laws to crawlers. Lovdata also gives today's acts and central regulations as free files (https://api.lovdata.no/), which no command reads yet"
+reason = "robots.txt closes the pages of the laws to crawlers. `fazan law no` reads the free files of https://api.lovdata.no/ instead"
 routes = ["shared-browser", "user"]
 checked = 2026-12-27
 

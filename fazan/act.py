@@ -107,6 +107,10 @@ COUNTRIES = {
             "hk", "Hong Kong", "hk/486", "64", (".resource.data.one.gov.hk", ".elegislation.gov.hk"),
             "Hong Kong e-Legislation, Department of Justice, Government of the Hong Kong Special Administrative Region, which owns the data, through DATA.GOV.HK (https://data.gov.hk). Laid out again here. This is not the verified copy: that one is the PDF on https://www.elegislation.gov.hk. The Chinese text is equally authentic.", "English",
         ),
+        Country(
+            "no", "Norway", "no/lov/2005-06-17-62", "14-9", (".lovdata.no",),
+            "Contains data under the Norwegian licence for Open Government data (NLOD) 2.0 (https://data.norge.no/nlod/en/2.0) distributed by Lovdata (https://lovdata.no). A consolidated text: the act itself is the one in Norsk Lovtidend.", "Norwegian",
+        ),
     )
 }
 PLACES: dict[str, Country | State] = {**COUNTRIES, **STATES}  # with the US states, which share the module `us_states`
@@ -201,6 +205,15 @@ _FORMS = (
         r"(?:hk/(?P<id>\d{4}/(?:ln|er)?\d+|A?\d+[A-Z]*)"
         r"|https?://(?:www\.)?elegislation\.gov\.hk/hk/(?:cap)?(?P<address>\d{4}/(?:ln|er)?\d+|A?\d+[A-Z]*))(?P<provision>/(?:sch|s)\w+)?(?:[!@?#].*)?", re.I
     )),
+    # A Norwegian act or central regulation by its day and number, no/lov/2005-06-17-62, as Lovdata cites it, LOV-2005-06-17-62, or its
+    # address. Old acts have no number: no/lov/1814-05-17.
+    ("no", "no", _ALL, re.compile(
+        r"(?:no/(?P<id>(?:lov|forskrift)/\d{4}-\d\d-\d\d(?:-\d+)?)"
+        r"|(?P<cited>(?:LOV|FOR)-\d{4}-\d\d-\d\d(?:-\d+)?)"
+        r"|https?://(?:www\.)?lovdata\.no/(?:dokument/(?:NL|SF|LTI)/)?(?P<address>(?:lov|forskrift)/\d{4}-\d\d-\d\d(?:-\d+)?)"
+        r"|https?://(?:www\.)?lovdata\.no/eli/(?P<eli>(?:lov|forskrift)/\d{4}/\d\d/\d\d(?:/\d+)?)(?:/nor)?(?:/html)?)"
+        r"(?P<provision>/(?:§|%C2%A7)[^/?#\s]+)?(?:/ledd/\d+)?/?(?:[?#].*)?", re.I
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -248,6 +261,9 @@ def _written(source: str, number: str) -> str:
     if source == "sk":
         cited = re.match(r"(\d+)/(\d{4})\s?Z", number, re.I)
         return f"sk/{cited[2]}/{cited[1]}" if cited else f"sk/{number}"
+    if source == "no":
+        kind, day = re.fullmatch(r"(lov|for)\w*[/-](.+)", number, re.I).groups()
+        return f"no/{'lov' if kind.lower() == 'lov' else 'forskrift'}/{day.replace('/', '-')}"
     if source == "jp":
         return f"jp/{number.upper()}"
     if source == "us":

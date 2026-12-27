@@ -52,6 +52,9 @@ MONTHS = {
             "januari februari maart april mei juni juli augustus september oktober november december "
             "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre "
             "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro "
+            "januar februar marts april maj juni juli august september oktober november december "
+            "januar februar mars april mai juni juli august september oktober november desember "
+            "januari februari mars april maj juni juli augusti september oktober november december "
             "tammikuuta helmikuuta maaliskuuta huhtikuuta toukokuuta kesäkuuta heinäkuuta elokuuta syyskuuta lokakuuta marraskuuta joulukuuta"
         ).split()
     )
@@ -71,7 +74,7 @@ DAY = f"(?:{re.sub(r'\((?!\?)', '(?:', DATE)})"
 # A date given as a limit, not as part of the name of an act ("Regulation ... of 30 June 2021").
 LIMIT = re.compile(
     rf"\b(?:before|prior to|until|after|as of|from|on|by|between|antes del?|hasta|a partir del?|después del?|desde|entre|avant|jusqu'au|après|à compter du|à partir du|dès|depuis"
-    rf"|vor|nach|ab|seit|bis|zum|am|mit|vóór|voor|na|vanaf|tot|met ingang van|sinds|op|dal|dall'|entro|prima del|dopo il|fino al|até|até ao?|após|depois de|em|ennen|viimeistään)\s+(?:el |le |la |du |dem |den |zum |il |l')?(?:día )?{DAY}", re.I
+    rf"|vor|nach|ab|seit|bis|zum|am|mit|vóór|voor|na|vanaf|tot|met ingang van|sinds|op|dal|dall'|entro|prima del|dopo il|fino al|até|até ao?|após|depois de|em|ennen|viimeistään|fra|frå|från|før|inden|innan|etter|efter|senest|senast)\s+(?:el |le |la |du |dem |den |zum |il |l')?(?:día )?{DAY}", re.I
 )
 
 
@@ -93,7 +96,7 @@ _SLOVAK = re.compile(rf"\b(\d{{1,2}})\.\s*({'|'.join(_SLOVAK_MONTHS)})(?:r?(?:a|
 
 
 def dates_in(text: str) -> list[str]:
-    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Finnish, Estonian, Czech, Slovak, Latvian or Japanese, as YYYYMMDD."""
+    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Danish, Norwegian, Swedish, Finnish, Estonian, Czech, Slovak, Latvian or Japanese, as YYYYMMDD."""
     estonian = {f"{before or after}{_ESTONIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for before, d, m, after in _ESTONIAN.findall(text) if before or after}
     czech = {f"{y}{_CZECH_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _CZECH.findall(text)}
     slovak = {f"{y}{_SLOVAK_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _SLOVAK.findall(text)}
