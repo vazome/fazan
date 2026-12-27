@@ -28,7 +28,7 @@ export const STILL = 22.6; // shown to people who asked their system for less mo
 // What Fazan is, in the scene before the logo.
 // Its lines, with their height on the page, their size, and when each one comes.
 const MOTTO: [string, number, number, number][] = [
-  ["Law for AI agents.", 312, 84, 0], ["Blocks made-up facts and wrong dates.", 442, 42.6, 0.7], ["Saves tokens.", 508, 42.6, 1.3],
+  ["Law for AI agents.", 312, 84, 0], ["Stops made-up facts and wrong dates.", 442, 42.6, 0.7], ["Saves tokens.", 508, 42.6, 1.3],
 ];
 // What the renter asks, and when each line starts. The first line is the question that the film opens on; the others are typed. The
 // cursor waits where the second one starts.
