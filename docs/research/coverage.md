@@ -116,6 +116,23 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | 12 | Constitutional courts of Czechia, Portugal, France, Italy | differ; Portuguese not found | page by number, or one large file | read by number | small each | later |
 | 13 | Status of Hague and UN treaties | not commercial | HTML | find and read | medium | later |
 
+## Figures and open data
+
+Tested on 27 December 2026. They are data, never law.
+
+| Publisher | What | Command |
+|---|---|---|
+| Eurostat, INE (Spain), UNHCR | all tables in their catalogues; asylum figures | `fazan stats eurostat`, `ine`, `unhcr` |
+| European Central Bank | key interest rates since 1999, euro reference rates by day, all datasets by code | `fazan stats ecb rate`, `fx`, `search`, `data` |
+| Bank of England | Bank Rate by day since 1975, other series by code | `fazan stats boe rate`, `data` |
+| ONS (UK) | time series such as RPI, CPI and GDP | `fazan stats ons search`, `data` |
+| BLS (US) | consumer prices, unemployment and other series by code | `fazan stats bls data` |
+| World Bank | indicators by country and year | `fazan stats worldbank search`, `data` |
+| ILO | labour statistics (ILOSTAT) | `fazan stats ilo search`, `data` |
+| OECD, IMF | tables of their public catalogues | `fazan stats oecd`, `imf`: `search`, `dims`, `data` |
+
+Left out: the WHO, whose terms allow its data only for public health purposes, and the BIS, whose service did not answer.
+
 ## Not possible now, and why
 
 | Source | Reason | What would open it |
