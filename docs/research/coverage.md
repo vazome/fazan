@@ -164,6 +164,7 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | 16 | [Swedish courts](https://www.domstol.se/om-webbplatsen-och-digitala-kanaler/oppna-data/) | open data, no licence named | JSON API: number, words, days; some judgments as PDF | find and read | small | built: reports since 1981, judgments of the highest courts since March 2025. In reports of the labour and environmental courts Fazan cannot tell who speaks, and says so |
 | 17 | [Hong Kong courts](https://legalref.judiciary.hk/) | private study and research; commercial use on request | HTML: neutral citation, words | find and read | small | built: read by citation, search by words, not by days |
 | 18 | [Supreme Court of Estonia](https://rikos.rik.ee/Lahendid) | no terms found | HTML: number, words, days | find and read | small | built: read by number, search by words and days, 25 results at most. The oldest ruling read is of 1996 |
+| 19 | [Czech Supreme Court](https://rozhodnuti.nsoud.cz/) | no terms found | HTML: number, ECLI, words, days | find and read | small | built: civil decisions since June 2000, criminal ones since 2002. The list of results gives no days |
 
 ## Figures and open data
 

@@ -469,6 +469,118 @@ def _ee_search(q: Query) -> Found:
     return Found(rows[: q.limit], total, "the newest first", "the first 25 at most")
 
 
+# ---------------- Czechia: Supreme Court ----------------
+
+CZ = "https://rozhodnuti.nsoud.cz/Judikatura/judikatura_ns.nsf/"
+CZ_COURT = "Supreme Court of Czechia"
+CZ_NUMBER = r"(?:\d{1,3} )?(?:CDO|TDO|ODO|TZ|TD|TO|TVO|ND|NS[CČ][RŘ]|ICDO|CPJN|TPJN|OPJN|PLSN|CUL|CON|TCU|TCUO|TEO|TDN|SKNO|KSEO|KSZ|NCU|NA|ZP|ZKO|ROK|SF)\w{0,2} \d{1,6}/(?:19|20)\d\d"
+CZ_ECLI = r"ECLI:CZ:NS:\d{4}:(?:\d{1,3}\.)?[A-Z]+\.\d{1,6}\.(?:19|20)\d\d\.\d{1,3}"
+CZ_ADDRESS = r"//rozhodnuti\.nsoud\.cz/judikatura/judikatura_ns\.nsf/\w+/([0-9A-F]{32})(?![0-9A-F])"
+CZ_NOTE = note("Nejvyšší soud")
+
+
+def _cz_same(one: str, other: str) -> bool:
+    """The site writes NSCR for NSČR."""
+    plain = str.maketrans("ŘČ", "RC")
+    return _joined(one).translate(plain) == _joined(other).translate(plain)
+
+
+def _cz_parse(asked: str) -> tuple[str, str] | None:
+    """("page", the number of a page), ("ecli", ...) or ("case", "25 Cdo 1017/2004")."""
+    if m := re.search(CZ_ADDRESS, asked, re.I) or re.fullmatch(r"([0-9A-F]{32})", asked, re.I):
+        return "page", m[1].upper()
+    if re.fullmatch(CZ_ECLI, asked, re.I):
+        return "ecli", asked.upper()
+    text = re.sub(r"^(?:sen\. ?zn\. ?|sp\. ?zn\. ?)", "", re.sub(r"\s*/\s*", "/", asked), flags=re.I)
+    m = re.fullmatch(r"(?:(\d{1,3}) ?)?([^\W\d_]{2,6}) ?(\d{1,6})/((?:19|20)\d\d)", text)
+    return ("case", " ".join(filter(None, (m[1], m[2], f"{m[3]}/{m[4]}")))) if m and re.fullmatch(CZ_NUMBER, " ".join(filter(None, (m[1], m[2], f"{m[3]}/{m[4]}"))), re.I) else None
+
+
+def _cz_get(path: str) -> Page:
+    status, body, headers, final = cached_get(CZ + path, timeout=90.0, ttl_s=_law.FRESH_S, min_interval_s=2.0, tool=TOOL)
+    doc = _law._html_doc(body, headers) if status == 200 and body.strip() else None
+    if doc is None:
+        die(f"the site of the {CZ_COURT} answered HTTP {status} without a page, which says nothing about the decision: {CZ}{path}", EXIT_UPSTREAM, tool=TOOL)
+    return Page(body, headers[RETRIEVED_AT], final, doc)
+
+
+def _cz_list(query: str, most: int) -> tuple[list[tuple[str, str]], int, str]:
+    """(the number of the page and the case number of each decision, how many there are, the address)."""
+    most = next(n for n in (20, 40, 80) if n >= most)  # the server breaks down when asked for fewer
+    page = _cz_get("$$WebSearch1?SearchView&" + urlencode({"Query": query, "SearchMax": 1000, "SearchOrder": 4, "Start": 1, "Count": most, "pohled": 1}, quote_via=quote))
+    told = " ".join(page.doc.text_content().split())
+    if "Nebyly nalezeny žádné výsledky" in told:
+        return [], 0, page.url
+    rows = [(m[1].upper(), " ".join(a.text_content().split())) for a in page.doc.xpath('//a[@class="odk"]') if (m := re.search(r"/WebSearch/([0-9A-F]{32})", a.get("href") or "", re.I))]
+    count = re.search(r"Výsledky \d+ - \d+ z (\d+)", told)
+    total = int(count[1]) if count else 1 if "nalezen jeden výsledek" in told else 0
+    if not total or len(rows) != min(total, most):
+        _unread(CZ_COURT, page.url, f"{total or 'no'} results, {len(rows)} rows")
+    return rows, total, page.url
+
+
+def _cz_head(page: Page) -> dict[str, str]:
+    """The table above a decision, by its labels: Soud, Datum rozhodnutí, Spisová značka, ECLI, Typ rozhodnutí ..."""
+    cells = [[" ".join(td.text_content().split()) for td in tr.xpath("./td")] for tr in page.doc.xpath('//table[@id="box-table-a"]//tr')]
+    return {c[0].rstrip(": "): c[1] for c in cells if len(c) == 2}
+
+
+def _cz_day(head: dict[str, str]) -> str:
+    m = re.fullmatch(r"(\d\d)/(\d\d)/(\d{4})", head.get("Datum rozhodnutí", ""))  # the month comes first
+    return f"{m[3]}-{m[1]}-{m[2]}" if m else ""
+
+
+def _cz_read(ref: tuple[str, str]) -> Decision:
+    form, asked = ref
+    number = asked
+    if form != "page":
+        *senate, kind, count = asked.split(" ") if form == "case" else ("", "")
+        serial, _, year = count.partition("/")
+        fields = {"spzn1": "".join(senate), "spzn2": re.sub("[Čč]", "C", re.sub("[Řř]", "R", kind)), "spzn3": serial, "spzn4": year}
+        rows, total, url = _cz_list(f'[ecli]="{asked}"' if form == "ecli" else " AND ".join(f"[{k}]={v}" for k, v in fields.items() if v), 20)
+        rows = rows if form == "ecli" else [r for r in rows if _cz_same(r[1], asked)]
+        if not rows:
+            die(f"the site of the {CZ_COURT} has no decision {asked}. It holds civil decisions since June 2000 and criminal ones since 2002, so this does not show that there is none", EXIT_NOT_FOUND, tool=TOOL)
+        if len(rows) > 1:
+            heads = [(n, _cz_head(_cz_get(f"WebPrint/{n}?openDocument"))) for n, _ in rows[:5]]
+            _several(CZ_COURT, asked + (f" ({total}, the first five)" if len(rows) > 5 else ""), ((h.get("ECLI") or n, f"{h.get('Typ rozhodnutí', 'decision')} of {_cz_day(h)}") for n, h in heads))
+        number = rows[0][0]
+    page, url = _cz_get(f"WebPrint/{number}?openDocument"), f"{CZ}WebSearch/{number}?openDocument"
+    head, day = _cz_head(page), ""
+    for part in page.doc.xpath('//table[@id="box-table-a"] | //div[@class="tlacitko"]'):
+        part.drop_tree()
+    lines = lines_of(page.doc.xpath("//body")[0])
+    text, name, ecli = " ".join(lines), head.get("Spisová značka") or head.get("Senátní značka", ""), head.get("ECLI", "")
+    if not lines or not name or head.get("Soud") is None:
+        _absent(CZ_COURT, asked, url, "it has no text, or no table with its number")
+    if form == "case" and not _cz_same(name, asked) or form == "ecli" and ecli.upper() != asked:
+        _absent(CZ_COURT, asked, url, f"it is headed {name}, {ecli}")
+    if not (day := _cz_day(head)):
+        _absent(CZ_COURT, asked, url, "its table gives no day")
+    in_text = day in day_in(text)
+    if not in_text:
+        info(f"WARNING: the day {day} stands in the table of the page, not in the text of the decision", tool=TOOL)
+    named = re.sub("Č", "C", re.sub("Ř", "R", _joined(name))) in re.sub("Č", "C", re.sub("Ř", "R", _joined(text)))
+    if not named:
+        info(f"WARNING: the text does not name {name}: the number stands only in the table of the page", tool=TOOL)
+    court, kind = head["Soud"], head.get("Typ rozhodnutí", "")
+    notes = [f"{CZ_NOTE}{label}: {head[label]}" for label in ("Právní věta", "Heslo", "Dotčené předpisy", "Kategorie rozhodnutí") if head.get(label)]
+    return Decision(
+        name, day, kind, [f"## {court}, {name} ({ecli})", *lines, *notes], page, url,
+        fields={"court": court, "ecli": ecli, "file_numbers": name, "identity": "confirmed" if named else "unconfirmed", "day_read_in": "text and table" if in_text else "table of the page"},
+    )
+
+
+def _cz_search(q: Query) -> Found:
+    words = " AND ".join(p if p.startswith('"') else f'"{p}"' if "*" not in p else p for p in _parts(q.words))
+    days = [f"[datum_rozhodnuti]{sign}{_day_first(d, '.')}" for sign, d in ((">=", q.first), ("<=", q.last)) if d]
+    rows, total, _ = _cz_list(" AND ".join([*days, f"([ARozhodnutiRT]=({words}))"]), q.limit)
+    return Found(
+        [{"id": name, "year_of_case": name[-4:], "title": name, "citation_url": f"{CZ}WebSearch/{number}?openDocument", "ask": number} for number, name in rows[: q.limit]], total, "in the order of the site",
+        "the list of the site gives no days: --from and --to are asked of the site and not checked here" + (". The site leaves decisions out of long lists: use more words or days" if total >= 900 else ""),
+    )
+
+
 COURTS = {
     "se": Court(
         "Sveriges Domstolar (Sweden)", "Swedish", "not said: open data of the courts",
@@ -484,6 +596,11 @@ COURTS = {
         "Riigikohus (Estonia)", "Estonian", "not said: published by the court",
         "Riigikohus (https://www.riigikohus.ee)", "No terms found; court decisions are free of copyright in Estonia", "3-2-1-25-10", _ee_parse, _ee_read, _ee_search,
         "the words stand in the ruling in this order, one after the other, as in a phrase: search with one word or two",
+    ),
+    "cz": Court(
+        "Nejvyšší soud (Czechia)", "Czech", "not said: published by the court",
+        "Nejvyšší soud (https://www.nsoud.cz)", "No terms found; official works are free of copyright in Czechia", "25 Cdo 1017/2004", _cz_parse, _cz_read, _cz_search,
+        "all the words are in the decision; write papouš* for other endings. A phrase stands in quotes",
     ),
 }
 

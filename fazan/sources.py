@@ -74,6 +74,8 @@ IDENTIFIERS = [
     ("Czech Constitutional Court", const_courts.CZ_NUMBER, "PL. ÚS 24/10", "TOOL", 'fazan law const-courts text cz "{id}"'),
     ("Swedish court", courts.SE_REPORT, "NJA 2020 S. 397", "TOOL", 'fazan law courts text se "{id}"'),
     ("Hong Kong judgment", courts.HK_CITATION, "[2024] HKCFA 1", "TOOL", 'fazan law courts text hk "{id}"'),
+    ("ECLI", courts.CZ_ECLI, "ECLI:CZ:NS:2005:25.CDO.1017.2004.1", "TOOL", "fazan law courts text cz {id}"),
+    ("Czech Supreme Court", r"\d{1,2} (?:[CTO]DO|ICDO|NS[CČ][RŘ]) \d{1,5}/(?:19|20)\d\d", "25 CDO 1017/2004", "TOOL", 'fazan law courts text cz "{id}"'),
     ("EFTA Court", efta_court.CASE, "E-1/20", "TOOL", 'fazan law efta-court text "{id}"'),
     ("EBA question", eba_qa.NUMBER, "2018_4233", "TOOL", "fazan law eba-qa text {id}"),
     # the terms of the site keep out programs that gather its data: one decision, in a browser
@@ -84,7 +86,7 @@ IDENTIFIERS = [
     ("US Statutes at Large", us_docs.STATUTE, "78 STAT. 241", "TOOL", 'fazan law us-docs text "{id}"'),
     ("Federal Register", rf"{us_docs.CITATION}|{us_docs.ORDER}", "89 FR 32842", "TOOL", 'fazan law us-docs text "{id}"'),
     ("Federal Register", r"(?:[A-Z]\d{0,2}-)?20\d\d-\d{5}", "2024-08038", "TOOL", "fazan law us-docs text {id}"),
-    ("ECLI", r"ECLI:[A-Z]{2}:[A-Z0-9.]+:\d{4}:[A-Z0-9.]+", "ECLI:CZ:NS:2020:21.CDO.1.2020.1", "PERSON", "https://e-justice.europa.eu/ecli/{id}"),
+    ("ECLI", r"ECLI:[A-Z]{2}:[A-Z0-9.]+:\d{4}:[A-Z0-9.]+", "ECLI:SI:VSRS:2020:II.IPS.1.2020", "PERSON", "https://e-justice.europa.eu/ecli/{id}"),
 ]
 
 
@@ -249,6 +251,7 @@ def find(query: str) -> list[dict[str, Any]]:
             (const_courts.CZ_ADDRESS, "fazan law const-courts text cz {}"),
             (courts.HK_ADDRESS, "fazan law courts text hk DIS={}"),
             (courts.EE_ADDRESS, "fazan law courts text ee {}"),
+            (courts.CZ_ADDRESS, "fazan law courts text cz {}"),
             (efta_court.ADDRESS, "fazan law efta-court text https://eftacourt.int/cases/{}"),
             (eba_qa.ADDRESS, "fazan law eba-qa text {}"),
             (icj.ADDRESS, "fazan law icj list {}"),

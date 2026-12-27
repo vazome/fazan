@@ -260,6 +260,62 @@ class TestEstonia(CourtCase):
         self.assertEqual(self.find("lohe", self.results(1, row), "--from", "20250101")[0], EXIT_UPSTREAM)
 
 
+class TestCzechSupremeCourt(CourtCase):
+    country = "cz"
+    PAGE, OTHER = "A" * 32, "B" * 32
+    BODY = "<p>25 Cdo 901/2020</p><p>ROZSUDEK</p><p>Nejvyšší soud rozhodl takto:</p><p>Drak patří tomu, kdo drží provázek v ruce.</p><p>V Brně dne 19. ledna 2021</p>"
+
+    def decision(self, body: str, name: str = "25 Cdo 901/2020", day: str = "01/19/2021", label: str = "Spisová značka", nth: int = 1) -> httpx.Response:
+        rows = {"Soud": "Nejvyšší soud", "Datum rozhodnutí": day, label: name, "ECLI": f"ECLI:CZ:NS:2021:25.CDO.901.2020.{nth}", "Typ rozhodnutí": "Rozsudek", "Heslo": "Drak"}
+        table = "".join(f"<tr><td>{k}:</td><td>{v}</td></tr>" for k, v in rows.items())
+        return httpx.Response(200, headers={"content-type": "text/html; charset=UTF-8"}, text=f'<html><body><div class="tlacitko">Zpět</div><table id="box-table-a">{table}</table>{body}</body></html>')
+
+    def results(self, *names: str, told: str = "") -> httpx.Response:
+        rows = "".join(f'<a class="odk" href="/Judikatura/judikatura_ns.nsf/WebSearch/{n}?openDocument">{name}</a>' for n, name in zip((self.PAGE, self.OTHER), names))
+        said = told or {0: "Nebyly nalezeny žádné výsledky vyhledávání.", 1: "Byl nalezen jeden výsledek vyhledávání."}.get(len(names), f"Výsledky 1 - {len(names)} z {len(names)} zobrazovaných dokumentů.")
+        return httpx.Response(200, headers={"content-type": "text/html; charset=UTF-8"}, text=f"<html><body><p>{said}</p>{rows}</body></html>")
+
+    def site(self, body: str, *names: str, **more: Any) -> Any:
+        return lambda request: self.results(*(names or ("25 Cdo 901/2020",))) if "WebSearch1" in request.url.path else self.decision(body, nth=2 if self.OTHER in request.url.path else 1, **more)
+
+    def test_a_decision_is_saved_by_each_of_its_names(self) -> None:
+        for asked in ("25 Cdo 901/2020", "sp. zn. 25 Cdo 901/2020", "ECLI:CZ:NS:2021:25.CDO.901.2020.1", self.PAGE, f"https://rozhodnuti.nsoud.cz/Judikatura/judikatura_ns.nsf/WebSearch/{self.PAGE}?openDocument"):
+            with self.subTest(asked):
+                code, rows, err = self.ask(asked, self.site(self.BODY))
+                self.assertEqual((code, len(rows)), (0, 2), err)
+                r = rows[1]
+                self.assertEqual((r["id"], r["ecli"], r["decision_date"], r["jurisdiction"], r["identity"], r["court"]), ("25 Cdo 901/2020", "ECLI:CZ:NS:2021:25.CDO.901.2020.1", "2021-01-19", "cz", "confirmed", "Nejvyšší soud"))
+        self.assertIn("> [Nejvyšší soud note, not law] Heslo: Drak", self.saved())
+        self.assertEqual((self.check("Drak patří tomu, kdo drží provázek v ruce")["result"], self.check("Drak patří tomu, kdo pustí provázek z ruky")["result"]), ("passed", "blocked"))
+
+    def test_an_insolvency_case_has_another_label_and_spelling(self) -> None:
+        body = self.BODY.replace("25 Cdo 901/2020", "29 NSČR 901/2020-B-1")
+        code, rows, err = self.ask("29 NSČR 901/2020", self.site(body, "29 NSCR 901/2020", name="29 NSCR 901/2020", label="Senátní značka"))
+        self.assertEqual((code, rows[1]["identity"]), (0, "confirmed"), err)
+
+    def test_two_decisions_in_a_case_have_to_be_chosen(self) -> None:
+        err = self.refused("25 Cdo 901/2020", self.site(self.BODY, "25 Cdo 901/2020", "25 Cdo 901/2020"), EXIT_USAGE)
+        self.assertIn('ask with "ECLI:CZ:NS:2021:25.CDO.901.2020.2"', err)
+
+    def test_what_does_not_prove_itself_is_not_saved(self) -> None:
+        self.refused("25 Cdo 901/2020", self.results(), EXIT_NOT_FOUND)
+        self.refused("25 Cdo 901/2020", self.results("25 Cdo 9012/2020"), EXIT_NOT_FOUND)
+        self.refused("25 Cdo 901/2020", self.results(told="Údržba"), EXIT_UPSTREAM)
+        self.refused("25 Cdo 901/2020", self.site(self.BODY, day=""), EXIT_NOT_FOUND)
+        self.refused("25 Cdo 901/2020", httpx.Response(500, text="Field is too large"), EXIT_UPSTREAM)
+        self.refused("25/2020", self.results(), EXIT_USAGE)
+        _, rows, err = self.ask(self.PAGE, self.site("<p>Drak letí.</p>"))
+        self.assertEqual(rows[1]["identity"], "unconfirmed")
+        self.assertIn("not in the text of the decision", err)
+
+    def test_search(self) -> None:
+        code, rows, err = self.find('drak* "pustit provázek"', self.results("25 Cdo 901/2020"), "--from", "20200101", "--limit", "3")
+        self.assertEqual((code, rows[0]["id"], rows[0]["fetch"]), (0, "25 Cdo 901/2020", f'fazan law courts text cz "{self.PAGE}"'), err)
+        asked = self.requests[0].url.params
+        self.assertEqual((asked["Query"], asked["Count"]), ('[datum_rozhodnuti]>=01.01.2020 AND ([ARozhodnutiRT]=(drak* AND "pustit provázek"))', "20"))
+        self.assertEqual(self.find("drak", self.results())[0], EXIT_NOT_FOUND)
+
+
 class TestShared(unittest.TestCase):
     def test_the_checker_knows_the_headings(self) -> None:
         self.assertTrue(all(doubts._by_party(h) and not doubts._by_court(h) for h in (courts.BELOW, courts.UNMARKED, courts.SEPARATE)))
@@ -271,5 +327,7 @@ class TestShared(unittest.TestCase):
             ('[2024] HKCFA 1', 'text hk "[2024] HKCFA 1"'),
             ('https://legalref.judiciary.hk/lrs/common/ju/ju_frame.jsp?DIS=91&currpage=T', 'text hk DIS=91'),
             ('https://rikos.rik.ee/?asjaNr=2-21-901/58', 'text ee 2-21-901/58'),
+            ('25 Cdo 1017/2004', 'text cz "25 CDO 1017/2004"'),
+            ('ECLI:CZ:NS:2005:25.CDO.1017.2004.1', 'text cz ECLI:CZ:NS:2005:25.CDO.1017.2004.1'),
         ):
             self.assertEqual(sources.find(number)[0]["use"], f"fazan law courts {use}")

@@ -31,6 +31,19 @@ fazan law cz text "89/2012 Sb." --article "§ 2235" --as-of 20200115
 - "it got another number": the same rule can stand under another section on the other date. Compare that one too.
 - `Note` names judgments of the Constitutional Court on a request about your provision. Whether the court annulled it stands in the judgment.
 
+## Supreme Court
+
+```bash
+fazan law courts search cz '"bezdůvodné obohacení" papouš*' --from 20150101    # papouš* finds other endings
+fazan law courts text cz "25 Cdo 1017/2004"     # or ECLI:CZ:NS:2005:25.CDO.1017.2004.1, or the address of the page
+```
+
+- **What is there:** civil decisions since 1 June 2000 and criminal ones since 1 January 2002.
+- **The list of results gives no days.** `--from` and `--to` are asked of the site: look at the day in the decision you open.
+- **The text runs on without headings.** It tells first what the courts below and the parties said ("Odvolací soud dovodil ..."). `check` cannot tell this from the court's own view: read around the words you quote.
+- A case can have several decisions. The command lists them with their ECLI.
+- `Právní věta` and the index words are by the editors (`Nejvyšší soud note, not law`).
+
 ## Constitutional Court
 
 ```bash

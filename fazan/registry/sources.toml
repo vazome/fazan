@@ -579,6 +579,11 @@ names = ["Finlex", "Finland", "Finnish", "Suomi"]
 homepage = "https://www.finlex.fi"
 
 [[body]]
+id = "cz-ns"
+names = ["Supreme Court of Czechia", "Nejvyšší soud", "Czech Supreme Court"]
+homepage = "https://www.nsoud.cz"
+
+[[body]]
 id = "cz-us"
 names = ["Constitutional Court of the Czech Republic", "Czech Constitutional Court", "Constitutional Court of Czechia", "Ústavní soud České republiky", "NALUS"]
 homepage = "https://www.usoud.cz"
@@ -1963,6 +1968,15 @@ holds = "Finnish acts and decrees in Finnish, compared by date from the versions
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "cz/supreme-court"
+bodies = ["cz-ns"]
+url = "https://rozhodnuti.nsoud.cz/"
+command = "fazan law courts text cz \"<number, such as 25 Cdo 1017/2004>\""
+holds = "decisions of the Czech Supreme Court by number, ECLI and words, in Czech: civil ones since June 2000, criminal ones since 2002. The list of results gives no days"
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "cz/constitutional-court"
