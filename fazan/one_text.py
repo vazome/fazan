@@ -1,4 +1,4 @@
-"""What countries share whose official source has only today's text: Norway, Sweden and Germany.
+"""What places share whose official source has only today's text: Norway, Sweden, Germany and Bayern.
 
 Such a text is the law of an earlier day only when nothing changed the provision after that day. So each country says which acts
 changed a provision, or the whole act when its source does not go further, and since when the source shows these words. Here that is
@@ -17,7 +17,7 @@ from typing import Any, Callable, Iterable
 
 from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, die, emit, info, safe_filename, write_artifact
-from fazan.act import COUNTRIES
+from fazan.act import PLACES
 from fazan.passages import RULES, SECTION, heading, note
 
 TOOL = "law"
@@ -155,7 +155,7 @@ def _stale(law: Law, day: str) -> dict[str, bool]:
 
 
 def _printed(code: str, p: Provision, w: Wording) -> str:
-    source = COUNTRIES[code].hosts[0].removeprefix(".")
+    source = PLACES[code].hosts[0].removeprefix(".")
     lines = w.lines or ((UNREAD,) if w.state == "unknown" else (NO_WORDS,))
     head = heading(f"{p.pid} — {p.label}{f': {p.title}' if p.title else ''}", [w.mark])
     return "\n".join([head, *lines, *([""] if p.notes else []), *(f"{note(source)}{n}" for n in p.notes)])
@@ -217,7 +217,7 @@ def _comparison(a: argparse.Namespace, days: dict[str, str], code: str, read: Re
     _past(max(days.values()))
     law = read(a.id, a.article)
     if not law.one:
-        die(f"which provision? For example `fazan compare {law.id} {COUNTRIES[code].article}`", EXIT_USAGE, tool=TOOL)
+        die(f"which provision? For example `fazan compare {law.id} {PLACES[code].article}`", EXIT_USAGE, tool=TOOL)
     names = {day: [n for n, d in days.items() if d == day] for day in sorted(set(days.values()))}
     found = {day: [on(law, p, day) for p in law.provisions] for day in names}
     first = min(names)
@@ -262,7 +262,7 @@ def _search(a: argparse.Namespace, code: str, find: Callable[[str], list[dict[st
         die("write one or more words of the title", EXIT_USAGE, tool=TOOL)
     rows = find(query)
     if not rows:
-        die(f"No law in force of {COUNTRIES[code].name} has {query!r} in its title. A law that was repealed is not in this source", EXIT_NOT_FOUND, tool=TOOL)
+        die(f"No law in force of {PLACES[code].name} has {query!r} in its title. A law that was repealed is not in this source", EXIT_NOT_FOUND, tool=TOOL)
     for r in rows[: a.limit]:
         emit(r)
 
@@ -276,7 +276,7 @@ def ranked(rows: list[dict[str, str]], query: str) -> list[dict[str, str]]:
 
 
 def add_parser(top: Any, code: str, about: str, read: Read, find: Callable[[str], list[dict[str, str]]]) -> None:
-    c = COUNTRIES[code]
+    c = PLACES[code]
     sub = top.add_parser(code, help=about).add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("search", help="Find a law by the words of its title")
     p.add_argument("query")

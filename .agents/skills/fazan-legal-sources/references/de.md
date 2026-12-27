@@ -2,7 +2,7 @@
 
 ## Federal law (Gesetze im Internet)
 
-Federal acts and ordinances, in German, with **today's text only**. The law of the states (Länder) is not there.
+Federal acts and ordinances, in German, with **today's text only**. The law of the states (Länder) is not there: for Nordrhein-Westfalen and Sachsen see [de-laender.md](de-laender.md), for Bayern [de-by.md](de-by.md).
 
 ```bash
 fazan search --in de Kündigungsschutzgesetz            # words of the title, or the abbreviation

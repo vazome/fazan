@@ -105,7 +105,20 @@ AUSTRIA: tuple[Region, ...] = tuple(
         ("at-bgld", "Burgenland", "Burgenland", "LrBgld", "10000504", "21"),
     )
 )
-GERMANY: tuple[Region, ...] = ()
+GERMANY: tuple[Region, ...] = (
+    Region(
+        "de-nw", "Nordrhein-Westfalen", "de_laender", r"\d{3,6}", "de-nw/32203", "§ 6", (".recht.nrw.de",), "RECHT.NRW.DE, Ministerium des Innern des Landes Nordrhein-Westfalen (https://recht.nrw.de). Only the text in the gazette is official.", "German",
+        (r"https?://recht\.nrw\.de/taxonomy/term/(?P<id>\d{3,6})/?",),
+    ),
+    Region(
+        "de-sn", "Sachsen", "de_laender", r"\d{1,6}", "de-sn/1779", "§ 6", (".revosax.sachsen.de",), "REVOSax Landesrecht Sachsen, Sächsische Staatskanzlei (https://www.revosax.sachsen.de).", "German",
+        (r"https?://(?:www\.)?revosax\.sachsen\.de/vorschrift/(?P<id>\d{1,6})(?:[.-][\w%.-]*)?(?:#\w*)?",),
+    ),
+    Region(
+        "de-by", "Bayern", "de_by", r"[A-Za-z0-9_]+", "de-by/BayPrG", "Art. 10", (".gesetze-bayern.de",), "BAYERN.RECHT, Bayerische Staatskanzlei (https://www.gesetze-bayern.de). Not the official text: only the gazette counts.", "German",
+        (r"https?://(?:www\.)?gesetze-bayern\.de/Content/Document/(?P<id>[A-Za-z0-9_]+)(?:-\w+)?(?:/true)?/?",),
+    ),
+)
 
 REGIONS = {r.code: r for r in (*AUSTRALIA, *CANADA, *SWITZERLAND, *AUSTRIA, *GERMANY)}
 

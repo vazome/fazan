@@ -110,6 +110,21 @@ Tested on 27 December 2026. Regulations of single towns and the decisions about 
 |---|---|---|---|---|---|
 | [Vienna, Lower Austria, Upper Austria, Salzburg, Tyrol, Vorarlberg, Styria, Carinthia and Burgenland](https://www.ris.bka.gv.at/Land/) (RIS) | per section, with begin and end, from the day each state took its law up; Lower Austria from 2015, Vienna mostly from 2014 | CC BY 4.0; one request in two seconds | API | compare by date, with days that stay open | built: compare by date. A day stays open where RIS lists a change and has no wording for it |
 
+## German states
+
+Tested on 27 December 2026. Building, police, school, neighbour and press law is law of the states. Each state has a collection of its own.
+
+| State | Dated texts | Terms | State of the work |
+|---|---|---|---|
+| [Nordrhein-Westfalen](https://recht.nrw.de/) | each version of an act with its first day; the police act is listed from 2000 and readable from 2002. Some older versions are PDFs, a few cannot be shown | nothing forbids it; `robots.txt` open | built: compare by date |
+| [Sachsen](https://www.revosax.sachsen.de/) | each version of an act with its first and last day; the police act from 1991 | nothing forbids it | built: compare by date |
+| [Bayern](https://www.gesetze-bayern.de/) | today's text, and a register of the articles that each change touched | reuse allowed, also for money | built: today's text, an earlier day only when nothing touched the article since |
+| [Brandenburg](https://bravors.brandenburg.de/) | earlier wordings of an act, but without the day on which each one started | nothing found; asks for 20 seconds between requests | not built: a comparison by date would need the start from each changing act |
+| [Niedersachsen](https://voris.wolterskluwer-online.de/) | not looked at | the site [reserves text and data mining](https://voris.wolterskluwer-online.de/nutzungsvorbehalt) under § 44b UrhG | not built: closed to programs |
+| [Bremen](https://www.transparenz.bremen.de/) | not looked at | the page of terms answered with an error of its database, twice | not built |
+| [Baden-Württemberg](https://www.landesrecht-bw.de/), [Berlin](https://gesetze.berlin.de/) | not looked at | both run on the portal of juris. Every page carries `tdm-reservation: 1`, which reserves automated reading. The `robots.txt` of Berlin lets in named search engines only. The written terms open only inside the application and were not read | not built: closed to programs |
+| Hessen, Rheinland-Pfalz, Saarland, Sachsen-Anhalt, Schleswig-Holstein, Thüringen, Hamburg, Mecklenburg-Vorpommern | not looked at | said to run on the portal of juris too; not opened | not built |
+
 ## US states: statutes
 
 Tested on 26 December 2026. The court rulings, regulations and local rules of the states are not covered.

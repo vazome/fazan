@@ -1227,7 +1227,7 @@ id = "de/laws"
 bodies = ["de-law"]
 url = "https://www.gesetze-im-internet.de/"
 command = "fazan search --in de <words>, then fazan compare <number> <article>"
-holds = "German federal acts and ordinances in today's wording only. The source dates the last change of the whole act, not of a section: a comparison proves an earlier day only when the act was not changed since. The law of the states, such as Saxony, is not here"
+holds = "German federal acts and ordinances in today's wording only. The source dates the last change of the whole act, not of a section: a comparison proves an earlier day only when the act was not changed since. The law of the states is not here: Nordrhein-Westfalen, Sachsen and Bayern have entries of their own"
 law = true
 automation = "allowed"
 checked = 2026-12-27
@@ -2932,6 +2932,53 @@ bodies = ["ch-ur-law"]
 url = "https://rechtsbuch.ur.ch/"
 command = "fazan search --in ch-ur <words>, then fazan compare <number> <article>"
 holds = "Acts and ordinances of the canton of Uri, compared by date from the first text that is no PDF (the tax act: 2025). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+# German states: fazan/de_laender.py and fazan/de_by.py.
+
+[[body]]
+id = "de-nw-law"
+names = ["Nordrhein-Westfalen", "North Rhine-Westphalia", "NRW", "Land Nordrhein-Westfalen", "RECHT.NRW"]
+homepage = "https://recht.nrw.de"
+
+[[source]]
+id = "de/nw-laws"
+bodies = ["de-nw-law"]
+url = "https://recht.nrw.de/"
+command = "fazan search --in de-nw <words>, then fazan compare <number> <article>"
+holds = "Acts, ordinances and administrative rules of Nordrhein-Westfalen, compared by date, also those no longer in force. The oldest texts are of about 2000, and many of these are PDFs that are not compared (the police act: readable from 2002). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "de-sn-law"
+names = ["Sachsen", "Saxony", "Freistaat Sachsen", "REVOSax"]
+homepage = "https://www.revosax.sachsen.de"
+
+[[source]]
+id = "de/sn-laws"
+bodies = ["de-sn-law"]
+url = "https://www.revosax.sachsen.de/"
+command = "fazan search --in de-sn <words>, then fazan compare <number> <article>"
+holds = "Acts, ordinances and administrative rules of Sachsen, compared by date from the start of the act (the police act: 1991), also those no longer in force. No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "de-by-law"
+names = ["Bayern", "Bavaria", "Freistaat Bayern", "BAYERN.RECHT"]
+homepage = "https://www.gesetze-bayern.de"
+
+[[source]]
+id = "de/by-laws"
+bodies = ["de-by-law"]
+url = "https://www.gesetze-bayern.de/"
+command = "fazan search --in de-by <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of Bayern in today's wording only. Its register of changes proves an earlier day when nothing touched the article since. No older wordings, no repealed acts, no federal law"
 law = true
 automation = "allowed"
 checked = 2026-12-27
