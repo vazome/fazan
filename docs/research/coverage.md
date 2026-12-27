@@ -165,6 +165,10 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | 17 | [Hong Kong courts](https://legalref.judiciary.hk/) | private study and research; commercial use on request | HTML: neutral citation, words | find and read | small | built: read by citation, search by words, not by days |
 | 18 | [Supreme Court of Estonia](https://rikos.rik.ee/Lahendid) | no terms found | HTML: number, words, days | find and read | small | built: read by number, search by words and days, 25 results at most. The oldest ruling read is of 1996 |
 | 19 | [Czech Supreme Court](https://rozhodnuti.nsoud.cz/) | no terms found | HTML: number, ECLI, words, days | find and read | small | built: civil decisions since June 2000, criminal ones since 2002. The list of results gives no days |
+| 20 | [Czech Supreme Administrative Court](https://vyhledavac.nssoud.cz/) | no terms found | HTML form: number, words | find and read | small | built: also decisions of the regional courts in administrative cases. Search by words, not by days |
+| - | [Swiss Federal Supreme Court](https://www.bger.ch/) | not read | the pages with the decisions answer programs with a block page (Incapsula) | a person, in a browser | - | not possible now |
+| - | [Irish courts](https://judgments.courts.ie/) | [free to reproduce](https://www.courts.ie/organisation-information/re-use-of-information), but the Courts Service "reserves the right to block spiders and other automated agents", and `robots.txt` closes the whole site | HTML and PDF: neutral citation, words, days | find and read | small | not built: the terms point to `robots.txt`, so the owner has to decide |
+| - | Finnish courts ([Finlex](https://www.finlex.fi/en/case-law)) | CC BY 4.0 | the open interface has the decisions of the Chancellor of Justice and two ombudsmen, none of a court; the pages for people hold the text only in the code of the page | - | medium | later |
 
 ## Figures and open data
 

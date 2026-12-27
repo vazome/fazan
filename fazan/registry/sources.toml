@@ -584,6 +584,11 @@ names = ["Supreme Court of Czechia", "Nejvyšší soud", "Czech Supreme Court"]
 homepage = "https://www.nsoud.cz"
 
 [[body]]
+id = "cz-nss"
+names = ["Supreme Administrative Court of Czechia", "Nejvyšší správní soud", "Czech Supreme Administrative Court"]
+homepage = "https://www.nssoud.cz"
+
+[[body]]
 id = "cz-us"
 names = ["Constitutional Court of the Czech Republic", "Czech Constitutional Court", "Constitutional Court of Czechia", "Ústavní soud České republiky", "NALUS"]
 homepage = "https://www.usoud.cz"
@@ -1975,6 +1980,15 @@ bodies = ["cz-ns"]
 url = "https://rozhodnuti.nsoud.cz/"
 command = "fazan law courts text cz \"<number, such as 25 Cdo 1017/2004>\""
 holds = "decisions of the Czech Supreme Court by number, ECLI and words, in Czech: civil ones since June 2000, criminal ones since 2002. The list of results gives no days"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "cz/administrative-court"
+bodies = ["cz-nss"]
+url = "https://vyhledavac.nssoud.cz/"
+command = "fazan law courts text cz-admin \"<number, such as 5 As 194/2014 - 45>\""
+holds = "decisions of the Czech Supreme Administrative Court, and of the regional courts in administrative cases, by number, ECLI and words, in Czech. A search shows the newest 40 and takes no days"
 automation = "allowed"
 checked = 2026-12-27
 

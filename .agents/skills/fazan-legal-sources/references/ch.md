@@ -25,6 +25,6 @@ fazan law ch text ch/220 --article 329g --as-of 20240301 --lang fr
 ## What it does not cover
 
 - **The binding text** is the PDF in the Official Compilation (AS, RO, RU). Fedlex says so itself: quote it from there when a word decides.
-- Cantonal and communal law, and judgments: the Federal Supreme Court is on bger.ch. Say in the answer that rulings were not searched, if they were not.
+- Cantonal and communal law, and judgments: the Federal Supreme Court is on bger.ch, which a person has to open in a browser, since it blocks programs. Say in the answer that rulings were not searched, if they were not.
 - Some old acts, and drafts, have no state on Fedlex. They are not found by title.
 - Titles in English and Romansh, and those translations: they do not bind.

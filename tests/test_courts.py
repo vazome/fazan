@@ -316,6 +316,65 @@ class TestCzechSupremeCourt(CourtCase):
         self.assertEqual(self.find("drak", self.results())[0], EXIT_NOT_FOUND)
 
 
+class TestCzechAdministrativeCourt(CourtCase):
+    country = "cz-admin"
+    TEXT = "<div>[OBRÁZEK]ČESKÁ REPUBLIKA</div><div>5 As 901/2020 - 45</div><p>Vymezení věci</p><p>Žalobce tvrdí, že drak je volný jako vítr.</p><p>Posouzení věci Nejvyšším správním soudem</p><p>Drak patří tomu, kdo drží provázek v ruce.</p><p>V Brně dne 16. listopadu 2021</p>"
+    FORM = "".join(
+        f'<input name="vyhledavaciSekce[0].vyhledavaciPodminka[2].vyhledavaciPodminkaHodnota[{n}].TechnickyNazev" value="{field}"><input name="vyhledavaciSekce[0].vyhledavaciPodminka[2].vyhledavaciPodminkaHodnota[{n}].{kind}" value="">'
+        for n, (field, kind) in enumerate((("oznacenivecidelenesenat", "HodnotaText"), ("oznacenivecideleneporadovecislo", "HodnotaCislo"), ("oznacenivecidelenerok", "HodnotaCislo"), ("oznacenivecidelenecislojednaci", "HodnotaCislo"), ("textDokumentu", "HodnotaText")))
+    )
+
+    def site(self, *rows: tuple[str, str, str], text: str = "", detail: str = "5 As 901/2020- 45", total: int | None = None) -> Any:
+        def page(body: str) -> httpx.Response:
+            return httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, text=f"<html><body>{body}</body></html>")
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            if "DokumentDetail" in request.url.path:
+                return page(f"<p>Soud (senát) : tříčlenný senát NSS Soudce zpravodaj : X ECLI : ECLI:CZ:NSS:2021:5.AS.901.2020.45 Právní věta : ne Datum vydání rozhodnutí : 16.11.2021 Druh dokumentu : Rozsudek Číslo jednací : {detail} Spisová značka : 5 As 901/2020 Datum : 16.11.2021</p>")
+            if "DokumentOriginal" in request.url.path:
+                return page(text or self.TEXT)
+            if request.method == "GET":
+                return page(f'<p>Hledání</p><form method="post">{self.FORM}</form>')
+            found = "".join(f'<tr><td>1</td><td></td><td>16.11.2021</td><td>{name}</td><td>{court}</td><td>Rozsudek</td><td>zamítnuto</td><td><a href="/DokumentDetail/Index/{n}">x</a></td></tr>' for n, name, court in rows)
+            return page(f"<p>Počet nalezených záznamů: {len(rows) if total is None else total}</p><table><tr><th>#</th><th>Datum</th></tr>{found}</table>")
+        return answer
+
+    ROW = ("91", "5 As 901/2020 - 45", "tříčlenný senát NSS")
+
+    def test_a_decision_is_saved_by_each_of_its_names(self) -> None:
+        for asked in ("5 As 901/2020 - 45", "čj. 5 As 901/2020-45", "5 As 901/2020", "ECLI:CZ:NSS:2021:5.AS.901.2020.45", "ID=91", "https://vyhledavac.nssoud.cz/DokumentDetail/Index/91"):
+            with self.subTest(asked):
+                code, rows, err = self.ask(asked, self.site(self.ROW))
+                self.assertEqual((code, len(rows)), (0, 2), err)
+                r = rows[1]
+                self.assertEqual((r["id"], r["ecli"], r["decision_date"], r["jurisdiction"], r["court"]), ("5 As 901/2020 - 45", "ECLI:CZ:NSS:2021:5.AS.901.2020.45", "2021-11-16", "cz", "Nejvyšší správní soud (tříčlenný senát NSS)"))
+        good = self.check("Drak patří tomu, kdo drží provázek v ruce")
+        self.assertEqual((good["result"], [w for w in good["warnings"] if "own" in w]), ("passed", []))
+        self.assertIn("Vymezení věci", " ".join(self.check("drak je volný jako vítr")["warnings"]))
+
+    def test_the_register_is_compared_in_the_results(self) -> None:
+        code, rows, err = self.ask("5 As 901/2020 - 45", self.site(("90", "5 Afs 901/2020 - 45", "tříčlenný senát NSS"), self.ROW))
+        self.assertEqual((code, rows[1]["id"]), (0, "5 As 901/2020 - 45"), err)
+        self.refused("5 Azs 901/2020 - 45", self.site(self.ROW), EXIT_NOT_FOUND)
+
+    def test_several_decisions_have_to_be_chosen(self) -> None:
+        err = self.refused("5 As 901/2020", self.site(self.ROW, ("92", "5 As 901/2020 - 12", "tříčlenný senát NSS")), EXIT_USAGE)
+        self.assertIn('ask with "ID=92"', err)
+
+    def test_what_does_not_prove_itself_is_not_saved(self) -> None:
+        self.refused("5 As 901/2020 - 45", self.site(), EXIT_NOT_FOUND)
+        self.refused("5 As 901/2020 - 45", self.site(self.ROW, detail="5 As 902/2020- 45"), EXIT_NOT_FOUND)
+        self.refused("5 As 901/2020 - 45", self.site(self.ROW, text=self.TEXT.replace("901/2020", "902/2020")), EXIT_NOT_FOUND)
+        self.refused("5 As 901/2020 - 45", self.site(self.ROW, total=9), EXIT_UPSTREAM)
+        self.refused("5 As 901/2020 - 45", httpx.Response(200, text="<html><body>Odstávka</body></html>"), EXIT_UPSTREAM)
+
+    def test_search(self) -> None:
+        code, rows, err = self.find("drak", self.site(self.ROW, ("92", "10 A 90/2020 - 12", "Městský soud v Praze")))
+        self.assertEqual((code, [r["court_of"] for r in rows], rows[0]["fetch"]), (0, ["tříčlenný senát NSS", "Městský soud v Praze"], 'fazan law courts text cz-admin "ID=91"'), err)
+        self.assertEqual(self.find("drak", self.site())[0], EXIT_NOT_FOUND)
+        self.assertEqual(self.find("drak", self.site(), "--from", "20200101")[0], EXIT_USAGE)
+
+
 class TestShared(unittest.TestCase):
     def test_the_checker_knows_the_headings(self) -> None:
         self.assertTrue(all(doubts._by_party(h) and not doubts._by_court(h) for h in (courts.BELOW, courts.UNMARKED, courts.SEPARATE)))
@@ -329,5 +388,8 @@ class TestShared(unittest.TestCase):
             ('https://rikos.rik.ee/?asjaNr=2-21-901/58', 'text ee 2-21-901/58'),
             ('25 Cdo 1017/2004', 'text cz "25 CDO 1017/2004"'),
             ('ECLI:CZ:NS:2005:25.CDO.1017.2004.1', 'text cz ECLI:CZ:NS:2005:25.CDO.1017.2004.1'),
+            ('5 As 194/2014 - 45', 'text cz-admin "5 AS 194/2014 - 45"'),
+            ('ECLI:CZ:NSS:2016:5.AS.194.2014.45', 'text cz-admin ECLI:CZ:NSS:2016:5.AS.194.2014.45'),
+            ('https://vyhledavac.nssoud.cz/DokumentDetail/Index/91', 'text cz-admin ID=91'),
         ):
             self.assertEqual(sources.find(number)[0]["use"], f"fazan law courts {use}")

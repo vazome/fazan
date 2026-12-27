@@ -44,6 +44,18 @@ fazan law courts text cz "25 Cdo 1017/2004"     # or ECLI:CZ:NS:2005:25.CDO.1017
 - A case can have several decisions. The command lists them with their ECLI.
 - `Právní věta` and the index words are by the editors (`Nejvyšší soud note, not law`).
 
+## Supreme Administrative Court
+
+```bash
+fazan law courts search cz-admin 'papoušek'               # the newest 40 at most
+fazan law courts text cz-admin "5 As 194/2014 - 45"       # or ECLI:CZ:NSS:2016:5.AS.194.2014.45, or ID=640385 from a search
+```
+
+- **The regional courts are in it too.** `court_of` in a result, and `court` in the saved file, say who decided. Their numbers repeat: `10 A 20/2026` can be a case in several cities, and the command then lists them.
+- **The number behind the dash** names one decision of a case. Without it, the command lists all of them.
+- **Whose words:** `Kasační stížnost` and `Vyjádření` hold what the parties say, `Posouzení věci` the court's own view. `check` warns when a quotation stands elsewhere.
+- The search takes no days: look at the day of each result.
+
 ## Constitutional Court
 
 ```bash
@@ -60,6 +72,6 @@ fazan law const-courts text cz "Pl. ÚS 24/10"       # or "I. ÚS 1849/08", ECLI
 
 ## What it does not cover
 
-- **Judgments of the other courts**, except those titles. Say in the answer that courts were not searched, if they were not.
+- **Judgments of the other courts.** Say in the answer that courts were not searched, if they were not.
 - **Pictures**, such as road signs: the tool marks the place and does not read them.
 - **Orders of regions and towns.**

@@ -76,6 +76,8 @@ IDENTIFIERS = [
     ("Hong Kong judgment", courts.HK_CITATION, "[2024] HKCFA 1", "TOOL", 'fazan law courts text hk "{id}"'),
     ("ECLI", courts.CZ_ECLI, "ECLI:CZ:NS:2005:25.CDO.1017.2004.1", "TOOL", "fazan law courts text cz {id}"),
     ("Czech Supreme Court", r"\d{1,2} (?:[CTO]DO|ICDO|NS[CČ][RŘ]) \d{1,5}/(?:19|20)\d\d", "25 CDO 1017/2004", "TOOL", 'fazan law courts text cz "{id}"'),
+    ("ECLI", courts.NSS_ECLI, "ECLI:CZ:NSS:2016:5.AS.194.2014.45", "TOOL", "fazan law courts text cz-admin {id}"),
+    ("Czech Supreme Administrative Court", r"\d{1,2} A(?:S|DS|FS|ZS) \d{1,4}/20\d\d(?: ?- ?\d{1,4})?", "5 AS 194/2014 - 45", "TOOL", 'fazan law courts text cz-admin "{id}"'),
     ("EFTA Court", efta_court.CASE, "E-1/20", "TOOL", 'fazan law efta-court text "{id}"'),
     ("EBA question", eba_qa.NUMBER, "2018_4233", "TOOL", "fazan law eba-qa text {id}"),
     # the terms of the site keep out programs that gather its data: one decision, in a browser
@@ -252,6 +254,7 @@ def find(query: str) -> list[dict[str, Any]]:
             (courts.HK_ADDRESS, "fazan law courts text hk DIS={}"),
             (courts.EE_ADDRESS, "fazan law courts text ee {}"),
             (courts.CZ_ADDRESS, "fazan law courts text cz {}"),
+            (courts.NSS_ADDRESS, "fazan law courts text cz-admin ID={}"),
             (efta_court.ADDRESS, "fazan law efta-court text https://eftacourt.int/cases/{}"),
             (eba_qa.ADDRESS, "fazan law eba-qa text {}"),
             (icj.ADDRESS, "fazan law icj list {}"),
