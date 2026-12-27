@@ -704,6 +704,11 @@ names = ["Justel", "Moniteur belge", "Belgisch Staatsblad", "Belgium", "Belgian"
 homepage = "https://www.ejustice.just.fgov.be"
 
 [[body]]
+id = "be-courts"
+names = ["Juportal", "Court of Cassation (Belgium)", "Hof van Cassatie", "Cour de cassation de Belgique", "Constitutional Court of Belgium", "Grondwettelijk Hof", "Belgian courts"]
+homepage = "https://juportal.be"
+
+[[body]]
 id = "no-law"
 names = ["Lovdata", "Norway", "Norwegian", "Norge"]
 homepage = "https://lovdata.no"
@@ -2293,6 +2298,15 @@ holds = "Belgian federal, regional and community acts in French and Dutch, compa
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "be/judgments"
+bodies = ["be-courts"]
+url = "https://juportal.be/"
+command = "fazan law courts text be <ECLI>, or \"1/2024\" for the Constitutional Court"
+holds = "decisions of Belgian courts by ECLI, in Dutch, French or German: all of the Constitutional Court, a choice of the Court of Cassation, some of other courts. The search by words asks for a person, so the user makes it in a browser"
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "no/laws"

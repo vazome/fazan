@@ -20,7 +20,7 @@ _ARTICLES = re.compile(r"(?:\bart(?:[ií]culos?|icles?|ikel[ns]?|icol[oi]|igos?|
 _SHORT = r"(?<!\bart)(?<!\barts)(?<!\bn[uú]m)(?<!\bno)(?<!\bnos)(?<!\bpara)"  # "art. 30" does not end a sentence
 # The number before a heading can be read in one way only: a downloaded line of 100 numerals must not stall the check.
 _NUMBER = r"(?:[IVXLC]+\s+|(?:[IVXLC]{3,}|[A-Z0-9]{1,2})\.\s*)*"
-_PARTY = re.compile(rf"^\W*{_NUMBER}(?:antecedentes|alegaciones|(?:the )?(?:applicants?|government|parties)['’]?s?['’]? (?:submissions|arguments)|submissions of|arguments of|(?:dissenting|concurring|separate) opinion|(?:joint )?(?:partly )?(?:dissenting|concurring)|votos? particular|court below, parties or a draft\b|speaker not marked\b)", re.I)
+_PARTY = re.compile(rf"^\W*{_NUMBER}(?:antecedentes|alegaciones|(?:the )?(?:applicants?|government|parties)['’]?s?['’]? (?:submissions|arguments)|submissions of|arguments of|(?:dissenting|concurring|separate) opinion|(?:joint )?(?:partly )?(?:dissenting|concurring)|votos? particular|court below, parties or a draft\b|speaker not marked\b|advice of the advocate general\b)", re.I)
 _COURT = re.compile(rf"^\W*{_NUMBER}(?:fundamentos|fallo|the law|(?:the )?(?:grand chamber|chamber|court)['’]s |findings of|for these reasons|parte dispositiva|on those grounds)", re.I)
 # Tribunals of the UK name the parties by their role, and open with a summary. These headings take their whole line, since a text from a PDF has broken lines that begin like them.
 _ROLE = r"(?:appellant|claimant|respondent|applicant|employer|employee|landlord|tenant|commissioner|council|authority|hmrc|secretary of state|part(?:y|ie))(?:s['’]|['’]s|['’])?"
@@ -33,6 +33,7 @@ _COURT_LINE = re.compile(
 _SAID_BY = re.compile(r"\b(?:argu|claim(?:s|ed) |submi|contend|alleg|aleg|dissent|minority|voto|opinion|antecedente|recurrente|demandante|according to the (?!court)|tatbestand|sondervotum|abweichende|vorgetragen|geltend|vorbring|vorgebracht|br(?:ingt|achte) vor\b)", re.I)
 # Under a heading that `courts` sets above the courts below, an answer that names such a court has said whose words they are.
 _BELOW = re.compile(r"^## Court below, parties or a draft\b")
+_ADVICE = re.compile(r"^## Advice of the advocate general\b")
 _BELOW_NAMED = re.compile(r"\b(?:lower courts?|courts? below|(?:district|appeals?|administrative|county|circuit) court|court of appeal|\w*(?:tingsrätt|hovrätt|länsrätt|förvaltningsrätt|kammarrätt)\w*)\b", re.I)
 # German judgments report the parties and the court below among their own reasons, without a heading, often in the subjunctive of reported speech.
 _GERMAN = re.compile(r"^## (?:Entscheidungsgründe|Gründe)$", re.M)
@@ -374,7 +375,7 @@ def of_speaker(body: str, places: list[int], quote: str, paragraph: str) -> str:
             if _GERMAN.search(body) and all(_reported(whole, n, quote) for n in places) and not _SAID_BY.search(told) and not _NAMED.search(told):
                 return f"the judgment seems to report here what a party or the court below said, and not its own view: {cut(quote)}"
             return ""
-    return f"these words stand under \"{under.strip()[:60]}\", so they may not be the court's own: {cut(quote)}" if under and not _SAID_BY.search(told) and not (_BELOW.match(under) and _BELOW_NAMED.search(told)) else ""
+    return f"these words stand under \"{under.strip()[:60]}\", so they may not be the court's own: {cut(quote)}" if under and not _SAID_BY.search(told) and not (_BELOW.match(under) and _BELOW_NAMED.search(told)) and not (_ADVICE.match(under) and _ADVICE_TOLD.search(told)) else ""
 
 
 # What a US document is, and the words of an answer that say so (`us_docs`).

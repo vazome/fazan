@@ -475,3 +475,82 @@ class TestImmigrationAppeals(CourtCase):
 
     def test_find_names_the_command(self) -> None:
         self.assertIn("us-bia", sources.find("27 I&N Dec. 825")[0]["use"])
+
+
+class TestBelgium(CourtCase):
+    country = "be"
+    CASS = "ECLI:BE:CASS:2020:ARR.20200109.1N.91"
+    TEXT = (
+        "<p>Nr. C.19.0091.N</p><p>I. RECHTSPLEGING VOOR HET HOF</p><p>Het beroep is gericht tegen een arrest.</p><p>II. CASSATIEMIDDEL</p><p>De eiser meent dat de vlieger van niemand is.</p>"
+        "<p>III. BESLISSING VAN HET HOF</p><p>1. De vlieger behoort toe aan wie het touw vasthoudt.</p><p>Dit arrest is gewezen te Brussel en uitgesproken op 9 januari 2020.</p>"
+        "<p>VERZOEKSCHRIFT</p><p>De beslissing van het hof van beroep miskent de aard van de vlieger.</p><p>BEOORDELING</p><p>Volgens de eiser is elke vlieger vrij.</p>"
+        '<p><a href="/JUPORTAwork/x.pdf">PDF document</a></p>'
+    )
+
+    def page(self, text: str = TEXT, ecli: str = CASS, number: str = "C.19.0091.N", lang: str = "nl", versions: str = "Vertaling FR", linked: str = "", day: str = "09 januari 2020", court: str = "Hof van Cassatie") -> httpx.Response:
+        cells = "".join(f"<tr><td><p>{k}:</p></td><td><p>{v}</p></td></tr>" for k, v in (("ECLI nr", ecli), ("Rolnummer", number), ("Versie(s)", versions)))
+        return httpx.Response(200, headers={"content-type": "text/html; charset=UTF-8"}, text=(
+            f'<html lang="{lang}"><body><div><div><img src="x.png">{court}</div><fieldset><legend>Vonnis/arrest van {day}</legend><table>{cells}</table></fieldset>'
+            f"<fieldset><legend>Fiche</legend><p>Een vlieger is een zaak volgens de fiche.</p></fieldset><fieldset><legend>Tekst van de beslissing</legend><div>{text}</div></fieldset>"
+            f"<fieldset><legend>Gerelateerde publicatie(s)</legend><p>{linked}</p></fieldset></div></body></html>"
+        ))
+
+    def test_only_the_decision_of_the_court_passes_as_its_words(self) -> None:
+        for asked in (self.CASS, self.CASS.lower(), f"https://juportal.be/content/{self.CASS}/NL", f"{self.CASS} NL"):
+            code, rows, err = self.ask(asked, self.page())
+            self.assertEqual(code, 0, err)
+        r = rows[1]
+        self.assertEqual((r["ecli"], r["court"], r["decision_date"], r["identity"], r["language"], r["jurisdiction"]), (self.CASS, "Hof van Cassatie", "2020-01-09", "confirmed", "Dutch", "be"))
+        good = self.check("De vlieger behoort toe aan wie het touw vasthoudt")
+        self.assertEqual((good["result"], [w for w in good["warnings"] if "stand under" in w]), ("passed", []))
+        self.assertEqual(self.check("De vlieger behoort toe aan wie het touw loslaat")["result"], "blocked")
+        self.assertEqual(self.check("Een vlieger is een zaak volgens de fiche")["result"], "blocked")
+        for quote in ("De eiser meent dat de vlieger van niemand is", "De beslissing van het hof van beroep miskent de aard van de vlieger", "Volgens de eiser is elke vlieger vrij"):  # the request stands after the decision
+            with self.subTest(quote):
+                self.assertIn("Court below, parties", " ".join(self.check(quote)["warnings"]))
+
+    def test_the_constitutional_court_by_number(self) -> None:
+        ecli = "ECLI:BE:GHCC:2024:ARR.007"
+        text = "Arrest nr. 7/2024 van 11 januari 2024<br>III. In rechte<br>- A -<br>A.1. De Ministerraad meent dat vliegers verboden zijn.<br>- B -<br>B.1. Vliegers zijn niet verboden.<br>Om die redenen, het Hof verwerpt het beroep."
+        page = self.page(text, ecli, "7/2024", versions="Versie FR", day="11 januari 2024", court="Grondwettelijk Hof")
+        for asked in ("7/2024", "arrest nr. 7/2024", "Grondwettelijk Hof 11 januari 2024, nr. 7/2024", "https://www.const-court.be/7/2024.pdf", ecli):
+            with self.subTest(asked):
+                self.assertEqual(self.ask(asked, page)[1][1]["ecli"], ecli)
+                self.assertTrue(str(self.requests[0].url).endswith(ecli))
+        self.assertIn("Court below, parties", " ".join(self.check("De Ministerraad meent dat vliegers verboden zijn")["warnings"]))
+        self.assertNotIn("stand under", " ".join(self.check("Vliegers zijn niet verboden")["warnings"]))
+
+    def test_a_translation_an_advice_and_a_more_recent_decision_are_told(self) -> None:
+        _, _, err = self.ask(f"{self.CASS}/FR", self.page(lang="fr", versions="Original NL", linked=f"zie ook recenter: {self.CASS}2 geciteerd door: {self.CASS}3"))
+        self.assertIn(f'The original is Dutch: ask for "{self.CASS} NL"', err)
+        self.assertIn(f"more recent decision on the same question: {self.CASS}2.", err)
+        told = " ".join(self.check("De vlieger behoort toe aan wie het touw vasthoudt")["warnings"])
+        self.assertIn("this is a translation", told)
+        self.assertIn("more recent decision", told)
+        advice = "ECLI:BE:CASS:2020:CONC.20200109.1N.91"
+        _, _, err = self.ask(advice, self.page("<p>C.19.0091.N</p><p>Conclusie van advocaat-generaal A. Vlieger</p><p>De vlieger is naar mijn mening vrij.</p>", advice))
+        self.assertIn("advice of an advocate general", err)
+        self.assertIn("Advice of the advocate general", " ".join(self.check("De vlieger is naar mijn mening vrij")["warnings"]))
+        self.assertNotIn("Advice of the advocate general", " ".join(self.check("De vlieger is naar mijn mening vrij", "The advocate general advised")["warnings"]))
+
+    def test_a_court_whose_reasons_are_not_marked(self) -> None:
+        ecli = "ECLI:BE:CTGNT:2020:ARR.20200109.9"
+        _, _, err = self.ask(ecli, self.page("<p>AR C.19.0091.N</p><p>De werkgever meent dat de vlieger van hem is.</p>", ecli))
+        self.assertIn("cannot tell in this decision where the court itself begins", err)
+        self.assertIn("Speaker not marked", " ".join(self.check("De werkgever meent dat de vlieger van hem is")["warnings"]))
+
+    def test_nothing_is_saved_without_the_decision(self) -> None:
+        self.refused(self.CASS, httpx.Response(404, text=f"<h2>ECLI number {self.CASS} NOT FOUND </h2>"), EXIT_NOT_FOUND)
+        self.refused(self.CASS, httpx.Response(404, text="<h1>Not Found</h1>"), EXIT_UPSTREAM)
+        self.refused(self.CASS, httpx.Response(200, text="<html><body>Onderhoud</body></html>"), EXIT_UPSTREAM)
+        self.refused(self.CASS, self.page(ecli="ECLI:BE:CASS:2020:ARR.20200109.1N.92"), EXIT_NOT_FOUND)
+        self.assertIn("no German text", self.refused(f"{self.CASS}/DE", self.page(), EXIT_NOT_FOUND))
+        self.assertIn("a summary and no text", self.refused(self.CASS, self.page('<p><a href="/JUPORTAwork/x.pdf">PDF document</a></p>'), EXIT_NOT_FOUND))
+        self.refused("C.19.0091.N", self.page(), EXIT_USAGE)
+
+    def test_the_search_is_left_to_a_person(self) -> None:
+        code, rows, err = self.find("vlieger", self.page())
+        self.assertEqual((code, rows, self.requests), (EXIT_USAGE, [], []))
+        self.assertIn("you are no robot", err)
+        self.assertIn("courts text be", sources.find(self.CASS)[0]["use"])
+        self.assertIn("courts text be", sources.find(f"https://juportal.be/content/{self.CASS}/NL")[0]["use"])
