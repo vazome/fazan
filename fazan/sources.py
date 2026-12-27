@@ -25,7 +25,7 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, at_courts, const_courts, de_courts, eba_qa, efta_court, eu, fr_courts, icj, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus
+from fazan import _law, at_courts, const_courts, courts, de_courts, eba_qa, efta_court, eu, fr_courts, icj, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.act import BOE, EU_IN_BOE, EU_NUMBER, recognise
 
@@ -72,6 +72,7 @@ IDENTIFIERS = [
     ("ECLI", const_courts.IT_ECLI, "ECLI:IT:COST:2020:1", "TOOL", "fazan law const-courts text it {id}"),
     ("ECLI", const_courts.CZ_ECLI, "ECLI:CZ:US:2011:PL.US.24.10.1", "TOOL", "fazan law const-courts text cz {id}"),
     ("Czech Constitutional Court", const_courts.CZ_NUMBER, "PL. ÚS 24/10", "TOOL", 'fazan law const-courts text cz "{id}"'),
+    ("Swedish court", courts.SE_REPORT, "NJA 2020 S. 397", "TOOL", 'fazan law courts text se "{id}"'),
     ("EFTA Court", efta_court.CASE, "E-1/20", "TOOL", 'fazan law efta-court text "{id}"'),
     ("EBA question", eba_qa.NUMBER, "2018_4233", "TOOL", "fazan law eba-qa text {id}"),
     # the terms of the site keep out programs that gather its data: one decision, in a browser

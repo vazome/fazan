@@ -559,6 +559,11 @@ names = ["UK IPO", "UKIPO", "UK Intellectual Property Office", "UK trademark reg
 homepage = "https://www.gov.uk/government/organisations/intellectual-property-office"
 
 [[body]]
+id = "se-courts"
+names = ["Courts of Sweden", "Sveriges Domstolar", "Domstolsverket", "Högsta domstolen", "Högsta förvaltningsdomstolen", "Supreme Court of Sweden", "Swedish Supreme Administrative Court"]
+homepage = "https://www.domstol.se"
+
+[[body]]
 id = "se-law"
 names = ["Svensk författningssamling", "SFS", "Sweden", "Swedish", "Sverige"]
 homepage = "https://data.riksdagen.se"
@@ -1916,6 +1921,15 @@ url = "https://data.riksdagen.se/"
 command = "fazan search --in se <words>, then fazan compare <number> <article>"
 holds = "Swedish acts and ordinances in today's wording, also repealed ones, from the parliament's copy. A changed section names the act that last changed it: a comparison proves the words back to that change, and shows no older ones"
 law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "se/courts"
+bodies = ["se-courts"]
+url = "https://www.domstol.se/tjanster-och-blanketter/sok-rattspraxis/"
+command = "fazan law courts text se \"<number, such as NJA 2020 s. 397>\""
+holds = "reports of guiding decisions of the Swedish courts since 1981, and the judgments of the highest courts since March 2025, by number, by words and by day, in Swedish. A report also prints the courts below: Fazan marks where the deciding court speaks"
 automation = "allowed"
 checked = 2026-12-27
 

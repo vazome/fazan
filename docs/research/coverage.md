@@ -161,6 +161,7 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | 13 | [Hague conventions](https://www.hcch.net/en/instruments/conventions): which state is bound | not commercial | HTML | find and read | medium | built: 17 conventions, for one state or between two, with reservations. Only the list of today |
 | 14 | [UN treaties](https://treaties.un.org/): which state joined | personal use | XML | find and read | medium | built: the day a state joined and its reservations, not the day the treaty began to bind it |
 | 15 | [International Court of Justice](https://www.icj-cij.org/decisions) | not commercial | HTML; the PDFs ask for a human check | list the decisions of a case | medium | built: the list, and filing of a PDF saved in a browser. Filing was tried on invented PDFs only |
+| 16 | [Swedish courts](https://www.domstol.se/om-webbplatsen-och-digitala-kanaler/oppna-data/) | open data, no licence named | JSON API: number, words, days; some judgments as PDF | find and read | small | built: reports since 1981, judgments of the highest courts since March 2025. In reports of the labour and environmental courts Fazan cannot tell who speaks, and says so |
 
 ## Figures and open data
 
