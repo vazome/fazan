@@ -21,6 +21,7 @@ class CountryCase(unittest.TestCase):
     module: object
     act: str
     article: str
+    place = ""  # "au-qld", when the module reads several regions
 
     def setUp(self) -> None:
         held = tempfile.TemporaryDirectory()
@@ -29,7 +30,7 @@ class CountryCase(unittest.TestCase):
         self.site: dict[str, bytes] = {}
         self.asked: list[str] = []
         code = self.module.__name__.rpartition(".")[2]
-        self.code = code
+        self.code = self.place or code
         for patch in (mock.patch.object(self.module, "cached_get", self.get), mock.patch("fazan._law._today8", lambda: TODAY), mock.patch("os.getcwd", lambda: str(self.dir))):
             patch.start()
             self.addCleanup(patch.stop)

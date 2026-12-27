@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 
+from fazan.regions import REGIONS, Region, named as named_in_a_region
 from fazan.us_states_table import STATES, State, named as named_in_a_state
 
 BOE = r"(?!DOUE-)[A-Z]{2,8}-[A-Za-z]-\d{4}-\d{1,6}"  # with the regional acts BOE consolidates, such as DOGC-f-2017-90456
@@ -121,7 +122,7 @@ COUNTRIES = {
         ),
     )
 }
-PLACES: dict[str, Country | State] = {**COUNTRIES, **STATES}  # with the US states, which share the module `us_states`
+PLACES: dict[str, Country | State | Region] = {**COUNTRIES, **STATES, **REGIONS}  # the US states share the module `us_states`; a region names its module
 # (whose law, the subcommand of `fazan law`, what it can do with the act, the form of the number)
 _FORMS = (
     ("es", "boe", _ALL, re.compile(rf"(?P<id>{BOE})", re.I)),
@@ -255,6 +256,9 @@ def recognise(text: str) -> Act | None:
     if state := named_in_a_state(text):
         code, act, section = state
         return Act(code, code, _ALL, f"{code}/{act}", f"/{section}" if section else "")
+    if region := named_in_a_region(text):
+        code, number, provision = region
+        return Act(code, code, _ALL, number, provision)
     for jurisdiction, source, commands, form in _FORMS:
         if found := form.fullmatch(text.strip()):
             named = found.groupdict()

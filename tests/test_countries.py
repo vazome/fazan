@@ -7,7 +7,7 @@ import tomllib
 import unittest
 
 from fazan import _law, kit, passages
-from fazan.act import COUNTRIES, recognise
+from fazan.act import COUNTRIES, PLACES, REGIONS, recognise
 from fazan.sources import find
 from fazan.stored import official
 from fazan.us_states import READERS, Reader
@@ -60,6 +60,31 @@ class Countries(unittest.TestCase):
                 self.assertIn(f"## {s.name}\n", reference)
                 self.assertTrue(all(s.name in words for words in (skill, readme, coverage)))
                 self.assertIn(s.hosts[0][1:], terms)
+
+    def test_a_region_is_complete(self) -> None:
+        sources = tomllib.loads((ROOT / "fazan/registry/sources.toml").read_text(encoding="utf-8"))["source"]
+        skills = ROOT / ".agents/skills/fazan-legal-sources"
+        skill = (skills / "SKILL.md").read_text(encoding="utf-8")
+        terms, coverage = ((ROOT / f).read_text(encoding="utf-8") for f in ("docs/source-terms.md", "docs/research/coverage.md"))
+        self.assertEqual(len(PLACES), len({p.name.lower() for p in PLACES.values()}), "two places have one name")
+        for r in REGIONS.values():
+            with self.subTest(r.name):
+                self.assertTrue(callable(importlib.import_module(f"fazan.{r.module}").add_parser))
+                reference = (skills / f"references/{r.module.replace('_', '-')}.md").read_text(encoding="utf-8")
+                named = recognise(r.example)
+                self.assertEqual((named.jurisdiction, named.id, "applicable" in named.commands), (r.code, r.example, True))
+                self.assertEqual(find(r.example)[0]["use"], f"fazan law {r.code} text {r.example}")
+                self.assertEqual((kit._country(r.code), kit._country(r.name.lower())), (r.code, r.code))
+                self.assertTrue(official({"source_url": f"https://x{r.hosts[0]}/a"}))
+                self.assertFalse(official({"source_url": f"https://x{r.hosts[0]}.example.org/a"}))
+                self.assertIs(_law.CREDITS[r.code], r.credit)
+                held = [x["id"] for x in sources if x.get("law") and x.get("command", "").startswith(f"fazan search --in {r.code} ")]
+                self.assertTrue(set(held) & {row.get("source") for row in find(r.name)}, "`sources find` leads there by the name of the region")
+                self.assertIn(f"`{r.example}` + `{r.article}`", reference)
+                self.assertIn(f"## {r.name}\n", reference)
+                self.assertIn(r.name, coverage)
+                self.assertIn(f"references/{r.module.replace('_', '-')}.md", skill)
+                self.assertIn(r.hosts[0][1:], terms)
 
     def test_a_country_is_named_by_its_code_or_its_name(self) -> None:
         for said in ("uk", "UK", "united kingdom"):

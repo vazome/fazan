@@ -4,6 +4,7 @@ The words the code uses for what it handles.
 
 - **Act:** a law with a number Fazan recognises: whose law it is, the number as its source writes it, and which commands read it (`fazan/act.py`).
 - **US state:** a row of `STATES` in `fazan/us_states_table.py`, with a reader of its own. The states share one module, `fazan/us_states.py`, which says in which ways a source can prove the words of a day.
+- **Region:** a row of `REGIONS` in `fazan/regions.py`: a canton, a province, a Land or an Australian state, with laws of its own. One module reads all regions of a country that share a kind of source, and `au-qld` stands where the code of a country would.
 - **Law facts:** what every saved law must state about itself: jurisdiction, official or not, in force or not. A file that leaves one out is not saved.
 - **Official:** whether a text comes from the official source: yes, no or not known. For law and judgments only yes passes `check`.
 - **Mark:** what the last brackets of a heading say about the wording below. A mark Fazan does not know blocks.
