@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from fazan import evidence, kit, passages, sources, stored
+from fazan import evidence, kit, law, passages, quotes, sources, stored
 from fazan._http import EXIT_USAGE, write_artifact
 from fazan.act import numbers, recognise
 
@@ -111,6 +111,17 @@ class Acts(unittest.TestCase):
             self.assertEqual(found.jurisdiction, {"boe": "es"}.get(source, source))
         for text in ("LOI-1901-07", "JORFTEXT000000000001", "BGBl. I S. 1", "16/2011", "2011/83/EU", "29", "", "https://www.example.org/ukpga/2001/7"):
             self.assertIsNone(recognise(text), text)
+
+    def test_a_number_that_boe_gives_to_an_eu_act_is_no_spanish_law(self) -> None:
+        self.assertIsNone(recognise("DOUE-L-2011-99999"))
+        for ask in (lambda: kit._requests(["DOUE-L-2011-99999", "3"]), lambda: kit._requests(["BOE-A-2009-1", "2", "doue-l-2011-99999", "3"]), lambda: law.main()):
+            err = io.StringIO()
+            with self.assertRaises(SystemExit) as stop, contextlib.redirect_stderr(err), mock.patch("sys.argv", ["law", "boe", "text", "DOUE-L-2011-99999"]), mock.patch("fazan.boe._boe_json", side_effect=AssertionError("asked BOE")):
+                ask()
+            self.assertEqual(stop.exception.code, EXIT_USAGE)
+            self.assertIn("use its EU number (CELEX)", err.getvalue())
+        self.assertEqual(sources.find("DOUE-L-2011-99999")[0]["use"], "fazan search --eu WORDS")
+        self.assertTrue(quotes._ID_ONLY.fullmatch("DOUE-L-2011-99999"))  # a number in quotation marks is no quotation
 
     def test_a_consolidated_text_is_the_same_act(self) -> None:
         self.assertEqual(numbers("02014R0910-20241018"), {"02014R0910", "32014R0910"})

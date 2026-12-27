@@ -108,6 +108,49 @@ class TestApplicable(Case):
         r = self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", "6", "--event", "filed=2023-05-01")
         self.assertEqual((r["decision"], r["rules_found"], r["gaps"]), ("same", 0, []))
 
+    def test_the_text_of_an_article_tells_boes_warning_about_when_it_applies(self) -> None:
+        """An agent read 16 weeks of leave where a transitional provision gave 12: BOE's note stood in the file, unseen."""
+        note = b'<blockquote><p class="nota_pie">T\xc3\xa9ngase en cuenta que se aplicar\xc3\xa1 seg\xc3\xban la disposici\xc3\xb3n transitoria primera.</p></blockquote></version>'
+        act = ACT.replace(b"publicacion.</p></version>", b"publicacion.</p>" + note)
+        for body, told in ((act, True), (ACT, False)):
+            err = io.StringIO()
+            args = law.build_parser().parse_args(["boe", "text", "BOE-A-2010-1", "--article", "6", "--out", str(self.dir)])
+            with mock.patch("fazan.boe._boe_get", lambda path, *_, body=body, **__: (body, "https://www.boe.es" + path, NOW)), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                args.fn(args)
+            self.assertEqual("BOE says: Téngase en cuenta que se aplicará según la disposición transitoria primera" in err.getvalue(), told, err.getvalue())
+        saved = next(p for p in self.dir.glob("BOE-A-2010-1*.md")).read_text(encoding="utf-8")
+        self.assertIn("**In force from:** `20100101` (a provision can start later: see its heading)", saved)
+
+    def test_a_search_without_result_says_what_was_searched(self) -> None:
+        old = {"data": [{"identificador": "BOE-A-2007-20555", "titulo": "x", "fecha_publicacion": "20071130"}]}
+        for options, answer, wanted in (
+            (["consumidores", "--from", "20260101"], old, "1 matched before date filtering"),
+            (["consumidores"], {"data": []}, "only the titles of acts, not their text (`--field texto` does that)"),
+            (["consumidores", "--field", "texto"], {"data": []}, "BOE searched the text of acts"),
+        ):
+            err = io.StringIO()
+            args = law.build_parser().parse_args(["boe", "search", *options])
+            with mock.patch("fazan.boe._boe_json", lambda *_, answer=answer, **__: (answer, "u", NOW)), contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+                args.fn(args)
+            self.assertIn(wanted, err.getvalue())
+            self.assertIn("does not show that no such law exists", err.getvalue())
+
+    def test_a_search_of_eu_titles_without_result_proves_nothing(self) -> None:
+        err = io.StringIO()
+        args = law.build_parser().parse_args(["eu", "search", "zebra crossings"])
+        with mock.patch("fazan.eu._cellar_sparql", lambda *_, **__: ([], [])), contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            args.fn(args)
+        self.assertIn("every word has to be in the title", err.getvalue())
+        self.assertIn("does not show that no such act exists", err.getvalue())
+
+    def test_out_is_a_folder_and_not_a_file(self) -> None:
+        args = law.build_parser().parse_args(["boe", "text", "BOE-A-2010-1", "--out", str(self.dir / "act.md")])
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            args.fn(args)
+        self.assertIn("--out is a folder", err.getvalue())
+        self.assertFalse((self.dir / "act.md").exists())
+
     def test_a_text_that_boe_has_not_kept_up_to_date_is_in_doubt(self) -> None:
         later = [("BOC-j-2026-9", "SE MODIFICA", "el art. 6.4, por Decreto-ley 8/2026"), ("BOE-A-2023-9", "SE MODIFICA", "el art. 5")]
         self.assertEqual([self.compare(later, article="6")[0][k] for k in ("decision", "doubts", "gaps")], ["same", [], []])
@@ -446,6 +489,12 @@ class TestEvidence(Case):
         report = self.verify(answer, events, general=general)
         self.assertEqual(report["result"], "blocked", report)
         self.assertIn(words, " ".join(p["problem"] for p in report["problems"]))
+
+    def test_a_link_without_a_date_to_a_text_saved_alone_names_the_comparison_at_once(self) -> None:
+        self.blocked(f'"{OLD}" [Art. 5]({self.old})\n\n"{RULE}" [Rule]({self.rule_file}#rule)', "cite the file that `fazan compare` makes")
+        told = " ".join(p["problem"] for p in self.verify(f'"{OLD}" [Art. 5]({self.rule_file})\n\n"{RULE}" [Rule]({self.rule_file}#rule)')["problems"])
+        self.assertIn("needs a governing-date fragment", told)
+        self.assertNotIn("cite the file that", told)
 
     def test_a_warning_reads_the_wording_of_the_date_named(self) -> None:
         turned = NEW.replace("recurso sera de tres meses", "recurso no sera de seis meses") + " salvo que exista acuerdo."

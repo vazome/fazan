@@ -12,8 +12,8 @@ from typing import Iterable
 
 
 def edition(place: str | None) -> int:
-    """The edition that a comparison of this place needs. Only some states had to be compared again."""
-    return EDITION + (place in _PDF_ACTS)
+    """The edition that a comparison of this place needs. Only some places had to be compared again."""
+    return EDITION + (place in _AGAIN)
 
 
 def note(source: str) -> str:
@@ -27,7 +27,9 @@ ANNULLED = "ANNULLED IN PART"  # in the heading of a provision with a note about
 SECTION = "## In force on "  # + YYYYMMDD (event): the date the wording below was printed for
 FOOTNOTES = "### Footnotes"  # after them the articles of an EU act are over
 EDITION = 6  # of `applicable`: raise it when a comparison finds more than before, and older files are refused
-_PDF_ACTS = frozenset("us-fl us-la us-md us-me us-mt us-sd us-vt".split())  # their acts are PDFs, and until edition 7 "10-/101" was read as "10101"
+# What edition 7 corrected: "10-/101" in the acts of these US states, which are PDFs, was read as "10101", and a comparison of UK law
+# was called `same` when the text lacked a change that was in force.
+_AGAIN = frozenset("uk us-fl us-la us-md us-me us-mt us-sd us-vt".split())
 WHOLE = "act"  # the provision of BOE's opening note, which speaks of the act as a whole
 RULES = "## Transitional and application rules"
 COURTS = "## Court rulings and pending challenges"

@@ -22,7 +22,7 @@ MIN_QUOTE = 20
 _QUOTES = str.maketrans({"’": "'", "‘": "'", "‚": "'", "“": '"', "”": '"', "„": '"', "«": '"', "»": '"', "–": "-", "—": "-", "\u00ad": None})
 _OUTER_QUOTES = str.maketrans({"“": '"', "”": '"', "„": '"'})
 _SINGLE_QUOTES = str.maketrans({"‘": "'", "’": "'", "‚": "'"})
-_ID_ONLY = re.compile(r"ECLI:[A-Z0-9:.]+|00\d-\d+|C?ETS\s*\d+|gap-[0-9a-f]{6}", re.I)  # beside the numbers of acts
+_ID_ONLY = re.compile(r"DOUE-[A-Z]-\d{4}-\d+|ECLI:[A-Z0-9:.]+|00\d-\d+|C?ETS\s*\d+|gap-[0-9a-f]{6}", re.I)  # beside the numbers of acts
 DOGC_BIS = r" (?:bis|ter|qu[aà]ter|quinquies|sexies)\b"
 # With a capital letter: "disposició addicional." at the start of a line is the end of a sentence.
 DOGC_HEADING = re.compile(rf"(?-i:(?=[A-Z]))(?:(?:Article |Capítol (?=\d+-\d))(\d+(?:-\d+)*(?:{DOGC_BIS})?|únic)|(Disposició [\w-]+(?: [\w-]+)?(?:{DOGC_BIS})?)|Disposicions (\w{{5}})\w*)(?:\.|$)", re.I)
