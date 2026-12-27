@@ -36,7 +36,18 @@ def _canton(code: str, name: str, example: str, article: str, host: str, credit:
 
 
 # Kept by country, so that two people who add regions do not write in the same place.
-AUSTRALIA: tuple[Region, ...] = ()
+AUSTRALIA: tuple[Region, ...] = (
+    Region(
+        "au-qld", "Queensland", "au_states", r"(?:act|sl)-\d{4}-\w+", "au-qld/act-2008-073", "57", (".legislation.qld.gov.au",),
+        "Based on content from the Queensland Legislation website, CC BY 4.0, © State of Queensland. For the latest information on Queensland Government legislation please go to https://www.legislation.qld.gov.au.", "English",
+        (r"https?://www\.legislation\.qld\.gov\.au/view/(?:whole/)?(?:html|xml|pdf)/(?:inforce|repealed)/[\w-]+/(?P<id>(?:act|sl)-\d{4}-\w+)(?:/lh)?(?P<provision>#[^\s#]+)?",), False,
+    ),
+    Region(
+        "au-tas", "Tasmania", "au_states", r"(?:act|sr)-\d{4}-\w+", "au-tas/act-1997-082", "20", (".legislation.tas.gov.au",),
+        "Based on material from the Tasmanian Legislation website, CC BY 4.0, © State of Tasmania. For the latest information on Tasmanian Government legislation please go to www.legislation.tas.gov.au.", "English",
+        (r"https?://www\.legislation\.tas\.gov\.au/view/(?:whole/)?(?:html|xml|pdf)/(?:inforce|repealed)/[\w-]+/(?P<id>(?:act|sr)-\d{4}-\w+)(?:/lh)?(?P<provision>#[^\s#]+)?",), False,
+    ),
+)
 CANADA: tuple[Region, ...] = ()
 SWITZERLAND: tuple[Region, ...] = (
     _canton("ch-be", "Bern", "661.11", "20", "belex.sites.be.ch", "BELEX, Staatskanzlei des Kantons Bern", "German or French", www=True),

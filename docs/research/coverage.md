@@ -86,6 +86,20 @@ Tested on 27 December 2026. 19 of the 26 cantons publish their laws with one pro
 | [Zürich](https://www.zh.ch/de/politik-staat/gesetze-beschluesse/gesetzessammlung.html) | each version of an act with its last day, since about 1995 | German | not built: every version is a PDF. A comparison is possible with a reader for these PDFs; the terms were not read |
 | Schwyz, Vaud, Neuchâtel, Genève, Jura, Ticino | not looked at | German, French, Italian | not built: not known to use LexWork |
 
+## Australian states and territories
+
+Looked at on 27 December 2026. "Built" means that a real comparison was run.
+
+| State | Dated wording | Terms | Access | Level | Status |
+|---|---|---|---|---|---|
+| [Queensland](https://www.legislation.qld.gov.au/) | per act, every version; readable by section from November 2014 in the tenancy act and from December 2015 in the Criminal Code, older ones are converted PDFs | CC BY 4.0 | XML, JSON without documentation; a bot check stands before the site and let the documents through | compare by date | built: compare by date, where the version is not a PDF |
+| [Tasmania](https://www.legislation.tas.gov.au/) | per act, every version from about February 1997; does not mark sections that have not started | CC BY 4.0 | XML, JSON without documentation | compare by date | built: compare by date, with the start of young acts open |
+| [South Australia](https://www.legislation.sa.gov.au/) | per act, versions with first and last day; RTF from 2003 in the tenancy act, PDF only before | CC BY 4.0, with a set disclaimer beside each copy | RTF, PDF; ten seconds between requests | compare by date | later: answered, and RTF needs a reader of its own |
+| [Western Australia](https://www.legislation.wa.gov.au/) | the site offers historical versions; not tested on an act | CC BY 4.0 | to be shown | to be shown | later: answered |
+| [Victoria](https://www.legislation.vic.gov.au/) | numbered versions with their days; files not tested | all rights reserved; the authorised versions are "for personal use only" | Word, PDF; `robots.txt` closes such files on the main host | to be shown | later: the terms need a decision first |
+| [Northern Territory](https://legislation.nt.gov.au/) | the page of an act gives today's text and a history; older reprints are a list of their own, not tested | not found | Word, PDF | to be shown | later: answered |
+| [New South Wales](https://legislation.nsw.gov.au/), [Australian Capital Territory](https://www.legislation.act.gov.au/) | not seen | not seen | a block page | none | not possible: they refuse programs |
+
 ## US states: statutes
 
 Tested on 26 December 2026. The court rulings, regulations and local rules of the states are not covered.

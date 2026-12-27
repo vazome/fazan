@@ -214,6 +214,16 @@ names = ["Federal Register of Legislation", "Australia", "Office of Parliamentar
 homepage = "https://www.legislation.gov.au"
 
 [[body]]
+id = "au-qld-legislation"
+names = ["Queensland Legislation", "Queensland", "Office of the Queensland Parliamentary Counsel", "OQPC"]
+homepage = "https://www.legislation.qld.gov.au"
+
+[[body]]
+id = "au-tas-legislation"
+names = ["Tasmanian Legislation", "Tasmania", "Office of Parliamentary Counsel (Tasmania)"]
+homepage = "https://www.legislation.tas.gov.au"
+
+[[body]]
 id = "hk-elegislation"
 names = ["Hong Kong e-Legislation", "Hong Kong", "HKeL", "Department of Justice (Hong Kong)", "Hong Kong SAR", "Laws of Hong Kong"]
 homepage = "https://www.elegislation.gov.hk"
@@ -1208,6 +1218,26 @@ holds = "Australian federal acts and instruments with every version since they w
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "au/qld-legislation"
+bodies = ["au-qld-legislation"]
+url = "https://www.legislation.qld.gov.au/"
+command = "fazan search --in au-qld <words>, then fazan compare <number> <section>"
+holds = "Acts and regulations of Queensland with every version the site lists. Older versions are converted PDFs that cannot be read by section: in the two acts tested they end in 2014 and 2015. Sections that have not started are marked. No court rulings and no federal law"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "au/tas-legislation"
+bodies = ["au-tas-legislation"]
+url = "https://www.legislation.tas.gov.au/"
+command = "fazan search --in au-tas <words>, then fazan compare <number> <section>"
+holds = "Acts and statutory rules of Tasmania with every version since about 1 February 1997. The site does not mark sections that have not started, so the start of a young act can stay open. No court rulings and no federal law"
+law = true
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "hk/e-legislation"

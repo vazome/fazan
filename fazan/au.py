@@ -96,7 +96,7 @@ def _named(a: argparse.Namespace) -> str:
     """The register's id of the act asked for, such as C2004A03712."""
     found = recognise(a.id)
     if found is None or found.source != "au":
-        die(f"{a.id!r} is not the id of an Australian federal law: write it with au/ in front, such as au/C2009A00028. Find it with `fazan search --in au WORDS`. The law of the states and territories is not covered", EXIT_USAGE, tool=TOOL)
+        die(f"{a.id!r} is not the id of an Australian federal law: write it with au/ in front, such as au/C2009A00028. Find it with `fazan search --in au WORDS`. Of the states, Queensland (au-qld) and Tasmania (au-tas) are covered", EXIT_USAGE, tool=TOOL)
     number = found.id.removeprefix("au/")
     if number[5] == "C":  # one version of an act, with a number of its own
         rows = _rows(_json("versions", **{"$filter": f"registerId eq '{number}'", "$top": 2}))
