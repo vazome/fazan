@@ -237,7 +237,9 @@ class Slovak(CountryCase):
         self.listed("2026/906", "Zákon, ktorým sa mení a dopĺňa zákon č. 901/2001 Z. z. o prístavoch", published="2026-12-10", begins="2026-12-15")
         self.assertIn("906/2026", " ".join(self.text("2026-12-20")[0]["unmerged_changes"]))
         self.assertEqual(self.text("2026-12-14")[0]["unmerged_changes"], [])
-        self.assertIn("does not hold this change yet", " ".join(self.compare("2026-12-20")[0]["gaps"]))
+        record, _ = self.compare("2026-12-20")
+        self.assertIn("does not hold this change yet", " ".join(record["gaps"]))
+        self.assertEqual(record["decision"], "incomplete")
         self.found[0]["vyhlaseny"] = "2023-08-01T00:00:00Z"  # repealed before it began: the table is right to leave it out
         self.assertEqual(self.text("2026-12-20")[0]["unmerged_changes"], [])
         self.found[0] |= {"vyhlaseny": "2026-12-10T00:00:00Z", "nazov": "Zákon, ktorým sa mení zákon č. 5/2004 Z. z. o službách v znení zákona č. 901/2001 Z. z."}

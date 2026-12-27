@@ -772,7 +772,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         late = [day for day in names if since and day >= since]
         if late:
             when = ", ".join(map(_law._iso_date, late))
-            gaps |= {f"NOT IN THE TEXT of {when}: {m}. Read what it changes and from which day": False for m in changed}
+            gaps |= {f"NOT IN THE TEXT of {when}: {m}. Read what it changes and from which day": True for m in changed}  # incomplete: these words may not be the law of the day
             gaps |= {f"a new note under {s.label} is not shown here, and can say to which cases a change applies: {n}": False for n in noted}
         if last > s.now.through:
             gaps[_beyond(s, last)] = False

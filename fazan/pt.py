@@ -366,6 +366,9 @@ def choose(changes: list[Change], day: str) -> Choice:
     return Choice(c, tuple(marks), "" if c.starts else f"the site gives no day on which the words of {c.by}, published on {_law._iso_date(c.published)}, start", next((w for n, w in waiting if n > last), None))
 
 
+_NOT_IN = "is not worked into these words"
+
+
 def _marks(law: Law, unit: Unit | None, choice: Choice, all_of_it: list[Change], unlisted: list[dict[str, str]], day: str) -> tuple[str, list[str]]:
     """(state of a provision on a day, what its heading says)."""
     c = choice.change
@@ -388,7 +391,7 @@ def _marks(law: Law, unit: Unit | None, choice: Choice, all_of_it: list[Change],
             marks.append(f"CHECK: {n.by}, published on {n.published}, speaks of this provision: see the note")
     for u in unlisted:
         if since < u["published"] <= day:
-            marks.append(f"CHECK: {_short(u['by'])}, published on {u['published']}, concerns this provision and is not worked into these words")
+            marks.append(f"CHECK: {_short(u['by'])}, published on {u['published']}, concerns this provision and {_NOT_IN}")
     if c:
         marks.append(f"in force since {c.effects if c.effects > c.starts else c.starts}" if c.starts else "in force since unknown")
     else:
@@ -770,7 +773,8 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     for day, w in found.items():
         by_words.setdefault(w.printed, []).append(day)
         gaps |= {w.unread: True} if w.unread else {}
-        gaps |= {f"on {_law._iso_date(day)}: {doubt}": False for doubt in w.doubts}
+        # Words that lack a change are not the law of the day, however equal they are: True, which makes the comparison incomplete.
+        gaps |= {f"on {_law._iso_date(day)}: {doubt}": _NOT_IN in doubt for doubt in w.doubts}
         if w.change and w.change.published > day:
             gaps[f"the words of {_law._iso_date(day)} were published only on {_law._iso_date(w.change.published)} by {w.change.by}, which counts them from {_law._iso_date(w.change.starts)}: see whether that reaches your case"] = False
     if told := _partly_later(law, unit.key[1]):

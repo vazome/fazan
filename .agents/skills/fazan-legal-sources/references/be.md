@@ -22,8 +22,8 @@ Under each article Justel notes who changed it, from which day, and as which cha
 ## What stops you, and why
 
 - **"Justel keeps no version from before this change":** the older versions begin around 1995, for some acts later. The words of that day are then not known, which is not the same as unchanged. Look at the official journal.
-- **"had begun by the day and is not in these words":** an older version is the page as it stood when the next change came in, and a change can be missing in it. For a whole act this marks many articles: fetch the one you need alone.
-- **"Justel lists it as a change, and no note under the words tells it":** often a law that is published and begins later, but also one that has begun and is not worked in yet. Open the act named there and read when it begins, also in parts. `text` cannot be quoted then; `fazan compare` can, when the answer tells the open point.
+- **"had begun by the day and is not in these words":** an older version is the page as it stood when the next change came in, and a change can be missing in it. The comparison is `incomplete` then. For a whole act this marks many articles: fetch the one you need alone.
+- **"Justel lists it as a change, and no note under the words tells it":** often a law that is published and begins later, but also one that has begun and is not worked in yet. Open the act named there and read when it begins, also in parts. Neither `text` nor `fazan compare` can be quoted as the law of that day then: the comparison is `incomplete`. In the big codes this concerns about one article in twenty-five. An act that Justel shows to begin after your last date is only a note.
 - **"a court annulled or limited a part of these words":** the words annulled are still printed. Read the ruling before you quote the article.
 - **"future law":** Justel prints some coming wordings beside the ones in force. They are never shown as the law of the day.
 - **Transitional rules** come from the acts that changed the article, up to four, newest first, and for a young act from its own final articles. A rule in any other act is not found.

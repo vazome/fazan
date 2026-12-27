@@ -76,6 +76,7 @@ class Wording:
     provision: Provision | None = None
     doc: Document | None = None
     doubts: tuple[str, ...] = ()
+    lacks: tuple[str, ...] = ()  # those of the doubts that say that these words can lack a change that had begun
     unread: str = ""  # why the words of this day are not known
 
 
@@ -204,8 +205,9 @@ class Act:
                 return f"the oldest version that Finlex offers from then on was made by act {written(doc.num)}, and act {written(a.num)} {'changed this provision' if says else 'can have changed this provision'}: {a.says or 'the list of changes does not say which provisions it changed'}"
         return ""
 
-    def _doubts(self, p: Provision, doc: Document, day: str) -> list[str]:
-        out = list(p.doubts)
+    def _doubts(self, p: Provision, doc: Document, day: str) -> tuple[list[str], list[str]]:
+        """(what stands against taking these words for the law of the day, what says that they can lack a change that had begun)."""
+        out, lacks = list(p.doubts), []
         if any(day_of(d) > day for d in re.findall(r"\d{1,2}\.\d{1,2}\.\d{4}", self.said)):
             out.append(f"parts of the act started later than the act: {self.said}")
         # The editors put right later what they had left out of a version: the newest text shows it.
@@ -214,30 +216,31 @@ class Act:
         newest = next((x for x in self.provisions(self.latest, day) if x.id == p.id and x.begun), None) if doc is not self.latest and not passing else None
         if newest and not newest.late:
             if "".join(newest.lines).replace(" ", "") != "".join(p.lines).replace(" ", ""):
-                out.append(f"the newest version of Finlex prints other words for this date: compare the two, {self.latest.url}")
+                lacks.append(f"the newest version of Finlex prints other words for this date: compare the two, {self.latest.url}")
         elif newest:
             for num in sorted(newest.writers - newest.repealers - p.writers - p.settled):
                 if num <= doc.num and num in self.amendments and self.amendments[num].begun(day):
-                    out.append(f"the newest version of Finlex holds a change by act {written(num)}, which had begun, and the version of this date does not: compare the two, {self.latest.url}")
+                    lacks.append(f"the newest version of Finlex holds a change by act {written(num)}, which had begun, and the version of this date does not: compare the two, {self.latest.url}")
         for a in self.amendments.values():
             if a.num in p.writers | p.settled or a.touches(p) is not True:
                 continue
             if a.ends and a.days and a.days[0] <= day <= a.ends:
-                out.append(f"act {written(a.num)} changed this provision for a time, until {a.ends}, and no mark in the text shows it: {a.says}")
+                lacks.append(f"act {written(a.num)} changed this provision for a time, until {a.ends}, and no mark in the text shows it: {a.says}")
             elif a.days and a.begun(day) is None:
                 out.append(f"act {written(a.num)} changed this provision, and its parts started on several days ({', '.join(a.days)}): {a.says}")
             elif not a.days and a.num // 10000 >= int(day[:4]) - 2:
                 out.append(f"Finlex gives no day for the start of act {written(a.num)}, which changes this provision: {a.says}")
-        return list(dict.fromkeys(out))
+        return list(dict.fromkeys(out)), list(dict.fromkeys(lacks))
 
     def read(self, p: Provision, doc: Document, day: str) -> Wording:
         """A provision of one version as it is saved."""
         name = f"{p.id} — {self.label(p)}"
         if why := self._lost(p, doc, day):
             missing = f"[the words of {_law._iso_date(day)} could not be read]"
-            return Wording("unknown", f"{heading(name, ['CHECK: the words of this date could not be read, see the open point'])}\n{missing}", "unknown", p, doc, (), f"the words of {_law._iso_date(day)} are not known: {why}. Look at {self.page}")
+            return Wording("unknown", f"{heading(name, ['CHECK: the words of this date could not be read, see the open point'])}\n{missing}", "unknown", p, doc, unread=f"the words of {_law._iso_date(day)} are not known: {why}. Look at {self.page}")
         state, act_mark = self.status(day)
-        doubts = self._doubts(p, doc, day)
+        open_, lacks = self._doubts(p, doc, day)
+        doubts = [*open_, *lacks]
         begun = [a.days[-1] for a in self.amendments.values() if a.touches(p) and a.begun(day) and not (a.ends and a.ends < day)]
         since = max([p.starts, *begun, self.start])
         if p.repealed:
@@ -249,7 +252,7 @@ class Act:
         marks = [m for m in (act_mark, *(f"CHECK: {d.replace(';', ',')}" for d in doubts), *marks) if m]
         lines = [NO_WORDS] if p.repealed else list(p.lines)
         printed = "\n".join([heading(f"{name}{f': {p.title}' if p.title else ''}", marks), *lines, "", *(f"{NOTE}{n}" for n in p.notes)]).rstrip()
-        return Wording(state, printed, "\n".join((state, "" if p.repealed else p.title, *lines)), p, doc, tuple(doubts))
+        return Wording(state, printed, "\n".join((state, "" if p.repealed else p.title, *lines)), p, doc, tuple(doubts), tuple(lacks))
 
 
 def _asked(article: str) -> tuple[str, str, str]:
@@ -479,7 +482,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         by_words.setdefault(w.printed, []).append(day)
         if w.unread:
             gaps[w.unread] = True
-        gaps |= {f"on {_law._iso_date(day)}: {doubt}": False for doubt in w.doubts}
+        gaps |= {f"on {_law._iso_date(day)}: {doubt}": doubt in w.lacks for doubt in w.doubts}
         if w.state == "unknown" and not w.unread:
             gaps[f"on {_law._iso_date(day)}: {act.status(day)[1].removeprefix('CHECK: ')}"] = False
     body = [line for words, same in by_words.items() for line in (*(f"{SECTION}{day} ({name})" for day in same for name in names[day]), "", words, "")]
@@ -487,7 +490,8 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     missing, later = _pending(act, wanted, last)
     if missing is None:
         gaps["it could not be found out whether the text lacks a change: Finlex lists too many newer acts with these words in the title"] = True
-    gaps |= {f"this change is not in the text yet: {m}. Read it": False for m in missing or []}
+    # Such a text is not the law of the last date, however equal the words are: True, which makes the comparison incomplete.
+    gaps |= {f"this change is not in the text yet: {m}. The words printed are not the law from then on: read the change itself": True for m in missing or []}
     notes = [f"this provision changes again: {x}" for x in later]
     notes += [f"this provision changes again from {_law._iso_date(a_.days[0])}: act {written(a_.num)}, {a_.says}" for a_ in act.amendments.values() if a_.days and a_.days[0] > last and a_.touches(wanted)]
     notes += [f"on the act as a whole Finlex notes: {n}" for n in act.latest.said_of_act]

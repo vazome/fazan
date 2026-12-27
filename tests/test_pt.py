@@ -291,6 +291,7 @@ class Pt(CountryCase):
     def test_a_ruling_that_the_text_does_not_hold(self) -> None:
         self.listed = [{"DiplomaLegisId": "777", "Data": "2017-07-01", "Diploma": "Acórdão do Tribunal Constitucional n.º 3/2017  - Diário da República", "Texto": "Declarada a inconstitucionalidade da norma do art. 4.º do regime."}]
         record, text = self.compare("2016-01-01", article="art_4")
+        self.assertEqual(record["decision"], "incomplete")
         self.assertIn("CHECK: Acórdão do Tribunal Constitucional n.º 3/2017, published on 20170701, concerns this provision", text.partition("(today)")[2])
         self.assertNotIn("CHECK", text.partition("(today)")[0].partition("---")[2])
         record, _ = self.compare("2016-01-01", article="5")

@@ -17,8 +17,8 @@ fazan law cz text "89/2012 Sb." --article "§ 2235" --as-of 20200115
 
 - **`NOT YET IN FORCE`** with words under it: the act was published but had not started. The site counts a version from the day of publication, so its own dates look earlier than the start.
 - **"the act started in parts":** e-Sbírka does not date the single provisions. Read the provision on the start (`Účinnost`), mostly the last section, and see whether yours is named there.
-- **"NOT IN THIS TEXT":** a new act is in force, and the text does not have its changes yet. The ministry has up to 30 days to load them. Open the act named.
-- **"nothing shows whether ... was amended":** either a new act changes "some laws" that its title does not name, and it is not loaded yet, or the register does not show a change that a title names. The warning of `text` names the act. Open it, then use `fazan compare`, where the answer can tell this open point.
+- **"NOT IN THIS TEXT":** a new act is in force, and the text does not have its changes yet. The ministry has up to 30 days to load them. Open the act named. Its title names the act and not the sections, so `fazan compare` is `incomplete` for every section of that act until it is loaded.
+- **"nothing shows whether ... was amended":** either a new act changes "some laws" that its title does not name, and it is not loaded yet, or the register does not show a change that a title names. The warning of `text` names the act. Open it. In the first case `fazan compare` has it as an open point, which the answer can tell; in the second it is `incomplete`.
 - **"is not in the open data yet":** the act itself is that new. The page of e-Sbírka has the signed PDF.
 - **"incomplete or wrong text":** the server left rows out or mixed them. Try again; it says nothing about the law.
 - **`as first published`:** treaties, notices and the like have no later versions there.
@@ -34,9 +34,12 @@ fazan law cz text "89/2012 Sb." --article "§ 2235" --as-of 20200115
 ## Constitutional Court
 
 ```bash
+fazan law const-courts search cz 'papoušek "§ 57"' --from 20150101    # a phrase, and what holds a sign, in quotes
 fazan law const-courts text cz "Pl. ÚS 24/10"       # or "I. ÚS 1849/08", ECLI:CZ:US:2011:Pl.US.24.10.1, or the address in NALUS
 ```
 
+- **Search:** all the words have to be in the decision, in the form you write: `spořiteln*` finds other endings. Accents matter. The newest come first, 80 at most. The site answers "nothing" to signs it cannot read, so Fazan refuses `§`, commas and brackets outside quotes.
+- "Has no decision for this search" does not show that there is none: try other forms and other words, and say what you searched for.
 - A case can have more than one decision. The command then lists the days: ask with `"Pl. ÚS 24/10 #2"`.
 - `Nález` is a judgment on the merits, `usnesení` an order, `Pl. ÚS-st.` an opinion of the full court.
 - Opinions of single judges (`odlišné stanovisko`) stand under "Separate opinion". Never quote them as the decision. What the parties and other courts said is not marked: read around the words you quote.

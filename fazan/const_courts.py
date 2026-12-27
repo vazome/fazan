@@ -1,8 +1,11 @@
-"""Decisions of constitutional courts by number, each from the site of the court itself: `fazan law const-courts text COUNTRY NUMBER`.
+"""Decisions of constitutional courts, each from the site of the court itself: `fazan law const-courts search|text COUNTRY ...`.
 
 A number in an address proves nothing: these sites answer HTTP 200 for a decision they do not have, and set the number asked for on the
 empty page. So the number, the court and the day are read in the decision, and a page that does not show all three is not saved. What the
 editors of a site add (summaries, index words, press releases) is left out or marked as a note, and a separate opinion gets a heading.
+
+A search reads one page of results. The sites do not say when they could not read a word, and then have "nothing": so words of a form that
+was seen to do this are refused, and only the sentence with which a site says that it has nothing counts as nothing.
 """
 from __future__ import annotations
 
@@ -14,10 +17,11 @@ import json
 import re
 from typing import Any, Callable
 import unicodedata
+from urllib.parse import urlencode
 import zipfile
 
 from fazan import _law
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, safe_filename
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, safe_filename
 from fazan.passages import note
 
 TOOL = "law"
@@ -59,6 +63,26 @@ class Court:
     example: str
     parse: Callable[[str], Any]  # the number asked for, or None when it is not one of this court
     read: Callable[[Any], Decision]
+    search: Callable[[Query], Found]
+    about: str  # how its search takes the words
+
+
+@dataclass(frozen=True)
+class Query:
+    words: str  # with straight quotation marks around a phrase
+    first: str  # YYYYMMDD, or "" when no day was named
+    last: str
+    limit: int
+
+
+@dataclass(frozen=True)
+class Found:
+    """One page of results. Nothing found is an empty list and a total of 0, and only when the site said so."""
+
+    rows: list[dict[str, str]]  # id, decision_date or year, citation_url and what else the list tells
+    total: int
+    order: str
+    note: str = ""
 
 
 # ---------------- shared ----------------
@@ -112,6 +136,24 @@ def day_in(text: str) -> list[str]:
     """The days written in a text, in words or as 26. 11. 2008, as YYYY-MM-DD."""
     numeric = {f"{y}{int(m):02d}{int(d):02d}" for d, m, y in re.findall(r"\b(\d{1,2})\. ?(\d{1,2})\. ?(\d{4})\b", text)}
     return [_law._iso_date(d) for d in sorted({*_law.dates_in(text), *numeric})]
+
+
+def _day_first(day: str, sign: str) -> str:
+    return sign.join((day[6:], day[4:6], day[:4])) if day else ""
+
+
+def _results(url: str, court: str, form: dict[str, str] | None = None, headers: dict[str, str] | None = None) -> Page:
+    """A page of a search. form: what the search form of the site sends."""
+    posted = {"body": urlencode(form).encode(), "headers": {"Content-Type": "application/x-www-form-urlencoded", **(headers or {})}} if form is not None else {}
+    status, body, answer, final = cached_get(url, timeout=90.0, min_interval_s=1.5, tool=TOOL, **posted)
+    doc = _law._html_doc(body, answer) if status == 200 and body.strip() else None
+    if doc is None:
+        die(f"the search of the {court} answered HTTP {status} without a page, which says nothing about its decisions; try again later: {url}", EXIT_UPSTREAM, tool=TOOL)
+    return Page(body, answer[RETRIEVED_AT], final, doc)
+
+
+def _unread(court: str, url: str, why: str) -> None:
+    die(f"the search of the {court} answered in a form this command does not know ({why}), which says nothing about its decisions: {url}", EXIT_UPSTREAM, tool=TOOL)
 
 
 # ---------------- Portugal ----------------
@@ -169,6 +211,36 @@ def _pt_read(ref: tuple[int, int]) -> Decision:
     return Decision(f"Acórdão {asked}", day, "Acórdão", out, page, url, fields={"separate_opinions": out.count(SEPARATE)})
 
 
+PT_SEARCH = "https://acordaosv22.tribunalconstitucional.pt/PesquisaAcordao/ActualizaGridAcordaos"
+PT_MOST = 1000  # the site counts no further, and then leaves decisions out, newer ones too
+
+
+def _pt_search(q: Query) -> Found:
+    court = "Constitutional Court of Portugal"
+    form = {"TextoAPesquisar": q.words, "DataAcordaoInicio": _day_first(q.first, "-"), "DataAcordaoFim": _day_first(q.last, "-")}
+    page = _results(PT_SEARCH, court, form, {"X-Requested-With": "XMLHttpRequest"})  # the page of the site sends it so
+    told = " ".join(page.doc.text_content().split())
+    if "Não resultou da pesquisa qualquer registo" in told:
+        return Found([], 0, "")
+    count = re.search(r"Resultado da pesquisa: (\d+) registos?\.", told)
+    rows = []
+    for tr in page.doc.xpath('//table[@id="gridAcordaos"]/tbody/tr'):
+        cells = [" ".join(td.text_content().split()) for td in tr.xpath("./td")]
+        link = next(iter(tr.xpath("./td[1]//a/@href")), "")
+        ref = _pt_parse(cells[0]) if cells else None
+        if ref is None or len(cells) != 8 or cells[1] != str(ref[1]) or _pt_parse(link) != ref:
+            _unread(court, PT_SEARCH, "a row without its number")
+        number, year = ref  # type: ignore[misc]
+        rows.append({"id": f"Acórdão {number}/{year}", "year": str(year), "title": f"{cells[6]}, {cells[5]}", "file_numbers": cells[2], "citation_url": f"{PT}{year}{number:04d}.html", "ask": f"{number}/{year}"})
+    if not count or len(rows) != min(int(count[1]), 10) or not 0 < int(count[1]) <= PT_MOST:  # a form field that it no longer knows brings every decision it has
+        _unread(court, PT_SEARCH, f"{count[1] if count else 'no'} results, {len(rows)} rows")
+    if any(q.first and r["year"] < q.first[:4] or q.last and r["year"] > q.last[:4] for r in rows):
+        _unread(court, PT_SEARCH, "decisions of other years than those asked for")
+    total = int(count[1])  # type: ignore[index]
+    note = f"the site stops at {PT_MOST} and then leaves decisions out, newer ones too: use a phrase in quotes, more words, or --from and --to" if total == PT_MOST else ""
+    return Found(rows[: q.limit], total, "in the order of the site", note)
+
+
 # ---------------- France ----------------
 
 FR = "https://www.conseil-constitutionnel.fr/decision/"
@@ -222,6 +294,33 @@ def _fr_read(number: str) -> Decision:
     )
 
 
+FR_SEARCH = "https://www.conseil-constitutionnel.fr/recherche"
+
+
+def _fr_search(q: Query) -> Found:
+    court = "Conseil constitutionnel"
+    if q.first or q.last:
+        die("the search of the Conseil constitutionnel is not asked by days here: leave out --from and --to, and look at the day of each result", EXIT_USAGE, tool=TOOL)
+    page = _results(f"{FR_SEARCH}?{urlencode({'text': q.words})}", court)
+    told = " ".join(page.doc.text_content().split())
+    if "Il n'y a pas de résultats correspondant à votre recherche" in told:
+        return Found([], 0, "")
+    count = re.search(r"(\d[\d ]*) résultats? Trier par", told)
+    listed = page.doc.xpath('//article[contains(@class, "node--view-mode-search-result")]')
+    if not count or not listed:
+        _unread(court, page.url, "no count or no results")
+    rows = []
+    for e in listed:
+        a = next(iter(e.xpath("./a[@title]")), None)
+        head = _FR_HEAD.fullmatch(" ".join(a.get("title").split())) if a is not None else None
+        if head is None or "node--type-decision" not in e.get("class"):
+            continue  # a comment, a page about a decision, an issue of a review
+        days, about = day_in(head[2]), " ".join(" ".join(x.text_content() for x in e.xpath('.//div[contains(@class, "titre-complet") or contains(@class, "solution")]')).split())
+        rows.append({"id": head[1], **({"decision_date": days[0]} if days else {}), "title": about, "citation_url": "https://www.conseil-constitutionnel.fr" + a.get("href"), "ask": head[1]})
+    total = int(count[1].replace(" ", ""))  # type: ignore[index]
+    return Found(rows[: q.limit], total, "those that fit best first", f"the site counts all its pages, comments too: {len(rows)} of the first {len(listed)} are decisions" + (". A person can look through the others there" if total > len(listed) else ""))
+
+
 # ---------------- Italy ----------------
 
 # The court's site for readers sends programs to a human check, so nothing here opens it. The court gives every decision as open data too,
@@ -246,6 +345,12 @@ def _it_parse(asked: str) -> tuple[int, int, str] | None:
 
 def _it_records(year: int) -> tuple[list[dict[str, str]], str, str]:
     """(the decisions of a year, the address of the archive, when it came)."""
+    by_year, url, retrieved = _it_years(year, year)
+    return by_year[year], url, retrieved
+
+
+def _it_years(year: int, last: int) -> tuple[dict[int, list[dict[str, str]]], str, str]:
+    """(the decisions of these years, all of one archive, its address, when it came)."""
     name = next((n for first, last, n in IT_ARCHIVES if first <= year <= last), "")
     if not name or year > int(_law._today8()[:4]):
         die(f"the Constitutional Court of Italy has decisions from 1956 to today, and none of {year}", EXIT_USAGE, tool=TOOL)
@@ -256,19 +361,53 @@ def _it_records(year: int) -> tuple[list[dict[str, str]], str, str]:
         die(f"the open data of the Constitutional Court of Italy answered HTTP {status}, which says nothing about the decision: {url}", EXIT_UPSTREAM, tool=TOOL)
     try:
         with zipfile.ZipFile(io.BytesIO(body)) as whole:
-            inner = next(n for n in whole.namelist() if re.search(rf"(?<!\d){year}(?!\d)", n))
-            with zipfile.ZipFile(io.BytesIO(whole.read(inner))) as one:
-                raw = one.read(one.namelist()[0])
-        try:
-            told = raw.decode("utf-8")
-        except UnicodeDecodeError:
-            told = raw.decode("cp1252")
-        rows = json.loads(told)["elenco_pronunce"]
-        if not rows or not all(isinstance(r[k], str) for r in rows for k in ("numero_pronuncia", "anno_pronuncia", "ecli", "epigrafe", "testo", "dispositivo", "tipologia_pronuncia")):
-            raise ValueError("records without the known fields")
+            out = {y: _it_year(whole, y) for y in range(year, last + 1)}
     except (zipfile.BadZipFile, StopIteration, ValueError, KeyError, TypeError, IndexError):
         die(f"the open data of the Constitutional Court of Italy came in a form this command does not know, which says nothing about the decision: {url}", EXIT_UPSTREAM, tool=TOOL)
-    return rows, final, headers[RETRIEVED_AT]
+    return out, final, headers[RETRIEVED_AT]
+
+
+def _it_year(whole: zipfile.ZipFile, year: int) -> list[dict[str, str]]:
+    inner = next(n for n in whole.namelist() if re.search(rf"(?<!\d){year}(?!\d)", n))
+    with zipfile.ZipFile(io.BytesIO(whole.read(inner))) as one:
+        raw = one.read(one.namelist()[0])
+    try:
+        told = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        told = raw.decode("cp1252")
+    rows = json.loads(told)["elenco_pronunce"]
+    if not rows or not all(isinstance(r[k], str) for r in rows for k in ("numero_pronuncia", "anno_pronuncia", "ecli", "epigrafe", "testo", "dispositivo", "tipologia_pronuncia")):
+        raise ValueError("records without the known fields")
+    return rows
+
+
+def _bare(text: str) -> str:
+    """Without accents and capitals, and with one kind of space and apostrophe."""
+    return " ".join("".join(c for c in unicodedata.normalize("NFKD", text.replace("’", "'").casefold()) if not unicodedata.combining(c)).split())
+
+
+def _it_search(q: Query) -> Found:
+    """The open data hold the whole texts, so the words are looked for here."""
+    today = _law._today8()
+    newest = IT_ARCHIVES[-1][0]
+    first, last = int((q.first or f"{newest}0101")[:4]), int((q.last or today)[:4])
+    if q.last and not q.first:
+        first = next((a for a, b, _ in IT_ARCHIVES if a <= last <= b), last)
+    wanted = [re.compile(rf"(?<!\w){re.escape(_bare(w.strip(chr(34))).rstrip('*'))}{'' if w.endswith('*') else r'(?!\w)'}") for w in _parts(q.words)]
+    rows = []
+    # A decision made in December bears the number of the next year.
+    span = [(max(first, a), min(last + bool(q.last), b, int(today[:4]))) for a, b, _ in IT_ARCHIVES]
+    for a, b in reversed([s for s in span if s[0] <= s[1]]):
+        for year, held in _it_years(a, b)[0].items():
+            for r in held:
+                day = "-".join(reversed(r.get("data_decisione", "").split("/")))
+                if q.first and day.replace("-", "") < q.first or q.last and day.replace("-", "") > q.last:
+                    continue
+                text = _bare(html.unescape(" ".join(r[k] for k in ("epigrafe", "testo", "dispositivo"))))
+                if all(w.search(text) for w in wanted):
+                    rows.append({"id": r["ecli"], "decision_date": day, "title": f"{IT_KINDS.get(r['tipologia_pronuncia'], r['tipologia_pronuncia'])} {r['numero_pronuncia']}/{year}", "citation_url": IT_PAGE + r["ecli"], "ask": f"{r['numero_pronuncia']}/{year}"})
+    rows.sort(key=lambda r: (r["decision_date"], len(r["ask"]), r["ask"]), reverse=True)
+    return Found(rows[: q.limit], len(rows), "the newest first", "" if q.first or q.last else f"searched: the decisions since {newest}. For older ones, from 1956 on, give --from")
 
 
 def _it_lines(text: str, wrapped: bool) -> list[str]:
@@ -321,7 +460,7 @@ def _it_read(ref: tuple[int, int, str]) -> Decision:
 CZ = "https://nalus.usoud.cz/Search/GetText.aspx?sz="
 CZ_ADDRESS = r"//nalus\.usoud\.cz(?::443)?/Search/(?:GetText|ResultDetail)\.aspx\?(?:[^#\s]*&)?sz=((?:Pl|St|[1-4])-\d{1,5}-\d\d(?:_\d+)?)(?!\w)"
 CZ_NUMBER = r"(?:PL|I|II|III|IV)\. ?[ÚU]S(?: ?-? ?ST\.)? ?\d{1,5}/\d\d(?: ?#\d{1,2})?"
-CZ_ECLI = r"ECLI:CZ:US:\d{4}:(?:PL|[1-4])\.US\.\d{1,5}\.\d\d\.\d{1,2}"
+CZ_ECLI = r"ECLI:CZ:US:\d{4}:(?:PL\.US(?:-ST)?|[1-4]\.US)\.\d{1,5}\.\d\d(?:\.\d{1,2})?(?![.\d])"
 CZ_NOTE = note("NALUS")
 _SENATES = {"I": "1", "II": "2", "III": "3", "IV": "4"}
 _CZ_OPINION = re.compile(r"^\W*(?:(?:\d{1,2}|[IVX]{1,4})[.)]\s*)?(?:Společné |Částečně )*(?:Odlišn|Souhlasn|Konkurující|Doplňující|Disent)\w*(?: stanovisk\w*)?\b.{0,200}$", re.I)
@@ -348,17 +487,22 @@ def _cz_parse(asked: str) -> CzechRef | None:
         return CzechRef(senate.capitalize(), int(number), year, int(nth or 0))
     if re.fullmatch(CZ_ECLI, asked, re.I):
         _, _, _, decided, rest = asked.split(":")
-        senate, _, number, year, nth = rest.split(".")
-        return CzechRef(senate.capitalize(), int(number), year, int(nth), decided)
+        senate, kind, number, year, *nth = rest.split(".")  # cases of the first years have no last number
+        return CzechRef("St" if kind.upper() == "US-ST" else senate.capitalize(), int(number), year, int(nth[0]) if nth else 0, decided)
     m = re.fullmatch(r"(?:sp\. ?zn\. ?)?(PL|I|II|III|IV)\. ?[ÚU]S( ?-? ?ST\.)? ?(\d{1,5})/(\d\d)(?: ?#(\d{1,2}))?", asked, re.I)
     if not m or m[2] and m[1].upper() != "PL":
         return None
     return CzechRef("St" if m[2] else "Pl" if m[1].upper() == "PL" else _SENATES[m[1].upper()], int(m[3]), m[4], int(m[5] or 0))
 
 
+def _cz_url(ref: CzechRef, nth: int) -> str:
+    """nth 0: the address without a last number, which only the cases of the first years have."""
+    return f"{CZ}{ref.senate}-{ref.number}-{ref.year}{f'_{nth}' if nth else ''}"
+
+
 def _cz_page(ref: CzechRef, nth: int) -> tuple[Page, str, str]:
     """(the page, the number and the day in its head). For a number it does not have, the site gives a page with an empty head."""
-    page = _get(f"{CZ}{ref.senate}-{ref.number}-{ref.year}_{nth}", "Constitutional Court of Czechia")
+    page = _get(_cz_url(ref, nth), "Constitutional Court of Czechia")
     if not (heads := page.doc.xpath('//*[@id="lblRegistrySign"]')) or not page.doc.xpath('//td[@class="DocContent"]'):
         die(f"the site of the Constitutional Court of Czechia answered in a form this command does not know, which says nothing about the decision: {page.url}", EXIT_UPSTREAM, tool=TOOL)
     number, _, day = " ".join(heads[0].text_content().split()).partition(" ze dne ")
@@ -368,7 +512,9 @@ def _cz_page(ref: CzechRef, nth: int) -> tuple[Page, str, str]:
 def _cz_read(ref: CzechRef) -> Decision:
     court = "Constitutional Court of Czechia"
     page, number, day = _cz_page(ref, ref.nth or 1)
-    url = f"{CZ}{ref.senate}-{ref.number}-{ref.year}_{ref.nth or 1}"
+    url = _cz_url(ref, ref.nth or 1)
+    if not number and not ref.nth and (older := _cz_page(ref, 0))[1]:
+        (page, number, day), url = older, _cz_url(ref, 0)
     if not number:
         _absent(court, ref.name, url, "it has no number and no text, as for a number that the site does not know")
     if re.sub(r"\s", "", number) != re.sub(r"\s", "", ref.name):
@@ -399,27 +545,112 @@ def _cz_read(ref: CzechRef) -> Decision:
     )
 
 
+CZ_SEARCH = "https://nalus.usoud.cz/Search/Search.aspx"
+
+
+def _cz_search(q: Query) -> Found:
+    court = "Constitutional Court of Czechia"
+    form = next(iter(_results(CZ_SEARCH, court).doc.xpath('//form[@id="aspnetForm"]')), None)
+    if form is None:
+        _unread(court, CZ_SEARCH, "no search form")
+    # What a browser sends: every field as the page sets it, without its buttons.
+    sent = {e.name: "on" if e.get("type") == "checkbox" else e.value or "" for e in form.inputs if e.name and e.get("type") not in ("submit", "image", "button") and not e.get("disabled") and (e.get("type") != "checkbox" or e.checked)}  # type: ignore[union-attr]
+    name = lambda field: f"ctl00$MainContent${field}"  # noqa: E731
+    if missing := [f for f in ("text", "decidedFrom", "decidedTo", "resultsPageSize") if name(f) not in sent]:
+        _unread(court, CZ_SEARCH, f"its form has no field {', '.join(missing)}")
+    sent |= {name("text"): q.words, name("decidedFrom"): _day_first(q.first, "."), name("decidedTo"): _day_first(q.last, "."), name("resultsPageSize"): next(str(n) for n in (20, 40, 80) if n >= q.limit), name("but_search"): "Vyhledat"}
+    page = _results(CZ_SEARCH, court, sent)
+    told = " ".join(page.doc.text_content().split())
+    if "Pro zadaná kritéria nebyly nalezeny žádné záznamy" in told:
+        return Found([], 0, "")
+    count = re.search(r"Výsledky \d+ - \d+ z celkem (\d+)", told)
+    rows = []
+    for tr in page.doc.xpath("//tr[td/a[contains(@href, 'ResultDetail.aspx')]]"):
+        cells = tr.xpath("./td")
+        # The row below holds the lasting address of the decision, among its buttons.
+        link = next((found for x in tr.xpath("./following-sibling::tr[1]//@onclick") if (found := re.search(CZ_ADDRESS, x, re.I))), None)
+        ref = _cz_parse(link[0]) if link else None
+        ecli = re.search(r"ECLI:CZ:US:\d{4}:(?:PL|[1-4])\.US(?:-st)?[.\d]*\d", cells[1].text_content(), re.I)
+        days = day_in(next(iter(cells[3].xpath("./b/text()")), "")) if ref and len(cells) > 6 else []
+        if not days or re.sub(r"\s", "", ref.name) not in re.sub(r"\s", "", cells[1].text_content()):  # type: ignore[union-attr]
+            _unread(court, CZ_SEARCH, "a row without its number or day")
+        form_, result = lines_of(cells[5])[:1], lines_of(cells[6])  # below the form stands how important the court holds it
+        name_ = f"{ref.name}{f' #{ref.nth}' if ref.nth else ''}"  # type: ignore[union-attr]
+        rows.append({
+            "id": name_, "decision_date": days[0], "title": ": ".join(filter(None, ("".join(form_), ", ".join(result)))), **({"ecli": ecli[0]} if ecli else {}),
+            "citation_url": f"{CZ}{link[1]}", "ask": name_,  # type: ignore[index]
+        })
+    if not count or len(rows) != min(int(count[1]), int(sent[name("resultsPageSize")])):
+        _unread(court, CZ_SEARCH, f"{count[1] if count else 'no'} results, {len(rows)} rows")
+    if any(q.first and r["decision_date"].replace("-", "") < q.first or q.last and r["decision_date"].replace("-", "") > q.last for r in rows):
+        _unread(court, CZ_SEARCH, "decisions of other days than those asked for")
+    return Found(rows[: q.limit], int(count[1]), "the newest first")  # type: ignore[index]
+
+
 COURTS = {
     "pt": Court(
         "Tribunal Constitucional (Portugal)", "Portuguese", "no: the official version is the one in the archives of the court",
-        "Tribunal Constitucional, Portugal (https://www.tribunalconstitucional.pt)", "Free to copy without aim of profit, with the source named", "268/2023", _pt_parse, _pt_read,
+        "Tribunal Constitucional, Portugal (https://www.tribunalconstitucional.pt)", "Free to copy without aim of profit, with the source named", "268/2023", _pt_parse, _pt_read, _pt_search,
+        "all the words are in the decision, other forms of a word count too, and accents matter; a phrase stands in quotes",
     ),
     "fr": Court(
         "Conseil constitutionnel (France)", "French", "published by the court itself; of the laws it reprints, only the Journal officiel counts",
-        "Conseil constitutionnel (https://www.conseil-constitutionnel.fr)", "Free to copy: name the site, the number and the day, and do not change the words", "2023-849 DC", _fr_parse, _fr_read,
+        "Conseil constitutionnel (https://www.conseil-constitutionnel.fr)", "Free to copy: name the site, the number and the day, and do not change the words", "2023-849 DC", _fr_parse, _fr_read, _fr_search,
+        "all the words are on the page, and other forms of a word can count too; a phrase stands in quotes",
     ),
     "it": Court(
         "Corte costituzionale (Italy)", "Italian", "not said: open data of the court",
-        "Corte costituzionale, dati aperti (https://dati.cortecostituzionale.it), CC BY-SA 3.0", "Name the source, say what you changed, and share a changed copy under the same licence", "1/2020", _it_parse, _it_read,
+        "Corte costituzionale, dati aperti (https://dati.cortecostituzionale.it), CC BY-SA 3.0", "Name the source, say what you changed, and share a changed copy under the same licence", "1/2020", _it_parse, _it_read, _it_search,
+        "all the words are in the decision, in this form only: write tribut* for other endings. Accents and capitals do not matter; a phrase stands in quotes",
     ),
     "cz": Court(
         "Ústavní soud (Czechia)", "Czech", "no: only the signed originals and official copies are authentic",
-        "Ústavní soud, NALUS (https://nalus.usoud.cz), available there free of charge; not an authentic text", "Free to use: name the source, say that it is free there, and that the text is not authentic", "Pl. ÚS 24/10", _cz_parse, _cz_read,
+        "Ústavní soud, NALUS (https://nalus.usoud.cz), available there free of charge; not an authentic text", "Free to use: name the source, say that it is free there, and that the text is not authentic", "Pl. ÚS 24/10", _cz_parse, _cz_read, _cz_search,
+        "all the words are in the decision, in this form only: write spořiteln* for other endings. Accents matter; a phrase stands in quotes",
     ),
 }
 
 
 # ---------------- the command ----------------
+
+
+def _parts(words: str) -> list[str]:
+    return re.findall(r'"[^"]+"|\S+', words)
+
+
+def _asked_words(query: str) -> str:
+    """The words as a search takes them. A site that cannot read a sign answers that it has nothing, so such words end the run here."""
+    words = " ".join(re.sub("[“”„«»]", '"', query).split())
+    if not re.search(r"\w", words):
+        die("give the words to search for", EXIT_USAGE, tool=TOOL)
+    if not re.fullmatch(r'(?:"[^"]*\w[^"]*"|[^\s"]+)(?: (?:"[^"]*\w[^"]*"|[^\s"]+))*', words):
+        die(f"the quotation marks in {query!r} do not fit: a phrase has one before it and one behind it", EXIT_USAGE, tool=TOOL)
+    for part in _parts(words):
+        if part.startswith('"'):
+            continue
+        if part in ("AND", "OR", "NOT", "NEAR"):
+            die(f"{part} is not a word this search takes: all the words must be in the decision. For one or the other search twice", EXIT_USAGE, tool=TOOL)
+        if not re.fullmatch(r"\w+(?:[-/]\w+)*\*?", part):
+            die(f"write {part!r} without its signs, or put it in quotes with the words beside it, such as '\"§ 57\"' or '\"čl. 36\"': a site that cannot read a sign says that it has nothing", EXIT_USAGE, tool=TOOL)
+    return words
+
+
+def cmd_search(a: argparse.Namespace) -> None:
+    court = COURTS[a.country]
+    first, last = (_law._check_date8(d, flag) or "" for d, flag in ((a.frm, "--from"), (a.to, "--to")))
+    if not 1 <= a.limit <= 80:
+        die("--limit goes from 1 to 80: read single decisions, never the whole list", EXIT_USAGE, tool=TOOL)
+    if first and last and first > last:
+        die("--from is later than --to", EXIT_USAGE, tool=TOOL)
+    found = court.search(Query(_asked_words(a.query), first, last, a.limit))
+    how = f"{court.about}" + (f". {found.note[:1].upper()}{found.note[1:]}" if found.note else "")
+    if not found.rows:
+        none = "has no decision for this search" if not found.total else f"found {found.total} page{'s' * (found.total > 1)} with these words, and no decision among the first ones"
+        die(f"{court.name} {none}. That does not show that there is none: {how}", EXIT_NOT_FOUND, tool=TOOL)
+    for r in found.rows:
+        ask = r["ask"]
+        emit({**{k: v for k, v in r.items() if k != "ask"}, "court": court.name, "fetch": f'fazan law const-courts text {a.country} "{ask}"'})
+    info(f"{found.total} found, {len(found.rows)} shown, {found.order}. {how[:1].upper()}{how[1:]}", tool=TOOL)
 
 
 def cmd_text(a: argparse.Namespace) -> None:
@@ -459,8 +690,15 @@ def cmd_text(a: argparse.Namespace) -> None:
 
 def add_parser(top: Any) -> None:
     names = "; ".join(f"{code} = {c.name}" for code, c in COURTS.items())
-    p = top.add_parser("const-courts", help=f"Decisions of constitutional courts by number ({', '.join(COURTS)})").add_subparsers(dest="cmd", required=True)
-    p = p.add_parser("text", help="Download one decision (the page of the court and its text)", description=f"Saves one decision, when its number, court and day can be read in it. {names}. No search by words.")
+    sub = top.add_parser("const-courts", help=f"Decisions of constitutional courts, by words or by number ({', '.join(COURTS)})").add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("search", help="Find decisions by words in their text", description=f"Lists the first decisions with all the words. {names}. " + " ".join(f"{code}: {c.about}." for code, c in COURTS.items()))
+    p.add_argument("country", choices=list(COURTS))
+    p.add_argument("query", help="words in the language of the court; a phrase, and what holds a sign, in quotes: '\"čl. 36\" soud'")
+    p.add_argument("--from", dest="frm", help="YYYYMMDD: decided on or after this day (not for fr)")
+    p.add_argument("--to", help="YYYYMMDD: decided on or before this day (not for fr)")
+    p.add_argument("--limit", type=int, default=20, help="1 to 80 (default: 20); pt shows 10 at most, fr those among its first 20 pages")
+    p.set_defaults(fn=cmd_search)
+    p = sub.add_parser("text", help="Download one decision (the page of the court and its text)", description=f"Saves one decision, when its number, court and day can be read in it. {names}")
     p.add_argument("country", choices=list(COURTS))
     p.add_argument("id", help="the number as the court writes it, or its address there: " + ", ".join(f"{code} {c.example!r}" for code, c in COURTS.items()))
     p.add_argument("--out", default="./sources")

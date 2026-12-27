@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import io
 import json
+from urllib.parse import parse_qsl
 import zipfile
 
 import httpx
 
-from fazan import evidence, recheck, sources
+from fazan import _law, evidence, recheck, sources
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE
 from tests.test_es_sources import EsCase, html
 
@@ -253,6 +254,16 @@ class TestCzechia(CourtCase):
             self.ask(asked, self.page("", ""))
             self.assertEqual(self.requests[0].url.params["sz"], address)
 
+    def test_a_case_of_the_first_years_has_an_address_without_a_last_number(self) -> None:
+        def serve(second: httpx.Response):
+            return lambda request: {"Pl-901-10": self.page(self.TEXT), "Pl-901-10_2": second}.get(request.url.params["sz"], self.page("", ""))
+
+        for asked in ("Pl. ÚS 901/10", "ECLI:CZ:US:2011:Pl.US.901.10"):
+            code, rows, err = self.run_cli(["const-courts", "text", "cz", asked], serve(self.page("", "")))
+            self.assertEqual((code, [r["citation_url"].rpartition("=")[2] for r in rows]), (0, ["Pl-901-10"] * 2), err)
+        self.assertEqual(self.run_cli(["const-courts", "text", "cz", "Pl. ÚS 901/10"], serve(self.page(self.TEXT)))[0], EXIT_USAGE)
+        self.assertEqual(self.run_cli(["const-courts", "text", "cz", "Pl. ÚS 901/10 #1"], serve(self.page("", "")))[0], EXIT_NOT_FOUND)
+
     def test_what_does_not_prove_itself_is_not_saved(self) -> None:
         for name, page in {
             "unknown": self.page("", ""), "another number": self.page(self.TEXT, "Pl.ÚS 902/10 ze dne 22. 3. 2011"), "another senate": self.page(self.TEXT, "I.ÚS 901/10 ze dne 22. 3. 2011"), "no day": self.page(self.TEXT, "Pl.ÚS 901/10"),
@@ -265,6 +276,197 @@ class TestCzechia(CourtCase):
         self.refused("21 Cdo 1/2020", self.page(self.TEXT), EXIT_USAGE)
 
 
+def broken(text: str) -> httpx.Response:
+    return httpx.Response(500, content=text.encode(), headers={"content-type": "text/html; charset=utf-8"})
+
+
+class SearchCase(CourtCase):
+    def look(self, words: str, *pages: httpx.Response, more: tuple[str, ...] = ()) -> tuple[int, list[dict], str]:
+        left = [*pages]
+        return self.run_cli(["const-courts", "search", self.country, words, *more], lambda request: left.pop(0) if len(left) > 1 else left[0])
+
+    def sent(self) -> dict[str, str]:
+        return dict(parse_qsl(self.requests[-1].content.decode(), keep_blank_values=True))
+
+    def fails(self, code: int, words: str, *pages: httpx.Response, more: tuple[str, ...] = ()) -> str:
+        found, rows, err = self.look(words, *pages, more=more)
+        self.assertEqual((found, rows), (code, []), err)
+        return err
+
+
+class TestSearchPortugal(SearchCase):
+    country = "pt"
+    NOTHING = "<p>Não resultou da pesquisa qualquer registo.</p>"
+
+    def row(self, number: int = 901, year: int = 2023, link: str = "") -> str:
+        link = link or f"http://www.tribunalconstitucional.pt/tc/acordaos/{year}{number:04d}.html"
+        return f"<tr><td><a href='{link}'>{number}/{year}</a></td><td>{year}</td><td>1/{year}</td><td></td><td></td><td>1.ª Secção</td><td>RECURSO</td><td></td></tr>"
+
+    def page(self, *rows: str, count: int | None = None) -> httpx.Response:
+        return html(f"<p>Resultado da pesquisa: {len(rows) if count is None else count} registos.</p><table id='gridAcordaos'><tbody>{''.join(rows)}</tbody></table>")
+
+    def test_the_results_name_the_command_that_opens_them(self) -> None:
+        code, rows, err = self.look("“papagaio de papel” vento", self.page(self.row(), self.row(902)), more=("--from", "20230101", "--to", "20231231"))
+        self.assertEqual((code, [r["id"] for r in rows]), (0, ["Acórdão 901/2023", "Acórdão 902/2023"]), err)
+        self.assertEqual((rows[0]["fetch"], rows[0]["citation_url"]), ('fazan law const-courts text pt "901/2023"', "https://www.tribunalconstitucional.pt/tc/acordaos/20230901.html"))
+        self.assertEqual(self.sent(), {"TextoAPesquisar": '"papagaio de papel" vento', "DataAcordaoInicio": "01-01-2023", "DataAcordaoFim": "31-12-2023"})
+        self.assertEqual(self.requests[-1].headers["x-requested-with"], "XMLHttpRequest")
+        self.assertIn("2 found, 2 shown", err)
+
+    def test_only_the_sentence_of_the_site_means_nothing_found(self) -> None:
+        self.assertIn("does not show that there is none", self.fails(EXIT_NOT_FOUND, "papagaio", html(self.NOTHING)))
+        for name, page in {
+            "error page": html("<h1>Ocorreu um erro</h1>"), "empty table": self.page(), "HTTP 500": broken(self.NOTHING), "every decision": self.page(*[self.row(n) for n in range(1, 11)], count=29922),
+            "rows are missing": self.page(self.row(), count=3), "a link to another decision": self.page(self.row(link="http://www.tribunalconstitucional.pt/tc/acordaos/20230902.html")),
+        }.items():
+            with self.subTest(name):
+                self.fails(EXIT_UPSTREAM, "papagaio", page)
+
+    def test_days_that_the_site_did_not_read_are_seen(self) -> None:
+        self.assertIn("other years", self.fails(EXIT_UPSTREAM, "papagaio", self.page(self.row(year=2019)), more=("--from", "20230101")))
+
+    def test_where_the_site_stops_counting_the_reader_is_told(self) -> None:
+        code, _, err = self.look("lei", self.page(*[self.row(n) for n in range(1, 11)], count=1000))
+        self.assertEqual(code, 0)
+        self.assertIn("leaves decisions out", err)
+
+
+class TestSearchFrance(SearchCase):
+    country = "fr"
+    ROW = (
+        "<article class='node--type-decision node--view-mode-search-result'><a title='Décision n° 2023-9901 DC du 14 avril 2023' href='/decision/2023/20239901DC.htm'></a><div class='titre-complet'>Loi sur le cerf-volant</div></article>"
+    )
+    COMMENT = "<article class='node--type-page node--view-mode-search-result'><a title='Commentaire' href='/c.pdf'></a></article>"
+
+    def page(self, *rows: str, count: int = 2) -> httpx.Response:
+        return html(f"<p>{count} résultats Trier par date</p>{''.join(rows)}")
+
+    def test_only_decisions_are_listed(self) -> None:
+        code, rows, err = self.look("cerf-volant", self.page(self.ROW, self.COMMENT))
+        self.assertEqual((code, [(r["id"], r["decision_date"], r["fetch"]) for r in rows]), (0, [("2023-9901 DC", "2023-04-14", 'fazan law const-courts text fr "2023-9901 DC"')]), err)
+        self.assertEqual(self.requests[-1].url.params["text"], "cerf-volant")
+        self.assertIn("1 of the first 2 are decisions", err)
+        self.assertIn("no decision among the first ones", self.fails(EXIT_NOT_FOUND, "cerf-volant", self.page(self.COMMENT, count=30)))
+
+    def test_only_the_sentence_of_the_site_means_nothing_found(self) -> None:
+        self.fails(EXIT_NOT_FOUND, "cerf-volant", html("<p>Il n'y a pas de résultats correspondant à votre recherche</p>"))
+        for page in (html("<h1>Recherche</h1>"), self.page(count=5), broken("")):
+            self.fails(EXIT_UPSTREAM, "cerf-volant", page)
+
+    def test_days_are_refused_and_not_left_out(self) -> None:
+        self.assertIn("not asked by days", self.fails(EXIT_USAGE, "cerf-volant", self.page(self.ROW), more=("--from", "20230101")))
+        self.assertEqual(self.requests, [])
+
+
+class TestSearchItaly(SearchCase):
+    country = "it"
+
+    def years(self, *records: dict) -> httpx.Response:
+        """The archive since 2001, with these records in 2023 and one other in every other year."""
+        outer = io.BytesIO()
+        with zipfile.ZipFile(outer, "w") as z:
+            for year in range(2001, int(_law._today8()[:4]) + 1):
+                held = [*records] if year == 2023 else [self.record(anno_pronuncia=str(year), ecli=f"ECLI:IT:COST:{year}:1", numero_pronuncia="1", testo="Nulla.", epigrafe="Nulla.", dispositivo="Nulla.", data_decisione=f"01/02/{year}")]
+                inner = io.BytesIO()
+                with zipfile.ZipFile(inner, "w") as one:
+                    one.writestr("x.json", json.dumps({"elenco_pronunce": held}))
+                z.writestr(f"Cc_Opendata_Pronunce_{year}_json.zip", inner.getvalue())
+        return httpx.Response(200, content=outer.getvalue(), headers={"content-type": "application/zip"})
+
+    record = TestItaly.record
+    END = TestItaly.END
+
+    def test_words_are_looked_for_in_the_whole_text(self) -> None:
+        held = self.years(self.record(), self.record(numero_pronuncia="902", ecli="ECLI:IT:COST:2023:902", testo="La società vola.", epigrafe="", dispositivo="", data_decisione="03/03/2023"))
+        for words, ids in {
+            "AQUILONE": [901], "l'aquilone filo": [901], '"tiene il filo"': [901], "aquilon*": [901], "societa": [902], "vola OR": None, "aquilon": [], '"filo il tiene"': [], "aquilone vola": [],
+        }.items():
+            with self.subTest(words):
+                if ids is None or "'" in words:
+                    self.assertEqual(self.look(words, held)[0], EXIT_USAGE)
+                    continue
+                code, rows, err = self.look(words, held)
+                self.assertEqual((code, [r["id"] for r in rows]), (0 if ids else EXIT_NOT_FOUND, [f"ECLI:IT:COST:2023:{n}" for n in ids]), err)
+                self.assertIn("searched: the decisions since 2001", err.replace("Searched", "searched"))
+
+    def test_the_days_are_those_of_the_decision(self) -> None:
+        held = self.years(self.record())  # number 901 of 2023, decided on 20 December 2022
+        self.assertEqual(self.look("aquilone", held, more=("--from", "20221201", "--to", "20221231"))[0], 0)
+        self.fails(EXIT_NOT_FOUND, "aquilone", held, more=("--from", "20230101", "--to", "20231231"))
+
+    def test_an_archive_that_cannot_be_read_is_not_nothing(self) -> None:
+        for page in (httpx.Response(200, content=b"<html>", headers={"content-type": "text/html"}), broken(""), self.years()):
+            self.fails(EXIT_UPSTREAM, "aquilone", page)
+
+
+class TestSearchCzechia(SearchCase):
+    country = "cz"
+    FORM = html(
+        "<form id='aspnetForm'><input type='hidden' name='__VIEWSTATE' value='s1'><input type='text' name='ctl00$MainContent$text'><input type='text' name='ctl00$MainContent$decidedFrom'><input type='text' name='ctl00$MainContent$decidedTo'>"
+        "<select name='ctl00$MainContent$resultsPageSize'><option selected value='20'>20</option><option value='40'>40</option><option value='80'>80</option></select>"
+        "<input type='checkbox' name='on1' checked><input type='checkbox' name='off1'><input type='submit' name='ctl00$MainContent$but_clear' value='x'></form>"
+    )
+    NOTHING = "<p>Pro zadaná kritéria nebyly nalezeny žádné záznamy</p>"
+
+    def row(self, sign: str = "Pl.ÚS 901/10", address: str = "Pl-901-10_1", ecli: str = "ECLI:CZ:US:2011:Pl.US.901.10.1", day: str = "22. 3. 2011") -> str:
+        return (
+            f"<tr><td>1</td><td><a href='ResultDetail.aspx?id=1'>{sign}</a><br>{ecli}</td><td></td><td><b>{day}</b></td><td></td><td>Nález<br>3</td><td>vyhověno</td></tr>"
+            f"<tr><td><input onclick=\"window.open('https://nalus.usoud.cz:443/Search/GetText.aspx?sz={address}')\"></td></tr>"
+        )
+
+    def page(self, *rows: str, count: int | None = None) -> httpx.Response:
+        n = len(rows) if count is None else count
+        return html(f"<p>Výsledky 1 - {len(rows)} z celkem {n} </p><table>{''.join(rows)}</table>")
+
+    def test_the_form_is_sent_as_a_browser_sends_it(self) -> None:
+        code, rows, err = self.look('papírový "§ 57"', self.FORM, self.page(self.row()), more=("--from", "20110101", "--to", "20111231", "--limit", "30"))
+        self.assertEqual(code, 0, err)
+        self.assertEqual({k: rows[0][k] for k in ("id", "decision_date", "title", "ecli", "citation_url", "fetch")}, {
+            "id": "Pl. ÚS 901/10 #1", "decision_date": "2011-03-22", "title": "Nález: vyhověno", "ecli": "ECLI:CZ:US:2011:Pl.US.901.10.1",
+            "citation_url": "https://nalus.usoud.cz/Search/GetText.aspx?sz=Pl-901-10_1", "fetch": 'fazan law const-courts text cz "Pl. ÚS 901/10 #1"',
+        })
+        name = "ctl00$MainContent$"
+        self.assertEqual(self.sent(), {
+            "__VIEWSTATE": "s1", "on1": "on", name + "text": 'papírový "§ 57"', name + "decidedFrom": "01.01.2011", name + "decidedTo": "31.12.2011", name + "resultsPageSize": "40", name + "but_search": "Vyhledat",
+        })
+
+    def test_full_court_opinions_and_old_cases_are_listed_too(self) -> None:
+        rows = self.look("drak", self.FORM, self.page(
+            self.row("Pl.ÚS-st. 45/16", "St-45-16_1", "ECLI:CZ:US:2016:Pl.US-st.45.16.1", "1. 2. 2016"), self.row("Pl.ÚS 27/95", "Pl-27-95", "ECLI:CZ:US:1995:Pl.US.27.95", "1. 11. 1995"),
+        ))[1]
+        self.assertEqual([(r["id"], r["ecli"]) for r in rows], [("Pl. ÚS-st. 45/16 #1", "ECLI:CZ:US:2016:Pl.US-st.45.16.1"), ("Pl. ÚS 27/95", "ECLI:CZ:US:1995:Pl.US.27.95")])
+
+    def test_only_the_sentence_of_the_site_means_nothing_found(self) -> None:
+        self.fails(EXIT_NOT_FOUND, "drak", self.FORM, html(self.NOTHING))
+        for name, page in {
+            "error page": html("<h1>Chyba</h1>"), "the form again": self.FORM, "HTTP 500": broken(self.NOTHING), "count without rows": self.page(count=7), "rows are missing": self.page(self.row(), count=2),
+            "the row of another case": self.page(self.row(address="Pl-902-10_1")), "no day": self.page(self.row(day="")),
+        }.items():
+            with self.subTest(name):
+                self.fails(EXIT_UPSTREAM, "drak", self.FORM, page)
+        self.assertIn("no search form", self.fails(EXIT_UPSTREAM, "drak", html("<h1>Odstávka</h1>")))
+        self.assertIn("no field", self.fails(EXIT_UPSTREAM, "drak", html("<form id='aspnetForm'>Hledat <input name='q'></form>")))
+
+    def test_days_that_the_site_did_not_read_are_seen(self) -> None:
+        self.assertIn("other days", self.fails(EXIT_UPSTREAM, "drak", self.FORM, self.page(self.row()), more=("--from", "20110323")))
+
+
+class TestSearchWords(SearchCase):
+    def test_words_that_a_site_answers_with_nothing_are_refused_before_it_is_asked(self) -> None:
+        for self.country in ("pt", "fr", "it", "cz"):
+            for words in ("§ 913", "čl. 36", "drak,", "(drak)", '"drak', 'drak"', '""', "  ", "§", "drak OR vítr", "NOT drak", "dr*k", "%"):
+                with self.subTest(self.country, words=words):
+                    self.fails(EXIT_USAGE, words, html("<p>nothing</p>"))
+                    self.assertEqual(self.requests, [])
+
+    def test_the_limit_and_the_days_are_checked(self) -> None:
+        self.country = "cz"
+        for more in (("--limit", "0"), ("--limit", "81"), ("--from", "20240230"), ("--from", "20240102", "--to", "20240101")):
+            with self.subTest(more):
+                self.fails(EXIT_USAGE, "drak", html(""), more=more)
+                self.assertEqual(self.requests, [])
+
+
 class TestFind(CourtCase):
     def test_find_names_the_command(self) -> None:
         for asked, use in {
@@ -274,6 +476,8 @@ class TestFind(CourtCase):
             "https://www.cortecostituzionale.it/actionSchedaPronuncia.do?anno=2020&numero=1": 'it "anno=2020&numero=1"',
             "I. ÚS 1849/08": 'cz "I. ÚS 1849/08"',
             "https://nalus.usoud.cz/Search/GetText.aspx?sz=Pl-19-08_1": "cz Pl-19-08_1",
+            "ECLI:CZ:US:1995:Pl.US.29.95": "cz ECLI:CZ:US:1995:PL.US.29.95",
+            "ECLI:CZ:US:2008:Pl.US-st.26.08.1": "cz ECLI:CZ:US:2008:PL.US-ST.26.08.1",
             "2020-858/859 qpc": 'fr "2020-858/859 QPC"',
             "ECLI:FR:CC:2023:2023.849.DC": 'fr "ECLI:FR:CC:2023:2023.849.DC"',
             "https://www.conseil-constitutionnel.fr/decision/2023/2023849DC.htm": "fr 2023849DC",

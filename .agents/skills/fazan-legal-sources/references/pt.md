@@ -17,7 +17,7 @@ fazan law pt text pt/lei/7/2009 --article 366 --as-of 20230410
 - **"has no consolidated text":** the act may well exist and be in force. The site has it only as it was published. Open it there; Fazan does not compare it. Some codes, such as the one on income tax, have a page that is not open to the public.
 - **The page of the site shows other words than the tool:** the site shows a change from the day of the gazette on, also when it starts weeks later. The tool goes by the day it starts.
 - **"the site gives no day on which these words start":** read the note under the words and the last articles of the changing act.
-- **"is not worked into these words":** the editors list an act or a ruling of the Constitutional Court that concerns the article, and the text does not hold it. Read it. The number can also be the one of an article of the other act.
+- **"is not worked into these words":** the editors list an act or a ruling of the Constitutional Court that concerns the article, and the text does not hold it. The comparison is `incomplete`. Read it. The number can also be the one of an article of the other act.
 - **"the site records 'Suspende'":** a suspension without an end. Find out whether it still runs.
 - **`text of the act since`** is the day of publication: the site does not say when the act started.
 - **"could not answer", "may have changed" (exit 4):** the site has no documented interface. This says nothing about the law.
@@ -32,13 +32,16 @@ fazan law pt text pt/lei/7/2009 --article 366 --as-of 20230410
 ## Constitutional Court
 
 ```bash
+fazan law const-courts search pt 'renda "direito à habitação"' --from 20200101 --to 20201231
 fazan law const-courts text pt 268/2023
 ```
 
+- **Search:** all the words have to be in the ruling, and other forms of a word count too. Accents matter. It shows 10 at most, in the order of the site. The site stops counting at 1000 and then leaves rulings out: the command says so. Use a phrase, or shorter periods. The list gives the year of a ruling, and `text` its day.
+- "Has no decision for this search" does not show that there is none: try other words, and say what you searched for.
 - Rulings (`acórdãos`) by number and year. Fazan saves one only when its number, court and day can be read in the text.
 - Votes of single judges stand under "Separate opinion". Never quote them as the ruling. What the parties said is not marked: read around the words you quote.
 - The site says that the official version is the one in the archives of the court.
-- The decisions of a single judge (`decisões sumárias`) are not read. There is no search here: a person can use `https://www.tribunalconstitucional.pt/tc/juris-bd.html`.
+- The decisions of a single judge (`decisões sumárias`) are not read. The search is for rulings only.
 
 ## What it does not cover
 
