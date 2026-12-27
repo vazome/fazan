@@ -114,7 +114,9 @@ Tested on 26 December 2026. The court rulings, regulations and local rules of th
 | 10 | [European Banking Authority](https://www.eba.europa.eu/single-rule-book-qa), questions and answers | reuse allowed | page by number | read by number | small | built: read by number. The answers explain the law and bind nobody |
 | 11 | [EPO Boards of Appeal](https://www.epo.org/en/case-law-appeals/decisions) | [no robots or bulk copying](https://www.epo.org/en/terms-of-use/terms-and-conditions-use-website-european-patent-office) | page by number | one decision at a time in a browser | small | no command |
 | 12 | Constitutional courts of [Czechia](https://nalus.usoud.cz/), [Portugal](https://www.tribunalconstitucional.pt/tc/acordaos/), [France](https://www.conseil-constitutionnel.fr/les-decisions), [Italy](https://dati.cortecostituzionale.it/) | differ; Portuguese not found | page by number, or one large file | read by number | small each | built: read by number, Portugal from 1983, France from 1958, Italy from 1956, Czechia. No search |
-| 13 | Status of [Hague](https://www.hcch.net/en/instruments/conventions) and [UN treaties](https://treaties.un.org/) | not commercial | HTML | find and read | medium | later |
+| 13 | [Hague conventions](https://www.hcch.net/en/instruments/conventions): which state is bound | not commercial | HTML | find and read | medium | built: 17 conventions, for one state or between two, with reservations. Only the list of today |
+| 14 | [UN treaties](https://treaties.un.org/): which state joined | personal use | XML | find and read | medium | built: the day a state joined and its reservations, not the day the treaty began to bind it |
+| 15 | [International Court of Justice](https://www.icj-cij.org/decisions) | not commercial | HTML; the PDFs ask for a human check | list the decisions of a case | medium | built: the list, and filing of a PDF saved in a browser. Filing was tried on invented PDFs only |
 
 ## Figures and open data
 
@@ -130,11 +132,11 @@ Tested on 27 December 2026. They are data, never law.
 | [World Bank](https://data.worldbank.org/) | indicators by country and year | `fazan stats worldbank search`, `data` |
 | [ILO](https://ilostat.ilo.org/) | labour statistics (ILOSTAT) | `fazan stats ilo search`, `data` |
 | [OECD](https://data-explorer.oecd.org/), [IMF](https://data.imf.org/) | tables of their public catalogues | `fazan stats oecd`, `imf`: `search`, `dims`, `data` |
-| Open data portals of the [EU](https://data.europa.eu/) and 15 countries, and 25 more countries through the EU portal | find a set, see its licence and files, save one file | `fazan law open-data` |
+| Open data portals of the [EU](https://data.europa.eu/), 22 countries and 10 regions and cities, and 22 more countries through the EU portal | find a set, see its licence and files, save one file | `fazan law open-data` |
 
-The portals read directly: [EU](https://data.europa.eu/), [Austria](https://www.data.gv.at/), [Canada](https://open.canada.ca/), [Denmark](https://www.opendata.dk/), [Finland](https://avoindata.suomi.fi/), [France](https://www.data.gouv.fr/), [Germany](https://www.govdata.de/), [Ireland](https://data.gov.ie/), [Italy](https://www.dati.gov.it/), [Japan](https://data.e-gov.go.jp/), [Luxembourg](https://data.public.lu/), [Netherlands](https://data.overheid.nl/), [Portugal](https://dados.gov.pt/), [Switzerland](https://opendata.swiss/), [UK](https://www.data.gov.uk/), [US](https://catalog.data.gov/).
+The portals read directly: [EU](https://data.europa.eu/), [Austria](https://www.data.gv.at/), [Canada](https://open.canada.ca/), [Denmark](https://www.opendata.dk/), [Finland](https://avoindata.suomi.fi/), [France](https://www.data.gouv.fr/), [Germany](https://www.govdata.de/), [Ireland](https://data.gov.ie/), [Italy](https://www.dati.gov.it/), [Japan](https://data.e-gov.go.jp/), [Luxembourg](https://data.public.lu/), [Netherlands](https://data.overheid.nl/), [Portugal](https://dados.gov.pt/), [Switzerland](https://opendata.swiss/), [UK](https://www.data.gov.uk/), [US](https://catalog.data.gov/), [Chile](https://datos.gob.cl/), [Colombia](https://www.datos.gov.co/), [Hong Kong](https://data.gov.hk/), [Norway](https://data.norge.no/), [Sweden](https://www.dataportal.se/), [Ukraine](https://data.gov.ua/), [Uruguay](https://catalogodatos.gub.uy/). Regions and cities: [Andalusia](https://www.juntadeandalucia.es/datosabiertos/portal/), [Barcelona](https://opendata-ajuntament.barcelona.cat/), [Catalonia](https://analisi.transparenciacatalunya.cat/), [City of Madrid](https://datos.madrid.es/), [Region of Madrid](https://datos.comunidad.madrid/), [New South Wales](https://data.nsw.gov.au/), [Ontario](https://data.ontario.ca/), [Quebec](https://www.donneesquebec.ca/), [Queensland](https://www.data.qld.gov.au/), [Victoria](https://www.data.vic.gov.au/).
 
-Left out: the WHO, whose terms allow its data only for public health purposes, and the BIS, whose service did not answer. Among the portals: Mexico, whose terms allow personal use only; Israel and the UN's HDX, whose terms we could not read; Australia and New Zealand, which show a browser check; Brazil, which wants a key.
+Left out: the WHO, whose terms allow its data only for public health purposes, and the BIS, whose service did not answer. Among the portals: Mexico, whose terms allow personal use only; Israel and the UN's HDX, whose terms we could not read; Australia and New Zealand, which show a browser check; Brazil, Korea and India, which want an account; Singapore and London, whose search ignores the words; Argentina, South Africa and Istanbul, which gave no usable answer; Peru, Indonesia, Kenya and the Basque Country, where we found no search for programs.
 
 ## Sources that need a key or an account
 
@@ -156,6 +158,8 @@ Checked on 27 December 2026. Keys stay with you: Fazan reads them from environme
 | [Korean law](https://open.law.go.kr/) | Korean law | [open.law.go.kr](https://open.law.go.kr/), with a registered address | not built: needs a key to test |
 | [PISRS](https://pisrs.si/) (Slovenia) | Slovenian law | permission of the government's legislation office | not built: needs the permission |
 | [dados.gov.br](https://dados.gov.br/) (Brazil) | open data of Brazil | an account on the portal | not built: answers 401 without a key |
+| [data.go.kr](https://www.data.go.kr/) (South Korea) | open data of Korea | [Registration](https://auth.data.go.kr/sso/common-signup), for Korean nationals and companies registered there | not built: needs a key to test |
+| [data.gov.in](https://www.data.gov.in/) (India) | open data of India | [Login, then register](https://www.data.gov.in/help) | not built: needs a key to test |
 | [Find Case Law](https://caselaw.nationalarchives.gov.uk/) (UK) | a command for UK judgments | [Licence of The National Archives](https://caselaw.nationalarchives.gov.uk/apply-for-a-licence), free | single judgments open in a browser |
 
 ## Not possible now, and why

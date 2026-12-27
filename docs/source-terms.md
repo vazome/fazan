@@ -103,6 +103,21 @@ The MIT licence covers Fazan's code. The texts it downloads belong to their publ
 | [data.gov](https://data.gov/privacy-policy/) (US) | Federal data mostly yes; others differ | Look at the terms of each set. Fazan waits ten seconds between two requests |
 | [data.gv.at](https://www.data.gv.at/info/nutzungsbedingungen) (Austria) | Differs by set | The page of terms did not load for us on 27 December 2026 |
 | [data.overheid.nl](https://data.overheid.nl) (Netherlands), [avoindata.suomi.fi](https://avoindata.suomi.fi) (Finland), [opendata.dk](https://www.opendata.dk) (Denmark) | Differs by set | No page of terms for the portal found on 27 December 2026. Each set names its licence |
+| [HCCH](https://www.hcch.net/en/disclaimer) (status of the Hague conventions: `www.hcch.net`) | **No** | Copying is authorised, except for commercial purposes, with the source named. `robots.txt` asks for ten seconds between two requests, which Fazan waits |
+| [UN Treaty Collection](https://www.un.org/en/about-us/terms-of-use) (`treaties.un.org`) | **No** | Personal use, no redistribution. `robots.txt` asks for two seconds between two requests, which Fazan waits |
+| [International Court of Justice](https://www.icj-cij.org/disclaimer) (`www.icj-cij.org`) | **No** | Not to be reproduced or used for commercial purposes. The printed version is the official one. The PDFs stand behind a check for people: Fazan reads only the pages of the cases |
+| [data.norge.no](https://data.norge.no/en/about) (Norway), [dataportal.se](https://www.dataportal.se/om-webbplatsen) (Sweden), [data.gov.ua](https://data.gov.ua) (Ukraine), [datos.gob.cl](https://datos.gob.cl/terms_and_conditions) (Chile) | Differs by set | No terms for users of the portal found on 27 December 2026 (Chile's page of terms is empty). Each set names its licence, or none |
+| [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions) (Hong Kong, open data) | Yes | Name the source and its owner. Using the data accepts the terms |
+| [datos.gov.co](https://herramientas.datos.gov.co/terminos) (Colombia) | Yes | Name the source, do not distort the data, keep the day of the last update. No processing of personal data of children |
+| [catalogodatos.gub.uy](https://www.gub.uy/terminos-condiciones-uso) (Uruguay) | Differs by set | Lawful use only. Each set names its licence |
+| [Catalonia](https://web.gencat.cat/es/generalitat/dades-indicadors/dades-obertes/llicencies) (open data: `analisi.transparenciacatalunya.cat`) | Yes | Credit the source, give the date of the last update, do not alter the content |
+| [Andalusia](https://www.juntadeandalucia.es/informacion/legal.html) (open data) | Yes | Name the source in the words it asks for |
+| [Region of Madrid](https://www.comunidad.madrid/servicios/informacion-atencion-ciudadano/aviso-legal-privacidad) (open data) | Not said | Reuse is allowed: do not alter the content, name the source and the day you took it |
+| [City of Madrid](https://datos.madrid.es/pages/condiciones-de-uso) (open data) | Yes | CC BY 4.0: credit the source. Never try to identify people in anonymised data |
+| [City of Barcelona](https://opendata-ajuntament.barcelona.cat/en/condicions-us) (open data) | Yes | CC BY 4.0, some sets CC BY-ND: credit the source, do not distort the meaning |
+| [Ontario](https://www.ontario.ca/page/open-government-licence-ontario) (open data) | Yes, under this licence | Credit the source. Personal information is not covered |
+| [Données Québec](https://www.donneesquebec.ca/licence/) | Differs by set | Creative Commons licences; some forbid commercial use |
+| [New South Wales](https://www.nsw.gov.au/copyright), [Queensland](https://www.qld.gov.au/legal/copyright), [Victoria](https://www.data.vic.gov.au/copyright) (open data) | Differs by set | Mostly CC BY 4.0: credit the source |
 | [Wayback Machine](https://archive.org/about/terms.php) | Scholarship and research only | Respect the rights of the archived page's owner |
 | [Arquivo.pt](https://sobre.arquivo.pt/en/legal-information/terms-and-conditions/) | **No** | Education and research only, no redistribution. Cite it as [source: Arquivo.pt, dd/mm/yyyy] |
 | [legalize](https://github.com/legalize-dev) on GitHub (other countries) | See the LICENSE of each country | Not official: it only shows which law to look for |

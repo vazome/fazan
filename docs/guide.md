@@ -186,7 +186,8 @@ Statutes and court judgments need no keys. Optional sources — such as trademar
 | `fazan law trademark` | Check trademark registers (EU, Spain, France/WIPO, US single records; UK and WIPO in a browser) |
 | `fazan sources` | Look up the official command or URL for a body, or a law of another country (`find COUNTRY --law WORDS`); fetch a public document |
 | `fazan coi` | Country-of-origin reports (ecoi.net) |
-| `fazan law open-data` | Data sets in the open data portals of the EU and of countries: search, show, save one file |
+| `fazan law open-data` | Data sets in the open data portals of the EU, of countries and of some regions: search, show, save one file |
+| `fazan law treaty` | Whether a state is bound by a Hague convention or a UN treaty, and since when |
 | `fazan stats` | Official figures: Eurostat, INE, UNHCR, World Bank, OECD, IMF, ILO, ECB, Bank of England, ONS (UK) and BLS (US). `ecb rate`, `ecb fx` and `boe rate` give the interest or exchange rate of one day |
 | `fazan archive` | Historical web captures (Wayback Machine, Arquivo.pt) |
 | `fazan pdf-extract` | Extract text and tables from PDFs. `wind[¬]mill` in a text: a line of the page ends there, and nothing tells whether the word has a hyphen |
