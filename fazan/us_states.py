@@ -25,6 +25,7 @@ from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, now_iso, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
+from fazan.pdfium import UNSURE
 from fazan.us import us_dates
 from fazan.us_states_table import STATES, State, written
 
@@ -142,6 +143,18 @@ class Reader:
     def stale(self, day: str) -> str:
         """Why a change that already holds on a day can be missing from the source, "" when none can."""
         return ""
+
+    def act_pdf(self, body: bytes) -> str:
+        """The text of an act that is a PDF. A word that a line end cuts stands whole in it; `as_printed` shows that nothing tells whether it has a hyphen."""
+        text = _law.pdf_text(body, marks=True)
+        self.__dict__.setdefault("_cut", {}).update({f"{a}{b}": f"{a}{UNSURE}{b}" for a, b in re.findall(rf"([^\W\d_]+){re.escape(UNSURE)}([^\W\d_]+)", text)})
+        if pages := _law.unordered(body):
+            self.__dict__.setdefault("_mixed", set()).add(f"the text of an act of {self.state.name} was read from a PDF without pdftotext, and the order of its page(s) {', '.join(map(str, pages))} is not certain: a rule can be missing or mixed with other text. Install pdftotext and compare again, or read the act")
+        return text.replace(UNSURE, "")
+
+    def as_printed(self, words: str) -> str:
+        cut = self.__dict__.get("_cut", {})
+        return re.sub(r"[^\W\d_]+", lambda m: cut.get(m[0], m[0]), words) if cut else words
 
     def rules(self, words: str) -> tuple[list[tuple[str, str]], list[str]]:
         """What of `act_text` says when an act starts and for whom, as `rules_of` gives it."""
@@ -371,13 +384,14 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
             gaps[f"in {c.name} no provision on its start or on older cases could be found by program. Read it at {c.page}"] = False
         rules += [f"## {c.key}: {c.name}", "", f"{OUR_NOTE}{c.when}; {c.page}", ""]
         for number, words in told[:MAX_RULES]:
-            rules += [heading(f"{c.key}-s{number} — Section {number} of {c.name}", []), words, ""]
+            rules += [heading(f"{c.key}-s{number} — Section {number} of {c.name}", []), law.as_printed(words), ""]
             texts.append(words)
     if closed:
         gaps[f"these acts changed {law.label}, and what they say about older cases could not be read here: {'; '.join(map(_where, closed))}. Open them and look for a section on their application"] = False
     if left:
         gaps[f"more acts changed {law.label} between the dates or shortly before them, and were not read: {'; '.join(map(_where, left[:MAX_LISTED]))}{f' and {len(left) - MAX_LISTED} more' if len(left) > MAX_LISTED else ''}"] = False
 
+    gaps |= dict.fromkeys(sorted(law.__dict__.get("_mixed", ())), False)
     newest = next((ws[0] for ws in reversed(found.values()) if ws[0].page), None)
     titles = list(dict.fromkeys(w.title for ws in found.values() for w in ws if w.title and w.state == "in_force"))
     return applicable.Comparison(

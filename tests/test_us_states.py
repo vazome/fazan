@@ -18,6 +18,7 @@ from fazan._law import _iso_date
 from fazan.act import recognise
 from fazan.applicable import gap_id
 from fazan.passages import RULES
+from fazan.pdfium import UNSURE
 from fazan.us_states_table import STATES
 from tests.country import TODAY, CountryCase
 
@@ -297,7 +298,7 @@ class Florida(StateCase):
 
     def setUp(self) -> None:
         super().setUp()
-        patch = mock.patch("fazan._law.pdf_text", lambda body: body.decode())
+        patch = mock.patch("fazan._law.pdf_text", lambda body, **_: body.decode())
         patch.start()
         self.addCleanup(patch.stop)
         self.acts("2020-5", "This act shall take effect July 1, 2020.")
@@ -1688,7 +1689,7 @@ class Louisiana(StateCase):
 
     def setUp(self) -> None:
         super().setUp()
-        patch = mock.patch("fazan._law.pdf_text", lambda body: body.decode().removeprefix("%PDF"))
+        patch = mock.patch("fazan._law.pdf_text", lambda body, **_: body.decode().removeprefix("%PDF"))
         patch.start()
         self.addCleanup(patch.stop)
         self.asked_for: list[dict[str, str]] = []
@@ -2141,7 +2142,7 @@ class SouthDakota(StateCase):
 
     def setUp(self) -> None:
         super().setUp()
-        patch = mock.patch("fazan._law.pdf_text", lambda body: body.decode().removeprefix("%PDF"))
+        patch = mock.patch("fazan._law.pdf_text", lambda body, **_: body.decode().removeprefix("%PDF"))
         patch.start()
         self.addCleanup(patch.stop)
         self.sent: dict[str, str] = {}
@@ -2546,7 +2547,7 @@ class Maine(StateCase):
             listed = "".join(f"<li>{name.replace('st<', '<sup>st<').replace('nd<', '<sup>nd<')} Session: {day}</li>" for name, day in days)
             self.site[f"{MAINE}/ros/LOM/LOM{term}{'st' if term == 131 else 'nd'}/otherDocuments.html"] = f"<div><!-- 1st Regular Session: May 1, 1999 --><p>Revisor's Rpt {2023 + 2 * (term - 131)} Ch. 1 - <a href=\"{MAINE}/doc/77\">PDF</a></p><ul>{listed}</ul></div>".encode()
         self.site[f"{MAINE_LAWS}/getSessions?LegislatureTerm=117"] = b"[]"  # it has no text of the acts of 1995
-        patch = mock.patch("fazan._law.pdf_text", lambda body: body.decode().partition("\n")[2])
+        patch = mock.patch("fazan._law.pdf_text", lambda body, **_: body.decode().partition("\n")[2])
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -2728,7 +2729,7 @@ class Montana(StateCase):
     def setUp(self) -> None:
         super().setUp()
         self.site[f"{MONTANA}mca/index.html"] = b'<h1>Montana Code Annotated 2025</h1> <p><strong>Updated on December 1, 2026</strong></p><div class="title-toc-content"><ul><li><a href="./title_0070/chapters_index.html">TITLE 7. HORSES</a></li></ul></div>'
-        patch = mock.patch("fazan._law.pdf_text", lambda body: body.decode().partition("\n")[2])
+        patch = mock.patch("fazan._law.pdf_text", lambda body, **_: body.decode().partition("\n")[2])
         patch.start()
         self.addCleanup(patch.stop)
         for year in range(2009, 2025, 2):
@@ -2914,7 +2915,7 @@ class Vermont(StateCase):
             '<li><a href="/statutes/chapter/06/011">Chapter 011: Stalls</a> <span>Contains: §§ 1101 - 1120</span></li></ul>'
         )
         self.site[f"{VERMONT}statutes/section/06/009/00977"] = self.html("<b>(Cite as: V.S.A. )</b>")
-        patch = mock.patch("fazan._law.pdf_text", lambda body: body.decode().partition("\n")[2])
+        patch = mock.patch("fazan._law.pdf_text", lambda body, **_: body.decode().partition("\n")[2])
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -2951,6 +2952,16 @@ class Vermont(StateCase):
         self.assertEqual(self.check(f'"{VERMONT_OATS}" [§ 977]({file}#day1). {rest}', "2024-05-02"), "passed ")
         self.assertTrue(self.check(f'"{VERMONT_RYE}" [§ 977]({file}#day1). {rest}', "2024-05-02").startswith("blocked"))
         self.stops(EXIT_UPSTREAM, self.run_law, "text", "us-vt/6/977", "--as-of", "20240501")
+
+    def test_a_word_cut_at_a_line_end_stays_open_in_a_rule(self) -> None:
+        self.page(self.item("Added 1995, No. 5, § 1; amended 2023, No. 44 (Adj. Sess.), § 1, eff. May 2, 2024.", VERMONT_OATS))
+        # The reader still finds the rule by a word that is cut, and the comparison shows that nothing tells which of two words it is.
+        self.law(2024, 44, "May 2, 2024", f"This act shall take effect on passage and shall app{UNSURE}ly only where the parties re{UNSURE}sign the sale.")
+        record, text = self.compare("2024-05-02")
+        self.assertIn(f"shall app{UNSURE}ly only where the parties re{UNSURE}sign the sale", text.partition(RULES)[2])
+        self.assertEqual(record["rules_found"], 1)
+        with mock.patch("fazan._law.unordered", return_value=[3]):
+            self.assertIn("order of its page(s) 3 is not certain", " ".join(self.compare("2024-05-02")[0]["gaps"]))
 
     def test_an_act_without_a_day_is_read(self) -> None:
         self.page(self.item("Added 1995, No. 5, § 1; amended 2023, No. 44 (Adj. Sess.), § 1.", VERMONT_OATS))

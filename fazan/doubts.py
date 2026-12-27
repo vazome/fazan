@@ -153,9 +153,8 @@ def of_quotation(body: str, quote: str, line: int, told: str) -> str:
 
 def of_line_end(body: str, quote: str, line: int) -> str:
     """Whether the quotation has a word that a line end of the PDF cuts, where nothing told if its hyphen belongs to it."""
-    words, passage = flat(quote), "\n".join(body.splitlines()[line:])[: 2 * len(quote) + 200]
-    found = [w for w in cut_words(passage) if any(w.replace("-", read) in words for read in ("-", "", "- "))]
-    return f"the PDF cuts {', '.join(dict.fromkeys(found))} at the end of a line, and the text does not tell whether the hyphen belongs to the word. Look at the page: {cut(quote)}" if found else ""
+    found = cut_words(body, quote, line)
+    return f"the PDF cuts {', '.join(found)} at the end of a line, and the text does not tell whether the hyphen belongs to the word. Look at the page: {cut(quote)}" if found else ""
 
 
 def of_label(label: str, body: str, line: int, quote: str) -> str:

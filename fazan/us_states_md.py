@@ -267,7 +267,7 @@ class Section(Reader):
             page = fetch(self.state, re.sub(r"e\.pdf$", "t.pdf", change.text), ttl_s=KEPT_S)
         if page.status == 404:
             return None
-        words = _law.pdf_text(page.body) if page.status == 200 else ""
+        words = self.act_pdf(page.body) if page.status == 200 else ""
         words = re.sub(r"^[ \t]*(?:[–-]\d+[–-]|\d{4} LAWS OF MARYLAND|Ch\. \d+|[A-Z .’'-]+, Governor)[ \t]*$", "", words.replace("\xa0", " "), flags=re.M)
         found = list(_HEAD.finditer(words))
         if not found:

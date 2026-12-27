@@ -157,6 +157,7 @@ _NO_TEXT_LOST = re.compile(r"colou?r ?space|annotation|appearance|destination|li
 
 
 NO_PDFTOTEXT = "pdftotext is not installed: sudo apt install poppler-utils, or brew install poppler"
+HYPHENS_LOST = "pdftotext may have dropped a hyphen at the end of a line on page(s) {}, and its place was not found: compare numbers and words with a hyphen with the PDF"
 HYPHENS_UNCHECKED = "pdftotext can drop a hyphen at the end of a line, and that could not be checked in this PDF: compare words with a hyphen with the page"
 
 
@@ -165,10 +166,10 @@ def pdftotext(source: str, *options: str, body: bytes | None = None) -> tuple[st
     Each page ends with a form feed.
 
     source: a path, or "-" for body."""
-    if not shutil.which("pdftotext"):
-        return "", NO_PDFTOTEXT
     try:
         run = subprocess.run(["pdftotext", "-enc", "UTF-8", *options, source, "-"], input=body, capture_output=True, timeout=120)
+    except FileNotFoundError:
+        return "", NO_PDFTOTEXT
     except subprocess.TimeoutExpired:
         return "", "pdftotext did not finish; the PDF has no text here"
     told = run.stderr.decode("utf-8", "replace").strip()
@@ -208,7 +209,10 @@ def pdf_text(body: bytes, *, marks: bool = False) -> str:
         if unsure := [str(n) for n, p in enumerate(pages, 1) if not p.ordered and not unread]:
             info(f"WARNING: the order of the text on page(s) {', '.join(unsure)} is not certain (columns, tables, notes in the margin): compare quotations with the PDF", tool=TOOL)
     elif pages and len(pages) == len(texts) - 1:
-        texts = [*(hyphens.restored(t, p, marks) for t, p in zip(texts, pages)), texts[-1]]
+        mended = [hyphens.restored(t, p, marks) for t, p in zip(texts, pages)]
+        texts = [*(t for t, _ in mended), texts[-1]]
+        if lost := [str(n) for n, (_, whole) in enumerate(mended, 1) if not whole]:
+            info(f"WARNING: {HYPHENS_LOST.format(', '.join(lost))}", tool=TOOL)
     elif text.strip():
         info(f"WARNING: {HYPHENS_UNCHECKED}", tool=TOOL)
     if problem:
@@ -225,11 +229,6 @@ def scanned_pages(body: bytes) -> list[int]:
     def run(*command: str) -> bytes:
         return subprocess.run(command, input=body, capture_output=True, timeout=120).stdout
 
-    if not (shutil.which("pdftotext") and shutil.which("pdftoppm")):
-        pages, problem = pdfium.read(body, dark=True)
-        if problem:
-            info("WARNING: the PDF could not be searched for scanned pages: compare its text with the pages", tool=TOOL)
-        return [n for n, p in enumerate(pages, 1) if hidden(len(p.text.split()), p.dark)]
     out = []
     try:
         for n, page in enumerate(run("pdftotext", "-enc", "UTF-8", "-", "-").split(b"\f")[:-1], 1):
@@ -238,15 +237,25 @@ def scanned_pages(body: bytes) -> list[int]:
                 dots = run("pdftoppm", "-gray", "-r", "20", "-f", str(n), "-l", str(n), "-").split(b"\n", 3)[3]
                 if hidden(words, 100 * sum(dot < 170 for dot in dots) / len(dots)):
                     out.append(n)
-    except (OSError, IndexError, subprocess.TimeoutExpired):
+        return out
+    except FileNotFoundError:  # poppler is not installed
+        pages, problem = pdfium.read(body, dark=True)
+        out = [n for n, p in enumerate(pages, 1) if hidden(len(p.text.split()), p.dark)]
+    except (OSError, IndexError, subprocess.TimeoutExpired) as exc:
+        problem = str(exc)
+    if problem:
         info("WARNING: the PDF could not be searched for scanned pages: compare its text with the pages", tool=TOOL)
     return out
 
 
+def unordered(body: bytes) -> list[int]:
+    """The pages of a PDF whose order of lines is not certain, when PDFium read them."""
+    return [] if shutil.which("pdftotext") else [n for n, p in enumerate(pdfium.read(body, places=True)[0], 1) if not p.ordered]
+
+
 def told_scans(body: bytes, name: str) -> dict[str, list[int]]:
     """Warn of the pages of a PDF whose words are not in its text; what to record about them, and about pages whose order is not certain."""
-    order = [] if shutil.which("pdftotext") else [n for n, p in enumerate(pdfium.read(body, places=True)[0], 1) if not p.ordered]
-    told = {"check_reading_order_pages": order} if order else {}
+    told = {"check_reading_order_pages": order} if (order := unordered(body)) else {}
     if not (scans := scanned_pages(body)):
         return told
     info(f"WARNING: {name}: page(s) {', '.join(map(str, scans))} show more than can be read from them (scans, maps or drawn text), and that is missing from the text saved: read them with OCR", tool=TOOL)

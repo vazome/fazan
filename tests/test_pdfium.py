@@ -4,12 +4,15 @@ from concurrent.futures import ThreadPoolExecutor
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import tracemalloc
 from unittest import mock
 import unittest
 import zlib
@@ -37,12 +40,20 @@ def made(*pages: list[tuple[float, float, str]], pack: bool = False, ink: str = 
     return f"{body}xref\n0 {len(parts) + 1}\n0000000000 65535 f \n{table}trailer<</Root 1 0 R/Size {len(parts) + 1}>>\nstartxref\n{len(body)}\n%%EOF".encode("latin-1")
 
 
+def rebuilt(body: bytes) -> bytes:
+    """The same file with the places of its parts counted again."""
+    body = body[: body.rindex(b"xref\n0", 0, body.rindex(b"startxref"))]
+    at = [m.start() for m in re.finditer(rb"^\d+ 0 obj", body, re.M)]
+    table = b"".join(b"%010d 00000 n \n" % x for x in at)
+    return body + b"xref\n0 %d\n0000000000 65535 f \n%strailer<</Root 1 0 R/Size %d>>\nstartxref\n%d\n%%%%EOF" % (len(at) + 1, table, len(at) + 1, len(body))
+
+
 def column(lines: list[str], x: float = 60, y: float = 700, step: float = 12) -> list[tuple[float, float, str]]:
     return [(x, y - step * n, line) for n, line in enumerate(lines)]
 
 
 def without_pdftotext():
-    return mock.patch.object(_law.shutil, "which", return_value=None)
+    return mock.patch.dict(os.environ, {"PATH": "/nowhere"})
 
 
 def said_by(what, *args, **how):
@@ -84,6 +95,38 @@ class WithoutPdftotext(unittest.TestCase):
         self.assertEqual(self.read(made([*body, *notes]))[1], "")
         # A number set out to the left belongs to the text beside it.
         self.assertIn("not certain", self.read(made([*body, (130, 700 - 12 * 14, "(3)"), (130, 700 - 12 * 5, "(2)"), (130, 700, "(1)")]))[1])
+
+    def test_short_columns_are_never_mixed_without_a_word(self) -> None:
+        left, right = ["The owner shall pay", "the rent of the kite", "on the first of May."], ["The guest shall keep", "no more than ten dogs", "in the open garden."]
+        rows = [line for n in range(3) for line in (column(left)[n], column(right, 320)[n])]
+        self.assertIn("not certain", self.read(made(rows))[1])
+        for page in ([*column(RIGHT[:3], 320), *column(LEFT)], [*column(RIGHT, 320), *column(LEFT[:3])]):
+            text, err = self.read(made(page))
+            self.assertTrue("not certain" in err or text.splitlines()[0] == LEFT[0], text)
+
+    def test_a_number_cut_at_the_end_of_a_column_takes_nothing_from_a_note(self) -> None:
+        page = [*column([*LEFT, "for the pages 10-"]), *column(["2012 is the year of the note"], 60, 300), *column(["20 of the file", *RIGHT], 320)]
+        self.assertNotIn("10-2012", self.read(made(page))[0])
+
+    def test_damage_behind_two_filters_is_found(self) -> None:
+        import base64
+        def packed(data: bytes) -> bytes:
+            body = made(column(["The first page."]), column(["The second page."]))
+            words = body[body.index(b"stream\n") + 7 : body.index(b"\nendstream")]
+            whole = zlib.compress(words)
+            put = base64.a85encode(whole[:9] + b"\x00\xff\x00" + whole[12:] if data else whole) + b"~>"
+            old = b"<</Length %d>>stream\n%s" % (len(words), words)
+            return rebuilt(body.replace(old, b"<</Length %d/Filter[/ASCII85Decode/FlateDecode]>>stream\n%s" % (len(put), put)))
+        self.assertIn("The first page.", self.read(packed(b""))[0])
+        self.assertEqual(self.read(packed(b"x"))[0], "")
+        odd = rebuilt(made(column(["The first page."])).replace(b">>stream", b"/Filter/NoSuchThing>>stream"))
+        self.assertEqual(self.read(odd)[0], "")
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "odd.pdf").write_bytes(odd)
+            out = io.StringIO()
+            with without_pdftotext(), contextlib.redirect_stdout(out), mock.patch.object(sys, "argv", ["x", f"{folder}/odd.pdf", "--out", folder]):
+                said_by(pdf_extract.main)
+            self.assertEqual(json.loads(out.getvalue().splitlines()[-1])["damaged_pages"], [1])
 
     def test_a_damaged_file_gives_no_text(self) -> None:
         body = made(column(LEFT), column(RIGHT), pack=True)
@@ -151,15 +194,15 @@ class LineEnds(unittest.TestCase):
     WHOLE = "a choice-of-court clause for the recognition of kites, see pages 10-20 and sections 5(1)-(3) of Law 116-4, by a non-Member State, for 100 - 200 euros and the wind"
 
     def with_pdftotext(self, text: str, body: bytes, **how: bool) -> str:
-        with mock.patch.object(_law.shutil, "which", return_value="x"), mock.patch.object(_law.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, text.encode(), b"")):
+        with mock.patch.object(_law.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, text.encode(), b"")):
             return said_by(_law.pdf_text, body, **how)[0]
 
     def test_hyphens_that_pdftotext_drops_come_back(self) -> None:
         body = made(column(self.PAGE))
-        self.assertIn(self.WHOLE + "[-]mill.", self.with_pdftotext(self.DROPPED, body, marks=True))
+        self.assertIn(self.WHOLE + f"{pdfium.UNSURE}mill.", self.with_pdftotext(self.DROPPED, body, marks=True))
         self.assertIn(self.WHOLE + "mill.", self.with_pdftotext(self.DROPPED, body))
         with without_pdftotext():
-            self.assertIn(self.WHOLE + "[-]mill.", said_by(_law.pdf_text, body, marks=True)[0])
+            self.assertIn(self.WHOLE + f"{pdfium.UNSURE}mill.", said_by(_law.pdf_text, body, marks=True)[0])
 
     def test_a_right_number_is_found_and_a_wrong_one_is_not(self) -> None:
         text = self.with_pdftotext(self.DROPPED, made(column(self.PAGE)), marks=True)
@@ -172,18 +215,62 @@ class LineEnds(unittest.TestCase):
         page = ["Form 1020 is sent with the pages 10-", "20 of the file."]
         self.assertIn("Form 1020 is sent with the pages 10-20 of", self.with_pdftotext("Form 1020 is sent with the pages 1020 of the file.\n\f", made(column(page))))
 
+    def test_a_hyphen_never_goes_into_another_number(self) -> None:
+        # The file tells the "30 euros" of the next column right behind the "10-" of the fee.
+        page = [(60, 700, "The surcharge of 1030 is due."), (60, 650, "The usual fee of 10-"), (320, 640, "30 euros for a kite"), (60, 638, "20 is due.")]
+        text, err = said_by(self.with_pdftotext, "The surcharge of 1030 is due.\n\nThe usual fee of 1020 is due.\n\n30 euros for a kite\n\f", made(page), marks=True)
+        self.assertIn("The surcharge of 1030 is due.", text)
+        self.assertIn("The usual fee of 10-20 is due.", text)
+
+    def test_a_hyphen_that_finds_no_place_is_told(self) -> None:
+        with mock.patch.object(_law.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"Quite other words 1020.\n\f", b"")):
+            self.assertIn("page(s) 1, ", said_by(_law.pdf_text, made(column(["See the pages 10-", "20 of the file."])))[1])
+
+    def test_another_word_does_not_settle_what_can_be_two_words(self) -> None:
+        for other in ("The director must resign today.", "The director must re-sign today."):
+            body = made(column([other, "The parties must re-", "sign the agreement."]))
+            with without_pdftotext():
+                text = said_by(_law.pdf_text, body, marks=True)[0]
+            self.assertIn(f"must re{pdfium.UNSURE}sign the agreement", text)
+
+    def test_signs_of_other_sources_are_no_line_ends(self) -> None:
+        for text, wrong in (("A charge of 10[-]20 units is due each year.", "A charge of 1020 units is due"), ("The kite re[-]sign clause holds each year.", "The kite resign clause holds")):
+            with self.assertRaises(quotes.Problem):
+                quotes.locate(text, wrong)
+        literal = made(column([f"The wind{pdfium.UNSURE.encode('cp1252').decode('cp1252')}mill turns."]))
+        with without_pdftotext():
+            self.assertNotIn(pdfium.UNSURE, said_by(_law.pdf_text, literal, marks=True)[0])
+
+    def test_many_digits_take_little_memory(self) -> None:
+        tracemalloc.start()
+        pdfium.Hyphens([pdfium.Page("1" * 12000)])
+        most = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        self.assertLess(most, 2_000_000)
+
     def test_a_file_with_soft_hyphens_tells_the_others_apart(self) -> None:
         body = made(column(["Kites of a well-", "known town in recog-", "nition of the wind."]))
         self.assertIn("a well-known town in recognition of", self.with_pdftotext("Kites of a wellknown town in recog\u00ad\nnition of the wind.\n\f", body, marks=True))
 
     def test_an_open_place_allows_both_readings_and_is_told(self) -> None:
-        text = "The kite is flown beside the wind[-]mill of the town, and never at night."
+        text = f"The kite is flown beside the wind{pdfium.UNSURE}mill of the town, and never at night."
         for quote in ("flown beside the windmill of the town", "flown beside the wind-mill of the town"):
             line = quotes.locate(text, quote)
             self.assertIn("wind-mill at the end of a line", doubts.of_line_end(text, quote, line))
         with self.assertRaises(quotes.Problem):
             quotes.locate(text, "flown beside the wind mill of the town")
         self.assertEqual(doubts.of_line_end(text, "and never at night", 0), "")
+        far = "\n".join(["The kite is flown beside the old church", *["and over many other places of the wide town"] * 12, f"and at last beside the wind{pdfium.UNSURE}mill of the town."])
+        for quote in ("flown beside the old church [...] at last beside the windmill of", f"at last beside the wind{pdfium.UNSURE}mill of the town"):
+            self.assertIn("wind-mill at the end", doubts.of_line_end(far, quote, quotes.locate(far, quote)), quote)
+
+
+class Skills(unittest.TestCase):
+    def test_the_heads_of_the_skills_are_plain_yaml(self) -> None:
+        for file in (Path(__file__).parent.parent / ".agents" / "skills").glob("*/SKILL.md"):
+            for line in file.read_text(encoding="utf-8").split("---\n")[1].splitlines():
+                name, _, value = line.partition(": ")
+                self.assertFalse(": " in value and value[0] not in "\"'|>", f"{file.parent.name}: {name}")
 
 
 if __name__ == "__main__":

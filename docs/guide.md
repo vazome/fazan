@@ -188,7 +188,7 @@ Statutes and court judgments need no keys. Optional sources — such as trademar
 | `fazan coi` | Country-of-origin reports (ecoi.net) |
 | `fazan stats` | Eurostat, UNHCR, and INE datasets |
 | `fazan archive` | Historical web captures (Wayback Machine, Arquivo.pt) |
-| `fazan pdf-extract` | Extract text and tables from PDFs. `wind[-]mill` in a text: a line of the page ends there, and nothing tells whether the word has a hyphen |
+| `fazan pdf-extract` | Extract text and tables from PDFs. `wind[¬]mill` in a text: a line of the page ends there, and nothing tells whether the word has a hyphen |
 | `fazan evidence` | Run the quote checker outside a case folder |
 
 Pass `--help` to any command for options. Source-specific caveats live in [.agents/skills/fazan-legal-sources](../.agents/skills/fazan-legal-sources/SKILL.md).

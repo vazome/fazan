@@ -89,7 +89,7 @@ def locate(body: str, quote: str, *, allow_short: bool = False) -> int:
     return locate_all(body, quote, allow_short=allow_short)[0]
 
 
-_LINE_END = re.compile(rf"([^\W_]+){re.escape(UNSURE)}(?=([^\W_]+))")
+_LINE_END = re.compile(rf"([^\W\d_]+){re.escape(UNSURE)}(?=([^\W\d_]+))")
 
 
 def line_ends(text: str, parts: list[str]) -> str:
@@ -100,8 +100,12 @@ def line_ends(text: str, parts: list[str]) -> str:
     return _LINE_END.sub(read, text) if UNSURE in text else text
 
 
-def cut_words(text: str) -> list[str]:
-    return [f"{a}-{b}" for a, b in _LINE_END.findall(text)]
+def cut_words(body: str, quote: str, line: int) -> list[str]:
+    """The words of a quotation that a line end of the PDF cuts, and nothing tells whether with a hyphen. line: where the quotation starts."""
+    parts = _parts(quote)
+    last = next((last for first, last, *_ in _finds(body, parts) if first == line), line)
+    passage = "\n".join(body.splitlines()[line:])[: sum(len(x) + 1 for x in body.splitlines()[line:last]) + 2 * len(parts[-1]) + 200]
+    return [f"{a}-{b}" for a, b in dict.fromkeys(_LINE_END.findall(passage)) if any(f"{a}{mark}{b}" in p for mark in ("", "-", "- ", UNSURE) for p in parts)]
 
 
 def cut(text: str, size: int = 80) -> str:
