@@ -112,7 +112,7 @@ SELECT ?celex ?date ?title ?ecli WHERE {{
 }} LIMIT {fetch_lim}"""
     _, rows = _cellar_sparql(q, ttl_s=FRESH_S)
     if not rows:
-        die(f"No EU CELLAR works matched {a.query!r} (lang={lang3}, sector={a.sector})", EXIT_NOT_FOUND, tool=TOOL)
+        die(f"No EU CELLAR works matched {a.query!r} (lang={lang3}, sector={a.sector}): every word has to be in the title, so try fewer. This does not show that no such act exists", EXIT_NOT_FOUND, tool=TOOL)
 
     # Deduplicate by celex and sort descending by date client-side
     seen: dict[str, dict[str, str]] = {}

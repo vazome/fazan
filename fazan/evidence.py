@@ -792,7 +792,7 @@ class _Check:
             if f not in self.events and f.lower() not in purposes and (not self.general or re.fullmatch(r"\d{4}-?\d{2}-?\d{2}", f)) and f.replace("-", "") not in {*self.events.values(), day_of(c.source.record)}:
                 self.problem(c.rel, f"`#{f}` in the link to {c.rel} is no date of this case ({', '.join((*self.events, 'today'))})")
         if not days:
-            self.problem(c.rel, f"dated law citation {c.rel} needs a governing-date fragment ({', '.join(f'#{k}' for k in (*self.events, 'today'))})")
+            self.problem(c.rel, f"dated law citation {c.rel} needs a governing-date fragment ({', '.join(f'#{k}' for k in (*self.events, 'today'))})" + ("" if self.general or c.source.record.get("version_or_as_of") == "applicable" else ". It is also one wording only: cite the file that `fazan compare` makes for the dates of the case"))
         for day in days:
             self._check_day(c.rel, c.source, places, quote, day)
 
