@@ -13,6 +13,10 @@
   - The answer to a national court is an advisory opinion, though the paper is headed "Judgment": say which it is (`procedure` in the record).
   - The number and the day are read in the PDF. Some old PDFs are scans or damaged: then nothing is saved, and the user can open the page named.
   - The text tells first what the parties said. Read around the words before you write "the Court held".
+- **European Banking Authority, questions and answers** (banking, payments): `fazan law eba-qa text 2018_4233`
+  - An answer explains the law and has no binding force. Quote the act for the rule, and the answer only as the view of whoever wrote it: the EBA or the European Commission (`answer_by`).
+  - The question and its background are the words of the person who asked. `check` warns when you quote them.
+  - An answer with the status `Archive` may no longer hold. A rejected question has no answer, and is not saved. No search here: a person can use `https://www.eba.europa.eu/single-rule-book-qa`.
 - **Country of origin information (ecoi.net, Austrian Red Cross / ACCORD — direct keyless CLI):**
   - `fazan coi ecoi search "<words>" [--country KEN|Syria] [--type "Response"] [--source UNHCR] [--lang en] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--sort relevance] [--limit 10]` (AND/OR/NOT, phrases, wildcards; also searches thesaurus synonyms; newest first)
   - `fazan coi ecoi text <number|ecoi.net address> [--out ./sources]` — saves the text (`.md`), and the PDF when ecoi.net hosts one. Exit `3` with a `fazan sources get` hint means ecoi.net only links to the publisher.

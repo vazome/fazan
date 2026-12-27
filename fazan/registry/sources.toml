@@ -1053,6 +1053,15 @@ automation = "allowed"
 checked = 2026-12-27
 
 [[source]]
+id = "eu/eba-qa"
+bodies = ["EBA"]
+url = "https://www.eba.europa.eu/single-rule-book-qa"
+command = "fazan law eba-qa text <number, such as 2018_4233>"
+holds = "questions on EU banking and payment law with the answers of the EBA or the European Commission, by number. They explain the law and have no binding force. No search here: a person can search on the page"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
 id = "eu/epc"
 bodies = ["EPOFF"]
 url = "https://www.epo.org/en/legal/epc"

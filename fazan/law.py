@@ -11,7 +11,7 @@ from pathlib import Path
 
 from lxml import etree
 
-from fazan import at_courts, boe, boe_applicable, const_courts, de_courts, efta_court, es_sources, eu, eu_applicable, eu_extra, fr_courts, hudoc, nl_courts, run_cli, trademark, uk_tribunals, un_law, us_cases, us_courts, us_data, us_docs, us_states
+from fazan import at_courts, boe, boe_applicable, const_courts, de_courts, eba_qa, efta_court, es_sources, eu, eu_applicable, eu_extra, fr_courts, hudoc, nl_courts, run_cli, trademark, uk_tribunals, un_law, us_cases, us_courts, us_data, us_docs, us_states
 from fazan._http import EXIT_UPSTREAM, EXIT_USAGE, Call, call_command, die
 from fazan.act import COUNTRIES
 
@@ -120,6 +120,7 @@ def build_parser(kind: type[argparse.ArgumentParser] = argparse.ArgumentParser) 
     nl_courts.add_parser(top)
     const_courts.add_parser(top)
     efta_court.add_parser(top)
+    eba_qa.add_parser(top)
     us_data.add_parser(top)
     us_docs.add_parser(top)
     us_cases.add_parser(top)
