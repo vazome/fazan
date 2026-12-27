@@ -13,16 +13,18 @@ Load this reference before you quote a figure on one of these topics. Search for
   - `une_rt_m` — unemployment, monthly
 - **INE:** consumer prices (`IPC`), harmonised prices (`IPCA`), movements in the active population (`EFPA`): `fazan stats ine tables IPC`, then `fazan stats ine table <id> --last 20`
 - **SEPE** (registered unemployment, benefits, contracts): `https://www.sepe.es/HomeSepe/que-es-el-sepe/estadisticas.html`
-- **ECB key rates and exchange rates of a day:** `fazan stats ecb rate --on <day>`, `fazan stats ecb fx USD --on <day>`; **Bank of England:** `fazan stats boe rate --on <day>`
+- **ECB key rates and exchange rates of a day:** `fazan stats ecb rate --on <day>`, `fazan stats ecb fx USD --on <day>`; **Bank of England:** `fazan stats boe rate --on <day>`; **US Federal Reserve:** `fazan stats fed rate --on <day>`; **Germany, Basiszinssatz:** `fazan stats bundesbank rate --on <day>`
 - **UK:** retail prices `fazan stats ons data CHAW --freq months`; **US:** consumer prices `fazan stats bls data CUUR0000SA0 --since 2024`, unemployment `LNS14000000`
-- **Other countries:** `fazan stats worldbank`, `oecd`, `imf`, `ilo` (each has `search`)
-- **Banco de España** (interest rates, credit, official reference rates): `https://www.bde.es/wbe/es/estadisticas/`
+- **Rents:** France `fazan stats insee data 001515333` (IRL); Netherlands `fazan stats cbs data 70675ned`
+- **Other countries:** the national offices in `statistics.md`; `fazan stats worldbank`, `oecd`, `imf`, `ilo` (each has `search`)
+- **Banco de España:** legal interest, late-payment interest and reference rates of home loans `fazan stats bde rate --rate <which> --on <day>`; other series: `https://www.bde.es/wbe/es/estadisticas/`
 
 ### 2. Crime and justice
 - **Eurostat:**
   - `crim_off_cat` — offences recorded by the police, annual
   - `crim_hom_soff` — intentional homicide and sexual offences, annual
 - **INE:** convicted adults (`CONA`)
+- **Homicides by country:** `fazan stats sdg data VC_IHR_PSRC --area Spain`
 - **CGPJ** (how many cases, how long courts take, insolvencies): `https://www.poderjudicial.es/cgpj/es/Temas/Estadistica-Judicial/`
 
 ### 3. Environment and energy

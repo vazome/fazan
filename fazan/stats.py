@@ -1,4 +1,4 @@
-"""stats - Official statistics: Eurostat, INE, UNHCR, World Bank, OECD, IMF, ILO, ECB, Bank of England, ONS, BLS.
+"""stats - Official statistics: international bodies, central banks and national offices, and the interest rate of a day.
 
 Writes full CSV files to --out (default ./sources) and prints one compact JSON provenance
 line to stdout. Validates response bodies to prevent silent empty/global-total errors.
