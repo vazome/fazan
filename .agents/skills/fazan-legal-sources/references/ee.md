@@ -41,7 +41,7 @@ fazan law courts search ee 'koer' --from 20150101    # the newest 25 at most
 fazan law courts text ee 3-2-1-25-10       # or 2-21-14760/58, or the address of the ruling
 ```
 
-- **A case can hold several documents.** `5-19-29` lists them; ask with the number behind the slash.
+- **A case can hold several documents.** `5-19-29` lists them; ask with the number behind the slash. In older cases all have one number: ask with that of the file, as the message shows it, `"3-4-1-6-12#206101279"`.
 - **An opinion of a judge (`eriarvamus`, `konkureeriv arvamus`) has a number of its own.** Its text stands under "Separate opinion": never quote it as the ruling. Its day comes from the list of the case.
 - **Whose words:** under `MENETLUSOSALISTE PÕHJENDUSED` speak the parties, under `ASJAOLUD JA MENETLUSE KÄIK` stand the facts and the courts below. The court's own view is under `KOLLEEGIUMI SEISUKOHT` or `ÜLDKOGU SEISUKOHT`. `check` warns when a quotation stands elsewhere.
 - **The search looks for your words in this order, one after the other.** One word, or two that belong together, finds the most. "No decision" does not show that there is none: try other forms of the word.

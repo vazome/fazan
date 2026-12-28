@@ -203,7 +203,7 @@ class TestEstonia(CourtCase):
         "<p>RIIGIKOHUS<br>TSIVIILKOLLEEGIUM</p><p>KOHTUOTSUS<br>Eesti Vabariigi nimel</p><table><tr><td>Kohtuasja number</td><td>2-21-901</td></tr><tr><td>Otsuse kuupäev</td><td>Tartu, 16. detsember 2024</td></tr></table>"
         "<p>MENETLUSOSALISTE PÕHJENDUSED</p><p>3. Hageja leiab, et lohe kuulub tuulele ja mitte kellelegi teisele.</p><p>KOLLEEGIUMI SEISUKOHT</p><p>4. Lohe kuulub isikule, kes hoiab nööri käes.</p>"
     )
-    CASE = "".join(f"<tr><td>{day}</td><td><a>{number}</a></td><td>{what}</td></tr>" for day, number, what in (("16.12.2024", "2-21-901/59", "Eriarvamus - Mari Maasikas"), ("16.12.2024", "2-21-901/58", "Kohtuotsus")))
+    CASE = "".join(f"<tr><td>{day}</td><td><a>{number}</a></td><td>{what}</td><td>{file}</td></tr>" for day, number, what, file in (("16.12.2024", "2-21-901/59", "Eriarvamus - Mari Maasikas", 9), ("16.12.2024", "2-21-901/58", "Kohtuotsus", 8)))
 
     def page(self, body: str, title: str = "2-21-901/58") -> httpx.Response:
         return httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, text=f'<html><head><meta name="description" content="LahendiDokument"><title>{title}</title></head><body><div id="print_nupp">Prindi</div><div>{body}</div></body></html>')
@@ -233,6 +233,19 @@ class TestEstonia(CourtCase):
     def test_a_case_with_several_documents_has_to_be_chosen(self) -> None:
         err = self.refused("2-21-901", self.case(), EXIT_USAGE)
         self.assertIn('Kohtuotsus of 2024-12-16 (ask with "2-21-901/58")', err)
+
+    def test_an_old_case_whose_documents_all_have_its_number(self) -> None:
+        """Only the number of the file tells the judgment from the opinions, and neither may be saved over the other."""
+        def row(file: int, what: str) -> str:
+            return f'<tr><td>12.07.2012</td><td><a>3-4-1-901-12</a></td><td>{what}</td><td>{file}</td></tr>'
+
+        listed = httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, text=f'<html><body><div class="lahendi-erivaade__grupp"><table><tbody>{row(71, "Kohtuotsus")}{row(72, "Riigikohtunik Mari Maasika eriarvamus")}</tbody></table></div></body></html>')
+        err = self.refused("3-4-1-901-12", listed, EXIT_USAGE)
+        self.assertIn('Kohtuotsus of 2012-07-12 (ask with "3-4-1-901-12#71")', err)
+        opinion = self.page("<p>Riigikohtunik Mari Maasika eriarvamus kohtuasjas nr 3-4-1-901-12</p><p>1. Riigikohtu üldkogu eksis, sest lohe on vaba.</p>", "3-4-1-901-12")
+        code, rows, err = self.ask("3-4-1-901-12#72", lambda request: opinion if request.url.params.get("failObjektId") == "72" else listed)
+        self.assertEqual((code, rows[1]["id"], rows[1]["type"], rows[1]["decision_date"]), (0, "3-4-1-901-12#72", "Eriarvamus", "2012-07-12"), err)
+        self.assertIn("3-4-1-901-12_72", rows[1]["path"])
 
     def test_the_oldest_rulings_write_the_day_below_their_title(self) -> None:
         body = "<p>3-2-1-901-96</p><p>K O H T U O T S U S</p><p>Tartus, 27. septembril 1996. a.</p><p>Riigikohtu tsiviilkolleegium leidis, et 19. märtsil 1986. a. valmis lohe.</p>"
