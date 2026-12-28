@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 import re
 from typing import Any, Callable, Iterable
 import unicodedata
@@ -20,13 +20,13 @@ from fazan.act import recognise
 from fazan.japanese import DIGITS, number
 from fazan.passages import RULES, SECTION, heading
 from fazan.quotes import cut
+from fazan.starts import NEVER, Start, on_day, plus, wide
 
 TOOL = "law"
 SITE = "https://law.moj.gov.tw"
 NOTHING, UNREAD = "[no words on this date]", "[not known]"
 MAX_RULES = 8
 MAX_STALE = 14  # the site adds the changes of a week on the Friday after it
-NEVER = "99991231"
 _N = rf"(?:{DIGITS}+|元|\d+)"
 _DATE = re.compile(rf"(?:中華)?(?:民國)?({_N})年({_N})月({_N})日")
 _LATER = re.compile(rf"[公發][布佈]之?日?[起後]?(?:({_N})年)?(?:({_N})個?月)?後?(?:\(([^)]*)\))?施行")
@@ -49,17 +49,6 @@ def _day(found: re.Match[str]) -> str:
 def days_in(text: str) -> list[str]:
     """Dates in the years of the Republic, with or without its name: 一百零五年一月一日 is 1 January 2016."""
     return [d for found in _DATE.finditer(text) if (d := _day(found))]
-
-
-def _plus(day: str, days: int = 0, months: int = 0) -> str:
-    start = date.fromisoformat(_law._iso_date(day))
-    year, month = divmod(start.year * 12 + start.month - 1 + months, 12)
-    for last in range(start.day, 0, -1):
-        try:
-            return (date(year, month + 1, last) + timedelta(days)).strftime("%Y%m%d")
-        except ValueError:
-            continue
-    raise AssertionError(day)
 
 
 def _flat(text: str) -> str:
@@ -91,19 +80,6 @@ def _holds(named: Iterable[tuple[Key, Key, bool]], key: Key) -> bool:
 # ---------------- when a change starts ----------------
 
 
-@dataclass(frozen=True)
-class Start:
-    """The first day of a change: `sure` is a day by which it had started, `earliest` one before which it had not."""
-
-    earliest: str
-    sure: str
-    told: str = ""  # why the two differ, or what the day rests on
-
-    @property
-    def certain(self) -> bool:
-        return self.earliest == self.sure
-
-
 def _starts(clause: str, made: str) -> list[Start]:
     """Every start that a clause gives."""
     out = []
@@ -111,24 +87,20 @@ def _starts(clause: str, made: str) -> list[Start]:
         if found[1] or found[2]:
             exact = days_in(found[3] or "")
             months = (number(found[1]) * 12 if found[1] else 0) + (number(found[2]) if found[2] else 0)
-            first = _plus(made, months=months)
-            out.append(Start(exact[0], exact[0]) if exact else Start(first, _plus(first, 2)))
+            first = plus(made, months=months)
+            out.append(on_day(exact[0]) if exact else Start(first, plus(first, 2)))
         else:
-            out.append(Start(_plus(made, 2), _plus(made, 2)))
+            out.append(on_day(plus(made, 2)))
     clause = _LATER.sub("", clause)
     clause = re.sub(r"\([^)]*\)", "", clause)
     if re.search(r"自(?:公|發)[布佈]之?日起?生效", clause):
-        out.append(Start(_plus(made, 2), _plus(made, 2)))
+        out.append(on_day(plus(made, 2)))
     for found in re.finditer(rf"自({_DATE.pattern})起?[^，;。]{{0,4}}?(?:施行|生效)|溯自({_DATE.pattern})", clause):
         if exact := days_in(found[0]):
-            out.append(Start(exact[0], exact[0]))
+            out.append(on_day(exact[0]))
     if re.search(r"施行日期[^;。]{0,30}定之|以命令定之", clause):
         out.append(Start(made, NEVER))
     return out
-
-
-def _wide(starts: list[Start]) -> Start:
-    return Start(min(s.earliest for s in starts), max(s.sure for s in starts))
 
 
 def _start_of(clause: str, key: Key, made: str) -> Start | None:
@@ -147,7 +119,7 @@ def _start_of(clause: str, key: Key, made: str) -> Start | None:
     general = [text for named, text in pieces if not named or re.search("其餘|其他", text)]
     if not mine:
         found = [s for text in general for s in _starts(text, made)]
-        return found[0] if len(found) == 1 else _wide(every)
+        return found[0] if len(found) == 1 else wide(every)
     whole = [text for named, text in mine if not re.search("[除但]|其餘", text) and not any(part for first, last, part in named if first <= key <= last)]
     if len(mine) == 1 and whole and len(found := _starts(whole[0], made)) == 1:
         return found[0]
@@ -155,7 +127,7 @@ def _start_of(clause: str, key: Key, made: str) -> Start | None:
     if alone and _holds(_named(alone[1]), key) and not _starts(alone[1], made):
         return Start(made, NEVER)  # "除第6、54條條文外,其餘條文定自...施行": this one is left open
     # What the clause says of other articles by name does not touch this one.
-    return _wide([s for named, text in pieces if not named or _holds(named, key) or re.search("其餘|其他", text) for s in _starts(text, made)])
+    return wide([s for named, text in pieces if not named or _holds(named, key) or re.search("其餘|其他", text) for s in _starts(text, made)])
 
 
 # ---------------- the history ----------------
@@ -197,18 +169,18 @@ class Row:
             if own and own.sure == NEVER and self.decrees:
                 own = next((s for d in self.decrees if (s := _start_of(re.sub("定自", "自", d), key, self.made))), own)
             found.append(own or self.usual(key, final()))
-        return found[0] if len(found) == 1 else _wide(found) if found else Start(self.made, NEVER)
+        return found[0] if len(found) == 1 else wide(found) if found else Start(self.made, NEVER)
 
     def usual(self, key: Key, final: str) -> Start:
-        third = _plus(self.made, 2)
+        third = plus(self.made, 2)
         # 本法一百零七年一月十日修正之條文，自一百零七年三月一日施行: the day it was passed, some weeks before it was promulgated.
-        early = _plus(self.made, -75)
+        early = plus(self.made, -75)
         said = [p for p in re.split("[;。]", final) if any(early <= d <= self.made for d in days_in(p))]
         own = [s for p in said if (s := _start_of(p, key, self.made)) and (not _named(p) or _holds(_named(p), key))]
         if own:
-            return _wide(own) if all(not _named(p) for p in said) else _wide([*own, Start(third, third)])
+            return wide(own) if all(not _named(p) for p in said) else wide([*own, on_day(third)])
         if re.search(r"自(?:公|發)[布佈]之?日(?:起)?施行", final):
-            return Start(third, third)
+            return on_day(third)
         if re.search(r"施行日期[^。]*定之", final):
             return Start(self.made, NEVER, "the act leaves the start of its provisions to a decree, and the history names none for this change")
         return Start(third, third, f"the site gives no start for the change of {_law._iso_date(self.made)}: the usual third day after promulgation was taken (中央法規標準法, article 13)")
@@ -402,7 +374,7 @@ class Law:
         found = row.start(key, lambda: self.final(n))
         newest = row.usual(key, self.final(len(self.rows) - 1)) if found.certain and not re.search("施行|生效", row.said) else found
         if (newest.earliest, newest.sure) != (found.earliest, found.sure) and newest.sure != NEVER:
-            found = _wide([found, newest])  # an act can say later when an earlier change starts
+            found = wide([found, newest])  # an act can say later when an earlier change starts
         if found.sure == NEVER and self.current and row.made <= self.current:
             if row.made in days_in(_flat(self.open)):
                 return Start(NEVER, NEVER, found.told)  # the site lists it as not started
@@ -416,9 +388,9 @@ class Law:
         """The first day without the act: the third day after its repeal was promulgated (article 22), or the day the order names."""
         if not self.ended:
             return None
-        third = Start(_plus(self.ended.made, 2), _plus(self.ended.made, 2))
+        third = on_day(plus(self.ended.made, 2))
         said = [d for d in days_in(self.ended.said) if d != self.ended.made]
-        return _wide([third, *(Start(d, d) for d in said)]) if said else third
+        return wide([third, *map(on_day, said)]) if said else third
 
 
 # ---------------- a wording on a day ----------------
@@ -493,7 +465,7 @@ def _on(law: Law, key: Key, day: str) -> Wording:
     told += [begun.told] if begun and begun.told else []
     # A change promulgates the whole article anew, so its start covers what an earlier change had written in it.
     for n in (n for n in steps if n < base):
-        if (law.rows[n].made > _plus(day, months=-24) or re.search("定之|命令", law.rows[n].said)) and law.start(n, key).sure > day and law.changed(n, key):
+        if (law.rows[n].made > plus(day, months=-24) or re.search("定之|命令", law.rows[n].said)) and law.start(n, key).sure > day and law.changed(n, key):
             told.append(f"these words hold a part whose start an earlier change left open. {_between(law, n, law.start(n, key))}")
     if any(r.moved and r.made <= day and (not _named(r.moved) or _holds(_named(r.moved), key)) for r in law.rows):
         told.append("powers named in this act were given to another authority by announcement, and the text does not always say so: see its history on the site before you name the authority")
@@ -643,7 +615,7 @@ def _whole(law: Law, keys: list[Key], day: str) -> dict[Key, Wording]:
         for k in keys:
             open_ = False
             for n in (n for n in doubtful if law.rows[n].names(k)):
-                start = law.start(n, k) if law.rows[n].made > _plus(day, months=-120) or "定之" in law.rows[n].said else None
+                start = law.start(n, k) if law.rows[n].made > plus(day, months=-120) or "定之" in law.rows[n].said else None
                 if start and start.sure > day:
                     open_ = True
                 elif start:
@@ -704,14 +676,14 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         gaps |= more
     except Unread as why:
         rules, gaps[f"the rules on start and older cases could not be read: {why}"] = [], True
-    recent = _plus(first, months=-36)
+    recent = plus(first, months=-36)
     changes = [r for r in law.rows if recent < r.made <= last and r.names(key)]
     if ended := law.ends():
         if recent < ended.earliest <= last:
             gaps[f"the act was repealed ({cut(law.ended.said, 120)}): what governs older cases stands in the act that replaced it. Look for it"] = False
     told = "".join(_flat("".join(w.lines)) for _, w in rules)
     # A rule speaks of a change by the article, or by the day it was passed, some weeks before it was promulgated.
-    if changes and not (_holds(_named(told), key) or any(_plus(changes[-1].made, -75) <= d <= changes[-1].made for d in days_in(told))):
+    if changes and not (_holds(_named(told), key) or any(plus(changes[-1].made, -75) <= d <= changes[-1].made for d in days_in(told))):
         gaps[f"no article of this act says which cases the changes of this provision cover. Some acts have a separate one for that: look for {law.title}施行法 with `fazan search --in tw`"] = False
     pid = "-".join(map(str, key))
     pieces = [p for _, w in rules for p in re.split("[;。]", _flat("".join(w.lines)))]

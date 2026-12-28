@@ -94,14 +94,19 @@ _LATVIAN = re.compile(rf"\b(\d{{4}})\. ?gada (\d{{1,2}})\. ?({'|'.join(_LATVIAN_
 _SLOVAK_MONTHS = "január február marc apríl máj jún júl august septemb októb novemb decemb".split()
 _SLOVAK = re.compile(rf"\b(\d{{1,2}})\.\s*({'|'.join(_SLOVAK_MONTHS)})(?:r?(?:a|om|u|i))\s+(\d{{4}})\b", re.I)
 
+# "2025 წლის 1 იანვრიდან": the endings of the months are left out here.
+GEORGIAN_MONTHS = "იანვრ თებერვლ მარტ აპრილ მაის ივნის ივლის აგვისტ სექტემბრ ოქტომბრ ნოემბრ დეკემბრ".split()
+_GEORGIAN = re.compile(rf"\b(\d{{4}}) წლის (\d{{1,2}}) ({'|'.join(GEORGIAN_MONTHS)})")
+
 
 def dates_in(text: str) -> list[str]:
-    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Danish, Norwegian, Swedish, Finnish, Estonian, Czech, Slovak, Latvian, Japanese or Chinese (years of the Republic), as YYYYMMDD."""
+    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Danish, Norwegian, Swedish, Finnish, Estonian, Czech, Slovak, Latvian, Georgian, Japanese or Chinese (years of the Republic), as YYYYMMDD."""
     estonian = {f"{before or after}{_ESTONIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for before, d, m, after in _ESTONIAN.findall(text) if before or after}
     czech = {f"{y}{_CZECH_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _CZECH.findall(text)}
     slovak = {f"{y}{_SLOVAK_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _SLOVAK.findall(text)}
     latvian = {f"{y}{_LATVIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for y, d, m in _LATVIAN.findall(text)}
-    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)} | estonian | czech | slovak | latvian | japanese.dates(text))
+    georgian = {f"{y}{GEORGIAN_MONTHS.index(m) + 1:02d}{int(d):02d}" for y, d, m in _GEORGIAN.findall(" ".join(text.split()))}
+    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)} | estonian | czech | slovak | latvian | georgian | japanese.dates(text))
 
 
 def _check_date8(val: str | None, flag: str) -> str | None:

@@ -2954,6 +2954,21 @@ automation = "allowed"
 checked = 2026-12-27
 
 [[body]]
+id = "ge-law"
+names = ["Legislative Herald of Georgia", "Georgia", "Georgian", "Matsne", "საქართველოს საკანონმდებლო მაცნე", "საქართველო"]
+homepage = "https://matsne.gov.ge"
+
+[[source]]
+id = "ge/laws"
+bodies = ["ge-law"]
+url = "https://matsne.gov.ge/"
+command = "fazan search --in ge <words>, then fazan compare <number> <article>"
+holds = "Laws of Georgia, the country, in Georgian, compared by date with the consolidated versions the site keeps. The start of a change is read in the act that made it. By-laws only as they were made: their consolidated texts are paid. Nothing of the US state of Georgia: Fazan has no command for it, because the terms of its publisher LexisNexis forbid programs. Open that code in a browser, from https://www.legis.ga.gov/"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
 id = "de-nw-law"
 names = ["Nordrhein-Westfalen", "North Rhine-Westphalia", "NRW", "Land Nordrhein-Westfalen", "RECHT.NRW"]
 homepage = "https://recht.nrw.de"

@@ -113,6 +113,10 @@ COUNTRIES = {
             "全國法規資料庫 (Laws & Regulations Database), Ministry of Justice of the Republic of China (Taiwan) (https://law.moj.gov.tw), Open Government Data License, version 1.0 (https://data.gov.tw/license). Laid out again here. Where the text differs from the one the authority promulgated, that one counts.", "Chinese",
         ),
         Country(
+            "ge", "Georgia", "ge/1155567", "24", (".matsne.gov.ge",),
+            "საქართველოს საკანონმდებლო მაცნე (Legislative Herald of Georgia, https://matsne.gov.ge). A consolidated text, laid out again here: each act counts as it was published.", "Georgian",
+        ),
+        Country(
             "no", "Norway", "no/lov/2005-06-17-62", "14-9", (".lovdata.no",),
             "Contains data under the Norwegian licence for Open Government data (NLOD) 2.0 (https://data.norge.no/nlod/en/2.0) distributed by Lovdata (https://lovdata.no). A consolidated text: the act itself is the one in Norsk Lovtidend.", "Norwegian",
         ),
@@ -226,6 +230,10 @@ _FORMS = (
     ("tw", "tw", _ALL, re.compile(
         r"(?:tw/|https?://law\.moj\.gov\.tw/(?:ENG/)?LawClass/Law\w+\.aspx\?(?:[^#\s]*&)?pcode=)(?P<id>[A-Z]\d{7})(?:&(?!flno=)[^&#\s]*)*(?P<provision>&flno=\d+(?:-\d+)*)?(?:&[^#\s]*)?(?:#\S*)?", re.I
     )),
+    # The number in the address of a law of Georgia (the country) on the site of its Legislative Herald, which all its versions share.
+    ("ge", "ge", _ALL, re.compile(
+        r"(?:ge/|https?://(?:www\.)?matsne\.gov\.ge/(?:(?:ka|en|ru)/)?document/view/)(?P<id>\d{3,8})/?(?:\?[^#\s]*)?(?P<provision>#[\w!:.-]+)?", re.I
+    )),
     # A Norwegian act or central regulation by its day and number, no/lov/2005-06-17-62, as Lovdata cites it, LOV-2005-06-17-62, or its
     # address. Old acts have no number: no/lov/1814-05-17.
     ("no", "no", _ALL, re.compile(
@@ -295,7 +303,7 @@ def _written(source: str, number: str) -> str:
         return f"au/{number.upper()}"
     if source == "hk":
         return f"hk/{number.lower() if '/' in number else number.upper()}"
-    if source in ("at", "ee", "fi", "lu", "lv"):
+    if source in ("at", "ee", "ge", "fi", "lu", "lv"):
         return f"{source}/{number}"
     if source == "cz":
         if cited := re.match(r"(n?\d+)/(\d{4}) Sb\.(.*)", number, re.I):
