@@ -101,6 +101,14 @@ class Liechtenstein(CountryCase):
         self.assertIn("blocked", self.check(f'"{OLD}" [Art. 4]({file}#day2). {rule}', *days))
         self.assertIn("blocked", self.check(f'"{OLD.replace("sechs", "zehn")}" [Art. 4]({file}#day1). {rule}', *days))
 
+    def test_an_article_that_starts_later_than_the_act(self) -> None:
+        self.text("1", art("4", OLD, title="Gäste"), art("6", "Der Gast zahlt vor dem Aufstieg."), art("9", "1) Dieses Gesetz tritt am 1. Februar 2012 in Kraft.", "2) Art. 4 tritt am 1. Januar 2014 in Kraft.", title="Inkrafttreten"))
+        record, text = self.run_law("text", self.act, "--article", "4", "--as-of", "2013-06-01")
+        self.assertEqual((record["act_status"], OLD in text), ("unknown", False))
+        self.assertIn("may not have started on 2013-06-01", " ".join(record["gaps"]))
+        self.assertIn("text of the act since 20140101", self.run_law("text", self.act, "--article", "4", "--as-of", "2015-01-01")[1])
+        self.assertIn("text of the act since 20120201", self.run_law("text", self.act, "--article", "6", "--as-of", "2013-06-01")[1])
+
     def test_a_text_can_be_quoted_for_its_day(self) -> None:
         record, _ = self.run_law("text", self.act, "--article", "Art. 4 Abs. 1", "--as-of", "2022-01-01")
         self.assertEqual((record["act_status"], record["unmerged_changes"], record["official"], record["jurisdiction"]), ("in_force", [], True, "li"))

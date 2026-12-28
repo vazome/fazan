@@ -20,6 +20,8 @@ from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, now_iso, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
+from fazan.quotes import cut
+from fazan.starts import apart
 
 TOOL = "law"
 SITE = "https://www.gesetze.li/"
@@ -429,7 +431,13 @@ def wording(act: Act, article: str, day: str) -> Wording:
     if not units:
         return _none(article, "not_in_force", "NOT IN FORCE on this date: the act has no such provision in the version of this date", day, version)
     gone = all(u.gone for u in units)
-    marks = ["NOT IN FORCE on this date: repealed"] if gone else [*([f"CHECK: the act has {len(units)} provisions of this number"] if len(units) > 1 and len({u.path for u in units}) < len(units) else []), f"text of the act since {version.begins}"]
+    since = version.begins
+    for key in {u.path[0][1] for u in units if len(u.path) == 1}:
+        later, started = apart((u for u in text.units if u not in units and not u.act), key, day)
+        if later:
+            return _none(article, "unknown", "CHECK: the source does not prove the words of this date", day, version, f"{act.id}: the act started in steps, and this provision, or a part of it, may not have started on {_iso(day)}: {cut(later, 300)}")
+        since = max(since, started)
+    marks = ["NOT IN FORCE on this date: repealed"] if gone else [*([f"CHECK: the act has {len(units)} provisions of this number"] if len(units) > 1 and len({u.path for u in units}) < len(units) else []), f"text of the act since {since}"]
     return Wording("not_in_force" if gone else "in_force", "\n\n".join(_printed(u, marks) for u in units), "\n\n".join("\n".join([u.title, *u.lines]) for u in units), tuple(units), version)
 
 
