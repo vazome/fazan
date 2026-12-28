@@ -239,6 +239,14 @@ class Sachsen(State):
         record, _ = self.compare("2020-05-01")
         self.assertTrue(any("was not read here: act of 2021-12-07 (https://www.revosax.sachsen.de/vorschrift/888#a1)" in g for g in record["gaps"]))
 
+    def test_a_part_that_starts_later_than_the_act(self) -> None:
+        """The hospital act dates its first text from January 2023, and three sentences of it started two years later."""
+        self.site[f"{SN}/vorschrift/999.1"] = sachsen("1. März 2016", OLD_SN + part("p30", "§ 30|Inkrafttreten", "(1) Dieses Gesetz tritt vorbehaltlich des Absatzes 2 am 1. März 2016 in Kraft. (2) § 4 Absatz 1 Satz 2 bis 5 tritt am 1. Januar 2018 in Kraft."), "Fassung gültig bis: 31. Dezember 2021", quote=CITED)
+        self.fails(EXIT_UPSTREAM, "may not have started on 2017-06-01", "text", self.act, "--article", "4", "--as-of", "20170601")
+        self.assertEqual(self.compare("2017-06-01", "2020-05-01")[0]["decision"], "incomplete")
+        self.assertIn("text of the act since 20180101", self.run_law("text", self.act, "--article", "4", "--as-of", "20200501")[1])
+        self.assertIn("text of the act since 20160301", self.run_law("text", self.act, "--article", "5", "--as-of", "20170601")[1])
+
     def test_repealed_inserted_and_missing_provisions(self) -> None:
         self.assertEqual(self.compare("2020-05-01", article="§ 5")[0]["act_status"], {"day1": "in_force", "today": "not_in_force"})
         self.assertEqual(self.compare("2020-05-01", article="5a")[0]["act_status"], {"day1": "not_in_force", "today": "in_force"})

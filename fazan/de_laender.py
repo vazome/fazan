@@ -20,7 +20,9 @@ from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT,
 from fazan.act import recognise
 from fazan.ch_cantons import covers
 from fazan.passages import RULES, SECTION, heading, note
+from fazan.quotes import cut
 from fazan.regions import GERMANY, Region
+from fazan.starts import apart
 
 TOOL = "law"
 STATES = {r.code: r for r in GERMANY if r.module == "de_laender"}
@@ -235,10 +237,14 @@ class Law:
         name = f"{u.pid} — {u.label}{f': {u.title}' if u.title else ''}"
         if why := self._doubt(version, u, day):
             return "unknown", heading(name, ["CHECK: the source does not prove the words of this date"]) + f"\n{UNREAD}", f"{self.id}, {u.label}: {why}", ()
+        text = self.text(version)
+        later, since = apart((x for x in text.units if x is not u), u.key.partition("–")[0], day) if u.kind and isinstance(text, Text) else ("", "")
+        if later:
+            return "unknown", heading(name, ["CHECK: the source does not prove the words of this date"]) + f"\n{UNREAD}", f"{self.id}, {u.label}: the act started in steps, and this section, or a part of it, may not have started on {_law._iso_date(day)}: {cut(later, 300)}", ()
         back = [c for c in u.changes if c.made > day]
         told = [f"{u.label}: this text of {_law._iso_date(day)} holds a change that was made only after that day: {_named(back)}. It was given effect from before, or the editors put it in early. On that day itself other words stood in the law"] if back else []
         notes = [f"{note(self.site.partition('://')[2].removeprefix('www.'))}{words}" for words, _ in dict.fromkeys(u.notes)]
-        mark = "NOT IN FORCE on this date: repealed" if u.gone else f"text of the act since {version.begins}"
+        mark = "NOT IN FORCE on this date: repealed" if u.gone else f"text of the act since {max(version.begins, since)}"
         lines = [NOTHING] if u.gone else u.lines or ["[only a heading]"]
         return "not_in_force" if u.gone else "in_force", "\n".join([heading(name, [mark]), *lines, *(["", *notes] if notes else [])]), "", tuple(told)
 
