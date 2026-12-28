@@ -56,7 +56,7 @@ SITES = {
 }
 
 
-READERS = {"au-sa": "au_states_sa", "au-wa": "au_states_wa"}  # state -> its module, with a Book and a function search
+READERS = {"au-sa": "au_states_sa", "au-wa": "au_states_wa", "au-nt": "au_states_nt"}  # state -> its module, with a Book and a function search
 CODES = (*SITES, *READERS)
 
 

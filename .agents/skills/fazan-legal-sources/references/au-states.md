@@ -1,6 +1,6 @@
 # Laws of Australian states
 
-Acts and regulations of Queensland, South Australia, Tasmania and Western Australia, compared by date. **Not here: court rulings, federal law ([au.md](au.md)), and the law of the other states and territories.** Rent, most crimes, contracts and most work-safety law are state law, and a federal act can still stand above them: say in the answer what you did not look into.
+Acts and regulations of Queensland, South Australia, Tasmania, Western Australia and the Northern Territory, compared by date. **Not here: court rulings, federal law ([au.md](au.md)), and the law of the other states and territories.** Rent, most crimes, contracts and most work-safety law are state law, and a federal act can still stand above them: say in the answer what you did not look into.
 
 ```bash
 fazan search --in au-qld residential tenancies
@@ -9,7 +9,7 @@ fazan law au-tas text au-tas/act-1997-082 --article 20 --as-of 20200110
 fazan compare au-sa/a/residential-tenancies-act-1995 80
 ```
 
-- **The number** is the code of the state, then the number on its site: `act-2008-073` is Act No. 73 of 2008. Regulations are `sl-2025-0089` in Queensland and `sr-2012-122` in Tasmania. South Australia has no such number: it is `a/` for an act or `r/` for regulations and rules, then the title in small letters with dashes. Western Australia has the number of its page: `a693` for an act, `s4744` for regulations. The address of a law on the site works too, with its day and section.
+- **The number** is the code of the state, then the number on its site: `act-2008-073` is Act No. 73 of 2008. Regulations are `sl-2025-0089` in Queensland and `sr-2012-122` in Tasmania. South Australia has no such number: it is `a/` for an act or `r/` for regulations and rules, then the title in small letters with dashes. Western Australia has the number of its page: `a693` for an act, `s4744` for regulations. The Northern Territory has the title as its address writes it, without apostrophes and with `bylaws` for by-laws. The address of a law on the site works too, with its day and section.
 - **A provision** is `57`, `57A`, `"Schedule 1"` or `"Schedule 1 section 302"`. `57(1)` gives the whole section. The Criminal Codes are schedules of their acts: write the number alone.
 
 | State | Number | The words of a day are proven by |
@@ -18,6 +18,7 @@ fazan compare au-sa/a/residential-tenancies-act-1995 80
 | South Australia | `au-sa/a/residential-tenancies-act-1995` + `80` | the site's RTF file for that day, which names its own first and last day. In the acts tested the files begin in November 2003; older versions are PDFs |
 | Tasmania | `au-tas/act-1997-082` + `20` | the site's version for that day, from about 1 February 1997 |
 | Western Australia | `au-wa/a693` + `30` | the site's HTML file for that day, in the tenancy act from 15 November 2005 |
+| Northern Territory | `au-nt/residential-tenancies-act-1999` + `41` | the site's Word file for that day, which must name the same first day as the list of the site. In the tenancy act the files begin on 1 March 2000 |
 
 ## What stops you, and why
 
@@ -57,6 +58,15 @@ fazan compare au-sa/a/residential-tenancies-act-1995 80
 - Regulations that change other regulations (`sl-2024-143`, or a page of the Gazette) are not read: the comparison is then incomplete until you have looked.
 - The PDF is the official version. The tool reads the HTML file of the same version.
 
+## Northern Territory
+
+- The site leaves out changes that have not commenced. The endnotes say when each act commenced, also in steps. A section that started later than the act is NOT YET IN FORCE until then; "commenced in steps" means that the endnotes leave your section open: read them.
+- The rules on older cases are mostly in the act itself, in a Part near its end. The act that made the change is read as it was passed, and shown as `no-36-of-2023`. Changes by regulations (`sl-2021-23`) are not read: the comparison is then incomplete until you have looked.
+- **"changed it with effect from":** an act can count from a day before it was passed. The version of that day does not show the change, so the answer is not known.
+- **A repealed law** has the title without a year in its number, such as `au-nt/adult-guardianship-act`. Only its last text is read.
+- The Criminal Code is Schedule I of its act, written here as Schedule 1. The act has another Schedule 1 inside the code: `"Schedule 1.2"`.
+- The copy is not official, and must not be called so.
+
 ## Reading the text
 
 - `text of the act since` is the start of the version of the whole act. The section can be older.
@@ -65,4 +75,4 @@ fazan compare au-sa/a/residential-tenancies-act-1995 80
 
 ## Other states and territories
 
-No comparison here. Give the person the official site: [New South Wales](https://legislation.nsw.gov.au), [Victoria](https://www.legislation.vic.gov.au), [ACT](https://www.legislation.act.gov.au), [Northern Territory](https://legislation.nt.gov.au).
+No comparison here. Give the person the official site: [New South Wales](https://legislation.nsw.gov.au), [Victoria](https://www.legislation.vic.gov.au), [ACT](https://www.legislation.act.gov.au).

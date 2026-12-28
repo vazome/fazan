@@ -61,6 +61,11 @@ AUSTRALIA: tuple[Region, ...] = (
         "Based on content from the Western Australian Legislation website, CC BY 4.0, © State of Western Australia. For the latest information on Western Australian legislation, visit www.legislation.wa.gov.au. The PDF is the official version.", "English",
         (r"https?://www\.legislation\.wa\.gov\.au/legislation/statutes\.nsf/law_(?P<id>[as]\d{1,6})(?:_[a-z]+)?\.html(?:&\S*)?",), False,
     ),
+    Region(
+        "au-nt", "Northern Territory", "au_states", r"[a-z0-9]+(?:-[a-z0-9]+)+", "au-nt/residential-tenancies-act-1999", "41", (".legislation.nt.gov.au",),
+        "Copied from the Northern Territory legislation website (https://legislation.nt.gov.au). © Northern Territory of Australia. This is not an official version.", "English",
+        (r"https?://legislation\.nt\.gov\.au/(?:en/)?Legislation/(?P<id>[a-z0-9]+(?:-[a-z0-9]+)+)/?(?:\?[^#\s]*)?",), False,
+    ),
 )
 SWITZERLAND: tuple[Region, ...] = (
     Region(

@@ -39,7 +39,7 @@ def covers(listed: str, key: str) -> str:
         elif m["schedule"]:
             sections, before, ranged = False, "", False
         elif m["wide"]:
-            wide, before, ranged = True, "", False
+            wide, sections, before, ranged = True, False, "", False  # "Pts 4, 9 and 10" names no section 9
         elif m["loose"]:  # "24(2)—(5), 38": more of section 24
             before, ranged = "", False
         elif m["to"]:

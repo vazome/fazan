@@ -284,6 +284,11 @@ names = ["Western Australian Legislation", "Western Australia", "Parliamentary C
 homepage = "https://www.legislation.wa.gov.au"
 
 [[body]]
+id = "au-nt-legislation"
+names = ["Northern Territory Legislation", "Northern Territory", "Office of the Parliamentary Counsel (Northern Territory)"]
+homepage = "https://legislation.nt.gov.au"
+
+[[body]]
 id = "hk-elegislation"
 names = ["Hong Kong e-Legislation", "Hong Kong", "HKeL", "Department of Justice (Hong Kong)", "Hong Kong SAR", "Laws of Hong Kong"]
 homepage = "https://www.elegislation.gov.hk"
@@ -1428,6 +1433,16 @@ holds = "Acts and regulations of Western Australia, each version with its first 
 law = true
 automation = "allowed"
 checked = 2026-12-27
+
+[[source]]
+id = "au/nt-legislation"
+bodies = ["au-nt-legislation"]
+url = "https://legislation.nt.gov.au/"
+command = "fazan search --in au-nt <words>, then fazan compare <number> <section>"
+holds = "Acts and subordinate legislation of the Northern Territory, each version with its first and last day: since March 2000 in the tenancy act. The endnotes say when the parts of an act commenced. Of a repealed law only the last text is read. No court rulings and no federal law"
+law = true
+automation = "allowed"
+checked = 2026-12-28
 
 [[source]]
 id = "hk/e-legislation"
