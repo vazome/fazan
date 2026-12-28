@@ -21,7 +21,8 @@ The gazette prints a consolidated text (tekst jednolity) of an act every year or
 - **"cannot be told apart":** words inside a paragraph end or start on another day. Open the PDF at that footnote.
 - **"may have been put off":** a text announced a start, and the API has another day for that act. Between the two days the answer is `NOT KNOWN`.
 - **"no later text repeats that day":** the start was announced and nothing here contradicts it. See whether another act moved it.
-- **Judgments of the Constitutional Tribunal** can limit an article while its words stay. The tool names them. Read them.
+- **"starts on another day than the act":** the last article of an act, or of an act that changed it, can give one article or paragraph a later or an earlier day. Between the days the answer is `NOT KNOWN`. Read that last article.
+- **Judgments of the Constitutional Tribunal** can limit an article while its words stay. The tool names them. Read them. One printed after the last consolidated text blocks the articles, because no text has taken it in yet.
 
 ## What it does not cover
 

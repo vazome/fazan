@@ -18,6 +18,7 @@ fazan law ch-be text ch-be/661.11 --article 42 --as-of 20230601 --lang fr
 - **"is only a PDF":** the texts from before the canton changed its system. The comparison is then not known, which is not the same as unchanged. Open the PDF named there and compare by eye.
 - **"the first text in the collection is of ...":** older law is not there at all.
 - **`text of the act since`** is the start of the version of the whole act, not of the article. The notes under an article list its changes, with the day of the decision and the first day.
+- **"the act started in steps":** the last article, or the order of the government printed behind it, gives this article a later day. Until then the answer is `NOT KNOWN`: read it.
 - **"a change was decided after ... with effect from before it":** cantons change tax acts backwards. The words shown are those that count now for that day, not those that stood in the law on it. Say so.
 - **"was that of different acts":** a new act often takes over the number of the old one. Article 5 of both can be about different things.
 - **"formlos berichtigt":** the editors corrected the text without an act. The corrected words are the ones shown.

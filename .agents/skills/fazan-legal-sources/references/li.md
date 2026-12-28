@@ -13,6 +13,7 @@ fazan law li text li/1003.001 --article "§ 1090 Art. 1" --as-of 20180101
 - **Rules of later acts** stand at the end of a law: `"LGBl. 2025 Nr. 15"` gives those of one act, `"LGBl. 2025 Nr. 15, Art. 2"` one article.
 - **Old acts taken from Austria**, such as the civil code, have numbers like `li/1003.001`. Search for the name. The words differ from the Austrian ones: never quote the Austrian code for Liechtenstein.
 - **`text of the act since`** is the first day of that version of the whole act, not of the provision.
+- **"the act started in steps":** the last article of the act gives this article a later day. Until then its words are not proven: read that last article.
 
 ## What stops you, and why
 

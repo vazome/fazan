@@ -21,6 +21,7 @@ fazan law ge text ge/1155567 --article 24 --as-of 20210131
 ## What stops you, and why
 
 - **"started between ... and ...":** the changing act starts in steps. Read its closing article.
+- **"the closing article ... gives this article a time of its own":** the law itself starts, pauses or ends this article on another day, or together with another law. Read the closing article and look for that day.
 - **"no version has the words of this day":** one change had started and an older one had not.
 - **`CHECK: a court limited this article`:** the Constitutional Court struck out a part or a reading of it. The words are printed, but not as the law. Read the ruling.
 - **"the site refused the request, or has no document with this number":** it gives one answer for both. Open the address in a browser.

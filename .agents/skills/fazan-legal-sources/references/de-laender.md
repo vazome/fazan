@@ -16,6 +16,7 @@ fazan law de-nw text de-nw/32203 --article "§ 6" --as-of 20211001
 ## What stops you, and why
 
 - **`text of the act since`** is the start of the version of the whole act, not of the section. The notes under a section name its changes.
+- **"the act started in steps":** the last section of the act gives this section, or a part of it, a later day. Until then the answer is `NOT KNOWN`: read that last section.
 - **"the act started in parts":** the first text of an act is dated from the first day on which any part of it applied. Most sections can have started later. Until all parts had started, the comparison is not known: read the last sections of the act.
 - **"this number has the act only as it was published anew":** the older words stand under another number. Search for it.
 - **"on ... this act was not in force, and an older act can have governed then":** a new act has a new number. `search` shows acts no longer in force too, marked so.
