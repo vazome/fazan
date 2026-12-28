@@ -580,7 +580,7 @@ homepage = "https://www.gesetze.li"
 
 [[body]]
 id = "ie-law"
-names = ["Irish Statute Book", "Ireland", "Irish"]
+names = ["Irish Statute Book", "Law Reform Commission of Ireland", "Ireland", "Irish", "Éire"]
 homepage = "https://www.irishstatutebook.ie"
 
 [[body]]
@@ -2114,11 +2114,11 @@ checked = 2026-12-27
 id = "ie/laws"
 bodies = ["ie-law"]
 url = "https://www.irishstatutebook.ie/"
-holds = "Irish acts as enacted, without later changes: https://www.irishstatutebook.ie/eli/2004/act/27/enacted/en/html"
+command = "fazan search --in ie <words>, then fazan compare <number> <section>"
+holds = "about 600 Irish acts in today's wording, revised by the Law Reform Commission. Each section names its changes with their days: a comparison proves the words back to the last one, and shows no older ones. Other acts only as they were passed: https://www.irishstatutebook.ie/eli/2004/act/27/enacted/en/html"
 law = true
-legalize = "ie"
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-27
 
 [[source]]
 id = "fr/laws"

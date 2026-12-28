@@ -490,7 +490,7 @@ def _provision(a: _Article, file: _File, begins: str, itself: list[Change], row:
     if invalid := [n for n in notes if _INVALID.search(n)]:
         told.append(f"the Supreme Court declared words of article {a.label} invalid, and the text still prints them: {' / '.join(invalid)[:500]!r}. Read the judgment")
     notes += [f"on the part it stands in: {n}" for n in a.above] + [f"a heading that stands behind the article: {n}" for n in a.behind]
-    return Provision(a.pid, f"Artículo {a.label}", "", () if gone else tuple(words), tuple(notes), tuple(done), (), begins, gone=gone, open=tuple(told), doubt="the Supreme Court declared a part of these words invalid" if invalid else "")
+    return Provision(a.pid, f"Artículo {a.label}", "", () if gone else tuple(words), tuple(notes), tuple(done), (), begins, gone=gone, open=tuple(told), struck="the Supreme Court declared a part of these words invalid" if invalid else "")
 
 
 def _wanted(articles: list[_Article], article: str) -> list[_Article]:
@@ -558,7 +558,7 @@ def read(asked: str, article: str | None) -> Law:
         chosen = file.articles
     provisions = [_provision(a, file, begins, itself, row, link) for a in chosen]
     provisions = [
-        replace(p, coming=tuple(late), repealed="".join(reversed(over.groups())) if over else "", doubt=p.doubt or ("the list of laws says that it is repealed or invalid" if doubt else ""), open=(*p.open, *([doubt] if doubt else []), *([f"the head of the law tells of a judgment of the Supreme Court: {court[:400]!r}. See whether it is about {p.label}"] if court else [])))
+        replace(p, coming=tuple(late), repealed="".join(reversed(over.groups())) if over else "", struck=p.struck or ("the list of laws says that it is repealed or invalid" if doubt else ""), open=(*p.open, *([doubt] if doubt else []), *([f"the head of the law tells of a judgment of the Supreme Court: {court[:400]!r}. See whether it is about {p.label}"] if court else [])))
         for p in provisions
     ]
     return Law(named.id, row.title, link, url, headers[RETRIEVED_AT], body, _law._today8(), "", tuple(provisions), one=bool(article), limits=tuple(limits), rules=_rules(provisions[0], file, row) if article else ())

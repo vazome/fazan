@@ -140,6 +140,10 @@ COUNTRIES = {
             "mx", "Mexico", "mx/lft", "76", (".diputados.gob.mx",),
             "Cámara de Diputados del H. Congreso de la Unión, Leyes Federales Vigentes (https://www.diputados.gob.mx/LeyesBiblio/). A compilation for information only (sólo de carácter informativo): the act itself is the one in the Diario Oficial de la Federación. Federal law only.", "Spanish",
         ),
+        Country(
+            "ie", "Ireland", "ie/2004/act/27", "34", (".revisedacts.lawreform.ie", ".irishstatutebook.ie"),
+            "Text of the acts: Houses of the Oireachtas, Oireachtas (Open Data) PSI Licence (https://www.irishstatutebook.ie). Notes and revision: Law Reform Commission (https://revisedacts.lawreform.ie), CC BY 4.0. An administrative consolidation: the act itself is the one that was passed.", "English",
+        ),
     )
 }
 PLACES: dict[str, Country | State | Region] = {**COUNTRIES, **STATES, **REGIONS}  # the US states share the module `us_states`; a region names its module
@@ -272,6 +276,11 @@ _FORMS = (
     ("cr", "cr", _ALL, re.compile(r"(?:cr/|https?://(?:www\.)?sinalevi\.go\.cr/ResultadosNormativa/Informacion\?(?:[^#\s]*&)?param1=)(?P<id>\d{1,7})(?:&[^#\s]*)?(?:#.*)?", re.I)),
     # A federal law of Mexico by the name of its page at the Chamber of Deputies, which is mostly its abbreviation, or the address of that page.
     ("mx", "mx", _ALL, re.compile(r"(?:mx/|https?://(?:www\.)?diputados\.gob\.mx/LeyesBiblio/ref/)(?P<id>[a-z][a-z0-9_]*)(?:\.htm)?(?:[?#].*)?", re.I)),
+    # An Irish act by year and number, as its address on both sites has it: ie/2004/act/27 for No. 27 of 2004.
+    ("ie", "ie", _ALL, re.compile(
+        r"(?:ie/|(?:https?://)?(?:www\.irishstatutebook|irishstatutebook|revisedacts\.lawreform)\.ie/eli/)(?P<id>\d{4}/act/\d+)(?P<provision>/(?:section|schedule)/\w+)?"
+        r"(?:/(?:front|enacted|revised|en|ga|html|print|pdf))*/?(?:[?#].*)?", re.I
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -329,6 +338,10 @@ def _written(source: str, number: str) -> str:
         return f"no/{'lov' if kind.lower() == 'lov' else 'forskrift'}/{day.replace('/', '-')}"
     if source == "se":
         return f"se/{number.replace('-', ':')}"
+    if source == "de":
+        return f"de/{number.lower()}"
+    if source == "ie":
+        return f"ie/{number.lower()}"
     if source == "li":
         year, issue = re.search(r"(\d{4})(?:\.| Nr\.? ?|(?=\d{6}))(\d{1,3})", number, re.I).groups()
         return f"li/{year}.{int(issue):03d}"
