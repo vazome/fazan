@@ -1,4 +1,4 @@
-"""The laws of the Australian states from their official sites, all CC BY 4.0: `fazan law au-qld search|text|applicable`, and the
+"""The laws of the Australian states from their official sites, most of them CC BY 4.0: `fazan law au-qld search|text|applicable`, and the
 others in the same way.
 
 Queensland and Tasmania are read here. The states in `READERS` have a module of their own for their files, and share the commands.
@@ -56,7 +56,7 @@ SITES = {
 }
 
 
-READERS = {"au-sa": "au_states_sa", "au-wa": "au_states_wa", "au-nt": "au_states_nt"}  # state -> its module, with a Book and a function search
+READERS = {"au-sa": "au_states_sa", "au-wa": "au_states_wa", "au-nt": "au_states_nt", "au-vic": "au_states_vic"}  # state -> its module, with a Book and a function search
 CODES = (*SITES, *READERS)
 
 

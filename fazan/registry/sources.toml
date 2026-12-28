@@ -289,6 +289,11 @@ names = ["Northern Territory Legislation", "Northern Territory", "Office of the 
 homepage = "https://legislation.nt.gov.au"
 
 [[body]]
+id = "au-vic-legislation"
+names = ["Victorian legislation", "Victoria", "Office of the Chief Parliamentary Counsel (Victoria)"]
+homepage = "https://www.legislation.vic.gov.au"
+
+[[body]]
 id = "hk-elegislation"
 names = ["Hong Kong e-Legislation", "Hong Kong", "HKeL", "Department of Justice (Hong Kong)", "Hong Kong SAR", "Laws of Hong Kong"]
 homepage = "https://www.elegislation.gov.hk"
@@ -1445,6 +1450,16 @@ bodies = ["au-nt-legislation"]
 url = "https://legislation.nt.gov.au/"
 command = "fazan search --in au-nt <words>, then fazan compare <number> <section>"
 holds = "Acts and subordinate legislation of the Northern Territory, each version with its first and last day: since March 2000 in the tenancy act. The endnotes say when the parts of an act commenced. Of a repealed law only the last text is read. No court rulings and no federal law"
+law = true
+automation = "allowed"
+checked = 2026-12-28
+
+[[source]]
+id = "au/vic-legislation"
+bodies = ["au-vic-legislation"]
+url = "https://www.legislation.vic.gov.au/"
+command = "fazan search --in au-vic <words>, then fazan compare <number> <section>"
+holds = "Acts and statutory rules of Victoria, each numbered version with its first day: since July 2003 in the tenancy act, older ones are PDFs that are not read. The endnotes say when the parts of an act commenced, and notices beside a version tell of changes from an earlier day. All rights reserved: for personal use only. No court rulings and no federal law"
 law = true
 automation = "allowed"
 checked = 2026-12-28

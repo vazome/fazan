@@ -1,6 +1,6 @@
 # Laws of Australian states
 
-Acts and regulations of Queensland, South Australia, Tasmania, Western Australia and the Northern Territory, compared by date. **Not here: court rulings, federal law ([au.md](au.md)), and the law of the other states and territories.** Rent, most crimes, contracts and most work-safety law are state law, and a federal act can still stand above them: say in the answer what you did not look into.
+Acts and regulations of Queensland, South Australia, Tasmania, Victoria, Western Australia and the Northern Territory, compared by date. **Not here: court rulings, federal law ([au.md](au.md)), and the law of the other states and territories.** Rent, most crimes, contracts and most work-safety law are state law, and a federal act can still stand above them: say in the answer what you did not look into.
 
 ```bash
 fazan search --in au-qld residential tenancies
@@ -9,7 +9,7 @@ fazan law au-tas text au-tas/act-1997-082 --article 20 --as-of 20200110
 fazan compare au-sa/a/residential-tenancies-act-1995 80
 ```
 
-- **The number** is the code of the state, then the number on its site: `act-2008-073` is Act No. 73 of 2008. Regulations are `sl-2025-0089` in Queensland and `sr-2012-122` in Tasmania. South Australia has no such number: it is `a/` for an act or `r/` for regulations and rules, then the title in small letters with dashes. Western Australia has the number of its page: `a693` for an act, `s4744` for regulations. The Northern Territory has the title as its address writes it, without apostrophes and with `bylaws` for by-laws. The address of a law on the site works too, with its day and section.
+- **The number** is the code of the state, then the number on its site: `act-2008-073` is Act No. 73 of 2008. Regulations are `sl-2025-0089` in Queensland and `sr-2012-122` in Tasmania. South Australia has no such number: it is `a/` for an act or `r/` for regulations and rules, then the title in small letters with dashes. Western Australia has the number of its page: `a693` for an act, `s4744` for regulations. The Northern Territory has the title as its address writes it, without apostrophes and with `bylaws` for by-laws. Victoria has `acts/` or `statutory-rules/`, then the title as the address of the site writes it. The address of a law on the site works too, with its day and section.
 - **A provision** is `57`, `57A`, `"Schedule 1"` or `"Schedule 1 section 302"`. `57(1)` gives the whole section. The Criminal Codes are schedules of their acts: write the number alone.
 
 | State | Number | The words of a day are proven by |
@@ -19,6 +19,7 @@ fazan compare au-sa/a/residential-tenancies-act-1995 80
 | Tasmania | `au-tas/act-1997-082` + `20` | the site's version for that day, from about 1 February 1997 |
 | Western Australia | `au-wa/a693` + `30` | the site's HTML file for that day, in the tenancy act from 15 November 2005 |
 | Northern Territory | `au-nt/residential-tenancies-act-1999` + `41` | the site's Word file for that day, which must name the same first day as the list of the site. In the tenancy act the files begin on 1 March 2000 |
+| Victoria | `au-vic/acts/residential-tenancies-act-1997` + `31` | the site's Word file for that day, which must name the same first day as the list of the site. In the tenancy act the files begin on 1 July 2003; older versions are PDFs |
 
 ## What stops you, and why
 
@@ -67,6 +68,20 @@ fazan compare au-sa/a/residential-tenancies-act-1995 80
 - The Criminal Code is Schedule I of its act, written here as Schedule 1. The act has another Schedule 1 inside the code: `"Schedule 1.2"`.
 - The copy is not official, and must not be called so.
 
+## Victoria
+
+- **For personal use only.** The site reserves all rights. Read one act for one question of the person you help, and keep the copy with them. Quote what the answer needs, and do not publish the saved text. Do not fetch act after act.
+- **The first versions of an act print sections that had not commenced** like all others. The endnotes say when each part did, and the tool goes by them. "commenced in steps" means that they leave your section open: read endnote 1.
+- **"a notice of the site about this version":** the site puts a notice beside a version when a later act changed it from an earlier day, or when it has a misprint. The text does not have that change, so the answer is not known until you have read the notice.
+- **"at the latest, and the version of the day does not have that change":** an act that was passed later counts from before your day. Read that act.
+- **"does not list the versions between":** a numbered version is missing from the list. Look at the next one and at its table of amendments.
+- **"the file has no list of them":** the file does not say which amendments are still to commence. Look at the acts passed lately.
+- **"could not be worked into the text":** an act changed your section, and the words it wanted to change were not there. Read the explanation under the section.
+- The rules on older cases are mostly in a schedule of the act. The act that made the change is read as it was made, and shown as `no-45-of-2018`. Changes by statutory rules (`sr-2021-21`) are not read: the comparison is then incomplete until you have looked.
+- A small `amended by` under a section is a note of the site. Notes and examples printed in the section itself belong to acts passed since 2001; in an older act look whether an act put them in.
+- In old files Word writes "Penalty:" itself, and the text here lacks it: "5 penalty units."
+- The Word file is not the authorised version. That is the PDF on the page of the same version.
+
 ## Reading the text
 
 - `text of the act since` is the start of the version of the whole act. The section can be older.
@@ -75,4 +90,4 @@ fazan compare au-sa/a/residential-tenancies-act-1995 80
 
 ## Other states and territories
 
-No comparison here. Give the person the official site: [New South Wales](https://legislation.nsw.gov.au), [Victoria](https://www.legislation.vic.gov.au), [ACT](https://www.legislation.act.gov.au).
+No comparison here. Give the person the official site: [New South Wales](https://legislation.nsw.gov.au), [ACT](https://www.legislation.act.gov.au).

@@ -66,6 +66,11 @@ AUSTRALIA: tuple[Region, ...] = (
         "Copied from the Northern Territory legislation website (https://legislation.nt.gov.au). © Northern Territory of Australia. This is not an official version.", "English",
         (r"https?://legislation\.nt\.gov\.au/(?:en/)?Legislation/(?P<id>[a-z0-9]+(?:-[a-z0-9]+)+)/?(?:\?[^#\s]*)?",), False,
     ),
+    Region(
+        "au-vic", "Victoria", "au_states", r"(?:acts|statutory-rules)/[a-z0-9]+(?:-[a-z0-9]+)*", "au-vic/acts/residential-tenancies-act-1997", "31", (".legislation.vic.gov.au",),
+        "Victorian legislation (https://www.legislation.vic.gov.au). © State of Victoria, all rights reserved: a copy for personal use only. This is not an authorised version, which is the PDF on that site.", "English",
+        (r"https?://www\.legislation\.vic\.gov\.au/(?:in-force|repealed-revoked)/(?P<id>(?:acts|statutory-rules)/[a-z0-9]+(?:-[a-z0-9]+)*)(?:/\d+[A-Za-z]*)?/?(?:[?#]\S*)?",), False,
+    ),
 )
 SWITZERLAND: tuple[Region, ...] = (
     Region(
