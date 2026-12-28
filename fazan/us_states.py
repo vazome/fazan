@@ -25,7 +25,7 @@ import re
 from typing import Any, Iterable
 
 from fazan import _law, applicable
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, now_iso, safe_filename, write_artifact
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, Stop, cached_get, die, emit, info, now_iso, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
 from fazan.pdfium import UNSURE
@@ -314,7 +314,13 @@ def cmd_search(a: argparse.Namespace) -> None:
     rules = REGULATIONS.get(a.source)
     rows = _reader(state).search(state, query)
     if rules:
-        found = _reader(rules).search(rules, query)
+        try:
+            found = _reader(rules).search(rules, query)
+        except Stop:  # the statutes come from another site, and what was found there still helps
+            if not rows:
+                raise
+            found = []
+            info(f"WARNING: the regulations of {state.name} could not be searched, for the reason above. These are its statutes only", tool=TOOL)
         rows = [*rows[: max(1, a.limit * 3 // 4, a.limit - len(found))], *found]
     if not rows:
         die(f"The statutes{' and regulations' if rules else ''} of {state.name} have no section with {query!r}. Court rulings{'' if rules else ', regulations'} and local rules are not searched", EXIT_NOT_FOUND, tool=TOOL)

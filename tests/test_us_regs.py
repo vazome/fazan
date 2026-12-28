@@ -284,7 +284,9 @@ class Iowa(StateCase):
         found = self.search("oats", "--limit", "10")
         self.assertEqual((len(found), found[-1]["id"], found[-1]["title"]), (10, "us-ia/iac-99/4.2", "Iowa Admin. Code r. 99—4.2: Give oats to a horse (CHAPTER 4 OATS)"))
         self.site[rules] = b"<h1>Sorry</h1>"
-        self.assertIn("Iowa Administrative Code gave no usable answer", self.refused(EXIT_UPSTREAM, "search", "oats"))
+        self.assertEqual([r["id"] for r in self.search("oats", "--limit", "2")], ["us-ia/70A.1", "us-ia/70A.2"], "what the statutes gave still helps")
+        self.site[code] = b'<div id="searchResultsPane"><p>0 results</p></div>'
+        self.assertIn("Iowa Administrative Code gave no usable answer", self.refused(EXIT_UPSTREAM, "search", "oats"))  # never "not found"
 
 
 if __name__ == "__main__":
