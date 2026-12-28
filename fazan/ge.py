@@ -38,6 +38,7 @@ _WAITS = re.compile(r"\((?:ეს [^()]{0,40})?ამოქმედდეს ([
 _SIGNED = re.compile(r"საქართველოს პრეზიდენტი(?:ს მოვალეობის შემსრულებელი|(?!ს\b))(?:\s*\w\.){0,3}[^.;:,]{0,40}$")
 # The closing article of an act: its sentences on a start, a pause or an end, and the articles that a sentence names, as in "44-ე და 47-ე მუხლები".
 _CLOSING = re.compile(r"(?:ეს|ამ)\s(?:\w+\s)?(?:კანონ|კოდექს).{0,3000}?ამოქმედდ", re.S)
+_WHOLE = re.compile(r"\W*(?:\d+\.\s*)?ეს (?:კანონი|კოდექსი) ამოქმედდეს\b")
 _TIMED = re.compile("ამოქმედდ|შეჩერ|მოქმედებს|ძალაშია")
 _NUMBER = r"\d+[⁰¹²³⁴⁵⁶⁷⁸⁹]*"
 _NAMED = re.compile(rf"({_NUMBER}(?:\s*(?:,|და|[-–—])\s*{_NUMBER})*)\s*მუხლ")
@@ -182,10 +183,18 @@ def _pid(number: str) -> str:
     return re.sub("([⁰¹²³⁴⁵⁶⁷⁸⁹]+)", lambda m: "-" + m[1].translate(str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")), number)
 
 
+def _sentences(words: str) -> list[str]:
+    return re.split(r"\n|(?<=[ა-ჰ])\.\s+", words)
+
+
+def _listed(sentence: str) -> list[str]:
+    """The numbers of articles in a sentence, as its lists have them: "4 და 5"."""
+    return _NAMED.findall(re.sub(r"პირველი(?=\s*(?:მუხლ|,|და|[-–—]))", "1", re.sub(r"\bმე-(?=\d)", "", re.sub(rf"({_NUMBER})-(?:ე|ლი)\b", r"\1", sentence))))
+
+
 def _names(sentence: str, pid: str) -> bool:
     """Whether a sentence names this article, alone or inside "5-ე–9-ე მუხლები"."""
-    plain = re.sub(r"პირველი(?=\s*(?:მუხლ|,|და|[-–—]))", "1", re.sub(r"\bმე-(?=\d)", "", re.sub(rf"({_NUMBER})-(?:ე|ლი)\b", r"\1", sentence)))
-    for listed in _NAMED.findall(plain):
+    for listed in _listed(sentence):
         for part in re.split(r"\s*(?:,|და)\s*", listed):
             first, *rest = (_pid(n) for n in re.split(r"\s*[-–—]\s*", part))
             if pid in (first, *rest) or rest and int(first.partition("-")[0]) <= int(pid.partition("-")[0]) <= int(rest[-1].partition("-")[0]):
@@ -203,6 +212,18 @@ def _starts(clause: str, published: str) -> Start:
     if not found:
         return Start(published, NEVER)
     return found[0] if len(found) == 1 else wide(found)
+
+
+def _start_of_act(words: str, published: str) -> Start:
+    """The start of an act by its closing article. A sentence on the whole act gives it alone when every other one with a time names its articles, since
+    `Reader._apart` blocks those: "article 4 is paused until 2028" says nothing about the start of the act."""
+    timed = [s for s in _sentences(words) if re.search("ამოქმედდეს|შეჩერ", s)]
+    whole = [s for s in timed if _WHOLE.match(s)]
+    if len(whole) == 1 and all(_listed(s) and not re.search(r"\bთავ(?:ი|ის|ისა|ები|ების)\b", s) for s in timed if s is not whole[0]):
+        start = _starts(whole[0], published)
+        if start.certain:
+            return start
+    return _starts(words, published)
 
 
 def _articles(root: Any) -> dict[str, Article]:
@@ -344,8 +365,8 @@ class Law:
         if given := _figures(self._facts_of_act.get("ძალაში შესვლის თარიღი", "")):
             return on_day(given[0])
         for a in reversed(list(self.text(len(self.days) - 1).articles.values())):
-            if "ამოქმედდეს" in (words := " ".join(a.lines)):
-                found = _starts(words, self.published)
+            if "ამოქმედდეს" in " ".join(a.lines):
+                found = _start_of_act("\n".join(a.lines), self.published)
                 return found if found.sure < NEVER else Start(self.published, plus(self.published, months=LONGEST), "Read the closing article of the act for its start")
         return Start(self.published, plus(self.published, months=LONGEST), "The act does not say when it starts")
 
@@ -462,7 +483,7 @@ class Reader:
         """The closing article can give one article, or a part of it, a start of its own, a pause or an end. The table of the page has one day for the whole act."""
         act = self.act
         held = act.text(max(n for n, d in enumerate(act.days) if d <= day)).articles
-        said = [s for p, a in held.items() if p != pid and _CLOSING.search(whole := "\n".join(a.lines)) for s in re.split(r"\n|(?<=[ა-ჰ])\.\s+", whole) if _TIMED.search(s)]
+        said = [s for p, a in held.items() if p != pid and _CLOSING.search(whole := "\n".join(a.lines)) for s in _sentences(whole) if _TIMED.search(s)]
         starts, unclear = [], []
         for s in said:
             if not _names(s, pid):

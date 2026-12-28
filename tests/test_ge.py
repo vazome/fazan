@@ -201,6 +201,13 @@ class Georgia(CountryCase):
         self.assertTrue(self.on("2024-01-01").unread)
         self.assertFalse(self.on("2024-01-01", "5").unread, "the pause is for another article")
 
+    def test_a_pause_of_one_article_is_not_the_start_of_the_act(self) -> None:
+        whole, pause = "1. ეს კოდექსი ამოქმედდეს 2011 წლის 1 იანვრიდან.", "4. ამ კოდექსის 173-ე მუხლის „შ“ ქვეპუნქტის მოქმედება შეჩერდეს 2028 წლის 1 იანვრამდე."
+        self.assertEqual(ge._start_of_act(f"{whole}\n{pause}", "20101012"), ge.on_day("20110101"))
+        for other in ("4. ამ კოდექსის მე-3 თავი ამოქმედდეს 2028 წლის 1 იანვრიდან.", "4. დანარჩენი დებულებები ამოქმედდეს 2028 წლის 1 იანვრიდან."):
+            self.assertEqual(ge._start_of_act(f"{whole}\n{other}", "20101012").sure, "20280101", other)
+        self.assertEqual(ge._start_of_act(f"{whole.replace('ეს კოდექსი', 'ეს კოდექსი, გარდა მე-4 მუხლისა,')}\n2. მე-4 მუხლი ამოქმედდეს 2028 წლის 1 იანვრიდან.", "20101012").sure, "20280101")
+
     def test_the_articles_that_a_sentence_names(self) -> None:
         for said, pid, named in (("44-ე და 47-ე მუხლებისა", "44", True), ("44-ე და 47-ე მუხლებისა", "4", False), ("მე-5–მე-9 მუხლები", "7", True), ("45¹მუხლის", "45-1", True), ("45¹მუხლის", "45", False), ("37-ე მუხლის მე-4 ნაწილისა", "4", False), ("პირველი მუხლი", "1", True)):
             self.assertEqual(ge._names(said, pid), named, (said, pid))
