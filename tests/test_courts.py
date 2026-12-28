@@ -663,3 +663,75 @@ class TestNewYork(CourtCase):
     def test_the_search_is_left_to_a_person(self) -> None:
         self.assertEqual((self.find("kite", self.page())[0], self.requests), (EXIT_USAGE, []))
         self.assertIn("courts text us-ny", sources.find("2024 NY Slip Op 01234")[0]["use"])
+
+
+class TestJapan(CourtCase):
+    country = "jp"
+    WIDE = "凧は風のある日に糸を持つ者がこれを揚げるときにその者に属するものと解するのが相当であっ"  # a full line of the print goes on in the next
+    TEXT = (
+        "令和６年（受）第９０１号\n令和６年１２月９日\n\n凧返還請求事件\n\n第三小法廷判決\n\n主\n\n文\n\n１\n\n本件上告を棄却する。\n理\n\n由\n\n上告代理人の上告受理申立て理由について\n１\n\n本件は、凧の返還を求める事案である。\n- 1 - \n"
+        "２\n\n原審は、凧は風に属するとして、上告人の請求を棄却した。しかしながら、原審の上記判断は是認することができない。\n３\n\n"
+        f"{WIDE}\nて、このことは糸の長さによらない。\n４\n\nよって、裁判官風野太郎の反対意見があるほか、裁判官全員一致の意見で、主文のとおり判決する。\n裁判官風野太郎の反対意見は、次のとおりである。\n凧は誰のものでもないと考える。\n"
+        "(裁判長裁判官\n糸川花子\n\n裁判官\n\n風野太郎)\n"
+    )
+
+    def site(self, *, rows: int = 1, number: str = "令和6(受)901", day: str = "令和6年12月9日", iso: str = "2024-12-09", court: str = "最高裁判所第三小法廷", pdf: bytes = b"%PDF-1.4") -> Any:
+        row = f'<tr><th><a href="./../90001/detail2/index.html">最高裁判例</a></th><td><p>\n{number}\n凧返還請求事件</p><p>{day} {court} 判決 棄却 東京高等裁判所 令和5(ネ)1</p></td></tr>'
+        metas = {"composite_jiken_number": number, "judge_date_wareki": day, "judge_date": f"{iso} 00:00:00", "court_name": court, "pdf_url": "https://www.courts.go.jp/assets/hanrei/hanrei-pdf-90001.pdf", "judge_type_name": "判決", "jiken_name": "凧返還請求事件"}
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            if request.url.path.endswith(".pdf"):
+                return httpx.Response(200, content=pdf)
+            if "search2" in request.url.path:
+                self.assertEqual(request.url.params["courtCaseType"], "1")  # without it the site says that it has nothing
+                found = f"<p>{rows}件中 1～{rows}件を表示</p><table>{row * rows}</table>" if rows else "<p>該当する裁判例がありませんでした。</p>"
+                return httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, text=f"<html><body><p>※「該当する裁判例がありませんでした。」と表示された場合</p>{found}</body></html>")
+            return httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, text="<html><head>" + "".join(f'<meta name="{k}" content="{v}">' for k, v in metas.items()) + "</head><body><dl><dt>裁判要旨</dt><dd>凧は糸を持つ者に属する。</dd></dl></body></html>")
+        return answer
+
+    def read(self, asked: str = "令和6(受)901", text: str = "", **more: Any) -> tuple[int, list[dict], str]:
+        return self.run_cli(["courts", "text", "jp", asked], self.site(**more), pdf_text=text or self.TEXT)
+
+    def test_a_decision_and_whose_words_it_holds(self) -> None:
+        for asked in ("令和6(受)901", "令和６年（受）第９０１号", "最高裁 令和6年(受)第901号", "https://www.courts.go.jp/hanrei/90001/detail2/index.html", "https://www.courts.go.jp/app/hanrei_jp/detail2?id=90001"):
+            with self.subTest(asked):
+                code, rows, err = self.read(asked)
+                self.assertEqual(code, 0, err)
+        r = rows[1]
+        self.assertEqual((r["id"], r["decision_date"], r["jurisdiction"], r["type"], r["separate_opinions"]), ("令和6(受)901", "2024-12-09", "jp", "判決", 1))
+        self.assertTrue(r["path"].endswith("2024-12-09_90001.md"), r["path"])  # 昭和6(オ)901 must not overwrite it
+        good = self.check("その者に属するものと解するのが相当であって、このことは糸の長さによらない。")  # over the end of a printed line
+        self.assertEqual((good["result"], [w for w in good["warnings"] if "stand under" in w]), ("passed", []))
+        self.assertEqual(self.check("その者に属するものと解するのが相当であって、このことは風の強さによらない。")["result"], "blocked")
+        self.assertIn("Separate opinion", " ".join(self.check("凧は誰のものでもないと考える。")["warnings"]))
+        self.assertIn("Court below", " ".join(self.check("凧は風に属するとして、上告人の請求を棄却した。")["warnings"]))
+        self.assertNotIn("stand under", " ".join(self.check("原審の上記判断は是認することができない。")["warnings"]))
+        self.assertEqual(self.check("凧は糸を持つ者に属する。")["result"], "blocked")  # the summary of the editors
+
+    def test_lines_and_readings(self) -> None:
+        cut = "凧は風のある日に糸を持つ者がこれを揚げるときにその者に属すると解されるのであり前記２"
+        self.assertEqual(courts._jp_paragraphs(f"{cut}\n(1)\nのとおり 購 われた凧についても同じである。\nあ\n３\n\n次の点\n"), [f"{cut}(1)のとおり購われた凧についても同じである。", "あ", "３ 次の点"])
+        self.assertEqual(courts._jp_paragraphs(f"{cut}\nあがな\n\n号の凧も同じである。"), [f"{cut}号の凧も同じである。"])
+        told = ["２ 原審は、次のとおり判断した。", "(1) 凧は風に属する。", "３ 凧は糸に属する。"]
+        self.assertEqual(courts._jp_speakers(told), [courts.BELOW, *told[:2], courts.OWN, told[2]])
+
+    def test_what_is_not_the_decision_asked_for(self) -> None:
+        for more, code in (({"rows": 0}, EXIT_NOT_FOUND), ({"rows": 2}, EXIT_USAGE), ({"number": "令和6(受)902"}, EXIT_NOT_FOUND), ({"iso": "2024-12-10"}, EXIT_NOT_FOUND), ({"court": "東京高等裁判所"}, EXIT_NOT_FOUND), ({"pdf": b"<html>"}, EXIT_UPSTREAM), ({"text": self.TEXT.replace("９０１", "９０２")}, EXIT_NOT_FOUND), ({"asked": "令和6(ヘ)901"}, EXIT_USAGE)):
+            with self.subTest(more):
+                found, rows, err = self.read(**more)
+                self.assertEqual((found, rows, self.out.exists()), (code, [], False), err)
+        self.refused("901", self.site(), EXIT_USAGE)
+
+    def test_an_opinion_that_was_not_found_is_told(self) -> None:
+        self.assertIn("did not find where it begins", self.read(text=self.TEXT.replace("反対意見は、次のとおりである。", "反対意見。"))[2])
+
+    def test_search(self) -> None:
+        code, rows, err = self.find("凧 糸", self.site(), "--from", "20190501", "--to", "20241231")
+        self.assertEqual((code, rows[0]["id"], rows[0]["decision_date"]), (0, "令和6(受)901", "2024-12-09"), err)
+        asked = self.requests[-1].url.params
+        self.assertEqual([asked[k] for k in ("query1", "query2", "filter[judgeGengoFrom]", "filter[judgeYearFrom]", "filter[judgeYearTo]")], ["凧", "糸", "令和", "1", "6"])
+        self.assertEqual(self.find("凧", self.site(rows=0))[0], EXIT_NOT_FOUND)
+        self.assertEqual(self.find("凧", self.site(), "--to", "20201231")[0], EXIT_UPSTREAM)  # the site did not keep to the days
+        self.assertEqual(self.find("凧 糸 風", self.site())[0], EXIT_USAGE)
+        self.assertEqual(self.find("凧", lambda request: httpx.Response(200, text="<html><body>Sorry</body></html>"))[0], EXIT_UPSTREAM)
+        self.assertIn("courts text jp", sources.find("平成24年(受)第2280号")[0]["use"])

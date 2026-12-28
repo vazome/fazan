@@ -232,6 +232,9 @@ def pdf_text(body: bytes, *, marks: bool = False) -> str:
 
 def scanned_pages(body: bytes) -> list[int]:
     """The pages of a PDF that show much more than their few readable words: scans, maps, text drawn as curves."""
+    def count(text: str) -> int:  # Chinese and Japanese set no spaces: two of their characters count as a word
+        return len(text.split()) + len(re.findall(r"[ぁ-ヿ㐀-鿿]", text)) // 2
+
     def hidden(words: int, dark: float) -> bool:
         # In real documents 100 printed words blacken about 2% of a page, and a logo or a line less than 1%.
         return words < 80 and dark > 1.5 + 0.03 * words
@@ -242,7 +245,7 @@ def scanned_pages(body: bytes) -> list[int]:
     out = []
     try:
         for n, page in enumerate(run("pdftotext", "-enc", "UTF-8", "-", "-").split(b"\f")[:-1], 1):
-            words = len(page.split())
+            words = count(page.decode("utf-8", "replace"))
             if words < 80:
                 dots = run("pdftoppm", "-gray", "-r", "20", "-f", str(n), "-l", str(n), "-").split(b"\n", 3)[3]
                 if hidden(words, 100 * sum(dot < 170 for dot in dots) / len(dots)):
@@ -250,7 +253,7 @@ def scanned_pages(body: bytes) -> list[int]:
         return out
     except FileNotFoundError:  # poppler is not installed
         pages, problem = pdfium.read(body, dark=True)
-        out = [n for n, p in enumerate(pages, 1) if hidden(len(p.text.split()), p.dark)]
+        out = [n for n, p in enumerate(pages, 1) if hidden(count(p.text), p.dark)]
     except (OSError, IndexError, subprocess.TimeoutExpired) as exc:
         problem = str(exc)
     if problem:

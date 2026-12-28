@@ -674,6 +674,11 @@ names = ["Riigi Teataja", "Estonia", "Estonian", "Eesti"]
 homepage = "https://www.riigiteataja.ee"
 
 [[body]]
+id = "jp-courts"
+names = ["Supreme Court of Japan", "Courts in Japan", "最高裁判所", "裁判所"]
+homepage = "https://www.courts.go.jp/"
+
+[[body]]
 id = "jp-law"
 names = ["e-Gov", "e-Gov法令検索", "Japan", "Japanese", "日本"]
 homepage = "https://laws.e-gov.go.jp"
@@ -2250,6 +2255,15 @@ holds = "Estonian laws and national regulations in Estonian, with every version 
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "jp/supreme-court"
+bodies = ["jp-courts"]
+url = "https://www.courts.go.jp/hanrei/search2/index.html"
+command = "fazan law courts search jp <word>, then fazan law courts text jp \"<平成24(受)2280>\""
+holds = "decisions of the Supreme Court of Japan in Japanese: the newer ones, and those of its printed reports since 1947. Not all decisions are there. Names are replaced by letters, and the site says that a text may differ from the original. Fazan reads none of the lower courts, and nothing tells whether a later decision changed the case law"
+automation = "allowed"
+checked = 2026-12-28
 
 [[source]]
 id = "jp/laws"

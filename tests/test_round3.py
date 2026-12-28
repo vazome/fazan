@@ -1306,6 +1306,10 @@ class TestRound3(Case):
             return mock.Mock(stdout=b"P5\n10 100\n255\n" + b"\x00" * dark + b"\xff" * (1000 - dark))
         with mock.patch.object(_law.subprocess, "run", run):
             self.assertEqual(_law.scanned_pages(b"%PDF"), [2, 3])
+        def japanese(command: tuple[str, ...], **_: object) -> mock.Mock:  # a full page without one space, and a page with a header only
+            return mock.Mock(stdout="\f".join(("凧は糸を持つ者に属する。" * 60, "凧の図", "")).encode() if command[0] == "pdftotext" else b"P5\n10 100\n255\n" + b"\x00" * 70 + b"\xff" * 930)
+        with mock.patch.object(_law.subprocess, "run", japanese):
+            self.assertEqual(_law.scanned_pages(b"%PDF"), [2])
         with mock.patch.object(_law.subprocess, "run", side_effect=FileNotFoundError), contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(_law.scanned_pages(b"%PDF"), [])
         self.assertIn("could not be searched", err.getvalue())

@@ -51,6 +51,7 @@ class Decision:
     citation_url: str
     ext: str = ".html"
     fields: dict[str, Any] = field(default_factory=dict)
+    file: str = ""  # the name of the file, where the number has letters that a file name cannot keep
 
 
 @dataclass(frozen=True)
@@ -671,7 +672,7 @@ def cmd_text(a: argparse.Namespace) -> None:
     info("read around the words you quote: the text also tells what the parties said. It names no later decision", tool=TOOL)
     _law.save_document(
         a.out,
-        safe_filename("".join(c for c in unicodedata.normalize("NFKD", f"{a.country.upper()}_{a.prefix}{d.id}") if not unicodedata.combining(c)).replace(". ", "_")),
+        safe_filename("".join(c for c in unicodedata.normalize("NFKD", f"{a.country.upper()}_{a.prefix}{d.file or d.id}") if not unicodedata.combining(c)).replace(". ", "_")),
         d.ext,
         d.page.body,
         text,

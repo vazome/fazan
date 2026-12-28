@@ -69,6 +69,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Lower US federal courts (not all: nothing from S.D.N.Y. and 18 others; no state courts) | `fazan law us-courts text "ca7 20-1411"`, with a free key `fazan law us-courts search "<words>" --court ca7` | [us.md](references/us.md) |
 | US immigration appeals (BIA, Attorney General), by citation | `fazan law courts text us-bia "24 I&N Dec. 824"`, `fazan law courts search us-bia "<words of the summary>"` | [us.md](references/us.md) |
 | New York State courts, by slip opinion number; no search | `fazan law courts text us-ny "2020 NY Slip Op 00999"` | [us.md](references/us.md) |
+| Supreme Court of Japan, in Japanese | `fazan law courts search jp 借家権`, `fazan law courts text jp "平成24(受)2280"` | [jp.md](references/jp.md) |
 | Dutch courts, by ECLI or by court and day; no search by words | `fazan law nl-courts text ECLI:NL:RVS:2022:93`, `fazan law nl-courts list --court HR --from YYYYMMDD --to YYYYMMDD` | [nl.md](references/nl.md) |
 | Belgian courts (Constitutional Court, Cassation and others), by ECLI; no search by words | `fazan law courts text be ECLI:BE:CASS:2020:ARR.20200109.1N.1`, `fazan law courts text be 1/2024` | [be.md](references/be.md) |
 | Highest courts of Sweden, Estonia and Czechia; courts of Hong Kong | `fazan law courts search se\|ee\|cz\|cz-admin\|hk "<words>"`, `text se\|ee\|cz\|cz-admin\|hk "<number>"` | the file of the country, such as [se.md](references/se.md) |
