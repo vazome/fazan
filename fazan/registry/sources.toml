@@ -3241,3 +3241,18 @@ holds = "laws and decree laws of Turkey in today's wording only, proven back to 
 law = true
 automation = "allowed"
 checked = 2026-12-28
+
+[[body]]
+id = "mc-law"
+names = ["Legimonaco", "Monaco", "Principauté de Monaco", "Monégasque law", "Journal de Monaco"]
+homepage = "https://legimonaco.mc"
+
+[[source]]
+id = "mc/laws"
+bodies = ["mc-law"]
+url = "https://legimonaco.mc/"
+command = "fazan search --in mc <words>, then fazan compare <number> <article>"
+holds = "codes, laws, ordinances and ministerial orders of Monaco in every version since about 2006, with the first day of each article's words. The printed Journal de Monaco counts"
+law = true
+automation = "allowed"
+checked = 2026-12-28

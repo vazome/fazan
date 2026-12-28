@@ -160,6 +160,10 @@ COUNTRIES = {
             "tr", "Turkey", "tr/1.5.4857", "41", (".mevzuat.gov.tr",),
             "Mevzuat Bilgi Sistemi, T.C. Cumhurbaşkanlığı Hukuk ve Mevzuat Genel Müdürlüğü (https://www.mevzuat.gov.tr). A consolidated text: the act itself is the one in the Resmî Gazete.", "Turkish",
         ),
+        Country(
+            "mc", "Monaco", "mc/loi/1963/03-16-729", "2", (".legimonaco.mc",),
+            "Legimonaco, Direction des Affaires Juridiques, Gouvernement Princier de Monaco (https://legimonaco.mc). Reuse free of charge only. The consolidated text is for information: seule la version imprimée du Journal de Monaco fait foi.", "French",
+        ),
     )
 }
 PLACES: dict[str, Country | State | Region] = {**COUNTRIES, **STATES, **REGIONS}  # the US states share the module `us_states`; a region names its module
@@ -316,6 +320,10 @@ _FORMS = (
         r"(?:tr/(?P<id>\d{1,2}\.\d\.\d+)"
         r"|https?://(?:www\.)?mevzuat\.gov\.tr/(?:MevzuatMetin/(?P<address>\d{1,2}\.\d\.\d+)\.(?:pdf|docx?)|(?:anasayfa/MevzuatFihristDetayIframe|mevzuat)/?\?(?P<cited>(?:&?Mevzuat(?:No|Tur|Tertip)=\d+){3})))(?:#.*)?", re.I
     )),
+    # An act of Monaco by the end of its address: mc/code/code-civil, mc/loi/1963/03-16-729, mc/constitution.
+    ("mc", "mc", _ALL, re.compile(
+        r"(?:mc/|https?://(?:www\.)?legimonaco\.mc/(?:tnc/)?)(?P<id>constitution|code/[a-z0-9-]+|(?:loi|ordonnance-loi|ordonnance|arrete-[a-z]+|decision-[a-z]+|autre-texte-reglementaire)/\d{4}/\d\d-\d\d-[\w.-]+?)(?:@\d{4}\.\d\d\.\d\d)?/?(?:[?#].*)?", re.I
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -390,6 +398,8 @@ def _written(source: str, number: str) -> str:
         return f"li/{year}.{int(issue):03d}"
     if source in ("de", "mx"):
         return f"{source}/{number.lower()}"
+    if source == "mc":
+        return f"mc/{number.lower()}"
     if source == "tr":
         if "=" in number:
             told = {name.lower(): value for name, value in re.findall(r"Mevzuat(\w+)=(\d+)", number, re.I)}
