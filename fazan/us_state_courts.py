@@ -287,8 +287,8 @@ def _sd_read(ref: tuple[int, int]) -> Decision:
     if day != row["day"]:
         info(f"the opinion says that it was filed on {day}, and the list of the site has {row['day']}: the day of the opinion is taken", tool=TOOL)
     whole = " ".join(line.text for lines in pages for line in lines)
-    votes = re.search(r"\[¶\d+\.\] [^\[]{0,200}\b(?:Justice|Judge)s?, (?:dissents?\b|concurs? (?:specially|in part)\b)", whole)
-    lines, told = _opinions(pages, page, _sd_opens, f"{row['name']}, {asked}", apart=1 if votes else 0)
+    votes = re.findall(r"\[¶\d+\.\] [^\[]{0,200}?\b(?:Justice|Judge)s?, (?:dissents?\b|concurs? (?:specially|in part)\b)(?![^\[]{0,40}without (?:writing|opinion))", whole)
+    lines, told = _opinions(pages, page, _sd_opens, f"{row['name']}, {asked}", apart=len(votes))
     info("WARNING: this is a slip opinion, \"subject to revision and correction\": the bound volumes of the North Western Reporter are the official text", tool=TOOL)
     return Decision(asked, day, "opinion", lines, page, row["url"], ".pdf", fields={"court": SD_COURT, "parties": row["name"], "state_of_text": "slip opinion", "day_on_list": row["day"], **told})
 
@@ -346,7 +346,9 @@ def _me_read(ref: tuple[int, int]) -> Decision:
         _absent(ME_COURT, asked, url, "the day of decision could not be read in its text")
     if revised := re.search(r"\b(?:Revised|Corrected|As amended)\b:? ?[^.]{0,40}", head[:600]):
         info(f"WARNING: the first page says: {revised[0].strip()}", tool=TOOL)
-    lines, told = _opinions(pages, page, _me_opens, asked)
+    # "Majority: KITE, J. Concurrence: ROPE, J. Dissent: KNOT, J." stand under the names of the panel.
+    apart = len(re.findall(r"\b(?:Dissent|Concurrence|Concurring|Dissenting)\b[^:.\[]{0,60}: ?(?=[A-Z]{2})", head.partition("[¶1]")[0]))
+    lines, told = _opinions(pages, page, _me_opens, asked, apart=apart)
     first = next((n for n, line in enumerate(lines) if n > 1 and line.startswith("## ")), len(lines))
     named = re.search(r"\bPanel: ?.*?\bJJ?\.(?:\^\d+|\*)? (.{5,300})$", " ".join(lines[2:first]))
     name = named[1] if named else ""

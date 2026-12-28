@@ -876,7 +876,7 @@ def _bia_read(ref: tuple[int, int]) -> Decision:
         if n > 12 and _BIA_SEPARATE.match(line):
             out.append(SEPARATE)
         out.append(line)
-    if SEPARATE not in out and re.search(r"\b(?:Concurring|Dissenting)\b.{0,40}Opinion\b", " ".join(lines[:80]), re.I):
+    if out.count(SEPARATE) < len(re.findall(r"\b(?:Concurring|Dissenting)\b.{0,40}?Opinion:", " ".join(lines[:80]), re.I)) or SEPARATE not in out and re.search(r"\b(?:Concurring|Dissenting)\b.{0,40}Opinion\b", " ".join(lines[:80]), re.I):
         info("WARNING: single members wrote opinions of their own, and the place where they begin was not found: see whose words you quote", tool=TOOL)
     read = [r for r, _ in newest if r and r[0].volume >= volume]
     said = list(dict.fromkeys(_bia_said(entry, [rows, *read])))  # type: ignore[arg-type]
@@ -1194,6 +1194,9 @@ def _ny_read(ref: tuple[str, str]) -> Decision:
     text = " ".join(lines)
     if SEPARATE not in out and re.search(r"\bdissents?\b(?:(?! from the)).{0,60}\b(?:opinion|memorandum)\b|\((?:dissenting|concurring)", text):
         info("WARNING: the text speaks of a dissent or a concurring opinion, and Fazan did not find where it begins: see whose words you quote", tool=TOOL)
+    votes = len(re.findall(r"\b(?:Judge|Justice|J\.) [\w.'’-]*,? ?(?:concurs|dissents)\b[^.]{0,80}?\bin an? (?:\w+ ){0,3}(?:opinion|memorandum)\b", text))
+    if out.count(SEPARATE) and votes > out.count(SEPARATE):
+        info(f"WARNING: by the votes at the end single judges wrote {votes} opinions, and Fazan found where {out.count(SEPARATE)} of them begin: see whose words you quote", tool=TOOL)
     if _NY_NOTES in out:
         info("the notes at the end belong to the court or to a separate opinion: look for the number of the note in the text to see whose it is", tool=TOOL)
     printed = re.search(rf"{number}(?:\(U\))? ?\[([^\]]+)\]", head)

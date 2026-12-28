@@ -158,6 +158,15 @@ class TestSouthDakota(CourtCase):
         self.assertIn("opinions of single judges: 1. Fazan found where 0", self.ask("2011 S.D. 14", self.site(paper=self.paper(aside="Rope writes for himself.")))[2])
         self.assertIn("Speaker not told", " ".join(self.check("A kite belongs to the person who holds the string")["warnings"]))
 
+    def test_two_opinions_of_single_judges_of_which_one_was_found(self) -> None:
+        paper = self.paper()
+        two = printed([(72, "#99123-a-WK"), (72, "2011 S.D. 14"), (200, "IN THE SUPREME COURT"), (200, "STATE OF SOUTH DAKOTA"), (330, "OPINION FILED 03/02/11"), (0, "")], [
+            (72, "WIND, Justice"), (0, ""), (108, "[¶1.] A kite belongs to the person who holds the string, and the wind has no part"), (72, "in it."), (0, ""), (108, "[¶2.] KNOT, Justice, concurs specially."), (0, ""),
+            (108, "[¶3.] ROPE, Justice, dissents."), (0, ""), (72, "Knot writes for himself."), (0, ""), (108, "[¶4.] A kite with two strings has two owners."), (0, ""), (72, "ROPE, Justice (dissenting)."), (0, ""), (108, "[¶5.] A kite belongs to nobody at all."),
+        ])
+        self.assertNotIn("opinions of single judges: 2", self.ask("2011 S.D. 14", self.site(paper=paper))[2])
+        self.assertIn("opinions of single judges: 2. Fazan found where 1", self.ask("2011 S.D. 14", self.site(paper=two))[2])
+
     def test_what_is_not_there(self) -> None:
         self.refused("2011 S.D. 99", self.site(), EXIT_NOT_FOUND)
         self.refused("2011 S.D. 14", self.site(paper=self.paper(number="2011 S.D. 15")), EXIT_NOT_FOUND)
@@ -175,9 +184,9 @@ class TestSouthDakota(CourtCase):
 class TestMaine(CourtCase):
     country = "us-me"
 
-    def paper(self, number: str = "2031 ME 7", aside: str = "ROPE, J., with whom KNOT, J., joins, dissenting.") -> httpx.Response:
+    def paper(self, number: str = "2031 ME 7", aside: str = "ROPE, J., with whom KNOT, J., joins, dissenting.", votes: str = "") -> httpx.Response:
         return printed([
-            (72, "MAINE SUPREME JUDICIAL COURT Reporter of Decisions"), (72, f"Decision: {number}"), (72, "Docket: Kite-30-1"), (72, "Argued: January 8, 2021"), (72, "Decided: January 23, 2021"), (72, "Panel: WIND, C.J., and GALE, ROPE, and KNOT, JJ."), (0, ""), (0, ""),
+            (72, "MAINE SUPREME JUDICIAL COURT Reporter of Decisions"), (72, f"Decision: {number}"), (72, "Docket: Kite-30-1"), (72, "Argued: January 8, 2021"), (72, "Decided: January 23, 2021"), (72, "Panel: WIND, C.J., and GALE, ROPE, and KNOT, JJ."), (72, votes), (0, ""), (0, ""),
             (250, "ANNA KITE"), (0, ""), (290, "v."), (0, ""), (250, "BEN STRING"), (0, ""), (72, "GALE, J."), (0, ""), (108, "[¶1] A kite belongs to the person who holds the string, and the wind has no part"), (72, "in it. See Hat v. Wind, 1999 ME 1, ¶ 3 (Rope, J., dissenting)."), (0, ""), (108, "The entry is:"),
             (200, "Judgment affirmed."), (0, ""), (72, aside), (0, ""), (108, "[¶2] I would hold that a kite belongs to nobody at all."),
         ])
@@ -199,6 +208,12 @@ class TestMaine(CourtCase):
         self.assertEqual((good["result"], [w for w in good["warnings"] if "stand under" in w]), ("passed", []))
         self.assertIn("Dissent", " ".join(self.check("I would hold that a kite belongs to nobody at all")["warnings"]))
         self.assertIn("courts text us-me", sources.find("2024 ME 10")[0]["use"])
+
+    def test_two_opinions_of_single_judges_of_which_one_was_found(self) -> None:
+        for votes, told in (("Majority: GALE, J. Concurrence: WIND, C.J. Dissent: ROPE, J., and KNOT, J.", True), ("Majority: GALE, J., and WIND, C.J. Dissent: ROPE, J., and KNOT, J.", False)):
+            _, _, err = self.ask("2031 ME 7", self.paper(votes=votes))
+            self.assertEqual("opinions of single judges: 2. Fazan found where 1" in err, told, err)
+            self.assertEqual("Speaker not told" in " ".join(self.check("A kite belongs to the person who holds the string")["warnings"]), told)
 
     def test_what_is_not_there(self) -> None:
         self.refused("2031 ME 7", web("Not Found", 404), EXIT_NOT_FOUND)

@@ -652,6 +652,13 @@ class TestNewYork(CourtCase):
         self.assertNotIn("stand under", " ".join(self.check("Order affirmed, with costs to the kite")["warnings"]))
         self.assertIn("Speaker not marked", " ".join(self.check("The string was never found by anybody")["warnings"]))  # a note of the dissent, printed after the vote
 
+    def test_two_opinions_of_single_judges_of_which_one_was_found(self) -> None:
+        one = self.page()
+        two = self.page(dissent="Knot writes for himself: a kite with two strings has two owners.</p><p>Rope, J. (dissenting).")
+        two = httpx.Response(200, content=two.content.replace(b"concur. Judge Rope", b"concur. Judge Knot concurs in result in a separate concurring opinion. Judge Rope"), headers={"content-type": "text/html"})
+        self.assertNotIn("single judges wrote", self.ask("2024 NY Slip Op 90123", one)[2])
+        self.assertIn("single judges wrote 2 opinions, and Fazan found where 1", self.ask("2024 NY Slip Op 90123", two)[2])
+
     def test_the_line_of_the_votes(self) -> None:
         for line in ("Chief Judge Wind and Judges Gale and Breeze concur. Judge Rope dissents in an opinion.", "Wind, J.P., Gale and Rope, JJ., concur.", "WIND, J.P., GALE, BREEZE and ROPE, JJ., concur.", "Concur—Wind, J.P., Gale, Rope, JJ."):
             self.assertTrue(courts._NY_VOTE.match(line), line)
