@@ -4,7 +4,8 @@ SINALEVI keeps the whole text of a law after each change. It dates such a versio
 can be years before that act starts: the Código Procesal Civil was signed on 3 February 2016 and started on 8 October 2018. So no version
 is taken by its own date. SINALEVI lists the acts that changed an article, and the record of each act has its start ("Fecha de vigencia
 desde"). The words of a day are those of the version in which exactly the acts are worked in that had started. When a later act had
-started and an earlier one had not, no version has the words of that day, and it blocks.
+started and an earlier one had not, no version has the words of that day, and it blocks. A judgment changes the words too, and is not in
+that list. So no version made after the day is read, unless an act signed later reached back to it.
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
+from fazan.starts import plus
 
 TOOL = "law"
 SITE = "https://sinalevi.go.cr"
@@ -45,6 +47,7 @@ _NOTE = re.compile(
 _GONE = re.compile(r"\(\s*(?:T[AÁ]CITAMENTE )?(?:Derogad|Anulad)[oa]s? por", re.I)  # not "Derogado parcialmente", "Derogado el inciso"
 _MOVED = re.compile(r"antiguo art[ií]culo|corr(?:e|i[oó]|ido|iendo|iéndose) la numeraci[oó]n|corrid[oa] (?:la|su) numeraci|corri[oó] (?:la|su)|traslad(?:ad[oa]|[oó]|a) (?:del|el|al) (?:antiguo |presente |numeral |art[ií]culo |\d)|pas[oó] a ser|es ahora", re.I)
 _COURT = re.compile(r"\banulad|inconstitucional", re.I)
+_RULED = re.compile(rf"{_COURT.pattern}|sala constitucional|corte suprema|\bvoto n", re.I)
 
 
 def _flat(words: str) -> str:
@@ -410,8 +413,8 @@ def on(law: _Law, pid: str, label: str, day: str) -> _Wording:
     if waiting and begun and max(a.signed for a in begun) >= (first := min(waiting, key=lambda a: a.signed)).signed:
         late = [a for a in begun if a.signed >= first.signed]
         return unknown(f"{first.name}, signed on {_iso(first.signed)}, had not started on this day, and {late[0].name}, signed on {_iso(late[0].signed)}, had. The versions follow the days of signature, so none has the words of this day")
-    card = law.signed_before(min(a.signed for a in waiting)) if waiting else law.now
     last = max(begun, key=lambda a: a.signed) if begun else None
+    card = law.signed_before(min([plus(max(day, last.signed if last else ""), 1), *(a.signed for a in waiting)]))
     if waiting and (card.made >= min(a.signed for a in waiting) or last and card.made < last.signed):
         return unknown("SINALEVI has no version of the law between the change that had started and the next one")
     text = law.version(card)
@@ -424,7 +427,8 @@ def on(law: _Law, pid: str, label: str, day: str) -> _Wording:
     told = " ".join(a.notes)
     if held := [w for w in waiting if re.search(rf"(?<!\d){re.escape(_number(w))}(?!\d)", told) and len(_number(w)) > 2]:
         return unknown(f"the text of SINALEVI already names {held[0].name}, which had not started")
-    since = max(law.first.begins, law.start(last)) if last and law.start(last) else "" if last else law.first.begins
+    ruled = bool(_RULED.search(told))
+    since = "" if ruled else max(law.first.begins, law.start(last)) if last and law.start(last) else "" if last else law.first.begins
     gaps = [(x, False) for x in a.open]
     if last and any(k.startswith("Reforma total") for k in last.kinds) and _number(last) not in told:
         gaps.append((f"SINALEVI says that {last.name} of {_iso(last.signed)} changed {label}, and no note in the article names it: compare the text with that act", False))
@@ -444,7 +448,8 @@ def on(law: _Law, pid: str, label: str, day: str) -> _Wording:
     marks = [f"in force since {since}" if since else f"text of the act on {day}"]
     if _COURT.search(told):
         marks.append("CHECK: a court annulled or limited a part of these words")
-        gaps.append((f"a note of SINALEVI tells of a judgment on {label}: {told[:400]!r}. Read it", False))
+    if ruled:
+        gaps.append((f"a note of SINALEVI tells of a judgment on {label}, and a judgment can change the words from a day that is not told here: {told[:400]!r}. Read it", False))
     printed = "\n".join([heading(f"{pid} — {label}", marks), *a.lines, *([""] if notes else []), *notes])
     return _Wording("in_force", printed, "\n".join(a.lines), tuple(gaps), text, a, tuple(begun))
 

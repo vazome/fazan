@@ -126,6 +126,16 @@ class CostaRica(CountryCase):
         record, _ = self.compare("2022-09-30", article="3")  # the act that repealed this article had not started
         self.assertEqual(record["act_status"]["day1"], "in_force")
 
+    def test_words_that_a_judgment_changed_are_not_those_of_the_days_before(self) -> None:
+        """The list of changes does not name it: only the versions do."""
+        after = ONE.replace("<p>b) Por d&iacute;a.</p>", "<p>b) Por d&iacute;a y noche.</p><p>(Así reformado el inciso anterior mediante resolución de la Sala Constitucional N° 5 del 1 de febrero de 2021)</p>")
+        self.text(13, page(3, 3, 13, (1, "1", after), (2, "2", LAST_TWO)))
+        record, text = self.compare("2021-01-31", article="1")
+        self.assertEqual(record["decision"], "choose")
+        self.assertIn("### 1 — Artículo 1 [in force since 19950210]\nARTICULO 1.- Esta ley rige el alquiler de bicicletas.\na) Por hora.\nb) Por día.\n", text)
+        self.assertRegex(text, r"### 1 — Artículo 1 \[text of the act on \d{8}\]\n.*\na\) Por hora.\nb\) Por día y noche.")
+        self.assertIn("a judgment can change the words", " ".join(record["gaps"]))
+
     def test_a_resolution_changes_no_law(self) -> None:
         record, text = self.compare("2021-01-01", article="1")
         self.assertEqual((record["decision"], record["changing_acts"]), ("same", [{"id": "cr/500", "rules": 1}]))

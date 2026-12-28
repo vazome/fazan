@@ -24,7 +24,7 @@ SINALEVI dates each version by the day on which the changing act was **signed**.
 
 ## Judgments
 
-The Constitutional Chamber can annul words, and SINALEVI can still print them. Judgments that annulled or interpreted the article are an open point, with their number. A note about one in the article marks it `CHECK`.
+The Constitutional Chamber can annul words, and SINALEVI can still print them. Judgments that annulled or interpreted the article are an open point, with their number. A note about one in the article marks it `CHECK`. A judgment can also change the words, and SINALEVI does not list it among the changes. So the tool never takes a version made after your day, and such words count as proven only for the day asked.
 
 ## What it does not cover
 
