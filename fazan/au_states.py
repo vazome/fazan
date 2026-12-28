@@ -320,7 +320,8 @@ class File:
             for status in root.iterfind(".//coverdata/statusrecord"):
                 head = status.find("heading")
                 words = _clean(" ".join(_flat(t) for t in status.iter("txt")))
-                self.said.append(f"{_flat(head)}: {words}" if head is not None else words)
+                if told := ": ".join(filter(None, (_flat(head) if head is not None else "", words))):  # the site also leaves empty ones
+                    self.said.append(told)
         self._holder(root, [], frozenset(), "", "")
 
     @property

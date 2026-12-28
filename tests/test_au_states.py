@@ -218,6 +218,10 @@ class Queensland(States):
         self.text("2010-07-01", clause("7", "Lanterns", OLD), cover=cover)
         self.assertIn("The Storm Act 2020 modified this legislation", self.gaps(self.compare("2022-01-01")[0]))
 
+    def test_an_empty_note_is_no_open_point(self) -> None:
+        self.text("2010-07-01", clause("7", "Lanterns", OLD), cover="<statusrecord><heading/></statusrecord>")
+        self.assertNotIn("the site says of the version", self.gaps(self.compare("2022-01-01")[0]))
+
     def test_changes_that_wait_for_their_start_are_only_a_note(self) -> None:
         cover = "<statusrecord><heading>Amendments not yet in force</heading><block><txt>2026 Act No. 24.</txt></block></statusrecord>"
         self.text("2023-06-01", clause("7", "Lanterns", NEW, note=by("50")), TRANSITIONAL, cover=cover)
