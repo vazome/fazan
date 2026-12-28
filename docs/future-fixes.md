@@ -32,6 +32,12 @@ Small follow-ups and known edge cases left for later passes.
   - The Netherlands: a later law that counts from an earlier day. The words of the two days differ then, so the result is `choose`.
 - **Austria, new gazettes:** which provision a gazette changes is read from its instructions (`_touches` in `at.py`). One that names a chapter only counts for every provision.
 - **Belgium, two laws of one day:** when two laws were made and published on the same days, Justel's search does not say which one is meant, so the start of the change is not read and the comparison is `incomplete`.
+- **Starts that a source does not tell** (28 December 2026):
+  - Western Australia: the COVID tenancies act of 2020 is shown as in force from 30 March, though its sections 1 and 2 date from 23 April. The page does not say that the start was set back.
+  - Denmark: an edition that holds a change whose start a minister sets later is told only when a note says so.
+  - Tasmania: when the first text of an act is more than two years old, a start that is not proven is an open point and does not block.
+  - Georgia: a chapter with a start of its own is an open point, because the page does not tie articles to chapters.
+- **South Dakota's rules of agencies:** dated histories as JSON, looked at once. The best next state for regulations after Iowa.
 - **Marks of a new source:** `passages.heading()` blocks an unknown mark in the brackets, but not one written into the name of the provision. Look at this when a country is added.
 - **Law finder (`fazan sources find COUNTRY --law`):** it reads the commit messages of the legalize project, so a change of their format breaks it. Finland, Estonia and Poland were left out because main acts were missing there on 25 December 2026.
 - **Trademark registers (`fazan law trademark`):** `--office euipo`, `oepm`, `uspto`, and `inpi` have not been run against live offices with real credentials yet. Compare the first live result from each office against that office's web page.
