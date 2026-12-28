@@ -760,7 +760,7 @@ homepage = "https://www.retsinformation.dk"
 
 [[body]]
 id = "eu-n-lex"
-names = ["N-Lex", "Bulgaria", "Croatia", "Cyprus", "Greece", "Greek", "Lithuania", "Malta", "Romania", "Slovenia"]
+names = ["N-Lex", "Bulgaria", "Croatia", "Cyprus", "Greece", "Greek", "Lithuania", "Romania", "Slovenia"]
 homepage = "https://n-lex.europa.eu"
 
 # ---------------- EU ----------------
@@ -3268,6 +3268,21 @@ bodies = ["gi-law"]
 url = "https://www.gibraltarlaws.gov.gi/"
 command = "fazan search --in gi <words>, then fazan compare <number> <article>"
 holds = "acts and subsidiary legislation of Gibraltar in every version, many since 1984, with the day each section started. The printed Gazette is the authentic text"
+law = true
+automation = "allowed"
+checked = 2026-12-28
+
+[[body]]
+id = "mt-law"
+names = ["Laws of Malta", "Malta", "Maltese law", "Government Gazette of Malta"]
+homepage = "https://legislation.mt"
+
+[[source]]
+id = "mt/laws"
+bodies = ["mt-law"]
+url = "https://legislation.mt/"
+command = "fazan search --in mt <words>, then fazan compare <number> <article>"
+holds = "chapters of the Laws of Malta and subsidiary legislation in every version since about the end of 2020, in English. The Maltese text is official too, and is not read"
 law = true
 automation = "allowed"
 checked = 2026-12-28

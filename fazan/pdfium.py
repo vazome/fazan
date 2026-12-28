@@ -61,6 +61,63 @@ def read(body: bytes, *, places: bool = False, dark: bool = False) -> tuple[list
             doc.close()  # here and not when Python cleans up, which could be in another thread
 
 
+@dataclass(frozen=True)
+class Piece:
+    """Letters that stand together on one line, with the spaces that are typed in the file and no others."""
+
+    text: str
+    x0: float
+    x1: float
+    y: float  # the line they stand on, counted upwards
+
+
+@lru_cache(maxsize=2)
+def pieces(body: bytes) -> tuple[list[list[Piece]], str]:
+    """(the pieces of each page in the order of the file, problem). For texts with words set in spaced letters: other programs take a wide
+    gap for a space and cut such a word into its letters. Where a gap is wider than any space the line is cut into two pieces."""
+    import ctypes
+    import pypdfium2
+    from pypdfium2 import raw
+    out: list[list[Piece]] = []
+    with _LOCK:
+        try:
+            doc = pypdfium2.PdfDocument(body)
+        except pypdfium2.PdfiumError as exc:
+            return [], f"this PDF cannot be opened ({exc})"
+        left, right, low, high, x, y = (ctypes.c_double() for _ in range(6))
+        try:
+            for n in range(len(doc)):
+                page = doc[n]
+                words = page.get_textpage()
+                found: list[Piece] = []
+                letters, at = "", (0.0, 0.0, 0.0)
+                for i in range(raw.FPDFText_CountChars(words)):
+                    code = raw.FPDFText_GetUnicode(words, i)
+                    if raw.FPDFText_IsGenerated(words, i) == 1 or code in (10, 13):
+                        continue
+                    letter = {0: "\ufffd", 2: "-", 0xFFFE: "-"}.get(code) or chr(code)
+                    if not raw.FPDFText_GetCharBox(words, i, left, right, low, high) or not raw.FPDFText_GetCharOrigin(words, i, x, y):
+                        continue
+                    if letter.isspace():
+                        letters += " " if letters else ""
+                        continue
+                    if letters and (abs(y.value - at[2]) > 1.5 or not -1 < left.value - at[1] < 6):
+                        found.append(Piece(letters.rstrip(), *at))
+                        letters = ""
+                    at = (at[0] if letters else left.value, right.value, y.value)
+                    letters += letter
+                if letters.strip():
+                    found.append(Piece(letters.rstrip(), *at))
+                out.append(found)
+                words.close()
+                page.close()
+        except pypdfium2.PdfiumError as exc:
+            return [], f"a page of this PDF cannot be read ({exc})"
+        finally:
+            doc.close()
+    return out, ""
+
+
 def damage(body: bytes) -> str:
     """What is broken in a PDF. PDFium reads the rest and says nothing. pdfminer comes with pdfplumber."""
     from pdfminer.pdfdocument import PDFDocument

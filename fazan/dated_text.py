@@ -104,6 +104,7 @@ class Place:
     search: Callable[[str], list[dict[str, str]]]
     rules: Callable[[By], "list[Unit] | None"]  # what a changing act says on its start and on older cases; None when it could not be read
     refine: Callable[[Act, Version, list[Unit]], list[Unit]] = lambda act, version, units: units  # adds the first day of each provision
+    all_noted: bool = False  # the notes of one version name every change of a provision, also the older ones
 
     @property
     def source(self) -> str:
@@ -186,7 +187,7 @@ def wording(place: Place, act: Act, article: str, day: str) -> Wording:
     early = bool(act.staged[0]) and day < act.staged[0]
     gone = all(u.gone for u in units)
     return Wording(
-        "not_in_force" if gone else "unknown" if early else "in_force",
+        "not_in_force" if gone else "unknown" if early or all(u.doubt and not u.lines for u in units) else "in_force",
         "\n\n".join(_printed(place, u, _marks(act, u, version, day, several)) for u in units),
         "\n\n".join("\n".join([u.title, *u.lines]) for u in units),
         tuple(units),
@@ -232,7 +233,7 @@ def _comparison(place: Place, a: argparse.Namespace, days: dict[str, str]) -> ap
     # A note can name only the last change, so the versions between the dates are read too.
     units = [u for w in found.values() for u in w.units]
     seen = [w.version for w in found.values()]
-    between = [v for v in act.versions if first < v.begins <= last and v not in seen]
+    between = [] if place.all_noted else [v for v in act.versions if first < v.begins <= last and v not in seen]
     units += [u for v in between[-MAX_BETWEEN:] for u in place.find(v.text.units, a.article)]
     if between[:-MAX_BETWEEN]:
         gaps[f"the source has {len(between)} more versions of the act between the dates, and only the newest {MAX_BETWEEN} were read: an act that changed the provision before {_iso(between[-MAX_BETWEEN].begins)} can be missing here. Look at {act.link}"] = False

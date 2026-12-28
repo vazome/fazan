@@ -168,6 +168,10 @@ COUNTRIES = {
             "gi", "Gibraltar", "gi/employment-act-9", "64", (".gibraltarlaws.gov.gi",),
             "Laws of Gibraltar, HM Government of Gibraltar (https://www.gibraltarlaws.gov.gi). The text is for information: the authentic text is the one of the printed Gibraltar Gazette.", "English",
         ),
+        Country(
+            "mt", "Malta", "mt/cap/452", "36", (".legislation.mt",),
+            "Laws of Malta, Office of the State Advocate (https://legislation.mt). © Office of the State Advocate.", "English",
+        ),
     )
 }
 PLACES: dict[str, Country | State | Region] = {**COUNTRIES, **STATES, **REGIONS}  # the US states share the module `us_states`; a region names its module
@@ -330,6 +334,11 @@ _FORMS = (
     )),
     # An act of Gibraltar by the end of its address, which closes with the number of its page: gi/employment-act-9.
     ("gi", "gi", _ALL, re.compile(r"(?:gi/|https?://(?:www\.)?gibraltarlaws\.gov\.gi/legislations/)(?P<id>[a-z0-9-]*[a-z][a-z0-9-]*-\d+)(?:/version/\d\d-\d\d-\d{4})?/?(?:[?#].*)?", re.I)),
+    # A chapter or subsidiary legislation of Malta. "Cap. 486" alone also names a law of Hong Kong, so the words "Laws of Malta" must stand there.
+    ("mt", "mt", _ALL, re.compile(
+        r"(?:mt/|https?://(?:www\.)?legislation\.mt/eli/)(?P<id>cap/\d+[a-z]?|sl/[\da-z]+\.\d+|const)(?:/\d{8})?(?:/(?:eng|mlt))?(?:/[a-z]+)?/?(?:[?#].*)?"
+        r"|(?:cap\.? *|chapter +)(?P<cited>\d+[a-z]?),? *(?:of +the +)?laws +of +malta", re.I
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -404,6 +413,8 @@ def _written(source: str, number: str) -> str:
         return f"li/{year}.{int(issue):03d}"
     if source in ("de", "mx"):
         return f"{source}/{number.lower()}"
+    if source == "mt":
+        return f"mt/{number.lower()}" if "/" in number or number.lower() == "const" else f"mt/cap/{number.lower()}"
     if source == "gi":
         return f"gi/{number.lower()}"
     if source == "mc":
