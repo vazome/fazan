@@ -20,7 +20,9 @@ from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
+from fazan.quotes import cut
 from fazan.regions import SWITZERLAND, Region
+from fazan.starts import apart
 
 TOOL = "law"
 CANTONS = {r.code: r for r in SWITZERLAND if r.module == "ch_cantons"}
@@ -346,6 +348,9 @@ class Law:
         name = f"{u.pid} — {u.label}{f': {u.title}' if u.title else ''}"
         if u.pid.startswith("art_") and (why := self._changed_later(version, text, wanted, day)):
             return "unknown", heading(name, ["CHECK: the collection does not prove the words of this date"]) + "\n[not known]", f"{self.id}, {u.label}: {why}", ()
+        later, since = apart((x for x in text.units if x is not u), wanted, day) if u.pid.startswith("art_") else ("", "")
+        if later:
+            return "unknown", heading(name, ["CHECK: the collection does not prove the words of this date"]) + "\n[not known]", f"{self.id}, {u.label}: the act started in steps, and this provision, or a part of it, may not have started on {_law._iso_date(day)}: {cut(later, 300)}", ()
         back = [c for c in mine if c.starts and c.starts <= day < c.decided]
         told = [f"{u.label}: a change was decided after {_law._iso_date(day)} with effect from before it: {_named(back)}. On that day itself other words stood in the law"] if back else []
         told += [f"{u.label}: the collection gives no first day for this change: {_named(c for c in mine if not c.starts)}"] if any(not c.starts for c in mine) else []
@@ -353,7 +358,7 @@ class Law:
         notes = [f"{source}{n}" for n in (*dict.fromkeys(u.notes), *_acts(mine)[-MAX_RULES:])]
         gone = u.empty and u.pid.startswith("art_")
         ended = max((c.starts for c in mine if re.search(r"aufgehoben|abrog", c.kind, re.I)), default="")
-        mark = f"NOT IN FORCE on this date: repealed{f' from {ended}' if ended else ''}" if gone else f"text of the act since {version.begins}"
+        mark = f"NOT IN FORCE on this date: repealed{f' from {ended}' if ended else ''}" if gone else f"text of the act since {max(version.begins, since)}"
         lines = [NOTHING] if gone else u.lines or ["[only a heading]"]
         return "not_in_force" if gone else "in_force", "\n".join([heading(name, [mark]), *lines, *(["", *notes] if notes else [])]), "", tuple(told)
 

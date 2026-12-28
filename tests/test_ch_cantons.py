@@ -147,6 +147,13 @@ class Cantons(CountryCase):
         self.assertTrue(any("an older act can have governed then" in g for g in record["gaps"]))
         self.fails(EXIT_NOT_FOUND, "the act starts on 2016-01-01", "text", self.act, "--as-of", "20150801")
 
+    def test_an_act_that_started_in_steps(self) -> None:
+        """The order of the government stands behind the last article. The site dates the act from its first step."""
+        for order in ("1. Folgende Bestimmungen treten am 1. Januar 2016 in Kraft: – Artikel 7. 2. Alle übrigen Bestimmungen treten am 1. Januar 2018 in Kraft.", "Les articles 2 à 5 entrent en vigueur le 1er janvier 2018."):
+            self.site[f"{LAW}/versions/1"] = law(V1, OLD_PAGE.replace("</div><div class='footnotes'>", article("30", "Inkrafttreten", order) + "</div><div class='footnotes'>", 1), (V1,))
+            self.fails(EXIT_UPSTREAM, "may not have started on 2017-06-01", "text", self.act, "--article", "4", "--as-of", "20170601")
+            self.assertIn("text of the act since 20180101", self.run_law("text", self.act, "--article", "4", "--as-of", "20200501")[1])
+
     def test_a_reprint_is_not_the_start_of_an_old_act(self) -> None:
         """Basel-Landschaft gives 2009 as the start of an act of 1974."""
         old = version(1, "Version in Kraft von: 01.04.2011 bis: 31.12.2021 (Beschlussdatum: 27.01.2011)", act="vom 07.02.1974, in Kraft seit: 01.01.2009")
