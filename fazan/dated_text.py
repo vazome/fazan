@@ -19,6 +19,7 @@ from fazan.passages import RULES, SECTION, heading, note
 TOOL = "law"
 NO_WORDS = "[no words on this date]"
 IMAGE = "[IMAGE: see the page]"
+NEVER = "99999999"  # a start that has no day yet
 MAX_RULES = 6  # changing acts read for the rules of one comparison
 MAX_BETWEEN = 5  # versions between the dates of a case that are read for their notes
 
@@ -49,6 +50,8 @@ class Unit:
     speaks: bool = False  # it tells when the act starts, or what holds for older cases
     code: str = ""  # what the source calls it in its addresses
     open: tuple[str, ...] = ()  # for the reader to judge
+    starts: str = ""  # when it started later than the act: the day, or NEVER
+    doubt: str = ""  # why these may not be its words: blocks
 
 
 @dataclass(frozen=True)
@@ -81,6 +84,7 @@ class Act:
     made: str = ""  # a day on which it was certainly not in force yet, such as that of its passing
     over: str = ""  # from this day on it is repealed
     unsure: str = ""  # why it is not known which version is in force since the last one
+    holes: tuple[str, ...] = ()  # days on which the act changed, of which the source keeps no version
     limits: tuple[str, ...] = ()  # what the source never tells, for every answer
     missing: dict[str, bool] = field(default_factory=dict)  # changes that today's text lacks: True when that is certain
     staged: tuple[str, str] = ("", "")  # (day, rule): until this day some provisions had not started, by this rule of the act
@@ -131,20 +135,26 @@ def _version(act: Act, day: str) -> tuple[Version | None, str, str, str]:
     first = act.versions[0].begins if act.versions else ""
     if act.over and act.over <= day:
         return None, "not_in_force", f"NOT IN FORCE on this date: the act is repealed from {act.over}", ""
+    not_yet = lambda starts: (None, "not_yet_in_force", f"NOT YET IN FORCE on this date: the act {'has no day of its start yet' if starts == NEVER else f'started on {starts}' if starts else 'was not made yet'}", "")  # noqa: E731
+    if act.began and day < act.began:
+        return not_yet(act.began)
+    if act.made and day <= act.made:
+        return not_yet("")
     if version := act.at(day):
+        if hole := next((h for h in act.holes if version.begins < h <= day), ""):
+            return None, "unknown", "CHECK: the words of this date are not known", f"{act.id} changed on {_iso(hole)}, and the source keeps no text of that day. For {_iso(day)} read the act that changed it"
         if act.unsure and version is act.versions[-1]:
             return None, "unknown", "CHECK: the words of this date are not known", f"{act.id}, {_iso(day)}: {act.unsure}"
         return version, "in_force", "", ""
-    if act.began and day < act.began or act.made and day <= act.made:
-        starts = act.began or (first if act.began == first else "")
-        return None, "not_yet_in_force", f"NOT YET IN FORCE on this date: the act {f'started on {starts}' if starts else 'was not made yet'}", ""
     told = f"the first text of {act.id} that the source keeps starts on {_iso(first)}" if first else f"the source keeps no text of {act.id}"
     return None, "unknown", "CHECK: the source has no text of the act this old", f"{told}, and the act is older. For {_iso(day)} look in the official gazette of the time"
 
 
 def _marks(act: Act, u: Unit, version: Version, day: str, several: int) -> list[str]:
     if u.gone:
-        return ["NOT IN FORCE on this date: repealed"]
+        return [f"NOT IN FORCE on this date: {'the number stands empty' if any(re.match(r'Not (?:in )?use', n, re.I) for n in u.notes) else 'repealed'}"]
+    if u.starts > day:
+        return ["NOT YET IN FORCE on this date"]
     out = [f"CHECK: the act has {several} provisions of this number"] if several > 1 else []
     if act.staged[0] and day < act.staged[0]:
         out.append(f"CHECK: some provisions of the act started later, by {act.staged[1]}")
@@ -167,6 +177,9 @@ def wording(place: Place, act: Act, article: str, day: str) -> Wording:
             return none("unknown", "CHECK: the words of this date are not known", version.text.doubts[0], version)
         return none("not_in_force", "NOT IN FORCE on this date: the act has no such provision in the version of this date", "", version)
     units = place.refine(act, version, units)
+    if all(u.starts > day for u in units):
+        starts = min(u.starts for u in units)
+        return none("not_yet_in_force", f"NOT YET IN FORCE on this date: the provision {'has no day of its start yet' if starts == NEVER else f'started on {starts}'}", "", version)
     if act.staged[0]:  # the first day of the act is not the first day of each provision
         units = [replace(u, since="") if u.since and u.since < act.staged[0] else u for u in units]
     several = len(units) if len({u.key for u in units}) < len(units) else 1
@@ -178,7 +191,7 @@ def wording(place: Place, act: Act, article: str, day: str) -> Wording:
         "\n\n".join("\n".join([u.title, *u.lines]) for u in units),
         tuple(units),
         version,
-        (*version.text.doubts, *([f"some provisions of {act.id} started only later than the others, and it is not known here whether this one had on {_iso(day)}: read {act.staged[1]}"] if early and not gone else [])),
+        (*version.text.doubts, *(u.doubt for u in units if u.doubt), *([f"some provisions of {act.id} started only later than the others, and it is not known here whether this one had on {_iso(day)}: read {act.staged[1]}"] if early and not gone else [])),
     )
 
 
@@ -278,7 +291,7 @@ def _text(place: Place, a: argparse.Namespace) -> None:
         if version is None:
             die(f"{act.id}: {unread or f'{mark}. See {act.link}'}", EXIT_UPSTREAM if unread else EXIT_NOT_FOUND, tool=TOOL)
         label, gaps = "", list(version.text.doubts)
-        printed = "\n\n".join(_printed(place, u, _marks(act, u, version, day, 1)) for u in version.text.units)
+        printed = "\n\n".join(_printed(place, u, _marks(act, u, version, day, 1)) for u in place.refine(act, version, list(version.text.units)))
     # A change that the text of today lacks is no fault of the text of an older day.
     lacks = act.missing if version is act.versions[-1] else {}
     told = [*act.limits, *gaps, *lacks]

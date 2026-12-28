@@ -3256,3 +3256,18 @@ holds = "codes, laws, ordinances and ministerial orders of Monaco in every versi
 law = true
 automation = "allowed"
 checked = 2026-12-28
+
+[[body]]
+id = "gi-law"
+names = ["Laws of Gibraltar", "Gibraltar", "Gibraltar law", "Gibraltar Gazette"]
+homepage = "https://www.gibraltarlaws.gov.gi"
+
+[[source]]
+id = "gi/laws"
+bodies = ["gi-law"]
+url = "https://www.gibraltarlaws.gov.gi/"
+command = "fazan search --in gi <words>, then fazan compare <number> <article>"
+holds = "acts and subsidiary legislation of Gibraltar in every version, many since 1984, with the day each section started. The printed Gazette is the authentic text"
+law = true
+automation = "allowed"
+checked = 2026-12-28

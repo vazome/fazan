@@ -164,6 +164,10 @@ COUNTRIES = {
             "mc", "Monaco", "mc/loi/1963/03-16-729", "2", (".legimonaco.mc",),
             "Legimonaco, Direction des Affaires Juridiques, Gouvernement Princier de Monaco (https://legimonaco.mc). Reuse free of charge only. The consolidated text is for information: seule la version imprimée du Journal de Monaco fait foi.", "French",
         ),
+        Country(
+            "gi", "Gibraltar", "gi/employment-act-9", "64", (".gibraltarlaws.gov.gi",),
+            "Laws of Gibraltar, HM Government of Gibraltar (https://www.gibraltarlaws.gov.gi). The text is for information: the authentic text is the one of the printed Gibraltar Gazette.", "English",
+        ),
     )
 }
 PLACES: dict[str, Country | State | Region] = {**COUNTRIES, **STATES, **REGIONS}  # the US states share the module `us_states`; a region names its module
@@ -324,6 +328,8 @@ _FORMS = (
     ("mc", "mc", _ALL, re.compile(
         r"(?:mc/|https?://(?:www\.)?legimonaco\.mc/(?:tnc/)?)(?P<id>constitution|code/[a-z0-9-]+|(?:loi|ordonnance-loi|ordonnance|arrete-[a-z]+|decision-[a-z]+|autre-texte-reglementaire)/\d{4}/\d\d-\d\d-[\w.-]+?)(?:@\d{4}\.\d\d\.\d\d)?/?(?:[?#].*)?", re.I
     )),
+    # An act of Gibraltar by the end of its address, which closes with the number of its page: gi/employment-act-9.
+    ("gi", "gi", _ALL, re.compile(r"(?:gi/|https?://(?:www\.)?gibraltarlaws\.gov\.gi/legislations/)(?P<id>[a-z0-9-]*[a-z][a-z0-9-]*-\d+)(?:/version/\d\d-\d\d-\d{4})?/?(?:[?#].*)?", re.I)),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -398,6 +404,8 @@ def _written(source: str, number: str) -> str:
         return f"li/{year}.{int(issue):03d}"
     if source in ("de", "mx"):
         return f"{source}/{number.lower()}"
+    if source == "gi":
+        return f"gi/{number.lower()}"
     if source == "mc":
         return f"mc/{number.lower()}"
     if source == "tr":
