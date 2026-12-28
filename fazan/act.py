@@ -156,6 +156,10 @@ COUNTRIES = {
             "pl", "Poland", "pl/1974/141", "25", (".api.sejm.gov.pl", ".isap.sejm.gov.pl"),
             "Dziennik Ustaw, through the API of the Kancelaria Sejmu RP (https://api.sejm.gov.pl/eli). Consolidated texts (teksty jednolite), read from the PDFs and laid out again here: the PDF counts.", "Polish",
         ),
+        Country(
+            "tr", "Turkey", "tr/1.5.4857", "41", (".mevzuat.gov.tr",),
+            "Mevzuat Bilgi Sistemi, T.C. Cumhurbaşkanlığı Hukuk ve Mevzuat Genel Müdürlüğü (https://www.mevzuat.gov.tr). A consolidated text: the act itself is the one in the Resmî Gazete.", "Turkish",
+        ),
     )
 }
 PLACES: dict[str, Country | State | Region] = {**COUNTRIES, **STATES, **REGIONS}  # the US states share the module `us_states`; a region names its module
@@ -306,6 +310,12 @@ _FORMS = (
         r"|https?://isap\.sejm\.gov\.pl/isap\.nsf/DocDetails\.xsp\?id=(?P<address>WDU\d{11})"
         r"|https?://(?:api\.sejm\.gov\.pl/eli/acts|eli\.gov\.pl/eli)/DU/(?P<eli>\d{4}/\d+)(?:/[\w./]*)?)", re.I
     )),
+    # A Turkish act by its kind, series and number, tr/1.5.4857, as the site names its files, or its address there. "4857 sayılı Kanun" is not
+    # enough: the numbers began anew with each series (Tertip), so that two laws can have the number 2004.
+    ("tr", "tr", _ALL, re.compile(
+        r"(?:tr/(?P<id>\d{1,2}\.\d\.\d+)"
+        r"|https?://(?:www\.)?mevzuat\.gov\.tr/(?:MevzuatMetin/(?P<address>\d{1,2}\.\d\.\d+)\.(?:pdf|docx?)|(?:anasayfa/MevzuatFihristDetayIframe|mevzuat)/?\?(?P<cited>(?:&?Mevzuat(?:No|Tur|Tertip)=\d+){3})))(?:#.*)?", re.I
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -380,6 +390,11 @@ def _written(source: str, number: str) -> str:
         return f"li/{year}.{int(issue):03d}"
     if source in ("de", "mx"):
         return f"{source}/{number.lower()}"
+    if source == "tr":
+        if "=" in number:
+            told = {name.lower(): value for name, value in re.findall(r"Mevzuat(\w+)=(\d+)", number, re.I)}
+            number = f"{told.get('tur')}.{told.get('tertip')}.{told.get('no')}"
+        return f"tr/{number}"
     if source == "jp":
         return f"jp/{number.upper()}"
     if source == "us":

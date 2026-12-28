@@ -3226,3 +3226,18 @@ holds = "Acts and ordinances of Bayern in today's wording only. Its register of 
 law = true
 automation = "allowed"
 checked = 2026-12-27
+
+[[body]]
+id = "tr-law"
+names = ["Mevzuat Bilgi Sistemi", "Turkey", "Türkiye", "Turkish law", "Resmî Gazete"]
+homepage = "https://www.mevzuat.gov.tr"
+
+[[source]]
+id = "tr/laws"
+bodies = ["tr-law"]
+url = "https://www.mevzuat.gov.tr/"
+command = "fazan search --in tr <words>, then fazan compare <number> <article>"
+holds = "laws and decree laws of Turkey in today's wording only, proven back to the last change of the article. No older wordings, no repealed laws, no regulations"
+law = true
+automation = "allowed"
+checked = 2026-12-28
