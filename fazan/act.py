@@ -117,6 +117,10 @@ COUNTRIES = {
             "საქართველოს საკანონმდებლო მაცნე (Legislative Herald of Georgia, https://matsne.gov.ge). A consolidated text, laid out again here: each act counts as it was published.", "Georgian",
         ),
         Country(
+            "am", "Armenia", "am/51", "113", (".arlis.am",),
+            "ARLIS, Armenian Legal Information System, Ministry of Justice of the Republic of Armenia and Official Bulletin CJSC (https://www.arlis.am). Laid out again here: the text on the site counts.", "Armenian",
+        ),
+        Country(
             "no", "Norway", "no/lov/2005-06-17-62", "14-9", (".lovdata.no",),
             "Contains data under the Norwegian licence for Open Government data (NLOD) 2.0 (https://data.norge.no/nlod/en/2.0) distributed by Lovdata (https://lovdata.no). A consolidated text: the act itself is the one in Norsk Lovtidend.", "Norwegian",
         ),
@@ -250,6 +254,8 @@ _FORMS = (
     ("ge", "ge", _ALL, re.compile(
         r"(?:ge/|https?://(?:www\.)?matsne\.gov\.ge/(?:(?:ka|en|ru)/)?document/view/)(?P<id>\d{3,8})/?(?:\?[^#\s]*)?(?P<provision>#[\w!:.-]+)?", re.I
     )),
+    # The number in the address of an act of Armenia on ARLIS. Each version has a number of its own, and its page names that of the act.
+    ("am", "am", _ALL, re.compile(r"(?:am/|https?://(?:www\.)?arlis\.am/(?:hy/)?acts/)(?P<id>\d{1,8})(?:/latest)?/?(?:[?#].*)?", re.I)),
     # A Norwegian act or central regulation by its day and number, no/lov/2005-06-17-62, as Lovdata cites it, LOV-2005-06-17-62, or its
     # address. Old acts have no number: no/lov/1814-05-17.
     ("no", "no", _ALL, re.compile(
@@ -334,7 +340,7 @@ def _written(source: str, number: str) -> str:
         return f"au/{number.upper()}"
     if source == "hk":
         return f"hk/{number.lower() if '/' in number else number.upper()}"
-    if source in ("at", "cr", "ee", "fi", "ge", "lu", "lv"):
+    if source in ("am", "at", "cr", "ee", "fi", "ge", "lu", "lv"):
         return f"{source}/{number}"
     if source == "cz":
         if cited := re.match(r"(n?\d+)/(\d{4}) Sb\.(.*)", number, re.I):

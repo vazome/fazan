@@ -3167,6 +3167,21 @@ automation = "allowed"
 checked = 2026-12-27
 
 [[body]]
+id = "am-law"
+names = ["ARLIS", "Armenia", "Armenian", "Armenian Legal Information System", "Հայաստան", "ԱՐԼԻՍ"]
+homepage = "https://www.arlis.am"
+
+[[source]]
+id = "am/laws"
+bodies = ["am-law"]
+url = "https://www.arlis.am/hy/"
+command = "fazan search --in am <words>, then fazan compare <number> <article>"
+holds = "Laws, codes and other acts of Armenia, in Armenian, compared by date with the version of each period. Where a part of a change started later than the rest, the days before it are often not proven: the site writes such a part into the version it already has. Decisions of the Constitutional Court are named, not read"
+law = true
+automation = "allowed"
+checked = 2026-12-28
+
+[[body]]
 id = "de-nw-law"
 names = ["Nordrhein-Westfalen", "North Rhine-Westphalia", "NRW", "Land Nordrhein-Westfalen", "RECHT.NRW"]
 homepage = "https://recht.nrw.de"
