@@ -22,6 +22,8 @@ _LEVELS = (re.compile(r"\w+ter Teil\b|Teil \w+|\d+\. Teil\b|[IVX]+\. Teil\b"), r
 _LATER = re.compile(r"(?:Übergangs|Schluss|Inkraft)\w*.*\b(?:Änderung|Gesetz|vom|gemäss|zum|zur)\b|Übergangsbestimmung(?:en)?$|Anhang\b|Anhänge\b", re.I)
 _STAMP = re.compile(r"(\d{1,2})\. ?(\d{1,2})\. ?(\d\d) ?[-–] ?(\d{1,3})$")
 _PAIRED = re.compile(r"(?:lich|sch|ig|al|iv|ell|är|nicht|halb|links|rechts|alt|neu)$", re.I)
+STARTED = "in force"  # what a note says that tells a first day and no change
+WAITS = re.compile(r"\bnoch nicht in Kraft\b|\bnicht in Kraft (?:gesetzt|getreten)\b", re.I)
 _KIND = re.compile(r"(Eingefügt|Fassung|Aufgehoben|Nummerierung|Geändert|Berichtigt|Ergänzt|Titel|Wortlaut|Bezeichnung|Ausdruck)", re.I)
 
 
@@ -211,13 +213,13 @@ def _mixed(rows: list[Row], n: int) -> bool:
 
 def _change(element: str, note: str) -> list[Change]:
     """What a note says of a change: "Fassung gemäss G vom 24. April 2017 (OS 72, 547; ABl 2016-07-08). In Kraft seit 1. Januar 2018"."""
-    if not (kind := _KIND.match(note)):
-        return []
     made, _, behind = note.partition("(OS")
     # "V über den Ausgleich der kalten Progression ab 1. Januar 2012 vom 22. Juni 2011": the day of the act comes last.
     decided = (_law.dates_in((re.findall(r"\d{1,2}\.\s*[^\W\d_]+\s+\d{4}", made) or [""])[-1]) or [""])[0]
     source = re.match(r"\s*([\d, ]+\d)", behind)
     starts = [d for m in re.finditer(r"[Ii]n Kraft (?:getreten )?(?:seit|ab|am)\s+(\d{1,2}\.\s*\w+\s+\d{4})", note) for d in _law.dates_in(m[1])]
+    if not (kind := _KIND.match(note)):  # "In Kraft seit 1. Oktober 2008 (OS 63, 317).": a provision that started apart from the others
+        return [Change(element, STARTED, "", "", d) for d in starts]
     return [Change(element, kind[1].lower() if kind[1] != "Fassung" else "changed", f"OS {source[1]}" if source else "", decided, d) for d in starts or [""]]
 
 
@@ -405,6 +407,14 @@ class Text:
                 open_[n] = self._join(before, was_cut, words), cut
             for n, (words, _) in open_.items():
                 self.units[n].title = words.replace(pdfium.UNSURE, "")
+
+    @property
+    def steps(self) -> tuple[str, str]:
+        """(the last first day, the note) when the act started in steps: "Inkrafttreten: 1. Januar 2012, §§ 5-7: 1. Juli 2012."."""
+        for note in self.feet.values():
+            if re.match(r"Inkraft|In Kraft", note) and (len(days := _law.dates_in(note.partition("(OS")[0])) > 1 or days and re.search(r"§|\bArt\.", note)):
+                return max(days), note
+        return "", ""
 
     def about(self, wanted: str) -> list[Change]:
         labels = {u.label for u in self.units if covers(u.key, wanted)}

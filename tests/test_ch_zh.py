@@ -195,6 +195,19 @@ class Zurich(CountryCase):
         self.hold(ROWS, {115: first(), 119: second(note=MADE.replace("1. Januar 2023", "1. Februar 2023"))})
         self.fails(EXIT_UPSTREAM, "holds a change that started later", "text", self.act, "--article", "4", "--as-of", "20230115")
 
+    def test_a_provision_whose_note_says_that_it_waits(self) -> None:
+        """The act on information of 2007 (170.4): §§ 30-33 started before the rest, whose note said "Noch nicht in Kraft."."""
+        for note, states in (("Noch nicht in Kraft.", ("in_force", "unknown")), ("In Kraft seit 1. Oktober 2022 (OS 77, 60).", ("in_force", "unknown"))):
+            sheet = first()
+            sheet.begin("§ 6.", "Der Kanton führt die Aufsicht.", "2", "Aufsicht").notes("OS 70, 12.", note)
+            self.hold(ROWS, {115: sheet, 119: second()})
+            self.assertEqual(tuple(self.compare("2022-05-01", article=n)[0]["act_status"]["day1"] for n in ("5", "6")), states, note)
+
+    def test_an_act_that_started_in_steps(self) -> None:
+        sheet = first().notes("Inkrafttreten: 1. Januar 2022, § 5: 1. Oktober 2022.")
+        self.hold(ROWS, {115: sheet, 119: second()})
+        self.assertEqual([self.compare(day, article="5")[0]["act_status"]["day1"] for day in ("2022-05-01", "2022-10-01")], ["unknown", "in_force"])
+
     def test_the_stamp_on_the_pages_must_fit_the_number_of_the_supplement(self) -> None:
         """The site gave the file of supplement 115 for number 116 of the constitution."""
         for stamp, told in (("1. 1. 22 - 114", "its pages say 2022-01-01, supplement 114"), ("1. 4. 22 - 115", "its pages say 2022-04-01"), ("ohne Tag", "its pages do not give one day")):

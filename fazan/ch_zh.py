@@ -20,7 +20,7 @@ from lxml import html as lxml_html
 from fazan import _law, ch_cantons
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, RETRIEVED_AT, cached_get, die
 from fazan.ch_cantons import TOOL, Change, Unit, Version, _flat, _json, _named
-from fazan.ch_zh_pdf import Text
+from fazan.ch_zh_pdf import STARTED, WAITS, Text
 from fazan.passages import heading
 from fazan.regions import Region
 
@@ -155,9 +155,12 @@ class Law(ch_cantons.Law):
 
     def on(self, day: str) -> tuple[Version | None, str, str]:
         version, state, why = super().on(day)
-        if version is None:
-            return version, state, why
         about = _law._iso_date(day)
+        if version is None:
+            oldest = self.versions[0]
+            if state == "not_yet_in_force" and self._said(oldest)["file"] and any(c.kind == STARTED and c.starts <= day for c in self.text(oldest)[0].changes):
+                return None, "unknown", f"{about}: a part of the act started before the rest, and the collection has no text of that day. See the notes in {self.pdf(oldest)}"
+            return version, state, why
         if not self._said(version)["file"]:
             old = self._said(version)["old"]
             return None, "unknown", f"{about}: the text of supplement {version.id} is no PDF but an older web page, which is not read here. Open {old or self.page(version)}"
@@ -173,6 +176,10 @@ class Law(ch_cantons.Law):
         """Why the words of this text are not those of the day: a note with a later first day, or the next text with a note of an earlier one."""
         mine = text.about(wanted)
         when = _law._iso_date(day)
+        if note := next((n for u in text.units if ch_cantons.covers(u.key, wanted) for n in u.notes if WAITS.search(n)), ""):
+            return f"the text for {when} prints it, and its note says that it, or a part of it, is not in force: {note!r}"
+        if day < text.steps[0]:
+            return f"the act started in steps, and nothing tells here whether this provision had started: {text.steps[1]!r}"
         if late := [c for c in mine if c.starts > day]:
             return f"the text for {when} holds a change that started later: {_named(late)}. The words of that day are not here"
         after = next((v for v in self.versions if v.begins > version.begins and v.decided == version.decided), None)
