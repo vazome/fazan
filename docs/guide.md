@@ -121,13 +121,22 @@ This looks for the words of the title, or the number, in the open dataset [legal
 
 The dataset has gaps and wrong dates, so read the official text and take the dates from there. `fazan check` blocks a quotation from the dataset itself. For the official text it compares the words and says that it did not check the dates. For France the official page is opened in a browser, by your agent or by you.
 
-### Read a law of Norway, Sweden or Germany
+### Compare a law of a state, canton or province
+
+```bash
+fazan search --in ca-on "residential tenancies"
+fazan compare ca-on/06r17 48.1
+```
+
+Much law is not made by the country: rents in Canada and Australia, building rules in Austria and Germany, taxes in Switzerland. The code of a region is that of its country with a short name behind it, such as `ca-on` for Ontario or `ch-zh` for Zürich. `fazan search --in x WORDS` with a code that does not exist prints all of them.
+
+### Read a law where only today's text is official
 
 ```bash
 fazan compare no/lov/2005-06-17-62 14-9
 ```
 
-The official sources of these three countries give only today's text. For an earlier day you get the words only when the source shows that nothing changed them since. Otherwise the answer is `NOT KNOWN`, with the acts that changed them. In Norway and Sweden each section names its changes, so many sections are proven for years back. In Germany only the last change of the whole act is named, so earlier days are mostly not proven.
+The official sources of Norway, Sweden, Germany, Bayern, Ireland, Mexico and Turkey give only today's text. For an earlier day you get the words only when the source shows that nothing changed them since. Otherwise the answer is `NOT KNOWN`, with the acts that changed them. In Norway and Sweden each section names its changes, so many sections are proven for years back. In Germany only the last change of the whole act is named, so earlier days are mostly not proven.
 
 ### Audit an existing draft
 
