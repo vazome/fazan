@@ -114,7 +114,7 @@ class Monaco(CountryCase):
         record, text = self.compare("1999-01-01", "2010-01-01", act="mc/loi/1970/05-10-901")
         self.assertEqual(record["act_status"]["day1"], "unknown")
         self.assertEqual(record["decision"], "incomplete")
-        self.assertIn("text of the act since unknown", text)
+        self.assertIn("text of the act on ", text)
         self.assertNotIn("in force since 20040612", text)
         self.stops(EXIT_UPSTREAM, "text", "mc/loi/1970/05-10-901", "--article", "2", "--as-of", "19990101")
         self.assertEqual(self.compare("1969-01-01", "2010-01-01", act="mc/loi/1970/05-10-901")[0]["act_status"]["day1"], "not_yet_in_force")

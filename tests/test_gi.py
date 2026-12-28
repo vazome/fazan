@@ -215,7 +215,7 @@ class Gibraltar(CountryCase):
         self.site[f"{FILES}31-12-1984.pdf"] = FIRST
         self.site[f"{FILES}01-04-2020.pdf"] = SECOND.replace(b"1.6.20101", b"1.5.1954").replace(b"3.5.2010", b"3.12.1953")
         self.assertEqual(self.state("1953-01-01", "1970-01-01", "1990-01-01"), ["not_yet_in_force", "unknown", "in_force", "in_force"])
-        self.assertIn("text of the act since unknown", self.compare("1990-01-01")[1])
+        self.assertIn("text of the act on 19900101", self.compare("1990-01-01")[1])
 
     def test_repealed_later_and_missing_sections(self) -> None:
         self.assertEqual(self.state("2015-01-01", article="3"), ["not_in_force"] * 2)

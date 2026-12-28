@@ -128,7 +128,7 @@ class Malta(CountryCase):
 
     def test_before_the_act_and_before_the_first_text(self) -> None:
         self.assertEqual(self.state("2010-02-28", "2015-01-01", "2021-01-01"), ["not_yet_in_force", "unknown", "in_force", "in_force"])
-        self.assertIn("text of the act since unknown", self.compare("2021-01-01")[1])
+        self.assertIn("text of the act on 20210101", self.compare("2021-01-01")[1])
         self.stops(EXIT_UPSTREAM, "text", ACT, "--article", "2", "--as-of", "20150101")
 
     def test_a_repealed_chapter_and_a_repealed_article(self) -> None:

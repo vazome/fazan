@@ -159,7 +159,7 @@ def _marks(act: Act, u: Unit, version: Version, day: str, several: int) -> list[
     out = [f"CHECK: the act has {several} provisions of this number"] if several > 1 else []
     if act.staged[0] and day < act.staged[0]:
         out.append(f"CHECK: some provisions of the act started later, by {act.staged[1]}")
-    return [*out, f"in force since {u.since}" if u.since else f"text of the act since {version.begins}" if version.begins != act.versions[0].begins or act.began == version.begins and not act.staged[0] else "text of the act since unknown"]
+    return [*out, f"in force since {u.since}" if u.since else f"text of the act since {version.begins}" if version.begins != act.versions[0].begins or act.began == version.begins and not act.staged[0] else f"text of the act on {day}"]
 
 
 def wording(place: Place, act: Act, article: str, day: str) -> Wording:
