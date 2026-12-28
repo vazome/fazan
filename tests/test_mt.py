@@ -142,6 +142,14 @@ class Malta(CountryCase):
         self.site[PAGE] = page(("20201211", "vis-inForce-custom"))
         self.site[f"{mt.SITE}getpdf/v20201211"] = SECOND
         self.assertEqual(self.state("2021-01-01", "2022-12-20"), ["unknown", "in_force", "in_force"])
+        # The text before it was over on the day that the site gives, whatever was put into the newest one since.
+        self.site[PAGE] = page(("20201211", "vis-neutral-custom"), ("20210601", "vis-inForce-custom"))
+        self.site[f"{mt.SITE}getpdf/v20201211"], self.site[f"{mt.SITE}getpdf/v20210601"] = FIRST, SECOND
+        self.assertEqual(self.state("2021-05-31", "2021-06-01", "2022-12-19", "2022-12-20"), ["in_force", "unknown", "unknown", "in_force", "in_force"])
+        # A change that a later notice started was not in force on the day of its publication.
+        self.site[PAGE] = page(("20201211", "vis-neutral-custom"), ("20210601", "vis-inForce-custom"), changes=(("act/2022/20", "20/12/2022", "Promulgat(i) bl-Avviż(i) Legali 7 tal-2023"),))
+        self.assertEqual(self.state("2022-12-20", "2025-01-01"), ["unknown", "unknown", "in_force"])
+        self.site[f"{mt.SITE}getpdf/v20201211"] = SECOND
         # An older text of that kind cannot be used at all.
         self.site[PAGE] = page(("20201211", "vis-neutral-custom"), ("20230101", "vis-inForce-custom"))
         self.site[f"{mt.SITE}getpdf/v20230101"] = SECOND

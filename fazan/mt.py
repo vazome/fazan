@@ -420,8 +420,14 @@ def open_act(asked: str) -> Act:
         true = max([newest.begins, *(days[a] for a in named if a in days and days[a] <= today)])
         if true > newest.begins:
             before = newest.begins
+            younger = [a for a in named if before < days.get(a, "") <= today]
+            told = f"the site dates its text of today {_law._iso_date(before)}, and the text names a change that was published on {_law._iso_date(true)}"
+            if any("(started by " in names.get(a, "") for a in younger):
+                true = today
+                told += ", which a later notice started"
             act.versions[-1] = Version(true, newest.link, newest.read)
-            act.limits += (f"the site dates its text of today {_law._iso_date(before)}, and the text names a change that was published on {_law._iso_date(true)}: it is used from that day only",)
+            act.limits += (f"{told}: it is used from {_law._iso_date(true)} only",)
+            act.holes = (before,)  # the act changed on that day, and the text before it was over
         act.missing = {f"{names.get(a, _named(a))}, published on {_law._iso_date(d)}, is on the site's list of changes, and today's text does not name it: look whether it changes the provision": False for a, d in days.items() if a not in named and today >= d >= newest.begins}
         if any("partInForce" in str(r.get("className")) for r in lines):
             act.missing[f"legislation.mt says that only a part of {number} is in force, and not which: look for the notices that started it"] = True
