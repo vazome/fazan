@@ -178,6 +178,33 @@ class Georgia(CountryCase):
         self.site[f"{ge.SITE}/ka/document/view/990002"] = b"<html><head><title>Access Denied</title></head><body>x</body></html>"
         self.assertEqual(self.stops("text", self.act, "--article", "4", "--as-of", "2016-02-01"), EXIT_UPSTREAM)
 
+    def closing(self, *lines: str) -> None:
+        self.versions[0] = ("2010-05-12", self.versions[0][1] + article("8", "კანონის ამოქმედება", *lines))
+        self.versions[1:] = []
+        self.facts = "<tr><td>ძალაში შესვლის თარიღი</td><td>20/05/2010</td></tr>"
+        self.publish()
+
+    def test_an_article_that_starts_later_than_the_act(self) -> None:
+        """The table of the page has one day for the act, and its closing article leaves some articles out of it."""
+        self.closing("1. ეს კანონი, გარდა მე-4 და მე-5 მუხლებისა, ამოქმედდეს გამოქვეყნებისთანავე.", "2. მე-4 მუხლი ამოქმედდეს 2012 წლის 1 იანვრიდან.", "3. მე-5 მუხლი ამოქმედდეს „ნავმისადგომების შესახებ“ საქართველოს კანონის ძალაში შესვლის დღიდან.")
+        self.assertIn("a time of its own", self.on("2011-12-31").unread)
+        self.assertEqual((self.on("2012-01-01").lines, self.on("2012-01-01").mark), ((OLD,), "in force since 20120101"))
+        for day in ("2011-01-01", "2024-01-01"):
+            self.assertTrue(self.on(day, "5").unread, "its start hangs on another law")
+
+    def test_an_article_left_out_of_the_start_without_a_day(self) -> None:
+        self.closing("ეს კანონი, გარდა 3-ე–5-ე მუხლებისა, ამოქმედდეს გამოქვეყნებისთანავე.")
+        self.assertIn("leaves this article", self.on("2014-01-01").unread)
+
+    def test_an_article_that_is_paused(self) -> None:
+        self.closing("1. ეს კანონი ამოქმედდეს გამოქვეყნებისთანავე.", "2. ამ კანონის მე-4 მუხლის მოქმედება შეჩერდეს 2028 წლის 1 იანვრამდე.")
+        self.assertTrue(self.on("2024-01-01").unread)
+        self.assertFalse(self.on("2024-01-01", "5").unread, "the pause is for another article")
+
+    def test_the_articles_that_a_sentence_names(self) -> None:
+        for said, pid, named in (("44-ე და 47-ე მუხლებისა", "44", True), ("44-ე და 47-ე მუხლებისა", "4", False), ("მე-5–მე-9 მუხლები", "7", True), ("45¹მუხლის", "45-1", True), ("45¹მუხლის", "45", False), ("37-ე მუხლის მე-4 ნაწილისა", "4", False), ("პირველი მუხლი", "1", True)):
+            self.assertEqual(ge._names(said, pid), named, (said, pid))
+
     # -- articles and laws that come and go
 
     def test_an_article_inserted_later_and_one_removed(self) -> None:

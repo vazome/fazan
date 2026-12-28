@@ -36,6 +36,11 @@ _BY = re.compile(rf"({_WRITTEN})\w*[^№]{{0,60}}?კანონი\s*№\s*([\
 _IN_FIGURES = re.compile(r"\b(\d\d)[./](\d\d)[./](\d{4})")
 _WAITS = re.compile(r"\((?:ეს [^()]{0,40})?ამოქმედდეს ([^()]*)\)")
 _SIGNED = re.compile(r"საქართველოს პრეზიდენტი(?:ს მოვალეობის შემსრულებელი|(?!ს\b))(?:\s*\w\.){0,3}[^.;:,]{0,40}$")
+# The closing article of an act: its sentences on a start, a pause or an end, and the articles that a sentence names, as in "44-ე და 47-ე მუხლები".
+_CLOSING = re.compile(r"(?:ეს|ამ)\s(?:\w+\s)?(?:კანონ|კოდექს).{0,3000}?ამოქმედდ", re.S)
+_TIMED = re.compile("ამოქმედდ|შეჩერ|მოქმედებს|ძალაშია")
+_NUMBER = r"\d+[⁰¹²³⁴⁵⁶⁷⁸⁹]*"
+_NAMED = re.compile(rf"({_NUMBER}(?:\s*(?:,|და|[-–—])\s*{_NUMBER})*)\s*მუხლ")
 _REMOVED = re.compile(r"[(\[]?\s*ამოღებულია\b[^()]*[)\]]?\s*\.?")
 
 
@@ -175,6 +180,17 @@ def _figures(text: str) -> list[str]:
 def _pid(number: str) -> str:
     """24¹ is written 24-1."""
     return re.sub("([⁰¹²³⁴⁵⁶⁷⁸⁹]+)", lambda m: "-" + m[1].translate(str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")), number)
+
+
+def _names(sentence: str, pid: str) -> bool:
+    """Whether a sentence names this article, alone or inside "5-ე–9-ე მუხლები"."""
+    plain = re.sub(r"პირველი(?=\s*(?:მუხლ|,|და|[-–—]))", "1", re.sub(r"\bმე-(?=\d)", "", re.sub(rf"({_NUMBER})-(?:ე|ლი)\b", r"\1", sentence)))
+    for listed in _NAMED.findall(plain):
+        for part in re.split(r"\s*(?:,|და)\s*", listed):
+            first, *rest = (_pid(n) for n in re.split(r"\s*[-–—]\s*", part))
+            if pid in (first, *rest) or rest and int(first.partition("-")[0]) <= int(pid.partition("-")[0]) <= int(rest[-1].partition("-")[0]):
+                return True
+    return False
 
 
 def _starts(clause: str, published: str) -> Start:
@@ -437,9 +453,34 @@ class Reader:
 
     def on(self, pid: str, day: str) -> Wording:
         try:
-            return self._of_act(day) or self._on(pid, day)
+            found = self._of_act(day) or self._on(pid, day)
+            return self._apart(pid, day, found) if found.state == "in_force" else found
         except Unread as why:
             return _unknown(str(why))
+
+    def _apart(self, pid: str, day: str, found: Wording) -> Wording:
+        """The closing article can give one article, or a part of it, a start of its own, a pause or an end. The table of the page has one day for the whole act."""
+        act = self.act
+        held = act.text(max(n for n, d in enumerate(act.days) if d <= day)).articles
+        said = [s for p, a in held.items() if p != pid and _CLOSING.search(whole := "\n".join(a.lines)) for s in re.split(r"\n|(?<=[ა-ჰ])\.\s+", whole) if _TIMED.search(s)]
+        starts, unclear = [], []
+        for s in said:
+            if not _names(s, pid):
+                continue
+            if _names(s.partition("გარდა")[2], pid):
+                unclear.append(s)  # "this act, except article 44, starts on ...": another sentence has to give its day
+                continue
+            start = _starts(s, act.published)
+            if not start.certain or start.sure > day or "მოქმედებს" in s or "ძალაშია" in s:
+                return _unknown(f"the closing article of {act.id} gives this article, or a part of it, a time of its own, and it is not certain here that it was in force: {cut(s, 400)}")
+            starts.append(start.sure)
+        if unclear and not starts:
+            return _unknown(f"the closing article of {act.id} leaves this article, or a part of it, out of the start of the act, and gives no day that this program can read: {cut(unclear[0], 400)}")
+        chapters = [f"the closing article speaks of a chapter with a time of its own: see whether this article stands in it: {cut(s, 400)}" for s in said if re.search(r"\bთავ(?:ი|ის|ისა|ები|ების)\b", s)]
+        mark = found.mark
+        if starts and mark.startswith("in force since ") and max(starts) > mark.removeprefix("in force since "):
+            mark = f"in force since {max(starts)}"
+        return replace(found, mark=mark, open=(*found.open, *chapters))
 
     def _on(self, pid: str, day: str) -> Wording:
         act = self.act
