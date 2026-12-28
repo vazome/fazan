@@ -15,6 +15,8 @@ from fazan.regions import Region
 SITE = "https://web2.gov.mb.ca/laws/statutes/"
 _NUMBER = re.compile(r"(\d+(?:\.\d+)*)(?:\s*(?:to|and|-|–)\s*(\d+(?:\.\d+)*))?\s*(\(.*)?$")
 _ACT = re.compile(r"S\.M\. ?(\d{4})(?:-\d\d)?, c\. ?\d+[^;]*")
+# What stands in the place of a section that was enacted and has not started: "Not yet proclaimed.", "[not proclaimed, but repealed by S.M. 2013, c. 54]"
+_WAITS = re.compile(r"(?:(?:\([\w.]+\)(?: (?:to|and) \([\w.]+\))?)?\W*Not (?:yet )?(?:proclaimed|in force)\b[^;]{0,120}?)+\W*", re.I)
 # The site puts an empty link for robots into the middle of words. It is not followed, and it is no part of the law.
 _DECOY = re.compile(rb'<a href="/40x-page\.html">\s*</a>')
 _HEADINGS = {"part", "partheading", "part_title", "centred1", "center", "division", "subdiv", "chapter", "title", "single", "hi", "notehead"}
@@ -91,7 +93,7 @@ class _Reading:
             self.line(words)
 
     def units(self) -> list[Unit]:
-        return [Unit(u["label"], u["title"], tuple(u["lines"]), tuple(u["notes"]), tuple(dict.fromkeys(u["changes"])), left_out=u["out"] or bool(u["lines"]) and u["lines"][0].startswith("NOTE")) for u in self.found]
+        return [Unit(u["label"], u["title"], tuple(u["lines"]), tuple(u["notes"]), tuple(dict.fromkeys(u["changes"])), waiting=bool(_WAITS.fullmatch(" ".join(u["lines"]))), left_out=u["out"] or bool(u["lines"]) and u["lines"][0].startswith("NOTE")) for u in self.found]
 
 
 def units_of(content: Any, url: str) -> list[Unit]:

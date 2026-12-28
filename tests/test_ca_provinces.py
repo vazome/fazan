@@ -401,6 +401,14 @@ class Manitoba(ProvinceCase):
         for article, day, state in (("2", "20160501", "in_force"), ("3", "20210501", "not_in_force"), ("6", "20160501", "not_yet_in_force"), ("1", "20090101", "not_yet_in_force")):
             self.assertEqual(self.run_law("text", self.act, "--article", article, "--as-of", day)[0]["act_status"], state, (article, day))
 
+    def test_a_section_that_is_not_yet_proclaimed(self) -> None:
+        """The site prints its number, and in the place of its words a remark."""
+        for said, state in (("Not yet proclaimed.", "not_yet_in_force"), ("[not proclaimed, but repealed by S.M. 2020, c. 5, s. 7]", "not_yet_in_force"), ("The bell of a bicycle not yet proclaimed safe must be loud.", "in_force")):
+            old = f'<p><a href="b70(2020-05-31)f.php#6">6</a></p><p class="up1tab"> {said}\n</div>'
+            self.site[self.laws + "archive/b70(2020-05-31)e.php?df=2014-01-01"] = MB_OLD.replace("</div>", old).encode()
+            record, text = self.run_law("text", self.act, "--article", "6", "--as-of", "20160501")
+            self.assertEqual((record["act_status"], said in text.partition("\n---\n")[2]), (state, state == "in_force"), said)
+
     def test_a_day_before_the_oldest_text_is_not_proven(self) -> None:
         self.assertIn("begins on 2014-01-01", self.compare("2012-05-01")[1])
         self.assertEqual(self.compare("2012-05-01")[0]["decision"], "incomplete")
