@@ -89,6 +89,12 @@ class Monaco(CountryCase):
         for day, words in (("20200331", OLD), ("20200401", NEW)):
             self.assertIn(words, self.run_law("text", ACT, "--article", "art. 2", "--as-of", day)[1])
 
+    def test_an_article_with_a_version_that_the_act_lacks(self) -> None:
+        self.versions("/art1er", "2022.07.16", "2010.05.22")
+        record, _ = self.compare("2021-01-01", "2023-01-01", article="1er")
+        self.assertEqual(record["decision"], "incomplete")
+        self.assertIn("other words of Article 1er from 2022-07-16", " ".join(record["gaps"]))
+
     def test_before_the_act_and_after_its_repeal(self) -> None:
         record, text = self.compare("2009-01-01", "2012-01-01")
         self.assertEqual(record["act_status"], {"day1": "not_yet_in_force", "day2": "in_force", "today": "in_force"})

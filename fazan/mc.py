@@ -299,6 +299,8 @@ def refine(act: Act, version: Version, units: list[Unit]) -> list[Unit]:
         after = _next(act, version)
         days = [_day8(d) for d in held["begun"] if _day8(d) < after] if held else []
         since = max(days, default="")
+        if since > version.begins:  # the list of the act lacks a day that the list of the article has
+            u = replace(u, doubt=f"Legimonaco has other words of {u.label} from {_law._iso_date(since)}, and no text of the act from that day: open {act.link}/{u.code}@{since[:4]}.{since[4:6]}.{since[6:]}")
         if held:
             u = replace(u, open=(*u.open, *(f"Legimonaco already has other words of {u.label} that start on {d.replace('.', '-')}" for d in held["coming"])))
         # The first version of an old act says nothing on when its words began.
