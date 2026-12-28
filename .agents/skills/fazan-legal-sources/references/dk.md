@@ -29,6 +29,7 @@ When a subject moves to another minister, the next edition writes the new title 
 - **"The next edition holds a later change too":** the section changed twice between two editions. The words of your date lie between them.
 - **"has no text ... that a program can read":** editions from before about 2009. Open the address in a browser.
 - **"the act names no day for its start":** a minister decides on it (`fastsætter tidspunktet`). Look for the order that sets the day.
+- **"ends on":** an act can end by itself, or a part of it can ("Loven ophæves den ..."), and the site goes on printing the words and can call the act valid. A later act may have moved that day: read the last sections and look for one.
 - **"the law is over":** the day on which the site calls a law historic can lie before or after its real end. Find the act that repealed it.
 - **"a note of ... speaks of the start of these words":** an edition also prints words that have not started, with a note under the section. Read the note.
 - **"changed that act later":** the act that changes the section was itself changed before or after its start. Read both.
