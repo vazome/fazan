@@ -25,6 +25,7 @@ Copy them from the saved file. Ten characters are enough for one piece. `不得`
 
 - **"it is not certain here whether it had started":** the history gives several starts for one change, or leaves it to a decree it does not name. Read the history printed there.
 - **"other words here than the last change that the history names":** the history has a gap or a slip. Compare the texts on the site.
+- **`CHECK: the Constitutional Court found these words ...`:** the text of the site still prints words that the court struck out. For one article the tool reads the rulings that the site lists for it, and prints them. For a whole act it does not.
 - **"the site has no text ... for the change of":** it does not keep every old text.
 - **`NOT IN FORCE ...: the act is repealed`:** the rules on older cases stand in the act that replaced it.
 
@@ -34,6 +35,6 @@ Which cases a new wording covers often stands in a separate act: for 民法, the
 
 ## What it does not cover
 
-- **Interpretations, judgments and local rules.** Say in the answer that case-law was not searched.
+- **Judgments of other courts and local rules.** Say in the answer that case-law was not searched.
 - **Annexes that are files**, and authorities renamed by announcement: the text can still name the old one.
 - **The last days:** the site adds the changes of a week on the Friday after it.

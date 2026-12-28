@@ -69,6 +69,8 @@ class Taiwan(CountryCase):
             newest = n == len(self.texts) - 1
             shown = "".join(self.modern(a, w) if newest else self.wrapped(a, w) for a, w in articles.items())
             date = last if newest else f"<tr><th>修正日期：</th><td>{day(iso)}</td></tr>"
+            for a in articles:
+                self.put(f"LawSingle.aspx?pcode={CODE}&flno={a}", f"<div class='row'><div class='col-no'>第 {a} 條</div><div class='col-data'></div></div>")
             serial = 1 + sum(o == iso for o, _ in self.texts[:n])
             self.put(f"LawAll.aspx?pcode={CODE}" if newest else f"LawOldVer.aspx?pcode={CODE}&lnndate={iso.replace('-', '')}&lser={serial:03d}", f"<table>{facts}{date}</table><div class='law-reg-content'>{shown}</div>{foot}")
 
@@ -132,6 +134,44 @@ class Taiwan(CountryCase):
         late = "the site is complete up to 2026-12-18"
         self.assertFalse(any(late in g for g in self.compare("2026-12-01")[0]["gaps"]), "a note, when only today is after it")
         self.assertTrue(any(late in g for g in self.compare("2026-12-20")[0]["gaps"]))
+
+    # -- rulings of the Constitutional Court
+
+    def rule(self, iso: str, words: str, kind: str = "CJ") -> None:
+        name, told = ("判決", "主文") if kind == "CJ" else ("解釋", "解釋文")
+        self.put(f"LawSingle.aspx?pcode={CODE}&flno=4", f"<div class='col-no'>第 4 條</div><a href='/LawClass/LawSingleRela.aspx?PCODE={CODE}&FLNO=4&ty={kind}'>憲法法庭裁判</a><a href='/LawClass/LawSingleRela.aspx?PCODE={CODE}&FLNO=4&ty=L'>相關法條</a>")
+        rows = ((f"{name}字號：", "九十九年憲判字第 1 號"), (f"{name}日期：", day(iso)), (f"{told}：", words))
+        self.put(f"LawSingleRela.aspx?PCODE={CODE}&FLNO=4&ty={kind}", "".join(f"<div class='row'><div class='col-th'>{k}</div><div class='col-td'>{v}</div></div>" for k, v in rows))
+
+    def test_words_that_the_constitutional_court_struck_out_are_marked_from_that_day(self) -> None:
+        for kind in ("CJ", "C"):
+            self.rule("2020-08-20", "港區停泊法第 4 條規定，違反憲法第 15 條，應自本判決公布之日起失其效力。", kind)
+            record, text = self.compare("2020-08-19", "2020-08-20")
+            self.assertEqual(record["decision"], "choose")
+            self.assertIn(f"## In force on 20200819 (day1)\n\n### 4 — 第 4 條 [in force since 20160101]\n{NEW}", text)
+            self.assertIn("### 4 — 第 4 條 [in force since 20160101; CHECK: the Constitutional Court found", text)
+            self.assertIn("失其效力", " ".join(record["gaps"]))
+
+    def test_a_ruling_that_leaves_the_words_alone_or_is_older_than_they_are(self) -> None:
+        self.rule("2020-08-20", "港區停泊法第 4 條規定，與憲法第 15 條尚無違背，亦未牴觸憲法第 7 條。")
+        record, text = self.compare("2020-08-19", "2020-08-20")
+        self.assertEqual(record["decision"], "same")
+        self.assertIn("尚無違背", " ".join(record["gaps"]))
+        self.assertNotIn("CHECK", text)
+        self.rule("2014-08-20", "港區停泊法第 4 條規定，應失其效力。")
+        self.assertNotIn("失其效力", " ".join(self.compare("2020-08-20")[0]["gaps"]))
+
+    def test_a_list_of_rulings_that_cannot_be_read_blocks(self) -> None:
+        self.rule("2020-08-20", "港區停泊法第 4 條規定失其效力。")
+        self.put(f"LawSingleRela.aspx?PCODE={CODE}&FLNO=4&ty=CJ", "<p>系統忙碌中</p>")
+        self.assertEqual(self.stops("text", self.act, "--article", "4"), EXIT_UPSTREAM)
+
+    def test_a_remark_of_the_site_is_not_the_law(self) -> None:
+        self.steps.clear(), self.texts.clear()
+        self.step("2000-05-12", "制定公布全文 9  條；並自公布日施行", {"4": f"{OLD}|編 註：|本條文依據釋字第 1 號解釋，失其效力。", "9": FINAL})
+        self.step("2015-06-03", "修正公布第 9  條條文", {"4": OLD, "9": FINAL})
+        _, text = self.run_law("text", self.act, "--article", "4", "--as-of", "2020-02-01")
+        self.assertIn(f"{OLD}\n\n> [law.moj.gov.tw note, not law] 編 註：\n> [law.moj.gov.tw note, not law] 本條文", text)
 
     # -- when a change starts
 

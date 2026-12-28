@@ -8,7 +8,7 @@ wording of a day is put together here from the history, and each change is looke
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 import re
 from typing import Any, Callable, Iterable
@@ -18,7 +18,7 @@ from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.japanese import DIGITS, number
-from fazan.passages import RULES, SECTION, heading
+from fazan.passages import RULES, SECTION, heading, note
 from fazan.quotes import cut
 from fazan.starts import NEVER, Start, on_day, plus, wide
 
@@ -33,6 +33,8 @@ _LATER = re.compile(rf"[公發][布佈]之?日?[起後]?(?:({_N})年)?(?:({_N})�
 _ISSUED = re.compile(rf"(?<![自定於至年前後])中華民國{_N}年{_N}月{_N}日(?=[^;。]{{0,80}}?(?:號|令|國民政府|公[布佈]))")
 _CHANGES = re.compile(r"(?:制定|訂定|修正|增訂|刪除|廢止).{0,4}(?:公[布佈]|發[布佈])|(?:公[布佈]|發[布佈]).{0,4}(?:制定|訂定|修正|增訂|刪除|廢止)")
 _LISTED = re.compile(r"第([\d\-、~]+)條(?:之(\d+))?")
+# What a ruling says when it takes words of the law away. "尚未牴觸憲法" and "尚無違背" say the opposite.
+_STRIKES = re.compile(r"失其效力|不再適用|(?<!無)不符|(?<![未無不生])(?:牴觸|違反)(?:憲法|第)|(?<![未無不])違憲")
 Key = tuple[int, ...]
 
 
@@ -217,6 +219,7 @@ def _rows(page: Any, law: str) -> list[Row]:
 class Provision:
     pid: str  # 9-1
     lines: tuple[str, ...]
+    notes: tuple[str, ...] = ()  # 編註, of the site: some of its older texts tell of a ruling on the article this way
 
     @property
     def label(self) -> str:
@@ -278,7 +281,8 @@ def _provisions(page: Any) -> dict[Key, Provision]:
             raise ValueError(named[1])  # words outside the lines, or a number that stands twice
         if data.xpath(".//img"):
             lines.append("[IMAGE: see the page]")
-        out[_key(named[1])] = Provision(named[1], tuple(filter(None, lines)))
+        at = next((n for n, line in enumerate(lines) if re.match(r"編\s*註", line)), len(lines))
+        out[_key(named[1])] = Provision(named[1], tuple(filter(None, lines[:at])), tuple(filter(None, lines[at:])))
     return out
 
 
@@ -330,6 +334,24 @@ class Law:
         until = re.search(r"法規整編資料截止日[:：]\s*(.+)", page.text_content())
         self.current = (days_in(_flat(until[1])) or [""])[0] if until else ""
         self._texts: dict[int, Text] = {}
+
+    def rulings(self, key: Key) -> list[tuple[str, str, str]]:
+        """(day, name, words) of the rulings of the Constitutional Court that the site lists for an article. Its text does not tell of them."""
+        out = []
+        number = "-".join(map(str, key))
+        page, url, _, _ = _page("LawClass/LawSingle.aspx", pcode=self.code, flno=number)
+        if page is None or not page.xpath("//div[contains(@class,'col-no')]"):
+            die(f"{url} is not a page this program can read; try again later", EXIT_UPSTREAM, tool=TOOL)
+        for kind in dict.fromkeys(m[1] for link in page.xpath("//a[contains(@href,'LawSingleRela.aspx')]/@href") if (m := re.search(r"[?&]ty=(CJ?)(?:&|$)", link))):
+            page, url, _, _ = _page("LawClass/LawSingleRela.aspx", PCODE=self.code, FLNO=number, ty=kind)
+            told = [(_flat(th.text_content()), " ".join(td[0].text_content().split())) for th in (page.xpath("//div[contains(@class,'col-th')]") if page is not None else []) if (td := th.xpath("following-sibling::div[1]"))]
+            names = [v for k, v in told if re.match("(?:判決|裁定|解釋)字號", k)]
+            days = [(days_in(_flat(v)) or [""])[0] for k, v in told if re.match("(?:判決|裁定|解釋)日期", k)]
+            words = [v for k, v in told if re.match("主文|解釋文", k)]
+            if not names or not len(names) == len(days) == len(words) or "" in days:
+                die(f"{url} is not a list of rulings that this program can read; try again later", EXIT_UPSTREAM, tool=TOOL)
+            out += zip(days, names, words)
+        return sorted(out)
 
     def text(self, n: int) -> Text:
         """The text after the n-th step."""
@@ -405,6 +427,8 @@ class Wording:
     open: tuple[str, ...] = ()
     text: int = -1
     since: str = ""
+    struck: tuple[str, ...] = ()  # rulings that took a part of these words away
+    notes: tuple[str, ...] = ()
 
 
 def _unknown(why: str) -> Wording:
@@ -474,12 +498,26 @@ def _on(law: Law, key: Key, day: str) -> Wording:
         if base < 0:
             return Wording("not_yet_in_force", "NOT YET IN FORCE on this date: the act has no such provision yet", open=tuple(told))
         return Wording("not_in_force", f"NOT IN FORCE on this date: deleted from {begun.sure}", open=tuple(told), text=base)
-    return Wording("in_force", f"in force since {begun.sure}", p.lines, open=tuple(told), text=base, since=begun.sure)
+    return Wording("in_force", f"in force since {begun.sure}", p.lines, open=tuple(told), text=base, since=begun.sure, notes=p.notes)
+
+
+def _ruled(law: Law, key: Key, day: str, w: Wording) -> Wording:
+    """The words with what the Constitutional Court had said about them by that day. A change made after a ruling has other words."""
+    if w.state != "in_force":
+        return w
+    struck, told = [], []
+    for made, name, words in law.rulings(key):
+        if w.since <= made <= day and _holds(_named(_flat(words)), key):
+            told.append(f"the Constitutional Court ruled on 第 {'-'.join(map(str, key))} 條: {name}, {_law._iso_date(made)}: {cut(words, 500)}")
+            if _STRIKES.search(_flat(words)):
+                struck.append(f"{name} of {_law._iso_date(made)}")
+    mark = f"{w.mark}; CHECK: the Constitutional Court found these words, or a part of them, against the constitution: {', '.join(struck)}" if struck else w.mark
+    return replace(w, mark=mark, open=(*w.open, *told), struck=tuple(struck))
 
 
 def _printed(key: Key, w: Wording) -> str:
     pid = "-".join(map(str, key))
-    return "\n".join([heading(f"{pid} — 第 {pid} 條", [w.mark]), *(w.lines or ((UNREAD,) if w.unread else (NOTHING,)))])
+    return "\n".join([heading(f"{pid} — 第 {pid} 條", [w.mark]), *(w.lines or ((UNREAD,) if w.unread else (NOTHING,))), *([""] if w.notes else []), *(f"{note('law.moj.gov.tw')}{n}" for n in w.notes)])
 
 
 # ---------------- commands ----------------
@@ -572,10 +610,13 @@ def cmd_text(a: argparse.Namespace) -> None:
     found = {k: on(law, k, day) for k in keys} if key else _whole(law, keys, day)
     if key:
         _known(law, key, found.values())
+        found = {key: _ruled(law, key, day, found[key])}
     unread = [w.unread for w in found.values() if w.unread]
     if unread and len(unread) == len(found):
         die(f"{law.id}: {unread[0]}", EXIT_UPSTREAM, tool=TOOL)
     gaps = _stale(law, day) | {g: False for w in found.values() for g in w.open}
+    if not key:
+        gaps["the Constitutional Court can have struck out words that still stand here, and that is looked up only for one article: add --article"] = False
     if unread:
         gaps[f"{len(unread)} of the {len(found)} articles have no words here, because the source does not prove them for that day. Ask for one with --article to see why"] = True
     used = law.text(max((w.text for w in found.values()), default=-1) if any(w.text >= 0 for w in found.values()) else len(law.rows) - 1)
@@ -659,6 +700,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     first, last = min(days.values()), max(days.values())
     found = {day: on(law, key, day) for day in sorted(set(days.values()))}
     _known(law, key, found.values())
+    found = {day: _ruled(law, key, day, w) for day, w in found.items()}
     by_words: dict[str, list[str]] = {}
     gaps: dict[str, bool] = {}
     notes: list[str] = []
@@ -695,7 +737,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{law.title}, 第 {pid} 條",
         body=[*body, RULES, "", *([f"## {law.id}: {law.title}", ""] if rules else []), *(part for k, w in rules for part in (_printed(k, w), ""))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({(w.state, re.sub(r"\s", "", "".join(w.lines))) for w in found.values()}) > 1 or later,
+        differs=len({(w.state, re.sub(r"\s", "", "".join(w.lines)), w.struck) for w in found.values()}) > 1 or later,
         changing_acts=[{"id": law.id, "rules": len(rules)}] if rules else [],
         gaps=gaps,
         source_url=law.text(used).url if used >= 0 else law.url,
