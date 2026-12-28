@@ -133,6 +133,10 @@ COUNTRIES = {
             "Lilex, Rechtsdienst der Regierung des Fürstentums Liechtenstein (https://www.gesetze.li). Konsolidierte Rechtsvorschriften dienen ausschliesslich der Information und entfalten keine Rechtswirkung: only the act in the Landesgesetzblatt counts.", "German",
         ),
         Country(
+            "cr", "Costa Rica", "cr/23655", "67", (".sinalevi.go.cr",),
+            "Sistema Nacional de Legislación Vigente (SINALEVI), Procuraduría General de la República de Costa Rica (https://sinalevi.go.cr). A consolidated text: the act itself is the one in La Gaceta.", "Spanish",
+        ),
+        Country(
             "mx", "Mexico", "mx/lft", "76", (".diputados.gob.mx",),
             "Cámara de Diputados del H. Congreso de la Unión, Leyes Federales Vigentes (https://www.diputados.gob.mx/LeyesBiblio/). A compilation for information only (sólo de carácter informativo): the act itself is the one in the Diario Oficial de la Federación. Federal law only.", "Spanish",
         ),
@@ -264,6 +268,8 @@ _FORMS = (
         r"(?:li/(?P<id>\d{4}\.\d{1,3})|(?P<cited>LGBl\.? ?\d{4} Nr\.? ?\d{1,3})"
         r"|(?:https?://)?(?:www\.)?gesetze\.li/(?:konso|chrono)/(?:html/|pdf/)?(?P<address>\d{4}(?:\.\d{1,3}|\d{6})))/?(?:[?#].*)?", re.I
     )),
+    # A law of Costa Rica by the number of its record in SINALEVI, or its address there. The number of the law itself is not enough: decrees have theirs too.
+    ("cr", "cr", _ALL, re.compile(r"(?:cr/|https?://(?:www\.)?sinalevi\.go\.cr/ResultadosNormativa/Informacion\?(?:[^#\s]*&)?param1=)(?P<id>\d{1,7})(?:&[^#\s]*)?(?:#.*)?", re.I)),
     # A federal law of Mexico by the name of its page at the Chamber of Deputies, which is mostly its abbreviation, or the address of that page.
     ("mx", "mx", _ALL, re.compile(r"(?:mx/|https?://(?:www\.)?diputados\.gob\.mx/LeyesBiblio/ref/)(?P<id>[a-z][a-z0-9_]*)(?:\.htm)?(?:[?#].*)?", re.I)),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
@@ -309,7 +315,7 @@ def _written(source: str, number: str) -> str:
         return f"au/{number.upper()}"
     if source == "hk":
         return f"hk/{number.lower() if '/' in number else number.upper()}"
-    if source in ("at", "ee", "ge", "fi", "lu", "lv"):
+    if source in ("at", "cr", "ee", "fi", "ge", "lu", "lv"):
         return f"{source}/{number}"
     if source == "cz":
         if cited := re.match(r"(n?\d+)/(\d{4}) Sb\.(.*)", number, re.I):

@@ -679,6 +679,11 @@ names = ["Butlletí Oficial del Principat d'Andorra", "BOPA", "Andorra", "Andorr
 homepage = "https://www.bopa.ad"
 
 [[body]]
+id = "cr-law"
+names = ["SINALEVI", "Procuraduría General de la República de Costa Rica", "Costa Rica", "Costa Rican"]
+homepage = "https://sinalevi.go.cr"
+
+[[body]]
 id = "mx-law"
 names = ["Cámara de Diputados", "LeyesBiblio", "Leyes Federales de México", "Mexico", "Mexican", "México"]
 homepage = "https://www.diputados.gob.mx/LeyesBiblio/index.htm"
@@ -2235,6 +2240,16 @@ automation = "browser"
 checked = 2026-12-25
 
 [[source]]
+id = "cr/laws"
+bodies = ["cr-law"]
+url = "https://sinalevi.go.cr/"
+command = "fazan search --in cr <words>, then fazan compare <number> <article>"
+holds = "Laws of Costa Rica with the text after each change, and the day of start of each act that changed an article. Decrees and regulations too: fazan law cr search <words> --all"
+law = true
+automation = "allowed"
+checked = 2026-12-28
+
+[[source]]
 id = "mx/laws"
 bodies = ["mx-law"]
 url = "https://www.diputados.gob.mx/LeyesBiblio/index.htm"
@@ -2251,8 +2266,9 @@ url = "https://www.impo.com.uy/"
 holds = "Uruguayan law in today's wording: https://www.impo.com.uy/bases/leyes/18331-2008 is Law 18331. Some laws are for subscribers only"
 law = true
 legalize = "uy"
-automation = "allowed"
-checked = 2026-12-25
+automation = "person_only"
+reason = "the terms of IMPO forbid copying and reproducing its database"
+checked = 2026-12-28
 
 [[source]]
 id = "be/laws"
