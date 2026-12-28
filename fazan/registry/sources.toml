@@ -3160,6 +3160,23 @@ law = true
 automation = "allowed"
 checked = 2026-12-27
 
+# Genève: fazan/ch_ge.py.
+
+[[body]]
+id = "ch-ge-law"
+names = ["Genève", "Geneva", "Genf", "Canton de Genève", "Canton of Geneva", "Kanton Genf"]
+homepage = "https://silgeneve.ch"
+
+[[source]]
+id = "ch/ge-laws"
+bodies = ["ch-ge-law"]
+url = "https://silgeneve.ch/legis/program/books/rsg/content.htm"
+command = "fazan search --in ch-ge <words>, then fazan compare <number> <article>"
+holds = "Acts and regulations of the canton of Genève in French: today's text only. The table of changes tells since when each article has its words. No older wordings, no repealed acts, no federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-28
+
 # German states: fazan/de_laender.py and fazan/de_by.py.
 
 [[body]]

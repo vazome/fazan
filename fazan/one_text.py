@@ -1,4 +1,4 @@
-"""What places share whose official source has only today's text: Norway, Sweden, Germany, Mexico, Ireland, Turkey and Bayern.
+"""What places share whose official source has only today's text: Norway, Sweden, Germany, Mexico, Ireland, Turkey, Bayern and Genève.
 
 Such a text is the law of an earlier day only when nothing changed the provision after that day. So each country says which acts
 changed a provision, or the whole act when its source does not go further, and since when the source shows these words. Here that is

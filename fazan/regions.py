@@ -94,6 +94,11 @@ SWITZERLAND: tuple[Region, ...] = (
     _canton("ch-nw", "Nidwalden", "521.1", "35", "gesetze.nw.ch", "Nidwaldner Gesetzessammlung (NG), Kanton Nidwalden", "German"),
     _canton("ch-ow", "Obwalden", "641.4", "35", "gdb.ow.ch", "Gesetzesdatenbank des Kantons Obwalden (GDB)", "German", told=" Only the acts in the chronological collection count."),
     _canton("ch-ur", "Uri", "3.2211", "45", "rechtsbuch.ur.ch", "Urner Rechtsbuch (RB), Kanton Uri", "German"),
+    Region(
+        "ch-ge", "Genève", "ch_ge", r"[a-z]\d{1,2}_\d{2}(?:p\d+)?", "ch-ge/i4_05", "42", (".silgeneve.ch",),
+        "Recueil systématique de la législation genevoise (rs/GE), SIL Genève, Chancellerie d'Etat de la République et canton de Genève (https://silgeneve.ch). Only the text published in the Feuille d'avis officielle counts.", "French",
+        (r"https?://(?:www\.)?silgeneve\.ch/legis/(?:data|program/books/rsg/(?:htm|pdf))/rsg_(?P<id>[a-z]\d{1,2}_\d{2}(?:p\d+)?)\.(?:htm|pdf)(?:\?[^#\s]*)?(?:#\S*)?",), False,
+    ),
 )
 CANADA: tuple[Region, ...] = (
     Region(

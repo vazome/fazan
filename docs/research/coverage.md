@@ -104,7 +104,7 @@ Tested on 27 December 2026. 19 of the 26 cantons publish their laws with one pro
 | [Obwalden](https://gdb.ow.ch) | the tax act: readable since 2013 | German | built: compare by date |
 | [Uri](https://rechtsbuch.ur.ch) | the tax act: readable since 2025 | German | built: compare by date |
 | [Zürich](https://www.zh.ch/de/politik-staat/gesetze-beschluesse/gesetzessammlung.html) | each text of an act since about 1995, by quarterly supplement: PDFs since about 2003, web pages before | German | built: compare by date, from the PDFs. The first day comes from the number of the supplement and must be the one printed on the pages, since the site gives some wrong days and files |
-| [Genève](https://silgeneve.ch) | the site offers the last version and earlier ones ("Version -1", "Versions -n"); not tested | French | not built: no terms seen on the first page. `robots.txt` asks for five seconds between requests and leaves only the folders of the texts open |
+| [Genève](https://silgeneve.ch) | today's text; the table of changes at the end of an act proves earlier days, article by article. Older versions are only in the paid service | French | built: `ch-ge` in `fazan/ch_ge.py`. No terms on the site itself; it asks for five seconds between requests, and the tool keeps them |
 | Schwyz, Vaud, Neuchâtel, Jura, Ticino | not looked at | German, French, Italian | not built: not known to use LexWork |
 
 ## Australian states and territories

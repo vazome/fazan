@@ -11,7 +11,8 @@ fazan law ch-be text ch-be/661.11 --article 42 --as-of 20230601 --lang fr
 - **The number** is the code of the canton and the number in its collection. An address of a law on the site of the canton works too.
 - **A provision** is `42`, `"§ 62ter"` or `T1-1`. A paragraph gives the whole provision. A repealed provision can stand in a range (`Art. 80–82`): ask for `81`.
 - **Languages:** `fazan compare` reads the German text, and says so when there is another. For French (Bern, Fribourg, Valais) or Italian (Graubünden): `--lang` with `fazan law ... text` or `applicable`.
-- **Not read:** Schwyz, Vaud, Neuchâtel, Genève, Jura, Ticino. `fazan sources find "<canton>"`, and tell the user.
+- **Genève** has only today's text: [ch-ge.md](ch-ge.md).
+- **Not read:** Schwyz, Vaud, Neuchâtel, Jura, Ticino. `fazan sources find "<canton>"`, and tell the user.
 
 ## What stops you, and why
 
