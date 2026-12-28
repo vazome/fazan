@@ -1228,6 +1228,8 @@ _JP_JUDGE = re.compile(r"(?:(?<=。)|^)(?=裁判官[^。「」]{1,120}?の[^。�
 _JP_BELOW = re.compile(r"(?:\S{1,5} )?(?:原審|原々審|第[１1一]審)は[、，][^。]*(?:した|している|する|いう|である)。|(?:\S{1,5} )?(?:論旨|所論)は[、，][^。]*(?:いう|主張する|いうもの|いうの)(?:である)?。")
 _JP_TURN = re.compile(r"(?<=。)(?=しかし|しかるに|もっとも|けれども|そうすると|そこで|よって|したがって|(?:論旨|所論)は[、，]?(?:いずれも)?(?:採用|理由))")
 _JP_LIST = re.compile(r"[^。]*(?:次|以下|左)の(?:とおり|通り|ように)")
+_JP_SECTION = re.compile(r"(?:(?P<figure>第?[０-９\d]{1,2}|[一二三四五六七八九十]{1,3})|(?P<brackets>[(（][^()（）]{1,3}[)）])|(?P<kana>[ア-ン])|(?P<circle>[①-⑳])) ")
+_JP_ANSWER = re.compile(r"(?:\S{1,5} )?(?:しかし|しかるに|けれども)[^。]*(?:原審|原判決|(?:上記|右|前記|以上)の?(?:認定)?判断)|(?:\S{1,5} )?(?:原審の|原判決の)?(?:上記|右|前記|以上の?)(?:認定)?判断は")
 
 
 def _jp_plain(text: str) -> str:
@@ -1319,6 +1321,11 @@ def _jp_speakers(lines: list[str]) -> list[str]:
     """Headings above the opinions of single judges, and above what the court tells of the court below and of the appeal."""
     out: list[str] = []
     apart = below = listed = False
+    level = ""
+
+    def step(part: str) -> str:
+        return m.lastgroup or "" if (m := _JP_SECTION.match(part)) else ""
+
     for paragraph in (part for line in lines for part in _JP_JUDGE.split(line) if part):
         if _JP_JUDGE.match(paragraph):
             out.append(SEPARATE)
@@ -1331,9 +1338,10 @@ def _jp_speakers(lines: list[str]) -> list[str]:
                 out += [] if below else [BELOW]
                 below = True
                 out.append(part)
-                listed = bool(_JP_LIST.match(part))
+                listed, level = bool(_JP_LIST.match(part)), step(part)
                 continue
-            if below and not (listed and re.match(r"[(（①-⑳ア-ン]", part)):  # the points that follow "as follows" still belong to it
+            # What follows "judged as follows" is all of the court below, until the next section of the same rank or the answer of the court.
+            if below and not (listed and not _JP_ANSWER.match(part) and step(part) not in {"figure", level} - {""}):
                 out.append(OWN)
                 below = False
             out.append(part)

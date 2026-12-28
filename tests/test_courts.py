@@ -715,6 +715,14 @@ class TestJapan(CourtCase):
         told = ["２ 原審は、次のとおり判断した。", "(1) 凧は風に属する。", "３ 凧は糸に属する。"]
         self.assertEqual(courts._jp_speakers(told), [courts.BELOW, *told[:2], courts.OWN, told[2]])
 
+    def test_the_reasons_of_the_court_below_are_not_those_of_the_court(self) -> None:
+        """What follows "judged as follows" can stand in paragraphs without a number, and hold a "however" of its own."""
+        below = ["２ 原審は、上記事実関係の下において、要旨次のとおり判断し、上告人の請求を棄却した。", "凧は風に属する。", "しかし、糸の長い凧は別である。", "したがって、本件の凧は誰のものでもない。"]
+        for own in (["３ しかしながら、原審の上記判断は是認することができない。", "凧は糸に属する。"], ["しかしながら、原審の右判断は是認することができない。", "凧は糸に属する。"], ["３ 凧は糸に属する。"]):
+            self.assertEqual(courts._jp_speakers([*below, *own]), [courts.BELOW, *below, courts.OWN, *own])
+        inner = ["(2) 原審は、次のとおり判断した。", "ア 凧は風に属する。", "風は公のものである。", "(3) 凧は糸に属する。"]
+        self.assertEqual(courts._jp_speakers(inner), [courts.BELOW, *inner[:3], courts.OWN, inner[3]])
+
     def test_what_is_not_the_decision_asked_for(self) -> None:
         for more, code in (({"rows": 0}, EXIT_NOT_FOUND), ({"rows": 2}, EXIT_USAGE), ({"number": "令和6(受)902"}, EXIT_NOT_FOUND), ({"iso": "2024-12-10"}, EXIT_NOT_FOUND), ({"court": "東京高等裁判所"}, EXIT_NOT_FOUND), ({"pdf": b"<html>"}, EXIT_UPSTREAM), ({"text": self.TEXT.replace("９０１", "９０２")}, EXIT_NOT_FOUND), ({"asked": "令和6(ヘ)901"}, EXIT_USAGE)):
             with self.subTest(more):
