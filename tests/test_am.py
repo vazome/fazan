@@ -180,9 +180,10 @@ class Armenia(CountryCase):
 
     def test_a_ruling_on_the_article_is_an_open_point(self) -> None:
         ruling = "<div><a href='/hy/acts/9400'>24.02.2021, ՍԴՈ-900</a> ՆԱՎԱՀԱՆԳՍՏԻ ՕՐԵՆՔԻ {} ՀՈԴՎԱԾԻ` ՍԱՀՄԱՆԱԴՐՈՒԹՅԱՆԸ ՀԱՄԱՊԱՏԱՍԽԱՆՈՒԹՅԱՆ ՀԱՐՑԸ</div>"
-        for number, told in (("4-ՐԴ", True), ("4", True), ("14", False), ("4.1-ԻՆ", False)):
+        for number, told in (("4-ՐԴ", True), ("4", True), ("4-ՐԴ, 6-ՐԴ ԵՎ 9-ՐԴ", True), ("14", False), ("4.1-ԻՆ", False)):
             self.put("9002", page(article("4", "Վճարը", NEW, notes=(MADE_2020,)), span="01.03.2020-մինչ օրս", history=HISTORY, rulings=ruling.format(number)))
             self.assertEqual(any("acts/9400" in g for g in self.compare("2022-01-01")[0]["gaps"]), told, number)
+            self.assertEqual(any("acts/9400" in g for g in self.run_law("text", self.act, "--article", "4", "--as-of", "2022-01-01")[0]["gaps"]), told, number)
 
     def test_an_act_without_articles(self) -> None:
         self.put("9500", page("<P>1. Հաստատել նավահանգստի կարգը:</P><P>2. Սույն որոշումն ուժի մեջ է մտնում հրապարակման օրվանից:</P>", act="9500", number="N 5-Ն"))

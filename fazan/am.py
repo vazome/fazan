@@ -526,6 +526,15 @@ def pending(act: Act, day: str) -> list[str]:
     return out
 
 
+def _ruled(act: Act, number: str) -> list[str]:
+    """The decisions of the Constitutional Court on an article: the site prints words that the court struck down like all others."""
+    held = dict(r for p in act.pages.values() for r in p.rulings) if number else {}  # the page of the act as it was made lists none
+    return [
+        f"the Constitutional Court ruled on this article: {words[:60].rstrip()} ({address}). Read what it decided"
+        for address, words in held.items() if re.search(rf"(?<![\d.]){re.escape(number)}(?:-\w+)?(?:(?:,|\s+(?:եվ|և|եւ|ու|կամ))\s*[\d.]+(?:-\w+)?)*\s+հոդված", words.lower())
+    ]
+
+
 # ---------------- comparison ----------------
 
 
@@ -566,10 +575,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         if own:
             rules.append((act.id, "closing rules of the act itself", own))
             later = later or any(first < d for u in own for d in applicable.rule_dates(" ".join(u.lines)))
-    if number:
-        for address, words in dict(r for p in act.pages.values() for r in p.rulings).items():  # the page of the act as it was made lists none
-            if re.search(rf"(?<![\d.]){re.escape(number)}(?:-\w+)?\s+հոդված", words.lower()):
-                gaps[f"the Constitutional Court ruled on this article: {words[:60].rstrip()} ({address}). Read what it decided"] = False
+    gaps |= dict.fromkeys(_ruled(act, number), False)
     shown = next((w.unit for w in reversed(found.values()) if w.unit), None) or Unit(number)
     at_end = found[last].page or act.now
     return applicable.Comparison(
@@ -652,6 +658,7 @@ def cmd_text(a: argparse.Namespace) -> None:
     state = found[0].state if a.article else "in_force"
     label = (found[0].unit or Unit(number)).label if a.article else ""
     gaps = list(dict.fromkeys(why if a.article else f"{w.unit.label if w.unit else 'Text'}: {why}" for w in found for why in w.unread))
+    gaps += _ruled(act, number)
     missing = pending(act, day)
     for told in (*(f"NOT IN THIS TEXT: {m}" for m in missing), *gaps, *([] if state == "in_force" else [state.replace("_", " ").upper()])):
         info(f"WARNING: {act.id}: {told}", tool=TOOL)
