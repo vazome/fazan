@@ -709,6 +709,11 @@ names = ["Riigi Teataja", "Estonia", "Estonian", "Eesti"]
 homepage = "https://www.riigiteataja.ee"
 
 [[body]]
+id = "ie-courts"
+names = ["Courts of Ireland", "Irish courts", "Supreme Court of Ireland", "Irish Supreme Court", "High Court of Ireland", "Irish High Court", "Court of Appeal of Ireland", "Courts Service of Ireland", "Courts Service"]
+homepage = "https://www.courts.ie/"
+
+[[body]]
 id = "jp-courts"
 names = ["Supreme Court of Japan", "Courts in Japan", "最高裁判所", "裁判所"]
 homepage = "https://www.courts.go.jp/"
@@ -2367,6 +2372,15 @@ holds = "Estonian laws and national regulations in Estonian, with every version 
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "ie/judgments"
+bodies = ["ie-courts"]
+url = "https://judgments.courts.ie/judgments"
+command = "fazan law courts search ie <words>, then fazan law courts text ie \"<[2021] IESC 12>\""
+holds = "judgments of the Supreme Court, the Court of Appeal and the High Court of Ireland, and some of the other courts, from about 2001 on, and determinations on leave to appeal. One citation can hold judgments of several judges: each is read alone, and a dissent often has no mark. Not every decision is there. The site does not tell whether a judgment was appealed or reversed; Fazan names only the later decisions that it finds by record number"
+automation = "allowed"
+checked = 2026-12-28
 
 [[source]]
 id = "jp/supreme-court"

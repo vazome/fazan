@@ -77,6 +77,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Lower US federal courts (not all: nothing from S.D.N.Y. and 18 others; no state courts) | `fazan law us-courts text "ca7 20-1411"`, with a free key `fazan law us-courts search "<words>" --court ca7` | [us.md](references/us.md) |
 | US immigration appeals (BIA, Attorney General), by citation | `fazan law courts text us-bia "24 I&N Dec. 824"`, `fazan law courts search us-bia "<words of the summary>"` | [us.md](references/us.md) |
 | New York State courts, by slip opinion number; no search | `fazan law courts text us-ny "2020 NY Slip Op 00999"` | [us.md](references/us.md) |
+| Courts of Ireland, one judge's judgment at a time | `fazan law courts search ie "<words>"`, `fazan law courts text ie "[2021] IESC 12"` | [ie.md](references/ie.md) |
 | Supreme Court of Japan, in Japanese | `fazan law courts search jp 借家権`, `fazan law courts text jp "平成24(受)2280"` | [jp.md](references/jp.md) |
 | Appeal courts of Illinois, South Dakota, Maine and Washington State, by number; a search for all but Maine | `fazan law courts text us-il "2019 IL 123186"`, `fazan law courts search us-il "<phrase>"`, codes `us-il`, `us-sd`, `us-me`, `us-wa` | [us.md](references/us.md) |
 | Dutch courts, by ECLI or by court and day; no search by words | `fazan law nl-courts text ECLI:NL:RVS:2022:93`, `fazan law nl-courts list --court HR --from YYYYMMDD --to YYYYMMDD` | [nl.md](references/nl.md) |

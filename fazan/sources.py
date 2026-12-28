@@ -25,7 +25,7 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, at_courts, const_courts, courts, de_courts, eba_qa, efta_court, eu, fr_courts, icj, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus, us_state_courts
+from fazan import _law, at_courts, const_courts, courts, de_courts, eba_qa, efta_court, eu, fr_courts, icj, ie_courts, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus, us_state_courts
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.act import BOE, EU_IN_BOE, EU_NUMBER, recognise
 
@@ -82,6 +82,7 @@ IDENTIFIERS = [
     ("domain name dispute at WIPO", courts.WIPO_NUMBER, "D2000-0003", "TOOL", "fazan law courts text wipo {id}"),
     ("Supreme Court of Japan", courts.JP_NUMBER, "平成24(受)2280", "TOOL", 'fazan law courts text jp "{id}"'),
     ("New York decision", courts.NY_NUMBER, "2020 NY SLIP OP 00999", "TOOL", 'fazan law courts text us-ny "{id}"'),
+    ("Irish judgment", ie_courts.IE_CITATION, "[2021] IESC 12", "TOOL", 'fazan law courts text ie "{id}"'),
     ("Illinois decision", us_state_courts.IL_NUMBER, "2019 IL APP (1ST) 181594", "TOOL", 'fazan law courts text us-il "{id}"'),
     ("South Dakota decision", us_state_courts.SD_NUMBER, "2009 S.D. 41", "TOOL", 'fazan law courts text us-sd "{id}"'),
     ("Maine decision", us_state_courts.ME_NUMBER, "2024 ME 10", "TOOL", 'fazan law courts text us-me "{id}"'),
@@ -264,6 +265,7 @@ def find(query: str) -> list[dict[str, Any]]:
             (courts.BE_ADDRESS, "fazan law courts text be {}"),
             (courts.WIPO_ADDRESS, "fazan law courts text wipo {}"),
             (courts.JP_ADDRESS, "fazan law courts text jp {}"),
+            (ie_courts.IE_ADDRESS, "fazan law courts text ie https://judgments.courts.ie/judgments/{}"),
             (courts.NY_ADDRESS, "fazan law courts text us-ny {}"),
             (us_state_courts.ME_ADDRESS, "fazan law courts text us-me https://www.courts.maine.gov/courts/sjc/lawcourt/{}.pdf"),
             (us_state_courts.WA_ADDRESS, "fazan law courts text us-wa https://www.courts.wa.gov/opinions/pdf/{}.pdf"),

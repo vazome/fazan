@@ -20,15 +20,15 @@ _ARTICLES = re.compile(r"(?:\bart(?:[ií]culos?|icles?|ikel[ns]?|icol[oi]|igos?|
 _SHORT = r"(?<!\bart)(?<!\barts)(?<!\bn[uú]m)(?<!\bno)(?<!\bnos)(?<!\bpara)"  # "art. 30" does not end a sentence
 # The number before a heading can be read in one way only: a downloaded line of 100 numerals must not stall the check.
 _NUMBER = r"(?:[IVXLC]+\s+|(?:[IVXLC]{3,}|[A-Z0-9]{1,2})\.\s*)*"
-_PARTY = re.compile(rf"^\W*{_NUMBER}(?:antecedentes|alegaciones|(?:the )?(?:applicants?|government|parties)['’]?s?['’]? (?:submissions|arguments)|submissions of|arguments of|(?:dissenting|concurring|separate) opinion|(?:joint )?(?:partly )?(?:dissenting|concurring)|votos? particular|court below, parties or a draft\b|speaker not marked\b|advice of the advocate general\b)", re.I)
+_PARTY = re.compile(rf"^\W*{_NUMBER}(?:antecedentes|alegaciones|(?:the )?(?:applicants?|government|parties)['’]?s?['’]? (?:submissions|arguments)|submissions (?:of|on behalf of)|arguments (?:of|on behalf of)|(?:dissenting|concurring|separate) opinion|(?:joint )?(?:partly )?(?:dissenting|concurring)|votos? particular|court below, parties or a draft\b|speaker not marked\b|advice of the advocate general\b)", re.I)
 _COURT = re.compile(rf"^\W*{_NUMBER}(?:fundamentos|fallo|the law|(?:the )?(?:grand chamber|chamber|court)['’]s |findings of|for these reasons|parte dispositiva|on those grounds)", re.I)
 # Tribunals of the UK name the parties by their role, and open with a summary. These headings take their whole line, since a text from a PDF has broken lines that begin like them.
-_ROLE = r"(?:appellant|claimant|respondent|applicant|employer|employee|landlord|tenant|commissioner|council|authority|hmrc|secretary of state|part(?:y|ie))(?:s['’]|['’]s|['’])?"
+_ROLE = r"(?:appellant|claimant|respondent|applicant|employer|employee|landlord|tenant|plaintiff|defendant|notice party|minister|director|prosecution|accused|commissioner|council|authority|hmrc|secretary of state|part(?:y|ie))(?:s['’]|['’]s|['’])?"
 _PARTY_LINE = re.compile(
     rf"^\W*{_NUMBER}(?:(?:the )?(?:{_ROLE} )?(?:submissions|arguments|contentions)|(?:the )?{_ROLE} (?:case|grounds(?: of appeal)?)|(?:the )?grounds of appeal(?: and the {_ROLE} submissions)?|(?-i:SUMMARY(?: OF DECISION)?)|tatbestand|abweichende meinung)\W*$", re.I
 )
 _COURT_LINE = re.compile(
-    rf"^\W*{_NUMBER}(?:(?:the |my |our |(?:the )?(?:upper )?tribunal['’]s )?(?:discussion|analysis|reasoning|conclusions?|findings(?: of fact)?|decision|disposal|introduction|reasons(?: for (?:the )?decision)?)(?: and (?:conclusions?|analysis|decision))?|(?-i:[^a-z]*\b(?:JUDGE|JUSTICE)\b[^a-z]*)|tenor|(?:entscheidungs)?gründe)\W*$", re.I
+    rf"^\W*{_NUMBER}(?:(?:the |my |our |(?:the )?(?:upper )?tribunal['’]s )?(?:discussion|analysis|reasoning|conclusions?|findings(?: of fact)?|decision|disposal|introduction|reasons(?: for (?:the )?decision)?)(?:(?: and | ?/ ?)(?:conclusions?|analysis|decision))?|(?-i:[^a-z]*\b(?:JUDGE|JUSTICE)\b[^a-z]*)|tenor|(?:entscheidungs)?gründe)\W*$", re.I
 )
 _SAID_BY = re.compile(r"\b(?:argu|claim(?:s|ed) |submi|contend|alleg|aleg|dissent|minority|voto|opinion|antecedente|recurrente|demandante|according to the (?!court)|tatbestand|sondervotum|abweichende|vorgetragen|geltend|vorbring|vorgebracht|br(?:ingt|achte) vor\b)", re.I)
 # Under a heading that `courts` sets above the courts below, an answer that names such a court has said whose words they are.
@@ -107,6 +107,10 @@ _ADVICE_TOLD = re.compile(r"\b(?:advocates?[- ]general|advoca(?:at|ten)[- ]gener
 _US_PART = re.compile(r"^## (?P<part>Opinion of the court|Plurality opinion|Concurrence in part and dissent in part|Concurrence|Dissent|Other part \([^)\n]*\))(?P<who>: [^\n]*)? \[part marked by Caselaw Access Project\]$")
 _US_TOLD = {"Plurality opinion": r"\bplurality\b", "Concurrence": r"\bconcur", "Dissent": r"\bdissent", "Concurrence in part and dissent in part": r"\b(?:dissent|concur)"}
 _US_HELD = re.compile(r"\b(?:court|majority|judges|justices)\b(?: \w+){0,2}? (?:held|holds?|said|says?|ruled|rules?|found|finds?|decided|decides?|concluded|concludes?|stated|states?|explained|explains?|wrote|writes?|reasoned)\b", re.I)
+# Irish decisions, one judgment of a judge at a time: `ie_courts` says at its top when it is a dissent, or when nothing shows that the majority agreed.
+_IRISH = re.compile(r"^## (?P<how>Dissent or disagreement|Judgment of one judge of several), (?P<who>.+) \(heading added by Fazan\)$")
+_IRISH_TOLD = re.compile(r"\b(?:dissent|disagree|minority)", re.I)
+_IRISH_ONE_TOLD = re.compile(r"\b(?:dissent|disagree|minority|concurring|separate (?:judgment|opinion))", re.I)
 # Decisions of US courts, laid out by `us_reports`: each opinion under a heading of its own, and what an answer has to call it.
 _US_COURT_PART = re.compile(rf"^## (?P<who>{'|'.join(re.escape(x) for x in us_reports.SPEAKERS.values())})(?= —|:|$)", re.M)
 _US_SAID = {
@@ -357,6 +361,19 @@ def _of_us_court(lines: list[str], places: list[int], quote: str, paragraph: str
     return f"these words stand under \"{found[:110]}\", so they are not, or not certainly, those of the Court: say in the answer whose they are: {cut(quote)}" if found else ""
 
 
+def _of_irish(lines: list[str], places: list[int], quote: str, told: str) -> str:
+    """`of_speaker` for the judgments that `ie_courts` saved: a heading inside a dissent, such as "Discussion", does not make its words those of the court."""
+    for line in places:
+        named = next((m for x in reversed(lines[: line + 1]) if (m := _IRISH.match(x))), None)
+        if named is None:
+            return ""
+        one = named["how"].startswith("Judgment")
+        judges = [name for name in re.findall(r"[^\W\d_][\w'’-]{2,}", named["who"].partition(", [")[0]) if name[0].isupper() and not name.isupper()]
+        if (_IRISH_ONE_TOLD if one else _IRISH_TOLD).search(told) or one and any(re.search(rf"\b{re.escape(flat(name))}\b", flat(told), re.I) for name in judges):
+            return ""
+    return f"these words stand under \"{named['how']}, {named['who']}\", so they may not be the court's own: say in the answer whose they are: {cut(quote)}"
+
+
 def of_speaker(body: str, places: list[int], quote: str, paragraph: str) -> str:
     """Whether words from a judgment are only those of a party, of a court below or of a dissent, and the answer does not say so."""
     whole, told = body.splitlines(), paragraph.replace(quote, " ")  # a speaker named inside the quotation is not named by the answer
@@ -364,13 +381,15 @@ def of_speaker(body: str, places: list[int], quote: str, paragraph: str) -> str:
         return _of_us(parts, places, quote, told)
     if places and _US_COURT_PART.search(body):
         return _of_us_court(whole, places, quote, paragraph)
+    if places and any(_IRISH.match(line) for line in whole) and (doubt := _of_irish(whole, places, quote, told)):
+        return doubt
     if places and (named := _DUTCH.search(body)):
         return _of_dutch(whole, named, places, quote, told)
     if places and (reasons := next((n for n, line in enumerate(whole) if _REASONS_FR.match(line)), None)) is not None:
         return _of_french(whole, reasons, places, quote, told)
     lines, under = [line if len(line) < 120 and not re.search(r"[a-z]{3}\.$", line) else "" for line in whole], ""  # headings only
     for line in places:
-        under = next((above for above in reversed(lines[: line + 1]) if _by_court(above) or _by_party(above)), "")
+        under = next((above for above in reversed(lines[: line + 1]) if _by_court(above) or _by_party(above) or _IRISH.match(above)), "")
         if not _by_party(under):
             if _GERMAN.search(body) and all(_reported(whole, n, quote) for n in places) and not _SAID_BY.search(told) and not _NAMED.search(told):
                 return f"the judgment seems to report here what a party or the court below said, and not its own view: {cut(quote)}"

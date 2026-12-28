@@ -27,6 +27,8 @@ from fazan.passages import note
 TOOL = "law"
 IMAGE = "[IMAGE: see the page]"
 SEPARATE = "## Separate opinion, not the decision of the court (heading added by Fazan)"
+BELOW = "## Court below, parties or a draft, not the deciding court (heading added by Fazan)"
+OWN = "## The court's own words (heading added by Fazan)"
 _RAISED = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 _BLOCKS = {"p", "div", "li", "ul", "ol", "tr", "table", "blockquote", "section", "article", "pre", "dl", "dt", "dd", "h1", "h2", "h3", "h4", "h5", "h6", "hr"}
 
