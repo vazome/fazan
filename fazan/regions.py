@@ -26,6 +26,7 @@ class Region:
     addresses: tuple[str, ...] = ()  # of a law on the official site: regular expressions with (?P<id>), and (?P<provision>) where it names one
     capitals: bool | None = None  # True: letters in a number are capitals; False: small; None: kept as they were written
     titled: bool = False  # the number is the title of the law in small letters with dashes, and its addresses write the title in other ways
+    points: bool = False  # its addresses write 631_1 for the number 631.1
 
 
 def _canton(code: str, name: str, example: str, article: str, host: str, credit: str, language: str, www: bool = False, form: str = r"\d+[a-z]?(?:\.\d+)*[a-z]?(?:-[A-Z]?\d+)?", capitals: bool | None = None, told: str = "") -> Region:
@@ -62,6 +63,13 @@ AUSTRALIA: tuple[Region, ...] = (
     ),
 )
 SWITZERLAND: tuple[Region, ...] = (
+    Region(
+        "ch-zh", "Zürich", "ch_cantons", r"\d{1,3}(?:\.\d+)*", "ch-zh/631.1", "26", (".zh.ch",), "Zürcher Gesetzessammlung (LS), Staatskanzlei des Kantons Zürich (https://www.zh.ch).", "German",
+        (
+            r"https?://www\.zh\.ch/de/politik-staat/gesetze-beschluesse/gesetzessammlung/zhlex-ls/erlass-(?P<id>\d+(?:_\d+)*)-\d{4}_\d\d_\d\d-[\d_]*-\d{3}\.html(?:[?#].*)?",
+            r"https?://www\.zhlex\.zh\.ch/Erlass\.html\?Open&Ordnr=(?P<id>\d+(?:\.\d+)*)(?:,.*)?",
+        ), points=True,
+    ),
     _canton("ch-be", "Bern", "661.11", "20", "belex.sites.be.ch", "BELEX, Staatskanzlei des Kantons Bern", "German or French", www=True),
     _canton("ch-ag", "Aargau", "651.100", "45", "gesetzessammlungen.ag.ch", "Systematische Sammlung des Aargauischen Rechts (SAR), Kanton Aargau", "German"),
     _canton("ch-bs", "Basel-Stadt", "640.100", "19", "gesetzessammlung.bs.ch", "Systematische Gesetzessammlung des Kantons Basel-Stadt", "German", www=True, form=r"(?:[A-Z]{3}-)?\d+(?:\.\d+)*(?:\.?[A-Z])?"),
@@ -145,6 +153,6 @@ def named(text: str) -> tuple[str, str, str] | None:
                 if r.titled:
                     kind, _, title = unquote(found["id"]).replace("+", " ").partition("/")
                     return r.code, f"{r.code}/{kind.lower()}/{re.sub(r'[^a-z0-9]+', '-', re.sub("['’]", '', title.lower())).strip('-')}", ""
-                number = found["id"] if r.capitals is None else found["id"].upper() if r.capitals else found["id"].lower()
+                number = found["id"].replace("_", ".") if r.points else found["id"] if r.capitals is None else found["id"].upper() if r.capitals else found["id"].lower()
                 return r.code, f"{r.code}/{number}", found.groupdict().get("provision") or ""
     return None

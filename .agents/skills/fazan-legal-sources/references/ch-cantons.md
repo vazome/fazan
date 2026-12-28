@@ -1,6 +1,6 @@
 # Laws of Swiss cantons
 
-Acts, ordinances and decrees of 19 cantons, on the dates of a case. Tax, building, police, school and court organisation are mostly cantonal law. **Not here: federal law ([ch.md](ch.md)), rules of the communes (only Basel-Stadt has some), and rulings.** Say in the answer what you did not look into.
+Acts, ordinances and decrees of 20 cantons, on the dates of a case. Tax, building, police, school and court organisation are mostly cantonal law. **Not here: federal law ([ch.md](ch.md)), rules of the communes (only Basel-Stadt has some), and rulings.** Say in the answer what you did not look into.
 
 ```bash
 fazan search --in ch-be Steuergesetz              # words of the title, in German; then in French or Italian where the canton has it
@@ -11,7 +11,7 @@ fazan law ch-be text ch-be/661.11 --article 42 --as-of 20230601 --lang fr
 - **The number** is the code of the canton and the number in its collection. An address of a law on the site of the canton works too.
 - **A provision** is `42`, `"§ 62ter"` or `T1-1`. A paragraph gives the whole provision. A repealed provision can stand in a range (`Art. 80–82`): ask for `81`.
 - **Languages:** `fazan compare` reads the German text, and says so when there is another. For French (Bern, Fribourg, Valais) or Italian (Graubünden): `--lang` with `fazan law ... text` or `applicable`.
-- **Not read:** Zürich, Schwyz, Vaud, Neuchâtel, Genève, Jura, Ticino. `fazan sources find "<canton>"`, and tell the user.
+- **Not read:** Schwyz, Vaud, Neuchâtel, Genève, Jura, Ticino. `fazan sources find "<canton>"`, and tell the user.
 
 ## What stops you, and why
 
@@ -23,7 +23,7 @@ fazan law ch-be text ch-be/661.11 --article 42 --as-of 20230601 --lang fr
 - **"formlos berichtigt":** the editors corrected the text without an act. The corrected words are the ones shown.
 - **"the oldest text of the collection is dated from the start of the act":** such a text can hold later changes without a day.
 - **"what the acts behind these changes say about older cases was not read here":** the transitional rules of the act itself are printed. Those of a changing act are often only in its own PDF: open the address.
-- **Annexes** are PDFs, among them many tariffs.
+- **Annexes** are PDFs, among them many tariffs. In Zürich they stand in the file of the act and are read.
 
 ## The cantons
 
@@ -54,6 +54,17 @@ The year is the one of the first readable text of the tax act on 27 December 202
 
 - `ch-sg/811.1` + `45`; readable texts of the tax act since 2013.
 - The canton writes "in Vollzug" where others write "in Kraft". The transitional rules of later acts stand behind the last article and are printed as `End of the act, part 1` and so on.
+
+## Zürich
+
+- `ch-zh/631.1` + `26`; PDFs since 2003, older texts are web pages that are not read. Write `"§ 17 a"` as the canton does, or `17a`; an annex is `"Anhang 1"`.
+- The collection has a new text of an act only with a quarterly supplement. **`text of the act since`** is the day of the supplement.
+- **"lacks a change that the next one dates before that day":** the change started between two supplements. Read the text named there.
+- **"the first day of the text ... is not certain":** the site gave a file whose pages name another supplement. It does so for the constitution from April to December 2022.
+- **"the words of the PDF cannot be put in order":** a table or a fraction. Open the PDF.
+- A change that a second one replaced before the next supplement leaves no trace in the texts. For a day in the middle of a quarter, look in the official collection (OS) too.
+- `[¬]` stands where a line ends inside a word and nothing tells whether the word has a hyphen. Look at the PDF before you quote it.
+- The numbers of the paragraphs are not printed in texts before about 2006, though laws cite them.
 
 ## Glarus
 

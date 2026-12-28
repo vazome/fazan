@@ -93,8 +93,9 @@ Tested on 27 December 2026. 19 of the 26 cantons publish their laws with one pro
 | [Nidwalden](https://gesetze.nw.ch) | the tax act: readable since 2021 | German | built: compare by date |
 | [Obwalden](https://gdb.ow.ch) | the tax act: readable since 2013 | German | built: compare by date |
 | [Uri](https://rechtsbuch.ur.ch) | the tax act: readable since 2025 | German | built: compare by date |
-| [Zürich](https://www.zh.ch/de/politik-staat/gesetze-beschluesse/gesetzessammlung.html) | each version of an act with its last day, since about 1995 | German | not built: every version is a PDF. A comparison is possible with a reader for these PDFs; the terms were not read |
-| Schwyz, Vaud, Neuchâtel, Genève, Jura, Ticino | not looked at | German, French, Italian | not built: not known to use LexWork |
+| [Zürich](https://www.zh.ch/de/politik-staat/gesetze-beschluesse/gesetzessammlung.html) | each text of an act since about 1995, by quarterly supplement: PDFs since about 2003, web pages before | German | built: compare by date, from the PDFs. The first day comes from the number of the supplement and must be the one printed on the pages, since the site gives some wrong days and files |
+| [Genève](https://silgeneve.ch) | the site offers the last version and earlier ones ("Version -1", "Versions -n"); not tested | French | not built: no terms seen on the first page. `robots.txt` asks for five seconds between requests and leaves only the folders of the texts open |
+| Schwyz, Vaud, Neuchâtel, Jura, Ticino | not looked at | German, French, Italian | not built: not known to use LexWork |
 
 ## Australian states and territories
 
@@ -107,7 +108,7 @@ Looked at on 27 December 2026. "Built" means that a real comparison was run.
 | [South Australia](https://www.legislation.sa.gov.au/) | per act, versions with first and last day; RTF from November 2003 in the tenancy act, PDF only before | CC BY 4.0, with a set disclaimer beside each copy | RTF, PDF; ten seconds between requests; its search refuses programs, its lists of titles answer | compare by date | built: compare by date, where the version has an RTF file |
 | [Western Australia](https://www.legislation.wa.gov.au/) | per act, versions with first and last day, from November 2005 in the tenancy act; leaves out what has not started | CC BY 4.0 | HTML, Word, PDF for each version | compare by date | built: compare by date |
 | [Victoria](https://www.legislation.vic.gov.au/) | numbered versions with their days; files not tested | all rights reserved; the authorised versions are "for personal use only" | Word, PDF; `robots.txt` closes such files on the main host | to be shown | later: the terms need a decision first |
-| [Northern Territory](https://legislation.nt.gov.au/) | the page of an act gives today's text and a history; older reprints are a list of their own, not tested | not found | Word, PDF | to be shown | later: answered |
+| [Northern Territory](https://legislation.nt.gov.au/) | the page of an act gives today's text and a history; older reprints are a list of their own, not tested | anyone may publish the legislation, accurately, without the arms and without calling it official ([terms](https://legislation.nt.gov.au/en/Footer/Terms-of-Use), read on 28 December 2026) | Word, PDF | to be shown | later: the terms allow it, a reader is not written |
 | [New South Wales](https://legislation.nsw.gov.au/), [Australian Capital Territory](https://www.legislation.act.gov.au/) | not seen | not seen | a block page | none | not possible: they refuse programs |
 
 ## Austrian states

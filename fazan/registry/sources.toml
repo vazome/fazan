@@ -2854,6 +2854,21 @@ automation = "allowed"
 checked = 2026-12-27
 
 [[body]]
+id = "ch-zh-law"
+names = ["Zürich", "Kanton Zürich", "Canton of Zurich", "Zurich", "Zürcher Gesetzessammlung"]
+homepage = "https://www.zh.ch/de/politik-staat/gesetze-beschluesse/gesetzessammlung.html"
+
+[[source]]
+id = "ch/zh-laws"
+bodies = ["ch-zh-law"]
+url = "https://www.zh.ch/de/politik-staat/gesetze-beschluesse/gesetzessammlung.html"
+command = "fazan search --in ch-zh <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Zürich, compared by date from PDFs since about 2003, with the annexes that stand in the same file. Older texts are web pages, which are not read. No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-28
+
+[[body]]
 id = "ch-gl-law"
 names = ["Glarus", "Kanton Glarus", "Canton of Glarus"]
 homepage = "https://gesetze.gl.ch"

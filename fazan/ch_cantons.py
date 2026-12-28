@@ -409,6 +409,13 @@ def _named(changes: Iterable[Change]) -> str:
     return "; ".join(listed[:MAX_NAMED]) + (f"; and {len(listed) - MAX_NAMED} more" if len(listed) > MAX_NAMED else "")
 
 
+def open_law(canton: Region, number: str, lang: str) -> Law:
+    if canton.code != "ch-zh":
+        return Law(canton, number, lang)
+    from fazan import ch_zh  # it builds on this module
+    return ch_zh.Law(canton, number, lang)
+
+
 HOSTS = {code: re.search(r"https://([\w.-]+)", r.credit)[1] for code, r in CANTONS.items()}
 
 
@@ -431,6 +438,9 @@ def _number(canton: str, systematic: str) -> str:
 
 def find_laws(canton: str, query: str, lang: str = "de") -> list[dict[str, str]]:
     """Laws with these words in their title, those in force first."""
+    if canton == "ch-zh":
+        from fazan import ch_zh
+        return ch_zh.find_laws(query, lang)
     url = f"https://{HOSTS[canton]}/api/{lang}/texts_of_law/lightweight_index"
     status, body, _, _ = cached_get(url, params={"show_abrogated": "true"}, headers={"Accept": "application/json"}, timeout=60.0, ttl_s=_law.FRESH_S, min_interval_s=1.0, tool=TOOL)
     data = _json(status, body, url)
@@ -468,8 +478,10 @@ def _request(a: argparse.Namespace) -> tuple[Law, str]:
     if a.source in CANTONS and found.source != a.source:
         die(f"{a.id} is a law of {CANTONS[found.source].name}: ask `fazan law {found.source}`", EXIT_USAGE, tool=TOOL)
     spoken = re.search(r"://[^/]+/(?:app|api)/(de|fr|it)/|/data/[^/]+/(de|fr|it)\b", a.id)
+    if found.source == "ch-zh" and a.article:  # it writes "§ 17 a" for what others print as § 17a, and has annexes in the same file
+        a.article = re.sub(r"^(\W*(?:art\w*\.?\s*)?\d+) ([a-z])(?![\w.])", r"\1\2", re.sub(r"^(anh[aä]nge?)\s+(\w+)$", r"\1-\2", a.article.strip(), flags=re.I), flags=re.I)
     lang = a.lang or (spoken[1] or spoken[2] if spoken else "de")
-    return Law(CANTONS[found.source], found.id.partition("/")[2], lang), a.article or ""
+    return open_law(CANTONS[found.source], found.id.partition("/")[2], lang), a.article or ""
 
 
 def _past(law: Law, day: str) -> None:
