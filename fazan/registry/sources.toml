@@ -385,7 +385,7 @@ homepage = "https://www.revisor.mn.gov"
 
 [[body]]
 id = "us-ia-legislature"
-names = ["Iowa Legislature", "Iowa", "Iowa General Assembly", "Iowa Code"]
+names = ["Iowa Legislature", "Iowa", "Iowa General Assembly", "Iowa Code", "Iowa Administrative Code"]
 homepage = "https://www.legis.iowa.gov"
 
 [[body]]
@@ -1692,6 +1692,16 @@ holds = "Iowa Code compared by date since 1 January 2011, from yearly editions a
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "us/ia-admin-code"
+bodies = ["us-ia-legislature"]
+url = "https://www.legis.iowa.gov/law/administrativeRules"
+command = "fazan search --in us-ia <words>, then fazan compare us-ia/iac-<agency> <rule>"
+holds = "Iowa Administrative Code, the rules of the state agencies, compared by date since 2 July 2008, from the editions of every second week and the first day of each filing. A filing that the review committee delayed, and a rule that ended without a filing, leave days open. No waivers, no court rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-28
 
 [[source]]
 id = "us/in-code"

@@ -1,6 +1,6 @@
 # Statutes of US states
 
-One section of a state's statutes, on the dates of a case. **Not here: court rulings, federal law, state regulations, city and county rules.** Any of these can decide the case, and a city can be stricter than its state: say in the answer what you did not look into.
+One section of a state's statutes, on the dates of a case, and for Iowa also one rule of its agencies. **Not here: court rulings, federal law, the regulations of the other states, city and county rules.** Any of these can decide the case, and a city can be stricter than its state: say in the answer what you did not look into.
 
 ```bash
 fazan search --in us-tx property code late fee
@@ -99,6 +99,19 @@ Under RULES stand the sections of the acts that say when a change starts and for
 - When the act names no day, the program takes 1 July by Iowa Code § 3.7 and says so. Look at the act when the case lies near that day.
 - Some files of older acts are damaged. Then the open point gives the address of the act.
 - A note such as "For future amendment to subsection 1, effective July 1, 2027" is told as an open point: the words printed are still the old ones.
+
+### Iowa Administrative Code
+
+The rules of the agencies of Iowa: `us-ia/iac-875` + `4.2` is rule 4.2 of agency 875. `"Iowa Admin. Code r. 875-4.2"` works too. `fazan search --in us-ia` gives sections of the Iowa Code first, then rules.
+
+- **What proves a day:** the edition of every second week since 2 July 2008, and the history under each rule with the first day of each filing. Before July 2010 the history under the chapter helps.
+- **Never quote an edition by hand.** It shows a change on the day it is printed, five weeks or more before it starts. The program takes the older file until that day.
+- **Emergency rules** can hold some weeks before they are printed. The program finds them in a later edition and says so. An objection ends such a rule after 180 days.
+- **"the site notes on ARC ...":** the review committee delayed the filing or objected to it, for the whole or a part. No words are shown for two years after its first day: read the note in the tracker of the site.
+- **"it dropped out of the code":** a chapter can end by an act or an order, without a filing. Then the last day is not known, and the days around it stay open.
+- **Another number:** the agencies got new numbers in 2023 and later, and chapters were moved. A rule is not followed to its old number: search for a table of old and new numbers in the first chapter of the agency.
+- **A bot check** can come in place of a page. The tool stops and does not answer it. Wait some minutes, or ask the person to open the page.
+- Pictures and forms in a rule are not shown; the open point says where to look. Waivers for single persons are not read.
 
 ## Indiana
 

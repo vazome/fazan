@@ -25,6 +25,7 @@ class State:
     act_of_section: str = ""  # when the section alone tells its act: the form of that part, as chapter 83 in 83.57
     capital_titles: bool = False  # 28:2A-101, 27A: the letter of a title is a capital, though people write it small
     capital_parts: bool = False  # 17C-5A-1a: only the letters behind the last number are small
+    prefix: str = ""  # of a code of regulations, in front of the number of its title or agency; a citation leaves it out
     language: str = "English"  # of the words that `fazan search --in` looks through
 
 
@@ -116,7 +117,7 @@ STATES = {
         ),
         State(
             "us-ia", "Iowa", "editions", "20110101", r"\d+[A-Z]{0,2}", r"\d+[A-Z]{0,2}\.\d+[A-Z]*", "Iowa Code § {section}", "us-ia/92", "92.7", (".legis.iowa.gov",),
-            "Iowa Code, Legislative Services Agency (https://www.legis.iowa.gov/law/iowaCode). The site calls its files of single sections unofficial.", 2.0,
+            "Iowa Code and Iowa Administrative Code, Legislative Services Agency (https://www.legis.iowa.gov/law). The site calls its files of single sections of the Iowa Code unofficial.", 2.0,
             (rf"(?:Iowa|IA) Code(?: Ann\.)?(?: \(\d{{4}}\))?,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",),
             act_of_section=r"\d+[A-Z]{0,2}",
         ),
@@ -258,6 +259,18 @@ STATES = {
     )
 }
 
+# The regulations of a state, beside its statutes under the same code. Their numbers begin with letters that no code of statutes has.
+REGULATIONS = {
+    s.code: s
+    for s in (
+        State(
+            "us-ia", "Iowa", "history", "20080702", r"iac-\d{1,3}", r"\d{1,4}\.\d{1,3}", "Iowa Admin. Code r. {act}", "us-ia/iac-875", "4.2", STATES["us-ia"].hosts, STATES["us-ia"].credit, 2.0,
+            (r"(?:Iowa|IA) Admin(?:\.|istrative) Code,? (?:(?:[Rr]ules?|[Rr]\.|§)\s*)?(?P<act>\d{1,3})\s?[—–-]\s?(?P<section>\d+\.\d+)(?:\([\w., -]+\))?",),
+            prefix="iac-",
+        ),
+    )
+}
+
 
 def _bare(words: str) -> str:
     """"Prop.", "Gov't" and "Health & Safety" without signs and small words, to find a code by its name."""
@@ -267,7 +280,7 @@ def _bare(words: str) -> str:
 def named(text: str) -> tuple[str, str, str] | None:
     """(state, act, section or "") that a number such as us-tx/PR/92.019, or a usual citation, names. A paragraph behind it, (a)(2), is left out."""
     text = " ".join(text.split())
-    for s in STATES.values():
+    for s in (*STATES.values(), *REGULATIONS.values()):
         section = rf"(?P<section>{s.section})(?:\([\w.-]+\))*"
         forms = [rf"{s.code}/(?P<act>{s.act})(?:/{section})?", *([rf"{s.code}/{section}"] if s.act_of_section else [])]
         for form in forms:
@@ -281,14 +294,14 @@ def named(text: str) -> tuple[str, str, str] | None:
             held = found.groupdict()
             act = held.get("act") or next((code for code, names in s.codes.items() if _bare(held.get("name") or "") in map(_bare, names)), "")
             if act or s.act_of_section:
-                return s.code, *_whole(s, act, found["section"])
+                return s.code, *_whole(s, s.prefix + act, found["section"])
     return None
 
 
 def _whole(s: State, act: str, section: str) -> tuple[str, str]:
     section = written(s, section)
     act = act or re.match(s.act_of_section, section)[0]
-    return act.upper() if "[a-z]" not in s.act or s.capital_titles else act.lower(), section
+    return act.upper() if not s.prefix and ("[a-z]" not in s.act or s.capital_titles) else act.lower(), section
 
 
 def written(s: State, section: str) -> str:

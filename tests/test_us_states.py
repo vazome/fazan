@@ -3238,6 +3238,8 @@ class Iowa(StateCase):
         asked = f"{IOWA}/publications/search?facet.pivot=l1,l2&fq=-status:Reserved&fq=current:%22true%22&tab=true&tc=true&fq=l1:%22law:1code%7CCode+of+Iowa%22&q="
         hit = '<div class="result-document" data-name="70A.4"><div class="result-title codeLink"><a>Section 70A.4</a>&nbsp;&nbsp;Oats for horses. <div class="publication">2027 Code of Iowa</div></div></div>'
         self.site[f"{asked}oats"] = f'<html><div id="searchResultsPane">{hit}</div></html>'.encode()
+        for words in ("oats", "zebra"):  # the rules of the agencies are searched too
+            self.site[f"{IOWA}/publications/search?fq=-status:Reserved&fq=current:%22true%22&tab=true&tc=true&fq=l1:%22law:ac%7CIowa+Administrative+Code%22&q={words}"] = b'<div id="searchResultsPane"><p>0 results</p></div>'
         self.assertEqual(self.search("oats"), [{"id": "us-ia/70A.4", "title": "Iowa Code § 70A.4: Oats for horses", "citation_url": f"{CODE}/70A.4.pdf"}])
         self.site[f"{asked}zebra"] = b'<html><div id="searchResultsPane"><p>0 results</p></div></html>'
         self.stops(EXIT_NOT_FOUND, self.search, "zebra")
