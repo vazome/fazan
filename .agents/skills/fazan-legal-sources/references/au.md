@@ -1,6 +1,6 @@
 # Australian federal law (Federal Register of Legislation)
 
-Acts of the federal Parliament, regulations and other instruments, compared by date. **Not here: the law of the states and territories, court rulings.** Rent, most contracts, most crimes and much of family and traffic law are state law. Queensland and Tasmania: [au-states.md](au-states.md). Say in the answer what you did not look into.
+Acts of the federal Parliament, regulations and other instruments, compared by date. **Not here: the law of the states and territories, court rulings.** Rent, most contracts, most crimes and much of family and traffic law are state law. Queensland, South Australia and Tasmania: [au-states.md](au-states.md). Say in the answer what you did not look into.
 
 ```bash
 fazan search --in au privacy                       # words of the title; the search can take 20 seconds

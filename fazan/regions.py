@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import re
+from urllib.parse import unquote
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,7 @@ class Region:
     language: str  # of the titles that `fazan search --in` looks through
     addresses: tuple[str, ...] = ()  # of a law on the official site: regular expressions with (?P<id>), and (?P<provision>) where it names one
     capitals: bool | None = None  # True: letters in a number are capitals; False: small; None: kept as they were written
+    titled: bool = False  # the number is the title of the law in small letters with dashes, and its addresses write the title in other ways
 
 
 def _canton(code: str, name: str, example: str, article: str, host: str, credit: str, language: str, www: bool = False, form: str = r"\d+[a-z]?(?:\.\d+)*[a-z]?(?:-[A-Z]?\d+)?", capitals: bool | None = None, told: str = "") -> Region:
@@ -46,6 +48,12 @@ AUSTRALIA: tuple[Region, ...] = (
         "au-tas", "Tasmania", "au_states", r"(?:act|sr)-\d{4}-\w+", "au-tas/act-1997-082", "20", (".legislation.tas.gov.au",),
         "Based on material from the Tasmanian Legislation website, CC BY 4.0, © State of Tasmania. For the latest information on Tasmanian Government legislation please go to www.legislation.tas.gov.au.", "English",
         (r"https?://www\.legislation\.tas\.gov\.au/view/(?:whole/)?(?:html|xml|pdf)/(?:inforce|repealed)/[\w-]+/(?P<id>(?:act|sr)-\d{4}-\w+)(?:/lh)?(?P<provision>#[^\s#]+)?",), False,
+    ),
+    Region(
+        "au-sa", "South Australia", "au_states", r"[ar]/[a-z0-9]+(?:-[a-z0-9]+)*", "au-sa/a/residential-tenancies-act-1995", "80", (".legislation.sa.gov.au",),
+        "Based on content from the South Australian Legislation website, CC BY 4.0, © State of South Australia. For the latest information on South Australian Government legislation, please go to www.legislation.sa.gov.au. "
+        "Despite any headers, footers or other markings, this legislation is NOT published under the Legislation Revision and Publication Act 2002. To access legislation that is published under the Legislation Revision and Publication Act 2002, please go to www.legislation.sa.gov.au.", "English",
+        (r"https?://www\.legislation\.sa\.gov\.au/lz\?path=(?:/|%2F)c(?:/|%2F)(?P<id>[ar](?:/|%2F)[^#&]+)", r"https?://www\.legislation\.sa\.gov\.au/_legislation-documents/lz/c/(?P<id>[ar]/[\w-]+)/\S*"), False, titled=True,
     ),
 )
 SWITZERLAND: tuple[Region, ...] = (
@@ -129,6 +137,9 @@ def named(text: str) -> tuple[str, str, str] | None:
     for r in REGIONS.values():
         for form in (rf"{r.code}/(?P<id>{r.form})(?P<provision>#[^\s#]+)?", *r.addresses):
             if found := re.fullmatch(form, text, re.I):
+                if r.titled:
+                    kind, _, title = unquote(found["id"]).replace("+", " ").partition("/")
+                    return r.code, f"{r.code}/{kind.lower()}/{re.sub(r'[^a-z0-9]+', '-', re.sub("['’]", '', title.lower())).strip('-')}", ""
                 number = found["id"] if r.capitals is None else found["id"].upper() if r.capitals else found["id"].lower()
                 return r.code, f"{r.code}/{number}", found.groupdict().get("provision") or ""
     return None

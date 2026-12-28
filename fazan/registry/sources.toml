@@ -249,6 +249,11 @@ names = ["Queensland Legislation", "Queensland", "Office of the Queensland Parli
 homepage = "https://www.legislation.qld.gov.au"
 
 [[body]]
+id = "au-sa-legislation"
+names = ["South Australian Legislation", "South Australia", "Office of Parliamentary Counsel (South Australia)"]
+homepage = "https://www.legislation.sa.gov.au"
+
+[[body]]
 id = "au-tas-legislation"
 names = ["Tasmanian Legislation", "Tasmania", "Office of Parliamentary Counsel (Tasmania)"]
 homepage = "https://www.legislation.tas.gov.au"
@@ -1365,6 +1370,16 @@ bodies = ["au-qld-legislation"]
 url = "https://www.legislation.qld.gov.au/"
 command = "fazan search --in au-qld <words>, then fazan compare <number> <section>"
 holds = "Acts and regulations of Queensland with every version the site lists. Older versions are converted PDFs that cannot be read by section: in the two acts tested they end in 2014 and 2015. Sections that have not started are marked. No court rulings and no federal law"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "au/sa-legislation"
+bodies = ["au-sa-legislation"]
+url = "https://www.legislation.sa.gov.au/"
+command = "fazan search --in au-sa <words>, then fazan compare <number> <section>"
+holds = "Acts and regulations of South Australia, each version with its first and last day, and the rules on older cases that the site reprints. Versions from before about 2003 are PDFs that are not read. Search needs the first word of the title. No court rulings and no federal law"
 law = true
 automation = "allowed"
 checked = 2026-12-27

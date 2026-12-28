@@ -1,7 +1,8 @@
-"""The laws of Queensland and Tasmania from their official sites, both CC BY 4.0: `fazan law au-qld search|text|applicable`, and
-au-tas in the same way.
+"""The laws of the Australian states from their official sites, all CC BY 4.0: `fazan law au-qld search|text|applicable`, and the
+others in the same way.
 
-The two sites run on one platform. It lists every version of a law with the days it held, and gives each as XML with the history of
+Queensland and Tasmania are read here. The states in `READERS` have a module of their own for their files, and share the commands.
+The sites of these two run on one platform. It lists every version of a law with the days it held, and gives each as XML with the history of
 every section. Queensland marks sections that have not started; Tasmania prints them like the others, so there the proclamations are
 read. Queensland has its older versions only as converted PDFs, without sections: for those days the comparison stays incomplete.
 """
@@ -10,6 +11,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass, field
 from functools import cached_property
+import importlib
 import json
 import re
 from typing import Any, Iterable, Iterator
@@ -42,10 +44,10 @@ _GONE = {"repealed", "expired", "omitted", "YESOMIT", "YESSPENT"}  # spent: amen
 @dataclass(frozen=True)
 class Site:
     host: str
-    contents: str  # the name the platform gives to the list of versions of one law
-    index: str  # and to the index of titles
-    sorts: bool  # whether that index can sort by title
-    marks_unstarted: bool
+    contents: str = ""  # the name the platform gives to the list of versions of one law
+    index: str = ""  # and to the index of titles
+    sorts: bool = False  # whether that index can sort by title
+    marks_unstarted: bool = True  # or the reader finds out itself what had not started
 
 
 SITES = {
@@ -54,11 +56,19 @@ SITES = {
 }
 
 
+READERS = {"au-sa": "au_states_sa"}  # state -> its module, with a Book and a function search
+CODES = (*SITES, *READERS)
+
+
 # ---------------- asking a site ----------------
 
 
+def fetch(url: str, *, every: float = 1.5, **params: str) -> tuple[int, bytes, dict[str, str], str]:
+    return cached_get(url, params=params or None, timeout=120.0, ttl_s=_law.FRESH_S, min_interval_s=every, tool=TOOL)
+
+
 def _get(code: str, path: str, **params: str) -> tuple[int, bytes, dict[str, str], str]:
-    return cached_get(f"https://{SITES[code].host}/{path}", params=params or None, timeout=120.0, ttl_s=_law.FRESH_S, min_interval_s=1.5, tool=TOOL)
+    return fetch(f"https://{SITES[code].host}/{path}", **params)
 
 
 def _data(code: str, **params: str) -> dict[str, Any] | None:
@@ -494,16 +504,33 @@ class Wording:
         return "\n\n".join(out)
 
 
+def _book(asked: str) -> Book:
+    found = recognise(asked)
+    if found is None or found.source not in CODES:
+        known = " or ".join(REGIONS[code].example for code in CODES)
+        die(f"{asked!r} is not the number of a law of an Australian state: write it as {known}. Find it with `fazan search --in au-qld WORDS`", EXIT_USAGE, tool=TOOL)
+    kind = importlib.import_module(f"fazan.{READERS[found.source]}").Book if found.source in READERS else Book
+    return kind(found.source, found.id)
+
+
 class Book:
-    def __init__(self, asked: str) -> None:
-        found = recognise(asked)
-        if found is None or found.source not in SITES:
-            known = " or ".join(REGIONS[code].example for code in SITES)
-            die(f"{asked!r} is not the number of a law of Queensland or Tasmania: write it as {known}. Find it with `fazan search --in au-qld WORDS`", EXIT_USAGE, tool=TOOL)
-        self.code, self.id = found.source, found.id
-        self.number = found.id.partition("/")[2]
-        self.site = SITES[self.code]
+    site: Site
+    title = ""
+    ended = ""  # the first day on which the whole law was over
+    ender = "the site does not say here which act ended it"
+    versions: list[Version]
+    waiting = False  # a change that has no day of its start yet
+
+    def __init__(self, code: str, number: str) -> None:
+        self.code, self.id = code, number
+        self.number = number.partition("/")[2]
+        self.files: dict[str, File | str] = {}
+        self.open_site()
         self.host = self.site.host.removeprefix("www.")
+
+    def open_site(self) -> None:
+        """Reads the list of versions."""
+        self.site = SITES[self.code]
         told = self._contents("inforce") or self._contents("repealed")
         if told is None:
             made = self._contents("asmade", "")
@@ -513,8 +540,7 @@ class Book:
         self.title = re.sub(r"\s*\(Repealed\)$", "", _plain(told.get("title")))
         self.repealed = _plain(told.get("repealed")) == "Y"
         self.ended = _day8(told.get("repeal.date")) or _day8(told.get("expiry.date")) or _day8(told.get("expired.date"))
-        self.versions: list[Version] = []
-        self.waiting = False  # a change that has no day of its start yet
+        self.versions = []
         for row in _listed(told.get("version.info")):
             if _plain(row.get("print.type")) not in ("act.reprint", "reprint"):
                 continue
@@ -528,7 +554,11 @@ class Book:
         if not self.versions:
             die(f"{self.site.host} lists no version of {self.number} with a text; look at {self.page()}", EXIT_UPSTREAM, tool=TOOL)
         self.versions.sort(key=lambda v: v.start)
-        self.files: dict[str, File | str] = {}
+
+    @property
+    def year(self) -> str:
+        """In which the law was made."""
+        return self.number.split("-")[1]
 
     def _contents(self, status: str, day: str = "current/") -> dict[str, Any] | None:
         told = _data(self.code, ds=self.site.contents, expression=f"view/html/{status}/{day}{self.number}", subset="search")
@@ -633,8 +663,8 @@ class Book:
             return self._bare(tuple(Unit(u.key, u.label, u.title) for u in units), "not_in_force", f"NOT IN FORCE on this date: the whole act was repealed or expired, from {self.ended}")
         version = self.at(day)
         if version is None and day < self.versions[0].start:
-            if day[:4] < self.number.split("-")[1] or self.made and day < self.made:
-                return self._bare(units, "not_yet_in_force", f"NOT YET IN FORCE on this date: the act was made {f'on {self.made}' if self.made else 'in ' + self.number.split('-')[1]}")
+            if day[:4] < self.year or self.made and day < self.made:
+                return self._bare(units, "not_yet_in_force", f"NOT YET IN FORCE on this date: the act was made {f'on {self.made}' if self.made else 'in ' + self.year}")
             if not self.site.marks_unstarted and day < self.start[0]:
                 return self._bare(units, "not_yet_in_force", f"NOT YET IN FORCE on this date: the act started on {self.start[0]}")
             return self._open(units, f"the texts of the site begin on {_iso(self.versions[0].start)}, and the act is older than that. It does not say here what was in force on {_iso(day)}")
@@ -668,10 +698,29 @@ class Book:
             return self._bare(standing, "not_yet_in_force", "NOT YET IN FORCE on this date: the site marks it as not started", "", version)
         if not any(u.lines for u in standing):
             return self._open(standing, "the file prints no words here", version)
-        # In the first version a section can still wait for its start; with a later one, two years are given, as in the federal register.
+        return self.held(standing, day, version)
+
+    def held(self, units: tuple[Unit, ...], day: str, version: Version) -> Wording:
+        """The words that the version of a day prints, unless they may not have started.
+
+        In the first version a section can still wait for its start; with a later one, two years are given, as in the federal register."""
         if (told := self.unproven(day)) and int(day) < int(self.versions[0].start) + 20000:
-            return self._open(standing, told, version)
-        return Wording("in_force", standing, f"text of the act since {version.start}", "", version)
+            return self._open(units, told, version)
+        return Wording("in_force", units, f"text of the act since {version.start}", "", version)
+
+    # -- the rules on older cases
+
+    def as_made(self, maker: str) -> tuple[File | None | str, str]:
+        """(an act that changed the law, as it was made; the address for people)."""
+        return _parsed(self.code, maker, f"view/xml/asmade/{maker}"), f"https://{self.site.host}/view/html/asmade/{maker}"
+
+    def rules(self, key: str, makers: list[str], new: bool) -> tuple[Rules, dict[str, bool]]:
+        """(act -> its title, the passages printed, how many of them are rules on older cases; what is open).
+
+        A state writes the rules on a change into the changed act itself, or keeps them in the act that made the change. new: the act
+        itself was young at the time of the case, so its own first rules count too."""
+        out, gaps, covered = own_rules(self, key, makers, new)
+        return _rules(self, key, makers, covered, out, gaps)
 
     def find(self, said: str, days: Iterable[str]) -> tuple[str, tuple[Unit, ...], str]:
         """(key, the provision in the newest text that has it, what to say about its number); ends the run when no text of these days has it."""
@@ -724,6 +773,10 @@ def cmd_search(a: argparse.Namespace) -> None:
     words = re.findall(r"[^\W_]+", a.query)
     if not [w for w in words if w.lower() not in ("and", "or", "not")]:
         die("write one or more words of the title", EXIT_USAGE, tool=TOOL)
+    if code in READERS:
+        for row in importlib.import_module(f"fazan.{READERS[code]}").search(words)[: a.limit]:
+            emit(row)
+        return
     asked = max(a.limit, 40)
     found = [r for r in _titles(code, words, asked) if re.match(r"(?:act|sl|sr)-", _plain(r.get("id")), re.I)]
     over = {}
@@ -752,7 +805,7 @@ def _said(file: File) -> list[str]:
 def cmd_text(a: argparse.Namespace) -> None:
     dated = re.search(r"/(\d{4}-\d\d-\d\d)/", a.id)  # the day in an address counts
     day = _past(_law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of") or _law._today8())
-    book = Book(a.id)
+    book = _book(a.id)
     article = _article(a)
     gaps = [LIMITS]
     if article:
@@ -770,11 +823,12 @@ def cmd_text(a: argparse.Namespace) -> None:
                     continue
                 seen[unit.key] = n = seen.get(unit.key, 0) + 1
                 own = Unit(unit.key if n == 1 else f"{unit.key}-no-{n}", unit.label, unit.title, "", unit.lines, unit.notes)
-                state, mark = {"gone": ("not_in_force", "NOT IN FORCE on this date: the site marks it as repealed, expired or spent"), "unstarted": ("not_yet_in_force", "NOT YET IN FORCE on this date: the site marks it as not started")}.get(unit.state, ("in_force", f"text of the act since {whole[0].start}"))
-                if state == "in_force" and (told := book.unproven(day)) and int(day) < int(book.versions[0].start) + 20000:
-                    found.append(book._open((own,), told, whole[0]))
+                if unit.state == "gone":
+                    found.append(book._bare((own,), "not_in_force", "NOT IN FORCE on this date: the site marks it as repealed, expired or spent", "", whole[0]))
+                elif unit.state == "unstarted":
+                    found.append(book._bare((own,), "not_yet_in_force", "NOT YET IN FORCE on this date: the site marks it as not started", "", whole[0]))
                 else:
-                    found.append(Wording(state, (own,), mark, "", whole[0]) if state == "in_force" else book._bare((own,), state, mark, "", whole[0]))
+                    found.append(book.held((own,), day, whole[0]))
     if all(w.state == "unknown" for w in found):
         die(f"{book.id}, {_iso(day)}: {found[0].why}", EXIT_UPSTREAM, tool=TOOL)
     version = found[0].version
@@ -809,30 +863,33 @@ def cmd_text(a: argparse.Namespace) -> None:
     )
 
 
-def _rules(book: Book, key: str, makers: list[str], new: bool) -> tuple[dict[str, tuple[str, list[str], int]], dict[str, bool]]:
-    """(act -> its title, the passages printed, how many of them are rules on older cases; what is open).
+Rules = dict[str, tuple[str, list[str], int]]
 
-    A state writes the rules on a change into the changed act itself, or keeps them in the act that made the change. new: the act itself
-    was young at the time of the case, so its own first rules count too."""
-    gaps: dict[str, bool] = {}
-    out: dict[str, tuple[str, list[str], int]] = {}
+
+def own_rules(book: Book, key: str, makers: list[str], new: bool) -> tuple[Rules, dict[str, bool], set[str]]:
+    """(the rules on older cases that the act itself holds, what is open, the acts of `makers` that wrote one of them)."""
     wanted = set(makers)
     file = book.newest or (book.read[-1] if book.read else None)
-    covered: set[str] = set()
-    if file:
-        own = [u for u in file.rules() if u.key != key and (wanted & (u.above | set(u.makers)) or new and not u.makers and not u.above)]
-        covered = {m for u in own for m in wanted & (u.above | set(u.makers))}
-        fit, rest = _choose(own, key)
-        if rest:
-            gaps[f"the act has more rules on the change from older to newer law, which do not name this provision: {'; '.join(f'{u.label} ({u.title})' for u in rest[:12])}{f' and {len(rest) - 12} more' if len(rest) > 12 else ''}. See whether one is about your case"] = False
-        if fit:
-            out[book.id] = ("the act itself", [_passage(u, key) for u in fit], len(fit))
+    if file is None:
+        return {}, {}, set()
+    out: Rules = {}
+    gaps: dict[str, bool] = {}
+    own = [u for u in file.rules() if u.key != key and (wanted & (u.above | set(u.makers)) or new and not u.makers and not u.above)]
+    fit, rest = _choose(own, key)
+    if rest:
+        gaps[f"the act has more rules on the change from older to newer law, which do not name this provision: {'; '.join(f'{u.label} ({u.title})' for u in rest[:12])}{f' and {len(rest) - 12} more' if len(rest) > 12 else ''}. See whether one is about your case"] = False
+    if fit:
+        out[book.id] = ("the act itself", [_passage(u, key) for u in fit], len(fit))
+    return out, gaps, {m for u in own for m in wanted & (u.above | set(u.makers))}
+
+
+def _rules(book: Book, key: str, makers: list[str], covered: set[str], out: Rules, gaps: dict[str, bool]) -> tuple[Rules, dict[str, bool]]:
+    """Adds what the acts that made the changes say themselves."""
     for n, maker in enumerate(makers):
         if n == MAX_MAKERS:
             gaps[f"these laws changed the provision too, and their own rules were not read: {', '.join(makers[n:])}"] = True
             break
-        where = f"https://{book.site.host}/view/html/asmade/{maker}"
-        read = _parsed(book.code, maker, f"view/xml/asmade/{maker}")
+        read, where = book.as_made(maker)
         if not isinstance(read, File):
             gaps[f"{maker} changed this provision, and its own text could not be read here: {read or 'the site has none as it was made'}. Look at {where} for rules on older cases"] = maker not in covered
             continue
@@ -848,12 +905,17 @@ def _rules(book: Book, key: str, makers: list[str], new: bool) -> tuple[dict[str
     return out, gaps
 
 
+def _year(maker: str) -> str:
+    """Of act-2023-050 or no-50-of-2023."""
+    return re.search(r"(?<=-of-)\d{4}$|(?<=^act-)\d{4}|(?<=^s[lr]-)\d{4}|$", maker)[0]
+
+
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
     article = _article(a)
     if not article:
         die(f"which section? For example `fazan compare {a.id} 1` or `fazan compare {a.id} \"Schedule 1\"`", EXIT_USAGE, tool=TOOL)
     _past(max(days.values()))
-    book = Book(a.id)
+    book = _book(a.id)
     names = {day: [n for n, d in days.items() if d == day] for day in sorted(set(days.values()))}
     key, some, also = book.find(article, names)
     found = {day: book.on(key, day, some) for day in names}
@@ -870,7 +932,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         if len(w.units) > 1:
             gaps[f"the act has {len(w.units)} provisions with the number {w.units[0].label}: say which one is about your case"] = False
     if book.ended and last >= book.ended:
-        gaps[f"the act ended on {_iso(book.ended)}, and the site does not say here which act ended it: that act can keep the older words for older cases. Look for its savings and transitional provisions"] = False
+        gaps[f"the act ended on {_iso(book.ended)}, and {book.ender}: that act can keep the older words for older cases. Look for its savings and transitional provisions"] = False
 
     body: list[str] = []
     runs: list[tuple[list[str], Wording]] = []  # days in a row with the same words
@@ -889,8 +951,8 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     every: dict[str, str] = {}
     for makers in known.values():
         every |= makers
-    within = [m for m, d in every.items() if (first < d <= last if d else m not in before if told_at_first else m.split("-")[1] >= first[:4])]
-    recent = [m for m, d in every.items() if m not in within and (since < d <= first if d else m.split("-")[1] >= since[:4])]
+    within = [m for m, d in every.items() if (first < d <= last if d else m not in before if told_at_first else _year(m) >= first[:4])]
+    recent = [m for m, d in every.items() if m not in within and (since < d <= first if d else _year(m) >= since[:4])]
     differs = len({(w.state, w.plain) for w in found.values()}) > 1
     ended = {day for day in names if book.ended and day >= book.ended}
     # The start of the act, or of a section of it, is no change by another law.
@@ -899,7 +961,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     if changed and not within and all(w.state != "unknown" for w in found.values()):
         gaps["the words or the status changed, and the history of the provision does not name the law that did it: look at the legislative history of the act"] = False
     order = sorted(within, reverse=True) + sorted(recent, reverse=True)
-    rules, more = _rules(book, key, order, bool(book.made) and book.made > since)
+    rules, more = book.rules(key, order, bool(book.made) and book.made > since)
     gaps |= more
     if not book.site.marks_unstarted and any(w.state in ("in_force", "unknown") for w in found.values()) and any(book.unproven(day) for day in names):
         starts = [_passage(u, key) for u in book.start[1]]
@@ -935,8 +997,8 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
 
 
 def add_parser(top: Any) -> None:
-    named = ", ".join(REGIONS[code].name for code in SITES)
-    first, *others = SITES
+    named = ", ".join(REGIONS[code].name for code in CODES)
+    first, *others = CODES
     p = top.add_parser(first, aliases=others, help=f"Laws of the Australian states: {named}. Use the code of the state. No federal law (au) and no court rulings")
     sub = p.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("search", help="Find laws by words of their title")
