@@ -114,10 +114,10 @@ fazan check --require-review   # blocks if review.md is missing, stale, or has u
 ### Find a law of another country
 
 ```bash
-fazan sources find Ireland --law "Unfair Dismissals Act"
+fazan sources find Italy --law "Codice del consumo"
 ```
 
-This looks for the words of the title, or the number, in the open dataset [legalize](https://github.com/legalize-dev), through GitHub's search. It works for Andorra, France, Ireland, Italy and Uruguay. For other countries you get only the address of the official collection. The answer is a lead: the number of the law, the days on which the dataset lists a change, and the official address.
+This looks for the words of the title, or the number, in the open dataset [legalize](https://github.com/legalize-dev), through GitHub's search. It works for Andorra, France, Italy and Uruguay. For other countries you get only the address of the official collection. The answer is a lead: the number of the law, the days on which the dataset lists a change, and the official address.
 
 The dataset has gaps and wrong dates, so read the official text and take the dates from there. `fazan check` blocks a quotation from the dataset itself. For the official text it compares the words and says that it did not check the dates. For France the official page is opened in a browser, by your agent or by you.
 
