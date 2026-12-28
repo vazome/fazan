@@ -20,7 +20,7 @@ import re
 from typing import Any, Iterable
 
 from fazan import _law, applicable, pdfium
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, safe_filename, write_artifact
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, Stop, cached_get, die, emit, info, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
 
@@ -45,6 +45,7 @@ _REF = re.compile(r"o któr\w+ mowa w odnośniku (\d+)")
 _CHANGE = re.compile(r"ustalonym? przez|dodan[yaei]\w* przez|zmian(?:ą|ami) wprowadzon|uchylon\w* przez|przez art\.|zmienion\w* przez|oznaczeni\w+ .*przez", re.I)
 _ACT_NAMED = re.compile(r"ustaw\w* z dnia (\d{1,2} \w+ (\d{4})) r\.(.*?)\(Dz\. ?U\. ?(?:z (\d{4}) r\. )?(?:Nr \d+, )?poz\. (\d+)", re.S)
 _VOID = re.compile(r"utraci\w+ moc|niezgodn\w+ z|wyrok\w* Trybuna|traci moc", re.I)
+_APART = re.compile(r"\bUstawa\b.{0,300}?\bw(?:chodzi|eszła|ejdzie) w życie.*?z wyjątkiem:?\s(.*)", re.S)
 _RULE = re.compile(r"wchodzi w życie|przepis\w+ dotychczasow|wszczęt\w+ (?:i niezakończon\w+ )?przed dniem", re.I)
 _RAISED = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻ", "0123456789abcdefghijklmnoprstuvwxyz")
 
@@ -188,6 +189,7 @@ class Entry:
     above: tuple[int, ...]  # and at the headings of its chapter
     lines: list[str] = field(default_factory=list)
     sorted: bool = True
+    quotes: str = ""  # "inside" a quotation of another act, or "around" one that has articles of its own
 
     def holds(self, number: str) -> bool:
         if self.between:
@@ -299,11 +301,22 @@ def _entries(lines: list[_Line]) -> list[Entry]:
     now: Entry | None = None
     title = ""
     gone: Entry | None = None  # "DZIAŁ JEDENASTY / (uchylony)"
+    own: Entry | None = None  # the last article that stands in no quotation
+    quoting = False
     for line in lines:
+        inside = quoting
+        if marks := re.findall("[„”]", line.text):
+            quoting = marks[-1] == "„"
         if found := _ARTICLE.match(line.text):
             ids = re.findall(_NUMBER, found["ids"])
             span = (ids[0], ids[-1]) if re.search(rf"{_NUMBER} ?[–-] ?{_NUMBER}", found["ids"]) else None
             now = Entry(tuple(ids), span, tuple(map(int, _SIGN.findall(found["signs"]))), tuple(n for signs in above.values() for n in signs), sorted=line.sorted)
+            if inside:  # an act that changes others prints their articles: „Art. 72a. ... Art. 72b. ...”
+                now.quotes = "inside"
+                if own:
+                    own.quotes = "around"
+            else:
+                own = now
             if gone and out and out[-1].ids:
                 gone.between = (out[-1].ids[-1], ids[0])
                 out.append(gone)
@@ -507,6 +520,8 @@ def _resolved(text: Text, number: str, day: str) -> tuple[list[str], str]:
     """(the article as this text gives it for a day, why that cannot be told). It drops the words that ended before the day and those still to come."""
     kept = []
     for e in text.found(number):
+        if e.quotes:
+            return [], f"{text.url} prints art. {number} {'in a quotation of another act' if e.quotes == 'inside' else 'around a quotation with articles of another act'}: the two cannot be told apart here"
         if not e.sorted:
             return [], f"the PDF of {text.url} has the lines of art. {number} in another order than the page"
         verdict = _stands(text, [*e.above, *e.head], day)
@@ -582,9 +597,65 @@ def _announced_starts(act: Act, number: str, texts: Iterable[Text]) -> list[tupl
     return list(dict.fromkeys(out))
 
 
+def _exceptions(text: Text) -> list[str]:
+    """What a text says of the parts of its act that start on other days than the act."""
+    said = [" ".join(_SIGN.sub(" ", " ".join(e.lines)).split()) for e in text.entries if not e.quotes]
+    out: list[str] = []
+    for x in (*said, *text.notes.values()):
+        starts = ""
+        for part in reversed(m[1].partition(", na podstawie")[0].split(";") if (m := _APART.search(x)) else []):
+            starts = part if "życie" in part else starts
+            out.append(part if part == starts else f"{part};{starts}")  # "1) art. 5; 2) art. 7, które wchodzą w życie z dniem ..."
+    return list(dict.fromkeys(out))
+
+
+def _named(part: str, number: str) -> bool:
+    if re.search(r"(?:przepis\w+|z wyjątkiem|^) ?(?:\w+ )?(?:rozdział|dział|oddział|tytuł|częś)", part, re.I):
+        return True  # a whole chapter: which articles stand in it is not looked up
+    for listed in re.findall(rf"art\. ?({_NUMBER}(?:(?: ?[–-] ?| i |, | oraz ){_NUMBER})*)", part):
+        for first, last in re.findall(rf"({_NUMBER})(?: ?[–-] ?({_NUMBER}))?", listed):
+            if _order(first) <= _order(number) <= _order(last or first):
+                return True
+    return False
+
+
+def _between(part: str, begins: str) -> tuple[str, str]:
+    """The days on which it is not certain that a part had started which begins on another day than its act: from the first to the one before the second."""
+    days = _law.dates_in(part)
+    if re.search(r"po upływie|po up\w+|od dnia", part) and not days:
+        return "", str(int(begins) + 50000)
+    return min([begins, *days]) if days else "", max([begins, *days])
+
+
+def _started_apart(act: Act, number: str, day: str) -> tuple[str, str]:
+    """(why it is not certain that the whole article had started on a day, the day by which it had when that is not the start of the act)."""
+    if not act.starts or day >= str(int(act.starts) + 50000) or day < str(act.data.get("promulgation", "")).replace("-", ""):
+        return "", ""
+    act.around(day)
+    said = {part: act.id for text in act.read.values() for part in _exceptions(text)}
+    if any(re.search(r"wchodzi w życie w terminie\W*\d* ?(?:i na zasadach )?określon", " ".join(e.lines)) for text in act.read.values() for e in text.entries):
+        for n in act.related("Przepisy wprowadzające"):  # "Ustawa wchodzi w życie w terminie określonym w ustawie – Przepisy wprowadzające"
+            if act.readable(n):
+                said |= {part: f"pl/{n}" for part in _exceptions(Act(n, {"promulgation": "19000101"}).text(n))}
+    last = ""
+    for part, where in said.items():
+        if _named(part, number):
+            low, high = _between(part, act.starts)
+            if low <= day < high:
+                return f"art. {number} of {act.id}, or a part of it, starts on another day than the act, and the texts print it without saying so. {where} says: “{part.strip()[:300]}”. Read which part had started on {_iso(day)}", ""
+            last = max(last, high)
+    return "", last
+
+
 def wording(act: Act, number: str, day: str) -> Wording:
     """The words of a day. A start that a text announced can have been put off since: art. 38a of pl/2014/827 was."""
     found = _wording(act, number, day)
+    if not found.unread and found.state != "not_in_force":
+        apart, last = _started_apart(act, number, day)
+        if apart:
+            return _unknown(apart, found.text, found.changes)
+        if (since := re.search(r"since (\d{8})$", found.mark)) and since[1] < last:
+            found = replace(found, mark=f"text of the act since {last}")
     if found.text is None or found.unread:
         return found
     for name, start, known in _announced_starts(act, number, act.read.values()):
@@ -629,6 +700,10 @@ def _wording(act: Act, number: str, day: str) -> Wording:
         missing = _missing(act, text, day)
         if missing:
             return _unknown(f"since the last consolidated text, which shows the law of {_iso(text.until)}, these acts changed {act.id}, and no text tells which articles: {missing}. Read them", text, changes)
+        if judged := [a for a in act.related("Orzeczenie TK") if _key(a) > _key(text.number) and a[:4] <= day[:4]]:
+            return _unknown(f"judgments of the Constitutional Tribunal on {act.id} were printed since the last consolidated text, and no text tells which articles lost their force: {_acts(judged)}. Read them", text, changes)
+        if early := _early(act, text, day):
+            return _unknown(early, text, changes)
         if waiting := _missing(act, text, "99999999"):
             told.append(f"acts that change {act.id} have been printed and start later, or parts of them may have started: {waiting}")
     elif late := [c for c in changes if not c[1] or c[1] > day and c[1] <= text.until]:
@@ -688,19 +763,44 @@ def _shown(act: Act, text: Text, number: str, day: str, changes: list[tuple[str,
         mark = f"text of the act since {max(earlier, act.starts)}" if earlier and earlier <= day else f"text of the act on {day}"
     if len(lines) == 1 and re.fullmatch(r"\(uchylon\w+\)\.?", lines[0]):
         return Wording("not_in_force", "NOT IN FORCE on this date: repealed", (lines[0],), text, notes, tuple(changes), open=tuple(told))
-    if text.first and any("z wyjątkiem" in x for e in text.entries for x in e.lines if "wchodzi w życie" in x):
-        told = [*told, f"parts of {act.id} started on other days than {_iso(act.starts)}: see its last article, printed among the rules"]
     return Wording("in_force", mark, tuple(lines), text, notes, tuple(changes), open=tuple(told))
 
 
-def _missing(act: Act, text: Text, day: str) -> str:
-    """The acts that changed it after the last text, and that had been printed by then."""
+def _early(act: Act, text: Text, day: str) -> str:
+    """Why an act that starts later may already have changed this one: "z wyjątkiem art. 1 pkt 6, który wchodzi w życie z dniem następującym po dniu ogłoszenia"."""
+    made = re.search(r"z dnia (\d{1,2} \w+ \d{4})", act.title)
+    for n in _after(act, text):
+        if n[:4] > day[:4] or not act.readable(n):
+            continue
+        try:
+            change = _act(f"pl/{n}")
+            held = change.text(n)
+        except Stop as stop:
+            return f"{_acts([n])} changes {act.id}, and what it says of its start could not be read: {stop.reason}"
+        printed = str(change.data.get("promulgation", "")).replace("-", "")
+        if not change.starts or day < printed or day >= change.starts:
+            continue
+        mine = [i for e in held.entries if e.quotes != "inside" and made and re.match(rf"W ustawie z dnia {made[1]}\b", " ".join(e.lines)) for i in e.ids]
+        for part in _exceptions(held):
+            low, high = _between(part, change.starts)
+            if max(low, printed) <= day < high and (not mine or any(_named(part, i) for i in mine)):
+                return f"{_acts([n])} changes {act.id} from {_iso(change.starts)}, and a part of it can have started before: “{part.strip()[:300]}”. No text tells which articles. Read it"
+    return ""
+
+
+def _after(act: Act, text: Text) -> list[str]:
+    """The acts that changed it after the last text."""
     held = act.printed
     before = held[held.index(text.number) - 1] if text.number != act.number else ""
     after = [a for a in act.related("Akty zmieniające") if a not in text.named and _key(a) > (_key(before) if before else _key(act.number))]
     if not text.first:  # those between the two texts are listed in the announcement, unless the source counts them among the changes by mistake
         after = [a for a in after if _key(a) > _key(text.number) or act.related("Akty zmieniające")[a] >= text.until]
-    days = act.related("Akty zmieniające")
+    return after
+
+
+def _missing(act: Act, text: Text, day: str) -> str:
+    """Those of them that had started by then."""
+    after, days = _after(act, text), act.related("Akty zmieniające")
     return _acts([f"{a} from {_iso(days[a])}" if days[a] else a for a in sorted(after, key=_key) if not days[a] or days[a] <= day])
 
 
@@ -834,7 +934,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         text, _ = act.around(day)
         if text is None:
             die(f"{act.id} has no text since {FIRST} that a program can read: open {act.page}", EXIT_UPSTREAM, tool=TOOL)
-        numbers = list(dict.fromkeys(i for e in text.entries for i in e.ids[:1]))
+        numbers = list(dict.fromkeys(i for e in text.entries if e.quotes != "inside" for i in e.ids[:1]))
     found = {n: wording(act, n, day) for n in numbers}
     _absent(act, numbers[0], found.values())
     unread = [w.unread for w in found.values() if w.unread]

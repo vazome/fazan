@@ -150,11 +150,51 @@ class Poland(CountryCase):
         self.assertIn("no note tells since when", self.ends(EXIT_UPSTREAM, "text", self.act, "--article", "2(1)", "--as-of", "20210101"))
 
     def test_a_change_after_the_last_text_blocks_from_its_day(self) -> None:
-        self.data["references"]["Akty zmieniające"].append({"id": "DU/2026/50", "date": "2026-02-01"})
-        self.saved()
+        self.coming(".")
         self.assertIn("Dz. U. 2026 poz. 50 from 2026-02-01", self.ends(EXIT_UPSTREAM, "text", self.act, "--article", "1"))
         record, _ = self.run_law("text", self.act, "--article", "1", "--as-of", "20260131")
         self.assertIn("start later", str(record["gaps"]))
+
+    def coming(self, clause: str) -> None:
+        """An act of 2026 that changes the one of the tests from 1 February 2026."""
+        self.data["references"]["Akty zmieniające"].append({"id": "DU/2026/50", "date": "2026-02-01"})
+        self.saved()
+        self.site[f"{pl.API}DU/2026/50"] = json.dumps({"ELI": "DU/2026/50", "title": "Ustawa z dnia 2 stycznia 2026 r. o zmianie ustawy o wypożyczaniu rowerów", "promulgation": "2026-01-10", "entryIntoForce": "2026-02-01"}).encode()
+        self.pdf("2026/50", [page("Art. 1. W ustawie z dnia 5 maja 2015 r. o wypożyczaniu rowerów (Dz. U. poz. 900) w art. 1 dodaje się zdanie: „Cena jest jawna przez cały czas trwania umowy i nie może wzrosnąć.”.", "Art. 2. W ustawie z dnia 1 marca 2016 r. o hulajnogach (Dz. U. poz. 1) uchyla się art. 5.", f"Art. 3. Ustawa wchodzi w życie z dniem 1 lutego 2026 r.{clause}")])
+
+    def test_an_act_whose_parts_start_before_it_blocks_from_the_day_it_is_printed(self) -> None:
+        self.coming(", z wyjątkiem art. 1, który wchodzi w życie z dniem następującym po dniu ogłoszenia.")
+        self.assertIn("a part of it can have started before", self.ends(EXIT_UPSTREAM, "text", self.act, "--article", "1", "--as-of", "20260120"))
+        self.assertIn("podaje pełną cenę", self.words("1", "20260109"))
+
+    def test_an_early_part_about_another_act_is_let_through(self) -> None:
+        self.coming(", z wyjątkiem art. 2, który wchodzi w życie z dniem następującym po dniu ogłoszenia.")
+        self.assertIn("podaje pełną cenę", self.words("1", "20260120"))
+
+    def test_an_article_that_starts_after_its_act(self) -> None:
+        last = "Art. 6. Ustawa wchodzi w życie po upływie 14 dni od dnia ogłoszenia, z wyjątkiem: 1) art. 2 ust. 2, który wchodzi w życie z dniem 1 stycznia 2020 r.; 2) art. 4 i 5, które wchodzą w życie po upływie 12 miesięcy od dnia ogłoszenia."
+        for number, pages in (("2015/900", ORIGINAL), ("2019/700", FIRST), ("2022/800", SECOND)):
+            self.pdf(number, [*pages, page(last)])
+        self.assertIn("starts on another day than the act", self.ends(EXIT_UPSTREAM, "text", self.act, "--article", "2", "--as-of", "20191231"))
+        self.assertIn("[text of the act on 20200101]\n1. Wypożyczający", self.words("2", "20200101"))
+        self.assertEqual(self.compare("2019-12-31")[0]["decision"], "incomplete")
+        self.assertIn("starts on another day", self.ends(EXIT_UPSTREAM, "text", self.act, "--article", "5", "--as-of", "20150701"))
+        self.assertIn("podaje cenę", self.words("1", "20150701"))
+
+    def test_articles_in_a_quotation_are_not_those_of_the_act(self) -> None:
+        self.pdf("2015/900", [ORIGINAL[0], page("Art. 7. W ustawie o hulajnogach po art. 8 dodaje się art. 8a i 8b w brzmieniu:", "„Art. 8a. Hulajnoga ma dzwonek.", "Art. 8b. Hulajnoga ma światła.”.", "Art. 9. Traci moc ustawa o rowerach.")])
+        self.data["references"]["Inf. o tekście jednolitym"] = []
+        self.data["references"]["Akty zmieniające"] = []
+        self.saved()
+        self.assertIn("in a quotation of another act", self.ends(EXIT_UPSTREAM, "text", self.act, "--article", "8b", "--as-of", "20160101"))
+        self.assertIn("around a quotation", self.ends(EXIT_UPSTREAM, "text", self.act, "--article", "7", "--as-of", "20160101"))
+        self.assertIn("Traci moc", self.words("9", "20160101"))
+
+    def test_a_judgment_printed_after_the_last_text_blocks(self) -> None:
+        self.data["references"]["Orzeczenie TK"] = [{"id": "DU/2023/70"}]
+        self.saved()
+        self.assertIn("which articles lost their force", self.ends(EXIT_UPSTREAM, "text", self.act, "--article", "1"))
+        self.assertIn("podaje pełną cenę", self.words("1", "20220301"))
 
     def test_changed_twice_between_two_texts(self) -> None:
         late = "~{1)} W brzmieniu ustalonym przez art. 1 ustawy z dnia 2 maja 2020 r. o zmianie ustawy (Dz. U. poz. 800), która weszła w życie z dniem 1 czerwca 2020 r.; w brzmieniu ustalonym przez art. 1 pkt 1 " + NOTE_B
