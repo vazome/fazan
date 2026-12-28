@@ -117,6 +117,10 @@ COUNTRIES = {
             "საქართველოს საკანონმდებლო მაცნე (Legislative Herald of Georgia, https://matsne.gov.ge). A consolidated text, laid out again here: each act counts as it was published.", "Georgian",
         ),
         Country(
+            "dk", "Denmark", "dk/2017/1002", "2 a", (".retsinformation.dk",),
+            "Retsinformation, Civilstyrelsen (https://www.retsinformation.dk), free to use. The Danish state does not endorse this copy, which is laid out again here.", "Danish",
+        ),
+        Country(
             "am", "Armenia", "am/51", "113", (".arlis.am",),
             "ARLIS, Armenian Legal Information System, Ministry of Justice of the Republic of Armenia and Official Bulletin CJSC (https://www.arlis.am). Laid out again here: the text on the site counts.", "Armenian",
         ),
@@ -254,6 +258,11 @@ _FORMS = (
     ("ge", "ge", _ALL, re.compile(
         r"(?:ge/|https?://(?:www\.)?matsne\.gov\.ge/(?:(?:ka|en|ru)/)?document/view/)(?P<id>\d{3,8})/?(?:\?[^#\s]*)?(?P<provision>#[\w!:.-]+)?", re.I
     )),
+    # A Danish act or edition by its year and number in Lovtidende A, dk/2017/1002, as the site cites it, "LBK nr 1002 af 24/08/2017", or its address.
+    ("dk", "dk", _ALL, re.compile(
+        r"(?:dk/(?P<id>\d{4}/\d+)|(?P<cited>(?:LBK|LOV) nr\.? \d+ af \d\d/\d\d/\d{4})"
+        r"|https?://(?:www\.)?retsinformation\.dk/eli/lta/(?P<address>\d{4}/\d+)(?:/(?:dan|xml|html|pdf))*)/?(?P<provision>#[\w.-]+)?(?:[?#].*)?", re.I
+    )),
     # The number in the address of an act of Armenia on ARLIS. Each version has a number of its own, and its page names that of the act.
     ("am", "am", _ALL, re.compile(r"(?:am/|https?://(?:www\.)?arlis\.am/(?:hy/)?acts/)(?P<id>\d{1,8})(?:/latest)?/?(?:[?#].*)?", re.I)),
     # A Norwegian act or central regulation by its day and number, no/lov/2005-06-17-62, as Lovdata cites it, LOV-2005-06-17-62, or its
@@ -346,6 +355,9 @@ def _written(source: str, number: str) -> str:
         if cited := re.match(r"(n?\d+)/(\d{4}) Sb\.(.*)", number, re.I):
             number = f"{'sm/' if cited[3] else ''}{cited[2]}/{cited[1]}"
         return "cz/" + number.lower().removeprefix("sb/")
+    if source == "dk":
+        cited = re.fullmatch(r"\D+(\d+) af \d\d/\d\d/(\d{4})", number)
+        return f"dk/{cited[2]}/{int(cited[1])}" if cited else f"dk/{number}"
     if source == "sk":
         cited = re.match(r"(\d+)/(\d{4})\s?Z", number, re.I)
         return f"sk/{cited[2]}/{cited[1]}" if cited else f"sk/{number}"

@@ -54,6 +54,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Japanese laws, cabinet orders, ordinances and rules | `fazan search --in jp <words>`, `fazan law jp text jp/129AC0000000089 --article 4 --as-of YYYYMMDD` | [jp.md](references/jp.md) |
 | Acts and regulations of Taiwan, in Chinese | `fazan search --in tw <words>`, `fazan law tw text tw/N0030001 --article 24 --as-of YYYYMMDD` | [tw.md](references/tw.md) |
 | Laws of Georgia (the country, not the US state), in Georgian | `fazan search --in ge <words>`, `fazan law ge text ge/1155567 --article 24 --as-of YYYYMMDD` | [ge.md](references/ge.md) |
+| Laws of Denmark, in Danish | `fazan search --in dk <words>`, `fazan law dk text dk/2017/1002 --article "2 a" --as-of YYYYMMDD` | [dk.md](references/dk.md) |
 | Laws and other acts of Armenia, in Armenian | `fazan search --in am <words>`, `fazan law am text am/51 --article 113 --as-of YYYYMMDD` | [am.md](references/am.md) |
 | Latvian laws and government regulations | `fazan search --in lv <words>`, `fazan law lv text lv/26019 --article 155 --as-of YYYYMMDD` | [lv.md](references/lv.md) |
 | Portuguese acts with a consolidated text | `fazan search --in pt <words>`, `fazan law pt text pt/lei/7/2009 --article 366 --as-of YYYYMMDD` | [pt.md](references/pt.md) |

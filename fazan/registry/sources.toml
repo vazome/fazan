@@ -2448,10 +2448,11 @@ checked = 2026-12-27
 id = "dk/laws"
 bodies = ["dk-law"]
 url = "https://www.retsinformation.dk/"
-holds = "Danish acts and orders as published; no command compares them by date. An act and its number: https://www.retsinformation.dk/eli/lta/2017/1002/xml is no. 1002 of 2017. A consolidated act (lovbekendtgørelse, LBK) is a text of its own day: the head of its XML lists the acts that changed it later (Change, Ref_Text), and those words are not in it"
+command = "fazan search --in dk <words>, then fazan compare <number> <article>"
+holds = "Laws of Denmark, in Danish. A section is compared by date where its editions (lovbekendtgørelse, LBK) and the acts between them prove its words; for other dates the tool names the act that changed it and prints what that act says. Editions from before about 2009 have no text that a program can read. Orders of ministers (bekendtgørelser) are not read"
 law = true
 automation = "allowed"
-checked = 2026-12-27
+checked = 2026-12-28
 
 [[source]]
 id = "eu/n-lex"
