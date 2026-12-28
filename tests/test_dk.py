@@ -165,7 +165,7 @@ class Denmark(CountryCase):
         for day in ("2016-01-01", "2019-01-01"):
             self.assertEqual(self.state(day)[0], "not proven", day)
         self.edition("2018/300", "2018-03-05", section("4", OLD), opening="Herved bekendtgøres lov om havne, jf. lovbekendtgørelse nr. 100 af 2. februar 2012. En ændring, der endnu ikke er trådt i kraft, er ikke indarbejdet.")
-        self.assertEqual(self.state("2019-01-01")[0], "not proven")
+        self.assertEqual([self.state(day)[0] for day in ("2016-01-01", "2019-01-01")], ["not proven", "not proven"], "the change that it leaves out can be this one")
 
     def test_a_change_that_an_edition_holds_too_early(self) -> None:
         self.edition("2018/300", "2018-03-05", section("4", NEW) + section("5 a", SAME) + merged("Lov nr. 200 af 10. december 2014", "§ 4", "Loven træder i kraft den 1. januar 2019."), opening=SECOND)
@@ -181,6 +181,37 @@ class Denmark(CountryCase):
         ):
             self.changer("2014/200", "2014-12-10", change("1", FIRST, ("I § 4 ændres »40 kr.« til: »60 kr.«", "")), ends("2", said))
             self.assertEqual([self.state(day)[0] for day in ("2014-12-20", "2017-01-01")], states, said)
+
+    def test_a_later_start_that_names_the_section_of_the_changed_law(self) -> None:
+        later = "§ 4 i lov om havne, som ændret ved denne lovs § 1, nr. 1, træder i kraft den 1. januar 2017."
+        for said, states in ((later, ["not proven", "in_force"]), ("§ 2 træder i kraft den 1. januar 2017.", ["in_force", "in_force"])):
+            self.changer("2014/200", "2014-12-10", change("1", FIRST, ("I § 4 ændres »40 kr.« til: »60 kr.«", "")), ends("2", "Loven træder i kraft den 1. januar 2015.", said))
+            self.assertEqual([self.state(day)[0] for day in ("2016-01-01", "2017-06-01")], states, said)
+
+    def test_a_change_that_ends_again_by_itself(self) -> None:
+        """The act on taking the citizenship of foreign fighters, no. 1057 of 2019, was to end on 1 July 2021."""
+        for said, states in (
+            ("Loven ophæves den 1. juli 2016.", ["not proven", "not proven", "not proven"]), ("Loven ophæves den 1. juli 2019.", ["in_force", "in_force", "not proven"]),
+            ("§ 1, nr. 1, ophæves med udgangen af juni 2019.", ["in_force", "in_force", "not proven"]), ("§ 7 ophæves den 1. juli 2016.", ["in_force", "in_force", "in_force"]),
+        ):
+            rules = ("Loven træder i kraft den 1. januar 2015.", said)
+            self.changer("2014/200", "2014-12-10", change("1", FIRST, ("I § 4 ændres »40 kr.« til: »60 kr.«", "")), ends("2", *rules))
+            self.edition("2018/300", "2018-03-05", section("4", NEW) + merged("Lov nr. 200 af 10. december 2014", "§ 4", *rules), opening=SECOND)
+            found = [self.state(day)[0] for day in ("2016-01-01", "2019-06-30", "2020-01-01")]
+            self.assertEqual(found, states if "2016" not in said or "§ 7" in said else ["not proven", "in_force", "in_force"], said)
+
+    def test_a_law_that_ends_by_itself(self) -> None:
+        """The site calls the act on housing for workers of 2021 (no. 159) valid, years after the day on which it ended."""
+        self.rows = []
+        self.edition("2012/100", "2012-02-02", section("4", OLD) + section("5 a", "En tilladelse bortfalder den 1. marts 2013.") + section("9", "Loven træder i kraft den 1. juli 2012.", "Loven ophæves den 1. juli 2014."), kind="LOV H")
+        self.assertEqual([self.state(day)[0] for day in ("2014-06-30", "2014-07-01")], ["in_force", "not proven"])
+
+    def test_words_that_change_everywhere_after_another_act_brought_them(self) -> None:
+        self.changer("2014/200", "2014-12-10", change("1", FIRST, ("§ 4 affattes således:", section("4", "Skipperen betaler til havnefogeden."))), ends("2", "Loven træder i kraft den 1. januar 2015."))
+        self.changer("2016/250", "2016-05-01", change("1", FIRST, ("Overalt i loven ændres »havnefogeden« til: »byen«", "")), ends("2", "Loven træder i kraft den 1. juli 2016."))
+        self.edition("2018/300", "2018-03-05", section("4", "Skipperen betaler til byen.") + section("5 a", SAME), opening=SECOND[:-1] + " og § 1 i lov nr. 250 af 1. maj 2016.")
+        self.assertEqual([self.state(day)[0] for day in ("2014-12-31", "2015-06-01", "2016-07-01")], ["in_force", "not proven", "in_force"])
+        self.assertEqual(self.state("2015-06-01", "5 a")[0], "in_force", "a section without these words")
 
     def test_an_act_that_repeals_the_law_in_words_of_its_own(self) -> None:
         """It changes other laws section by section, and says of this one only that it ends."""
@@ -258,6 +289,7 @@ class Denmark(CountryCase):
             ("§§ 23 a og 24 a ophæves.", ["23 a", "24 a"], ["23", "25"]),
             ("§§ 4-9 ophæves.", ["4", "5 a", "9"], ["3", "10"]),
             ("§§ 19 a-19 c affattes således:", ["19 b"], ["19", "20"]),
+            ("§§ 19 a-c ophæves.", ["19 a", "19 b", "19 c"], ["19", "19 d", "20"]),
             ("I § 23 A, stk. 1, ændres »a« til: »b«", ["23 a"], ["23"]),
             ("§ 4 og 5 ophæves.", ["4", "5"], ["6"]),
             ("I § 4, stk. 1, 2. pkt., og 3. pkt., udgår »a«", ["4"], ["1", "2", "3"]),
@@ -271,9 +303,10 @@ class Denmark(CountryCase):
         unit = dk.Unit("p1", "§ 1", lines=["Havnen er åben."], chapter="3a")
         for said, wanted in (
             ("Overalt i loven ændres »havnen« til: »kajen«", True), ("Overalt i loven ændres »skib« til: »havnen«", False), ("Kapitel 3 a ophæves.", True), ("Kapitel 3 ophæves.", False),
-            ("Kapitel 2-4 ophæves.", True), ("Kapitlerne 3 og 4 ophæves.", True), ("Afsnit II ophæves.", True), ("Overskriften til kapitel 3 a affattes således:", False),
+            ("Kapitel 2-4 ophæves.", True), ("Kapitlerne 3 og 4 ophæves.", True), ("Afsnit II ophæves.", True), ("Kapitel 3 a og 3 b ophæves.", True), ("Overskriften til kapitel 3 a affattes således:", False),
         ):
             self.assertEqual(dk.Step("1.", said, "", frozenset()).touches((1, ""), unit), wanted, said)
+        self.assertTrue(dk.Step("1.", "Kapitel 12-14 ophæves.", "", frozenset()).touches((60, ""), dk.Unit("p60", "§ 60", lines=["x"], chapter="13")))
         self.assertTrue(dk.Step("1.", "Kapitel 3 affattes således:", "", frozenset()).touches((1, "")), "a section that the edition before does not have")
         self.assertTrue(dk.Step("1.", "Efter § 4 indsættes:", "", frozenset({(4, "a")})).touches((4, "a")), "a new section")
 

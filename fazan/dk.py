@@ -43,12 +43,14 @@ _AFTER_PRINTING = re.compile(r"\bdagen efter\b|\bstraks\b|\bved (?:bekendtgørel
 _ISLANDS = re.compile(r"Færøerne|Grønland")
 _APPLIES = re.compile(r"\bi kraft\b|\bfinder\b.*\banvendelse\b|\bhar virkning\b|\bhidtil|\bikrafttræden\b", re.I | re.S)
 _ALL_OVER = re.compile(r"\boveralt\b|\bflere steder\b|\bhele loven\b|\bloven i øvrigt\b", re.I)
-_CHAPTER = re.compile(r"\bkapitel\s+(\d+|[ivxl]+)(\s[a-zæøå](?![\wæøå]))?(?!\s*[-–,]|\s+(?:og|til)\s+\d)", re.I)
+_CHAPTER = re.compile(r"\bkapitel\s+(\d++|[ivxl]++)(\s[a-zæøå](?![\wæøå]))?+(?!\s*[-–,]|\s+(?:og|til)\s+\d)", re.I)
 _NO_SECTION = re.compile(r"\bbilag|\btitel|\bfodnote|\boverskrift", re.I)
 _WAITS = re.compile(r"ikrafttræd|\b(?:træde\w*|sættes) i kraft\b", re.I)
 _GONE = re.compile(r"\(?(?:Ophæve[ts]|Bortfaldet|Udgået)\.?\)?\.?", re.I)
 _LEFT_OUT = re.compile(r"\(?Udelades\.?\)?\.?", re.I)
 _NOT_IN_IT = re.compile(r"\bikke\b[^.]{0,80}\b(?:indarbejde\w*|medtage\w*|indskreve\w*|optage\w*)|\bindarbejde\w*[^.]{0,60}\bikke\b", re.I)
+_ENDS = re.compile(rf"\b(?:ophæves|bortfalder|udløber)\b[^.»]{{0,40}}?\b(?:den|pr\.)\s+({_law.DAY})|\b(?:gælder|virkning)\b[^.»]{{0,40}}?\b(?:indtil|til og med|til)\s+(?:den\s+)?({_law.DAY})", re.I)
+_ENDS_WITH = re.compile(r"\b(?:ophæves|bortfalder|udløber|gælder|virkning)\b[^.»]{0,40}?\budgangen af\s+(?:([a-z]+)\s+)?(\d{4})\b", re.I)
 _SKIPPED = {"Meta", "Hymne", "UnderskriftGruppe"}
 
 Section = tuple[int, str]  # (2, "a") for § 2 a
@@ -83,6 +85,7 @@ def sections_in(text: str) -> tuple[set[Section], list[tuple[Section, Section]]]
             rest = re.split(r"§|[:;]|\b(?:ændres|ophæves|indsættes|affattes|udgår|træder|finder)\b", rest)[0]
             hits, pairs = list(_ONE.finditer(rest)), None
             spans += [(_section(*m.groups()[:2]), _section(*m.groups()[2:])) for m in re.finditer(rf"{_ONE.pattern}\s*(?:[-–]|til)\s*{_ONE.pattern}", rest)]
+            spans += [((int(m[1]), m[2].lower()), (int(m[1]), m[3].lower())) for m in re.finditer(r"(\d+)\s?([a-zæøå])\s*[-–]\s*([a-zæøå])(?!\w)", rest, re.I)]  # "§§ 5 a-c"
         if pairs:
             spans.append((_section(*pairs.groups()[:2]), _section(*pairs.groups()[2:])))
         for m in hits:
@@ -411,19 +414,45 @@ def _merged(node: Any) -> list[Merged]:
 # ---------------- when a change starts ----------------
 
 
+def _sentences(units: Iterable[Unit]) -> list[str]:
+    return [s for u in units for line in u.lines for s in re.split(r"(?<=[a-zæøå)\d]{2})\.\s+(?=[A-ZÆØÅ§])", line)]
+
+
+def _of_others(sentence: str, mine: Section) -> bool:
+    """A sentence on the start or end of other sections of the act only. One that names a section of the changed law can be about ours:
+    "§ 79 a i lov om social service, som affattet ved denne lovs § 1, nr. 5, træder i kraft den 1. juli 2019"."""
+    told = re.sub(r"\bjf\. dog\b.*", "", sentence)
+    return "§" in re.split(r"\bi lov\b", told)[0] and not names(told, mine) and not re.search(r"\bi (?:lov\b|\w+lov(?:en)?\b)(?! nr\.)", told)
+
+
+def ends_of(units: Iterable[Unit], signed: str, own: str = "", wanted: Section | None = None) -> list[str]:
+    """The days on which an act says that it, or a part of it, ends again: "Loven ophæves den 1. juli 2021".
+
+    `own` is its section that holds a change, `wanted` a section of the law itself: what is said of others only is left out."""
+    mine = _section(*_ONE.fullmatch(own).groups()) if own and _ONE.fullmatch(own) else wanted
+    out: list[str] = []
+    for sentence in _sentences(units):
+        if _ISLANDS.search(sentence) or mine and _of_others(sentence, mine):
+            continue
+        if wanted and not names(sentence, wanted) and not re.search(r"\bloven\b|\bdenne lov\b", sentence, re.I):
+            continue  # "Tilladelsen bortfalder den ..." is a rule on something else
+        said = [_law.dates_in(m[1] or m[2]) for m in _ENDS.finditer(sentence)]
+        said += [[plus(first[0], months=1)] for m in _ENDS_WITH.finditer(sentence) if (first := _law.dates_in(f"1. {m[1] or 'december'} {m[2]}"))]  # "med udgangen af juni 2021"
+        out += [d for days in said for d in days if d > signed]
+    return sorted(set(out))
+
+
 def start_of(units: Iterable[Unit], signed: str, own: str = "") -> Start:
     """When an act starts, by its last sections. `own` is its section that holds the change asked about: what is said of other sections only is left out.
 
     Several days make a span: the change had not started before the first of them and surely had on the last."""
     found: list[Start] = []
     mine = _section(*_ONE.fullmatch(own).groups()) if own and _ONE.fullmatch(own) else None
-    for sentence in (s for u in units for line in u.lines for s in re.split(r"(?<=[a-zæøå)\d]{2})\.\s+(?=[A-ZÆØÅ§])", line)):
+    for sentence in _sentences(units):
         if not _BEGINS.search(sentence) or _ISLANDS.search(sentence):
             continue
         days = _law.dates_in(sentence)
-        told = re.sub(r"\bjf\. dog\b.*", "", sentence)
-        subject = re.split(r"\bi lov\b", told)[0]
-        if mine and "§" in subject and not names(subject, mine):
+        if mine and _of_others(sentence, mine):
             continue
         if re.search(r"\b(?:før|inden|efter|indtil) (?:lovens|denne lovs) ikrafttræden", sentence) and not re.search(r"\btræder\b", sentence):
             continue  # about older cases, not about the start
@@ -462,6 +491,7 @@ class Touch:
     start: Start
     doc: Doc
     altered: str = ""  # an act that changed the changing act itself
+    ends: tuple[str, ...] = ()  # the days on which the change, or a part of it, ends again
 
     @property
     def told(self) -> str:
@@ -474,6 +504,8 @@ class Touch:
             when = f"from {_iso(self.start.earliest)}"
         else:
             when = f"with a start between {_iso(self.start.earliest)} and {_iso(self.start.sure)}"
+        if self.ends:
+            when += f", and says that this ends on {', '.join(map(_iso, self.ends))}"
         return f"{where}{self.doc.told} {did}, {when} ({self.doc.page})"
 
 
@@ -548,7 +580,7 @@ class Law:
             if touching:
                 altered = self._altered(doc, own)
                 start = Start(doc.signed, NEVER) if altered else start_of([*doc.units, *doc.ending], doc.signed, own)
-                out.append(Touch(act, own, tuple(touching), start, doc, altered))
+                out.append(Touch(act, own, tuple(touching), start, doc, altered, tuple(ends_of([*doc.units, *doc.ending], doc.signed, own))))
             else:
                 out.append(None)
         if not out:  # it repeals or changes this law in words of its own
@@ -691,16 +723,24 @@ def wording(law: Law, name: str, day: str) -> Wording:
     # An edition can hold a change that had not started when it was printed.
     unread += [f"{edition.told} already holds a change of {m.act} that started on {_iso(d)}: {edition.page}" for m in edition.merged if m.concerns(wanted) for line in m.unit.lines if re.search(r"\btræder\b.*\bi kraft\b", line) and not _ISLANDS.search(line) for d in _law.dates_in(line) if d > day]
     found = tuple(t for act in acts for t in law.touches(act, wanted, unit))
+    if found:  # "overalt i loven ændres »X«" can also change words that another of these acts brought
+        brought = [line for t in found for s in t.steps for line in (*(q[1:-1] for q in _QUOTED.findall(s.said)), *s.fresh.splitlines())]
+        found = tuple(t for act in acts for t in law.touches(act, wanted, replace(unit or Unit(block, name), lines=[*(unit.lines if unit else []), *brought])))
     started = tuple(t for t in found if t.start.earliest <= day)
     doc, begins, missing = edition, max(edition.signed, mark), ()
     if started:
         following = law.doc(law.items[end].number) if end is not None else None
-        settled = following is not None and following.units and all(t.start.sure <= day and t.act in following.holds for t in found)
+        settled = following is not None and following.units and not following.lacks[1] and all(t.start.sure <= day and t.act in following.holds and t.act not in following.lacks[0] for t in found)
+        # Words that end again are not those of the next edition, unless both days lie on the same side of the end.
+        settled = settled and following is not None and all((e <= day) == (e <= following.signed) for t in found for e in t.ends)
         if settled and following is not None:
             doc, unit, begins = following, following.find(wanted, block), max(t.start.sure for t in found)
         else:
             missing = started
             unread += [t.told + (". No edition has its words yet" if following is None else ". The next edition holds a later change too, so it does not show the words of this date") for t in started]
+    # An act can end by itself, or a part of it can: the site prints the words all the same.
+    over_by = [(doc.told, e) for e in ends_of(doc.units, "", wanted=wanted)] + [(f"lov nr. {m.act.partition('/')[2]}/{m.act[:4]}", e) for m in doc.merged if m.concerns(wanted) for e in ends_of([m.unit], "")]
+    unread += [f"{told} says that it, or a part of it, ends on {_iso(e)}, and the words printed are older: read its last sections, from {doc.page}" for told, e in dict.fromkeys(over_by) if doc.signed < e <= day]
     # An edition also prints words that have not started, with a note that says so.
     unread += [f"a note of {doc.told} speaks of the start of these words: {n[:400]}" for n in (unit.notes if unit else ()) if _WAITS.search(n)]
     if unit and unit.left_out:
