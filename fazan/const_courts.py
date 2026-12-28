@@ -27,6 +27,8 @@ from fazan.passages import note
 TOOL = "law"
 IMAGE = "[IMAGE: see the page]"
 SEPARATE = "## Separate opinion, not the decision of the court (heading added by Fazan)"
+BELOW = "## Court below, parties or a draft, not the deciding court (heading added by Fazan)"
+OWN = "## The court's own words (heading added by Fazan)"
 _RAISED = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 _BLOCKS = {"p", "div", "li", "ul", "ol", "tr", "table", "blockquote", "section", "article", "pre", "dl", "dt", "dd", "h1", "h2", "h3", "h4", "h5", "h6", "hr"}
 
@@ -51,6 +53,7 @@ class Decision:
     citation_url: str
     ext: str = ".html"
     fields: dict[str, Any] = field(default_factory=dict)
+    file: str = ""  # the name of the file, where the number has letters that a file name cannot keep
 
 
 @dataclass(frozen=True)
@@ -629,14 +632,14 @@ def _asked_words(query: str) -> str:
         if part.startswith('"'):
             continue
         if part in ("AND", "OR", "NOT", "NEAR"):
-            die(f"{part} is not a word this search takes: all the words must be in the decision. For one or the other search twice", EXIT_USAGE, tool=TOOL)
+            die(f"{part} is not a word this search takes: leave it out, and for one or the other search twice", EXIT_USAGE, tool=TOOL)
         if not re.fullmatch(r"\w+(?:[-/]\w+)*\*?", part):
             die(f"write {part!r} without its signs, or put it in quotes with the words beside it, such as '\"§ 57\"' or '\"čl. 36\"': a site that cannot read a sign says that it has nothing", EXIT_USAGE, tool=TOOL)
     return words
 
 
 def cmd_search(a: argparse.Namespace) -> None:
-    court = COURTS[a.country]
+    court = a.table[a.country]
     first, last = (_law._check_date8(d, flag) or "" for d, flag in ((a.frm, "--from"), (a.to, "--to")))
     if not 1 <= a.limit <= 80:
         die("--limit goes from 1 to 80: read single decisions, never the whole list", EXIT_USAGE, tool=TOOL)
@@ -649,12 +652,12 @@ def cmd_search(a: argparse.Namespace) -> None:
         die(f"{court.name} {none}. That does not show that there is none: {how}", EXIT_NOT_FOUND, tool=TOOL)
     for r in found.rows:
         ask = r["ask"]
-        emit({**{k: v for k, v in r.items() if k != "ask"}, "court": court.name, "fetch": f'fazan law const-courts text {a.country} "{ask}"'})
+        emit({**{k: v for k, v in r.items() if k != "ask"}, "court": court.name, "fetch": f'fazan law {a.name} text {a.country} "{ask}"'})
     info(f"{found.total} found, {len(found.rows)} shown, {found.order}. {how[:1].upper()}{how[1:]}", tool=TOOL)
 
 
 def cmd_text(a: argparse.Namespace) -> None:
-    court = COURTS[a.country]
+    court = a.table[a.country]
     asked = " ".join(a.id.split())
     if (ref := court.parse(asked)) is None:
         die(f"{a.id!r} is no number of the {court.name}: write it like {court.example}, or give the address on the site of the court", EXIT_USAGE, tool=TOOL)
@@ -671,14 +674,14 @@ def cmd_text(a: argparse.Namespace) -> None:
     info("read around the words you quote: the text also tells what the parties said. It names no later decision", tool=TOOL)
     _law.save_document(
         a.out,
-        safe_filename("".join(c for c in unicodedata.normalize("NFKD", f"{a.country.upper()}_CC_{d.id}") if not unicodedata.combining(c)).replace(". ", "_")),
+        safe_filename("".join(c for c in unicodedata.normalize("NFKD", f"{a.country.upper()}_{a.prefix}{d.file or d.id}") if not unicodedata.combining(c)).replace(". ", "_")),
         d.ext,
         d.page.body,
         text,
         kind="judgment",
-        title=f"{court.name}, {d.id}, {d.day}",
+        title=f"{d.fields.get('court', court.name)}, {d.id}, {d.day}",
         fields={
-            "id": d.id, "jurisdiction": a.country, "official": True, "court": court.name, "title": f"{d.id}, {d.day}", "type": d.kind, "identity": "confirmed", "version_or_as_of": d.day, "decision_date": d.day,
+            "id": d.id, "jurisdiction": a.country.partition("-")[0], "official": True, "court": court.name, "title": f"{d.id}, {d.day}", "type": d.kind, "identity": "confirmed", "version_or_as_of": d.day, "decision_date": d.day,
             "language": court.language, "authentic": court.authentic, **d.fields, "credit": court.credit, "terms": court.terms,
         },
         source_url=d.page.url,
@@ -688,18 +691,23 @@ def cmd_text(a: argparse.Namespace) -> None:
     )
 
 
-def add_parser(top: Any) -> None:
-    names = "; ".join(f"{code} = {c.name}" for code, c in COURTS.items())
-    sub = top.add_parser("const-courts", help=f"Decisions of constitutional courts, by words or by number ({', '.join(COURTS)})").add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("search", help="Find decisions by words in their text", description=f"Lists the first decisions with all the words. {names}. " + " ".join(f"{code}: {c.about}." for code, c in COURTS.items()))
-    p.add_argument("country", choices=list(COURTS))
+def register(top: Any, name: str, prefix: str, courts: dict[str, Court], about: str, notes: dict[str, str]) -> None:
+    """The commands `fazan law <name> search|text` over a table of courts. notes: what the help of country, --from, --limit has to add."""
+    names = "; ".join(f"{code} = {c.name}" for code, c in courts.items())
+    sub = top.add_parser(name, help=f"{about}, by words or by number ({', '.join(courts)})").add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("search", help="Find decisions by words in their text", description=f"Lists the first decisions that the site finds. {names}. " + " ".join(f"{code}: {c.about}." for code, c in courts.items()))
+    p.add_argument("country", choices=list(courts))
     p.add_argument("query", help="words in the language of the court; a phrase, and what holds a sign, in quotes: '\"čl. 36\" soud'")
-    p.add_argument("--from", dest="frm", help="YYYYMMDD: decided on or after this day (not for fr)")
-    p.add_argument("--to", help="YYYYMMDD: decided on or before this day (not for fr)")
-    p.add_argument("--limit", type=int, default=20, help="1 to 80 (default: 20); pt shows 10 at most, fr those among its first 20 pages")
-    p.set_defaults(fn=cmd_search)
+    p.add_argument("--from", dest="frm", help=f"YYYYMMDD: decided on or after this day{notes['days']}")
+    p.add_argument("--to", help=f"YYYYMMDD: decided on or before this day{notes['days']}")
+    p.add_argument("--limit", type=int, default=20, help=f"1 to 80 (default: 20){notes['limit']}")
+    p.set_defaults(fn=cmd_search, table=courts, name=name)
     p = sub.add_parser("text", help="Download one decision (the page of the court and its text)", description=f"Saves one decision, when its number, court and day can be read in it. {names}")
-    p.add_argument("country", choices=list(COURTS))
-    p.add_argument("id", help="the number as the court writes it, or its address there: " + ", ".join(f"{code} {c.example!r}" for code, c in COURTS.items()))
+    p.add_argument("country", choices=list(courts))
+    p.add_argument("id", help="the number as the court writes it, or its address there: " + ", ".join(f"{code} {c.example!r}" for code, c in courts.items()))
     p.add_argument("--out", default="./sources")
-    p.set_defaults(fn=cmd_text)
+    p.set_defaults(fn=cmd_text, table=courts, name=name, prefix=prefix)
+
+
+def add_parser(top: Any) -> None:
+    register(top, "const-courts", "CC_", COURTS, "Decisions of constitutional courts", {"days": " (not for fr)", "limit": "; pt shows 10 at most, fr those among its first 20 pages"})

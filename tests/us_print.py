@@ -54,7 +54,7 @@ def pdf(*sheets: Sheet, wrong: bool = True, named: bool = True, narrow: bool = F
     catalog, tree = add(b""), add(b"")
     letter = "0066" if wrong else "00660069"
     table = stream(
-        f"/CIDInit /ProcSet findresource begin\nbegincmap\n1 begincodespacerange\n<20> <d0>\nendcodespacerange\n6 beginbfchar\n<ae> <{letter}>\n<af> <0066>\n<aa> <201C>\n<ba> <201D>\n<b1> <2013>\n<d0> <2014>\nendbfchar\n"
+        f"/CIDInit /ProcSet findresource begin\nbegincmap\n1 begincodespacerange\n<20> <d0>\nendcodespacerange\n7 beginbfchar\n<ae> <{letter}>\n<af> <0066>\n<aa> <201C>\n<ba> <201D>\n<b1> <2013>\n<b6> <00B6>\n<d0> <2014>\nendbfchar\n"
         "1 beginbfrange\n<20> <7a> <0020>\nendbfrange\nendcmap\nend".encode()
     )
     widths = [500] * 256

@@ -509,8 +509,10 @@ class _Check:
         copy = _copied_through(record)
         if copy and "copy" not in c.roles and not _COPY_WORDS.search(words):
             self.problem(c.rel, f"{c.rel} is a copy ({copy}), not the live official page: disclose that it is a copy or add `#copy`")
-        if record.get("publication"):  # a document as published: what it cannot show of today's law
+        if record.get("publication") or "told_later" in record:  # a document as published: what it cannot show of today's law
             self.warnings += [f"{c.rel}: {gap}" for gap in record.get("gaps") or []]
+        for told in record.get("told_later") or []:  # what the list of the publisher says that later decisions did to this one
+            self.warnings.append(f"{c.rel}: another place of the publisher's list speaks of this decision. Read it, and say in the answer when the decision no longer holds: {told[:600]}")
         if c.source.kind == "data" and record.get("portal"):
             self.warnings.append(f"{c.rel} is a file from an open data portal and no official text of a law: use it for facts and figures only")
         if record.get("machine_read"):

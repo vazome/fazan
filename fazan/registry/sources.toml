@@ -199,6 +199,36 @@ names = ["US federal courts", "United States Courts of Appeals", "US Court of Ap
 homepage = "https://www.uscourts.gov"
 
 [[body]]
+id = "us-eoir"
+names = ["Executive Office for Immigration Review", "EOIR", "Board of Immigration Appeals", "BIA", "US immigration courts", "I&N Decisions"]
+homepage = "https://www.justice.gov/eoir"
+
+[[body]]
+id = "us-ny-reporter"
+names = ["New York State Law Reporting Bureau", "New York Official Reports", "New York Court of Appeals", "New York courts"]
+homepage = "https://www.nycourts.gov/reporter/"
+
+[[body]]
+id = "us-il-courts"
+names = ["Illinois Courts", "Supreme Court of Illinois", "Illinois Supreme Court", "Illinois Appellate Court", "Illinois Official Reports"]
+homepage = "https://www.illinoiscourts.gov"
+
+[[body]]
+id = "us-sd-courts"
+names = ["Supreme Court of South Dakota", "South Dakota Supreme Court", "South Dakota Unified Judicial System"]
+homepage = "https://ujs.sd.gov/supreme-court/"
+
+[[body]]
+id = "us-me-courts"
+names = ["Supreme Judicial Court of Maine", "Maine Supreme Judicial Court", "Maine Law Court", "State of Maine Judicial Branch"]
+homepage = "https://www.courts.maine.gov/courts/sjc/"
+
+[[body]]
+id = "us-wa-courts"
+names = ["Washington State Courts", "Washington Supreme Court", "Washington State Supreme Court", "Washington Court of Appeals"]
+homepage = "https://www.courts.wa.gov/opinions/"
+
+[[body]]
 id = "us-cases"
 names = ["Caselaw Access Project", "US case law", "US state courts", "US state cases", "Harvard Law School Library"]
 homepage = "https://case.law"
@@ -209,9 +239,59 @@ names = ["Department of Justice Canada", "Justice Laws Website", "Canada", "Mini
 homepage = "https://laws-lois.justice.gc.ca"
 
 [[body]]
+id = "ca-on-elaws"
+names = ["e-Laws (Ontario)", "Ontario", "Government of Ontario", "Ontario legislation"]
+homepage = "https://www.ontario.ca/laws"
+
+[[body]]
+id = "ca-bc-laws"
+names = ["BC Laws", "British Columbia", "King's Printer for British Columbia"]
+homepage = "https://www.bclaws.gov.bc.ca"
+
+[[body]]
+id = "ca-mb-laws"
+names = ["Manitoba Laws", "Manitoba", "King's Printer for Manitoba"]
+homepage = "https://web2.gov.mb.ca/laws"
+
+[[body]]
 id = "au-register"
 names = ["Federal Register of Legislation", "Australia", "Office of Parliamentary Counsel (Australia)", "Commonwealth of Australia"]
 homepage = "https://www.legislation.gov.au"
+
+[[body]]
+id = "hk-judiciary"
+names = ["Judiciary of Hong Kong", "Hong Kong Judiciary", "Court of Final Appeal", "HKCFA", "Hong Kong courts"]
+homepage = "https://www.judiciary.hk"
+
+[[body]]
+id = "au-qld-legislation"
+names = ["Queensland Legislation", "Queensland", "Office of the Queensland Parliamentary Counsel", "OQPC"]
+homepage = "https://www.legislation.qld.gov.au"
+
+[[body]]
+id = "au-sa-legislation"
+names = ["South Australian Legislation", "South Australia", "Office of Parliamentary Counsel (South Australia)"]
+homepage = "https://www.legislation.sa.gov.au"
+
+[[body]]
+id = "au-tas-legislation"
+names = ["Tasmanian Legislation", "Tasmania", "Office of Parliamentary Counsel (Tasmania)"]
+homepage = "https://www.legislation.tas.gov.au"
+
+[[body]]
+id = "au-wa-legislation"
+names = ["Western Australian Legislation", "Western Australia", "Parliamentary Counsel's Office (Western Australia)"]
+homepage = "https://www.legislation.wa.gov.au"
+
+[[body]]
+id = "au-nt-legislation"
+names = ["Northern Territory Legislation", "Northern Territory", "Office of the Parliamentary Counsel (Northern Territory)"]
+homepage = "https://legislation.nt.gov.au"
+
+[[body]]
+id = "au-vic-legislation"
+names = ["Victorian legislation", "Victoria", "Office of the Chief Parliamentary Counsel (Victoria)"]
+homepage = "https://www.legislation.vic.gov.au"
 
 [[body]]
 id = "hk-elegislation"
@@ -315,7 +395,7 @@ homepage = "https://www.revisor.mn.gov"
 
 [[body]]
 id = "us-ia-legislature"
-names = ["Iowa Legislature", "Iowa", "Iowa General Assembly", "Iowa Code"]
+names = ["Iowa Legislature", "Iowa", "Iowa General Assembly", "Iowa Code", "Iowa Administrative Code"]
 homepage = "https://www.legis.iowa.gov"
 
 [[body]]
@@ -489,8 +569,58 @@ names = ["Rechtsinformationssystem des Bundes", "Austria", "Austrian", "Österre
 homepage = "https://www.ris.bka.gv.at"
 
 [[body]]
+id = "at-wien-law"
+names = ["Vienna", "Wien"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "at-noe-law"
+names = ["Lower Austria", "Niederösterreich"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "at-ooe-law"
+names = ["Upper Austria", "Oberösterreich"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "at-sbg-law"
+names = ["Salzburg", "Land Salzburg"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "at-tirol-law"
+names = ["Tyrol", "Tirol"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "at-vbg-law"
+names = ["Vorarlberg", "Land Vorarlberg"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "at-stmk-law"
+names = ["Styria", "Steiermark"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "at-ktn-law"
+names = ["Carinthia", "Kärnten"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "at-bgld-law"
+names = ["Burgenland", "Land Burgenland"]
+homepage = "https://www.ris.bka.gv.at/Land/"
+
+[[body]]
+id = "li-law"
+names = ["Lilex", "Liechtenstein", "Liechtensteinisches Landesgesetzblatt"]
+homepage = "https://www.gesetze.li"
+
+[[body]]
 id = "ie-law"
-names = ["Irish Statute Book", "Ireland", "Irish"]
+names = ["Irish Statute Book", "Law Reform Commission of Ireland", "Ireland", "Irish", "Éire"]
 homepage = "https://www.irishstatutebook.ie"
 
 [[body]]
@@ -534,6 +664,11 @@ names = ["UK IPO", "UKIPO", "UK Intellectual Property Office", "UK trademark reg
 homepage = "https://www.gov.uk/government/organisations/intellectual-property-office"
 
 [[body]]
+id = "se-courts"
+names = ["Courts of Sweden", "Sveriges Domstolar", "Domstolsverket", "Högsta domstolen", "Högsta förvaltningsdomstolen", "Supreme Court of Sweden", "Swedish Supreme Administrative Court"]
+homepage = "https://www.domstol.se"
+
+[[body]]
 id = "se-law"
 names = ["Svensk författningssamling", "SFS", "Sweden", "Swedish", "Sverige"]
 homepage = "https://data.riksdagen.se"
@@ -542,6 +677,16 @@ homepage = "https://data.riksdagen.se"
 id = "fi-law"
 names = ["Finlex", "Finland", "Finnish", "Suomi"]
 homepage = "https://www.finlex.fi"
+
+[[body]]
+id = "cz-ns"
+names = ["Supreme Court of Czechia", "Nejvyšší soud", "Czech Supreme Court"]
+homepage = "https://www.nsoud.cz"
+
+[[body]]
+id = "cz-nss"
+names = ["Supreme Administrative Court of Czechia", "Nejvyšší správní soud", "Czech Supreme Administrative Court"]
+homepage = "https://www.nssoud.cz"
 
 [[body]]
 id = "cz-us"
@@ -559,9 +704,24 @@ names = ["Slov-Lex", "Zbierka zákonov", "Slovakia", "Slovak", "Slovak Republic"
 homepage = "https://www.slov-lex.sk"
 
 [[body]]
+id = "ee-riigikohus"
+names = ["Supreme Court of Estonia", "Riigikohus", "Estonian Supreme Court"]
+homepage = "https://www.riigikohus.ee"
+
+[[body]]
 id = "ee-law"
 names = ["Riigi Teataja", "Estonia", "Estonian", "Eesti"]
 homepage = "https://www.riigiteataja.ee"
+
+[[body]]
+id = "ie-courts"
+names = ["Courts of Ireland", "Irish courts", "Supreme Court of Ireland", "Irish Supreme Court", "High Court of Ireland", "Irish High Court", "Court of Appeal of Ireland", "Courts Service of Ireland", "Courts Service"]
+homepage = "https://www.courts.ie/"
+
+[[body]]
+id = "jp-courts"
+names = ["Supreme Court of Japan", "Courts in Japan", "最高裁判所", "裁判所"]
+homepage = "https://www.courts.go.jp/"
 
 [[body]]
 id = "jp-law"
@@ -579,6 +739,16 @@ names = ["Butlletí Oficial del Principat d'Andorra", "BOPA", "Andorra", "Andorr
 homepage = "https://www.bopa.ad"
 
 [[body]]
+id = "cr-law"
+names = ["SINALEVI", "Procuraduría General de la República de Costa Rica", "Costa Rica", "Costa Rican"]
+homepage = "https://sinalevi.go.cr"
+
+[[body]]
+id = "mx-law"
+names = ["Cámara de Diputados", "LeyesBiblio", "Leyes Federales de México", "Mexico", "Mexican", "México"]
+homepage = "https://www.diputados.gob.mx/LeyesBiblio/index.htm"
+
+[[body]]
 id = "uy-law"
 names = ["IMPO", "Uruguay", "Uruguayan"]
 homepage = "https://www.impo.com.uy"
@@ -587,6 +757,11 @@ homepage = "https://www.impo.com.uy"
 id = "be-law"
 names = ["Justel", "Moniteur belge", "Belgisch Staatsblad", "Belgium", "Belgian", "Belgique", "België"]
 homepage = "https://www.ejustice.just.fgov.be"
+
+[[body]]
+id = "be-courts"
+names = ["Juportal", "Court of Cassation (Belgium)", "Hof van Cassatie", "Cour de cassation de Belgique", "Constitutional Court of Belgium", "Grondwettelijk Hof", "Belgian courts"]
+homepage = "https://juportal.be"
 
 [[body]]
 id = "no-law"
@@ -600,7 +775,7 @@ homepage = "https://www.retsinformation.dk"
 
 [[body]]
 id = "eu-n-lex"
-names = ["N-Lex", "Bulgaria", "Croatia", "Cyprus", "Greece", "Greek", "Lithuania", "Malta", "Romania", "Slovenia"]
+names = ["N-Lex", "Bulgaria", "Croatia", "Cyprus", "Greece", "Greek", "Lithuania", "Romania", "Slovenia"]
 homepage = "https://n-lex.europa.eu"
 
 # ---------------- EU ----------------
@@ -693,6 +868,7 @@ automation = "allowed"
 checked = 2026-12-23
 
 # shared_host: ec.europa.eu holds much else, so only addresses below this one belong to the register.
+
 [[source]]
 id = "eu/commission-infringements"
 bodies = ["COM"]
@@ -887,6 +1063,7 @@ routes = ["web-archive", "shared-browser", "user"]
 checked = 2026-12-27
 
 # Free to use, but the imprint reserves text and data mining: single lookups only, no harvesting.
+
 [[source]]
 id = "at/ecoi"
 bodies = ["accord"]
@@ -1113,6 +1290,15 @@ routes = ["shared-browser"]
 checked = 2026-12-27
 
 [[source]]
+id = "un/wipo-domains"
+bodies = ["WIPO"]
+url = "https://www.wipo.int/amc/en/domains/"
+command = "fazan law courts text wipo <case number, such as D2000-0003>"
+holds = "decisions of WIPO panels in disputes on domain names (UDRP and rules of single countries) since 1999, by case number and words. Decisions of a panel, not of a court; nothing of other providers"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
 id = "un/wipolex"
 bodies = ["WIPO"]
 url = "https://www.wipo.int/en/web/wipolex/index"
@@ -1125,7 +1311,7 @@ id = "de/laws"
 bodies = ["de-law"]
 url = "https://www.gesetze-im-internet.de/"
 command = "fazan search --in de <words>, then fazan compare <number> <article>"
-holds = "German federal acts and ordinances in today's wording only. The source dates the last change of the whole act, not of a section: a comparison proves an earlier day only when the act was not changed since. The law of the states, such as Saxony, is not here"
+holds = "German federal acts and ordinances in today's wording only. The source dates the last change of the whole act, not of a section: a comparison proves an earlier day only when the act was not changed since. The law of the states is not here: Nordrhein-Westfalen, Sachsen and Bayern have entries of their own"
 law = true
 automation = "allowed"
 checked = 2026-12-27
@@ -1210,6 +1396,75 @@ automation = "allowed"
 checked = 2026-12-26
 
 [[source]]
+id = "hk/judgments"
+bodies = ["hk-judiciary"]
+url = "https://legalref.judiciary.hk/"
+command = "fazan law courts text hk \"<citation, such as [2024] HKCFA 1>\""
+holds = "judgments of the Hong Kong courts by neutral citation, and by words, 10 results at most, in English or Chinese. For private study and research. Not every ruling is published, and reasons for verdict and sentence are not searched"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "au/qld-legislation"
+bodies = ["au-qld-legislation"]
+url = "https://www.legislation.qld.gov.au/"
+command = "fazan search --in au-qld <words>, then fazan compare <number> <section>"
+holds = "Acts and regulations of Queensland with every version the site lists. Older versions are converted PDFs that cannot be read by section: in the two acts tested they end in 2014 and 2015. Sections that have not started are marked. No court rulings and no federal law"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "au/sa-legislation"
+bodies = ["au-sa-legislation"]
+url = "https://www.legislation.sa.gov.au/"
+command = "fazan search --in au-sa <words>, then fazan compare <number> <section>"
+holds = "Acts and regulations of South Australia, each version with its first and last day, and the rules on older cases that the site reprints. Versions from before about 2003 are PDFs that are not read. Search needs the first word of the title. No court rulings and no federal law"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "au/tas-legislation"
+bodies = ["au-tas-legislation"]
+url = "https://www.legislation.tas.gov.au/"
+command = "fazan search --in au-tas <words>, then fazan compare <number> <section>"
+holds = "Acts and statutory rules of Tasmania with every version since about 1 February 1997. The site does not mark sections that have not started, so the start of a young act can stay open. No court rulings and no federal law"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "au/wa-legislation"
+bodies = ["au-wa-legislation"]
+url = "https://www.legislation.wa.gov.au/"
+command = "fazan search --in au-wa <words>, then fazan compare <number> <section>"
+holds = "Acts and regulations of Western Australia, each version with its first and last day: since November 2005 in the tenancy act. What has not started is left out by the site and told. Regulations that change other regulations are not read. No court rulings and no federal law"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "au/nt-legislation"
+bodies = ["au-nt-legislation"]
+url = "https://legislation.nt.gov.au/"
+command = "fazan search --in au-nt <words>, then fazan compare <number> <section>"
+holds = "Acts and subordinate legislation of the Northern Territory, each version with its first and last day: since March 2000 in the tenancy act. The endnotes say when the parts of an act commenced. Of a repealed law only the last text is read. No court rulings and no federal law"
+law = true
+automation = "allowed"
+checked = 2026-12-28
+
+[[source]]
+id = "au/vic-legislation"
+bodies = ["au-vic-legislation"]
+url = "https://www.legislation.vic.gov.au/"
+command = "fazan search --in au-vic <words>, then fazan compare <number> <section>"
+holds = "Acts and statutory rules of Victoria, each numbered version with its first day: since July 2003 in the tenancy act, older ones are PDFs that are not read. The endnotes say when the parts of an act commenced, and notices beside a version tell of changes from an earlier day. All rights reserved: for personal use only. No court rulings and no federal law"
+law = true
+automation = "allowed"
+checked = 2026-12-28
+
+[[source]]
 id = "hk/e-legislation"
 bodies = ["hk-elegislation"]
 url = "https://www.elegislation.gov.hk/"
@@ -1230,6 +1485,36 @@ law = true
 automation = "person_only"
 reason = "the site shows a browser check to programs and refuses AI agents; the command reads the department's own files instead"
 checked = 2026-12-26
+
+[[source]]
+id = "ca-on/e-laws"
+bodies = ["ca-on-elaws"]
+url = "https://www.ontario.ca/laws"
+command = "fazan search --in ca-on <words>, then fazan compare <number> <section>"
+holds = "Statutes and regulations of Ontario, with the whole text of each period that e-Laws keeps (the Residential Tenancies Act, 2006 from its start). The publisher works some weeks behind, and says up to which day. No court rulings, no federal law"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "ca-bc/bc-laws"
+bodies = ["ca-bc-laws"]
+url = "https://www.bclaws.gov.bc.ca/"
+command = "fazan search --in ca-bc <words>, then fazan compare <number> <section>"
+holds = "Acts of British Columbia: today's text, and earlier wordings back to 6 September 2000 where the published list of changes gives them in full. No regulations, no schedules, no repealed acts, no court rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "ca-mb/manitoba-laws"
+bodies = ["ca-mb-laws"]
+url = "https://web2.gov.mb.ca/laws/"
+command = "fazan search --in ca-mb <words>, then fazan compare <number> <section>"
+holds = "Acts of the Continuing Consolidation of Manitoba, with the whole text of each period from about 2009 on. A change made later for the past is not in the earlier texts. No regulations, no repealed acts, no court rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "us/usc"
@@ -1444,6 +1729,16 @@ automation = "allowed"
 checked = 2026-12-26
 
 [[source]]
+id = "us/ia-admin-code"
+bodies = ["us-ia-legislature"]
+url = "https://www.legis.iowa.gov/law/administrativeRules"
+command = "fazan search --in us-ia <words>, then fazan compare us-ia/iac-<agency> <rule>"
+holds = "Iowa Administrative Code, the rules of the state agencies, compared by date since 2 July 2008, from the editions of every second week and the first day of each filing. A filing that the review committee delayed, and a rule that ended without a filing, leave days open. No waivers, no court rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-28
+
+[[source]]
 id = "us/in-code"
 bodies = ["us-in-legislature"]
 url = "https://iga.in.gov/laws"
@@ -1510,6 +1805,60 @@ holds = "US federal statutes and the printed yearly editions of the regulations;
 law = true
 automation = "allowed"
 checked = 2026-12-25
+
+[[source]]
+id = "us/immigration-appeals"
+bodies = ["us-eoir"]
+url = "https://www.justice.gov/eoir/"
+command = "fazan law courts text us-bia \"<citation, such as 24 I&N Dec. 824>\""
+holds = "precedent decisions of the US Board of Immigration Appeals and of the Attorney General from volume 10 of the I&N Decisions on, by citation; a search by words reads the summaries of the newest eight volumes. The lists tell of later decisions of the same two that overruled one, never of what the courts of appeals did"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "us/ny-decisions"
+bodies = ["us-ny-reporter"]
+url = "https://www.nycourts.gov/reporter/"
+command = "fazan law courts text us-ny \"<2020 NY Slip Op 00999>\""
+holds = "decisions of the Court of Appeals, the Appellate Division and other courts of New York State, one at a time by slip opinion number, from the end of 2003 on. No search: the site asks for a person first. Many trial court decisions, numbered 30000 to 39999, exist only as a PDF that Fazan does not read. Nothing tells whether a decision was later reversed"
+automation = "allowed"
+checked = 2026-12-28
+
+[[source]]
+id = "us/il-decisions"
+bodies = ["us-il-courts"]
+url = "https://www.illinoiscourts.gov/top-level-opinions/"
+command = "fazan law courts search us-il \"<phrase>\", then fazan law courts text us-il \"<2019 IL 123186>\""
+holds = "opinions of the Supreme Court and the Appellate Court of Illinois, and orders under Rule 23, by their public-domain number (from 2011) and by a phrase of their text. The site says of each whether it is a slip opinion, released or final. Older opinions without such a number are there for a person. Nothing tells whether a decision was later reversed"
+automation = "allowed"
+checked = 2026-12-28
+
+[[source]]
+id = "us/sd-decisions"
+bodies = ["us-sd-courts"]
+url = "https://ujs.sd.gov/supreme-court/opinions/"
+command = "fazan law courts text us-sd \"<2009 S.D. 41>\""
+holds = "opinions of the Supreme Court of South Dakota from 2006 on, by number and by words of the name of the case. They are slip opinions: the North Western Reporter is official. Nothing tells whether a decision was later reversed"
+automation = "allowed"
+checked = 2026-12-28
+
+[[source]]
+id = "us/me-decisions"
+bodies = ["us-me-courts"]
+url = "https://www.courts.maine.gov/courts/sjc/opinions.html"
+command = "fazan law courts text us-me \"<2024 ME 10>\""
+holds = "opinions of the Supreme Judicial Court of Maine from 2019 on, one at a time by number. No search: the list of the court does not reach programs whole. Nothing tells whether a decision was later reversed"
+automation = "allowed"
+checked = 2026-12-28
+
+[[source]]
+id = "us/wa-decisions"
+bodies = ["us-wa-courts"]
+url = "https://www.courts.wa.gov/opinions/"
+command = "fazan law courts text us-wa <101576-3>"
+holds = "opinions of the Supreme Court and the Court of Appeals of Washington State from 2013 on, by docket number; the published ones also by words of the name of the case and by year. They are slip opinions: the printed Washington Reports are official. Nothing tells whether a decision was later reversed"
+automation = "allowed"
+checked = 2026-12-28
 
 [[source]]
 id = "us/scotus"
@@ -1691,10 +2040,11 @@ checked = 2026-12-26
 id = "pl/laws"
 bodies = ["pl-law"]
 url = "https://api.sejm.gov.pl/eli/"
-holds = "Polish law from the parliament. Search by title: https://api.sejm.gov.pl/eli/acts/search?title=WORD&publisher=DU; an act and what changed it: https://api.sejm.gov.pl/eli/acts/DU/YEAR/NUMBER; its text: the same address with /text.pdf. A consolidated text leaves out later changes"
+command = "fazan search --in pl <words>, then fazan compare <number> <article>"
+holds = "Polish acts from the parliament, compared by date with the consolidated texts printed since 2012 and their footnotes. An act changed since its last consolidated text stays unknown from that change on. One text by hand: https://api.sejm.gov.pl/eli/acts/DU/YEAR/NUMBER/text.pdf. Regulations, local law and judgments are not covered"
 law = true
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-27
 
 [[source]]
 id = "it/constitutional-court"
@@ -1778,20 +2128,129 @@ id = "at/laws"
 bodies = ["at-law"]
 url = "https://www.ris.bka.gv.at/"
 command = "fazan search --in at <words>, then fazan compare <number> <article>"
-holds = "Austrian federal law, each provision with its earlier wordings; of laws from before the 1990s often only those since RIS took them up. State law is on the site too, but the command does not read it"
+holds = "Austrian federal law, each provision with its earlier wordings; of laws from before the 1990s often only those since RIS took them up. The law of the nine states has commands of its own, such as `fazan search --in at-wien`"
 law = true
 automation = "allowed"
 checked = 2026-12-26
 
 [[source]]
+id = "at-wien/laws"
+bodies = ["at-wien-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-wien <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Vienna, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "at-noe/laws"
+bodies = ["at-noe-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-noe <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Lower Austria, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "at-ooe/laws"
+bodies = ["at-ooe-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-ooe <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Upper Austria, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "at-sbg/laws"
+bodies = ["at-sbg-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-sbg <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Salzburg, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "at-tirol/laws"
+bodies = ["at-tirol-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-tirol <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Tyrol, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "at-vbg/laws"
+bodies = ["at-vbg-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-vbg <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Vorarlberg, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "at-stmk/laws"
+bodies = ["at-stmk-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-stmk <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Styria, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "at-ktn/laws"
+bodies = ["at-ktn-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-ktn <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Carinthia, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "at-bgld/laws"
+bodies = ["at-bgld-law"]
+url = "https://www.ris.bka.gv.at/Land/"
+shared_host = true
+command = "fazan search --in at-bgld <words>, then fazan compare <number> <article>"
+holds = "law of the Austrian state Burgenland, each provision with the earlier wordings that RIS has; many begin only when the state took its law up"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "li/laws"
+bodies = ["li-law"]
+url = "https://www.gesetze.li/"
+command = "fazan search --in li <words>, then fazan compare <number> <article>"
+holds = "acts and ordinances of Liechtenstein, each with the versions that the site keeps; of older acts often only those since about 2008"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
 id = "ie/laws"
 bodies = ["ie-law"]
 url = "https://www.irishstatutebook.ie/"
-holds = "Irish acts as enacted, without later changes: https://www.irishstatutebook.ie/eli/2004/act/27/enacted/en/html"
+command = "fazan search --in ie <words>, then fazan compare <number> <section>"
+holds = "about 600 Irish acts in today's wording, revised by the Law Reform Commission. Each section names its changes with their days: a comparison proves the words back to the last one, and shows no older ones. Other acts only as they were passed: https://www.irishstatutebook.ie/eli/2004/act/27/enacted/en/html"
 law = true
-legalize = "ie"
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-27
 
 [[source]]
 id = "fr/laws"
@@ -1845,6 +2304,15 @@ automation = "allowed"
 checked = 2026-12-27
 
 [[source]]
+id = "se/courts"
+bodies = ["se-courts"]
+url = "https://www.domstol.se/tjanster-och-blanketter/sok-rattspraxis/"
+command = "fazan law courts text se \"<number, such as NJA 2020 s. 397>\""
+holds = "reports of guiding decisions of the Swedish courts since 1981, and the judgments of the highest courts since March 2025, by number, by words and by day, in Swedish. A report also prints the courts below: Fazan marks where the deciding court speaks"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
 id = "fi/laws"
 bodies = ["fi-law"]
 url = "https://www.finlex.fi/"
@@ -1853,6 +2321,24 @@ holds = "Finnish acts and decrees in Finnish, compared by date from the versions
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "cz/supreme-court"
+bodies = ["cz-ns"]
+url = "https://rozhodnuti.nsoud.cz/"
+command = "fazan law courts text cz \"<number, such as 25 Cdo 1017/2004>\""
+holds = "decisions of the Czech Supreme Court by number, ECLI and words, in Czech: civil ones since June 2000, criminal ones since 2002. The list of results gives no days"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
+id = "cz/administrative-court"
+bodies = ["cz-nss"]
+url = "https://vyhledavac.nssoud.cz/"
+command = "fazan law courts text cz-admin \"<number, such as 5 As 194/2014 - 45>\""
+holds = "decisions of the Czech Supreme Administrative Court, and of the regional courts in administrative cases, by number, ECLI and words, in Czech. A search shows the newest 40 and takes no days"
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "cz/constitutional-court"
@@ -1884,6 +2370,15 @@ automation = "allowed"
 checked = 2026-12-26
 
 [[source]]
+id = "ee/supreme-court"
+bodies = ["ee-riigikohus"]
+url = "https://rikos.rik.ee/Lahendid"
+command = "fazan law courts text ee <number, such as 3-2-1-25-10>"
+holds = "rulings of the Supreme Court of Estonia by number, words and day, in Estonian, the oldest found is of 1996. Opinions of single judges are documents of their own. No lower courts"
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
 id = "ee/laws"
 bodies = ["ee-law"]
 url = "https://www.riigiteataja.ee/"
@@ -1892,6 +2387,24 @@ holds = "Estonian laws and national regulations in Estonian, with every version 
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "ie/judgments"
+bodies = ["ie-courts"]
+url = "https://judgments.courts.ie/judgments"
+command = "fazan law courts search ie <words>, then fazan law courts text ie \"<[2021] IESC 12>\""
+holds = "judgments of the Supreme Court, the Court of Appeal and the High Court of Ireland, and some of the other courts, from about 2001 on, and determinations on leave to appeal. One citation can hold judgments of several judges: each is read alone, and a dissent often has no mark. Not every decision is there. The site does not tell whether a judgment was appealed or reversed; Fazan names only the later decisions that it finds by record number"
+automation = "allowed"
+checked = 2026-12-28
+
+[[source]]
+id = "jp/supreme-court"
+bodies = ["jp-courts"]
+url = "https://www.courts.go.jp/hanrei/search2/index.html"
+command = "fazan law courts search jp <word>, then fazan law courts text jp \"<平成24(受)2280>\""
+holds = "decisions of the Supreme Court of Japan in Japanese: the newer ones, and those of its printed reports since 1947. Not all decisions are there. Names are replaced by letters, and the site says that a text may differ from the original. Fazan reads none of the lower courts, and nothing tells whether a later decision changed the case law"
+automation = "allowed"
+checked = 2026-12-28
 
 [[source]]
 id = "jp/laws"
@@ -1924,14 +2437,35 @@ automation = "browser"
 checked = 2026-12-25
 
 [[source]]
+id = "cr/laws"
+bodies = ["cr-law"]
+url = "https://sinalevi.go.cr/"
+command = "fazan search --in cr <words>, then fazan compare <number> <article>"
+holds = "Laws of Costa Rica with the text after each change, and the day of start of each act that changed an article. Decrees and regulations too: fazan law cr search <words> --all"
+law = true
+automation = "allowed"
+checked = 2026-12-28
+
+[[source]]
+id = "mx/laws"
+bodies = ["mx-law"]
+url = "https://www.diputados.gob.mx/LeyesBiblio/index.htm"
+command = "fazan search --in mx <words>, then fazan compare <number> <article>"
+holds = "Federal laws of Mexico in force, in today's wording, from the Chamber of Deputies. Each article names the days on which its changes were published: a comparison proves the words back to the last change, and shows no older ones. No laws of the states, no repealed laws"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[source]]
 id = "uy/laws"
 bodies = ["uy-law"]
 url = "https://www.impo.com.uy/"
 holds = "Uruguayan law in today's wording: https://www.impo.com.uy/bases/leyes/18331-2008 is Law 18331. Some laws are for subscribers only"
 law = true
 legalize = "uy"
-automation = "allowed"
-checked = 2026-12-25
+automation = "person_only"
+reason = "the terms of IMPO forbid copying and reproducing its database"
+checked = 2026-12-28
 
 [[source]]
 id = "be/laws"
@@ -1942,6 +2476,15 @@ holds = "Belgian federal, regional and community acts in French and Dutch, compa
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "be/judgments"
+bodies = ["be-courts"]
+url = "https://juportal.be/"
+command = "fazan law courts text be <ECLI>, or \"1/2024\" for the Constitutional Court"
+holds = "decisions of Belgian courts by ECLI, in Dutch, French or German: all of the Constitutional Court, a choice of the Court of Cassation, some of other courts. The search by words asks for a person, so the user makes it in a browser"
+automation = "allowed"
+checked = 2026-12-27
 
 [[source]]
 id = "no/laws"
@@ -1959,10 +2502,11 @@ checked = 2026-12-27
 id = "dk/laws"
 bodies = ["dk-law"]
 url = "https://www.retsinformation.dk/"
-holds = "Danish acts and orders as published; no command compares them by date. An act and its number: https://www.retsinformation.dk/eli/lta/2017/1002/xml is no. 1002 of 2017. A consolidated act (lovbekendtgørelse, LBK) is a text of its own day: the head of its XML lists the acts that changed it later (Change, Ref_Text), and those words are not in it"
+command = "fazan search --in dk <words>, then fazan compare <number> <article>"
+holds = "Laws of Denmark, in Danish. A section is compared by date where its editions (lovbekendtgørelse, LBK) and the acts between them prove its words; for other dates the tool names the act that changed it and prints what that act says. Editions from before about 2009 have no text that a program can read. Orders of ministers (bekendtgørelser) are not read"
 law = true
 automation = "allowed"
-checked = 2026-12-27
+checked = 2026-12-28
 
 [[source]]
 id = "eu/n-lex"
@@ -2342,3 +2886,474 @@ holds = "statistics of North Macedonia"
 command = "fazan stats makstat search \"<words>\""
 automation = "allowed"
 checked = 2026-12-27
+
+# The Swiss cantons whose collections run on LexWork: one module reads them all.
+
+[[body]]
+id = "ch-be-law"
+names = ["Bern", "Berne", "Canton of Bern", "Kanton Bern", "Canton de Berne", "BELEX"]
+homepage = "https://www.belex.sites.be.ch"
+
+[[source]]
+id = "ch/be-laws"
+bodies = ["ch-be-law"]
+url = "https://www.belex.sites.be.ch/"
+command = "fazan search --in ch-be <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Bern in German and French, compared by date from the first text that is no PDF (the tax act: 2016). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-ag-law"
+names = ["Aargau", "Kanton Aargau", "Canton of Aargau", "Argovia"]
+homepage = "https://gesetzessammlungen.ag.ch"
+
+[[source]]
+id = "ch/ag-laws"
+bodies = ["ch-ag-law"]
+url = "https://gesetzessammlungen.ag.ch/"
+command = "fazan search --in ch-ag <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Aargau, compared by date from the first text that is no PDF (the tax act: 2010). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-bs-law"
+names = ["Basel-Stadt", "Kanton Basel-Stadt", "Basel", "Basle", "Bâle-Ville"]
+homepage = "https://www.gesetzessammlung.bs.ch"
+
+[[source]]
+id = "ch/bs-laws"
+bodies = ["ch-bs-law"]
+url = "https://www.gesetzessammlung.bs.ch/"
+command = "fazan search --in ch-bs <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Basel-Stadt, compared by date from the first text that is no PDF (the tax act: 2011). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-bl-law"
+names = ["Basel-Landschaft", "Kanton Basel-Landschaft", "Baselland", "Bâle-Campagne"]
+homepage = "https://bl.clex.ch"
+
+[[source]]
+id = "ch/bl-laws"
+bodies = ["ch-bl-law"]
+url = "https://bl.clex.ch/"
+command = "fazan search --in ch-bl <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Basel-Landschaft, compared by date from the first text that is no PDF (the tax act: 2011). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-sg-law"
+names = ["St. Gallen", "St.Gallen", "Sankt Gallen", "Kanton St. Gallen", "Saint-Gall"]
+homepage = "https://www.gesetzessammlung.sg.ch"
+
+[[source]]
+id = "ch/sg-laws"
+bodies = ["ch-sg-law"]
+url = "https://www.gesetzessammlung.sg.ch/"
+command = "fazan search --in ch-sg <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of St. Gallen, compared by date from the first text that is no PDF (the tax act: 2013). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-zh-law"
+names = ["Zürich", "Kanton Zürich", "Canton of Zurich", "Zurich", "Zürcher Gesetzessammlung"]
+homepage = "https://www.zh.ch/de/politik-staat/gesetze-beschluesse/gesetzessammlung.html"
+
+[[source]]
+id = "ch/zh-laws"
+bodies = ["ch-zh-law"]
+url = "https://www.zh.ch/de/politik-staat/gesetze-beschluesse/gesetzessammlung.html"
+command = "fazan search --in ch-zh <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Zürich, compared by date from PDFs since about 2003, with the annexes that stand in the same file. Older texts are web pages, which are not read. No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-28
+
+[[body]]
+id = "ch-gl-law"
+names = ["Glarus", "Kanton Glarus", "Canton of Glarus"]
+homepage = "https://gesetze.gl.ch"
+
+[[source]]
+id = "ch/gl-laws"
+bodies = ["ch-gl-law"]
+url = "https://gesetze.gl.ch/"
+command = "fazan search --in ch-gl <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Glarus, compared by date from the first text that is no PDF (the tax act: 2013). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-gr-law"
+names = ["Graubünden", "Kanton Graubünden", "Grisons", "Grigioni", "Bündner Rechtsbuch"]
+homepage = "https://www.gr-lex.gr.ch"
+
+[[source]]
+id = "ch/gr-laws"
+bodies = ["ch-gr-law"]
+url = "https://www.gr-lex.gr.ch/"
+command = "fazan search --in ch-gr <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Graubünden in German and Italian, compared by date from the first text that is no PDF (the tax act: 2014). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-lu-law"
+names = ["Luzern", "Lucerne", "Kanton Luzern"]
+homepage = "https://srl.lu.ch"
+
+[[source]]
+id = "ch/lu-laws"
+bodies = ["ch-lu-law"]
+url = "https://srl.lu.ch/"
+command = "fazan search --in ch-lu <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Luzern, compared by date from the first text that is no PDF (the tax act: 2016). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-so-law"
+names = ["Solothurn", "Kanton Solothurn", "Soleure"]
+homepage = "https://bgs.so.ch"
+
+[[source]]
+id = "ch/so-laws"
+bodies = ["ch-so-law"]
+url = "https://bgs.so.ch/"
+command = "fazan search --in ch-so <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Solothurn, compared by date from the first text that is no PDF (the tax act: 2011). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-tg-law"
+names = ["Thurgau", "Kanton Thurgau", "Thurgovia"]
+homepage = "https://www.rechtsbuch.tg.ch"
+
+[[source]]
+id = "ch/tg-laws"
+bodies = ["ch-tg-law"]
+url = "https://www.rechtsbuch.tg.ch/"
+command = "fazan search --in ch-tg <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Thurgau, compared by date from the first text that is no PDF (the tax act: 2013). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-vs-law"
+names = ["Valais", "Wallis", "Canton du Valais", "Kanton Wallis"]
+homepage = "https://lex.vs.ch"
+
+[[source]]
+id = "ch/vs-laws"
+bodies = ["ch-vs-law"]
+url = "https://lex.vs.ch/"
+command = "fazan search --in ch-vs <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Valais in German and French, compared by date from the first text that is no PDF (the tax act: 2018). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-fr-law"
+names = ["Fribourg", "Kanton Freiburg", "Canton de Fribourg", "BDLF"]
+homepage = "https://bdlf.fr.ch"
+
+[[source]]
+id = "ch/fr-laws"
+bodies = ["ch-fr-law"]
+url = "https://bdlf.fr.ch/"
+command = "fazan search --in ch-fr <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Fribourg in German and French, compared by date from the first text that is no PDF (the tax act: 2018). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-ar-law"
+names = ["Appenzell Ausserrhoden", "Kanton Appenzell Ausserrhoden", "Appenzell Outer Rhodes"]
+homepage = "https://ar.clex.ch"
+
+[[source]]
+id = "ch/ar-laws"
+bodies = ["ch-ar-law"]
+url = "https://ar.clex.ch/"
+command = "fazan search --in ch-ar <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Appenzell Ausserrhoden, compared by date from the first text that is no PDF (the tax act: 2011). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-ai-law"
+names = ["Appenzell Innerrhoden", "Kanton Appenzell Innerrhoden", "Appenzell Inner Rhodes"]
+homepage = "https://ai.clex.ch"
+
+[[source]]
+id = "ch/ai-laws"
+bodies = ["ch-ai-law"]
+url = "https://ai.clex.ch/"
+command = "fazan search --in ch-ai <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Appenzell Innerrhoden, compared by date from the first text that is no PDF (the tax act: 2017). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-zg-law"
+names = ["Zug", "Kanton Zug", "Canton of Zug"]
+homepage = "https://bgs.zg.ch"
+
+[[source]]
+id = "ch/zg-laws"
+bodies = ["ch-zg-law"]
+url = "https://bgs.zg.ch/"
+command = "fazan search --in ch-zg <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Zug, compared by date from the first text that is no PDF (the tax act: 2012). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-sh-law"
+names = ["Schaffhausen", "Kanton Schaffhausen", "Schaffhouse"]
+homepage = "https://rechtsbuch.sh.ch"
+
+[[source]]
+id = "ch/sh-laws"
+bodies = ["ch-sh-law"]
+url = "https://rechtsbuch.sh.ch/"
+command = "fazan search --in ch-sh <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Schaffhausen, compared by date from the first text that is no PDF (the tax act: 2024). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-nw-law"
+names = ["Nidwalden", "Kanton Nidwalden", "Nidwald"]
+homepage = "https://gesetze.nw.ch"
+
+[[source]]
+id = "ch/nw-laws"
+bodies = ["ch-nw-law"]
+url = "https://gesetze.nw.ch/"
+command = "fazan search --in ch-nw <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Nidwalden, compared by date from the first text that is no PDF (the tax act: 2021). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-ow-law"
+names = ["Obwalden", "Kanton Obwalden", "Obwald"]
+homepage = "https://gdb.ow.ch"
+
+[[source]]
+id = "ch/ow-laws"
+bodies = ["ch-ow-law"]
+url = "https://gdb.ow.ch/"
+command = "fazan search --in ch-ow <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Obwalden, compared by date from the first text that is no PDF (the tax act: 2013). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ch-ur-law"
+names = ["Uri", "Kanton Uri", "Canton of Uri"]
+homepage = "https://rechtsbuch.ur.ch"
+
+[[source]]
+id = "ch/ur-laws"
+bodies = ["ch-ur-law"]
+url = "https://rechtsbuch.ur.ch/"
+command = "fazan search --in ch-ur <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of the canton of Uri, compared by date from the first text that is no PDF (the tax act: 2025). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+# Genève: fazan/ch_ge.py.
+
+[[body]]
+id = "ch-ge-law"
+names = ["Genève", "Geneva", "Genf", "Canton de Genève", "Canton of Geneva", "Kanton Genf"]
+homepage = "https://silgeneve.ch"
+
+[[source]]
+id = "ch/ge-laws"
+bodies = ["ch-ge-law"]
+url = "https://silgeneve.ch/legis/program/books/rsg/content.htm"
+command = "fazan search --in ch-ge <words>, then fazan compare <number> <article>"
+holds = "Acts and regulations of the canton of Genève in French: today's text only. The table of changes tells since when each article has its words. No older wordings, no repealed acts, no federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-28
+
+# German states: fazan/de_laender.py and fazan/de_by.py.
+
+[[body]]
+id = "tw-law"
+names = ["Laws & Regulations Database of the Republic of China", "Taiwan", "Taiwanese", "全國法規資料庫", "臺灣", "台灣"]
+homepage = "https://law.moj.gov.tw"
+
+[[source]]
+id = "tw/laws"
+bodies = ["tw-law"]
+url = "https://law.moj.gov.tw/"
+command = "fazan search --in tw <words>, then fazan compare <number> <article>"
+holds = "Acts and regulations of the central government of Taiwan in Chinese, compared by date, with the texts the site keeps after each change. The start of a change comes from the history of the act; where that leaves it open, the tool says so. Annexes that are files are not read. No interpretations or judgments, no local rules, and not the English translations, which are not the law"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "ge-law"
+names = ["Legislative Herald of Georgia", "Georgia", "Georgian", "Matsne", "საქართველოს საკანონმდებლო მაცნე", "საქართველო"]
+homepage = "https://matsne.gov.ge"
+
+[[source]]
+id = "ge/laws"
+bodies = ["ge-law"]
+url = "https://matsne.gov.ge/"
+command = "fazan search --in ge <words>, then fazan compare <number> <article>"
+holds = "Laws of Georgia, the country, in Georgian, compared by date with the consolidated versions the site keeps. The start of a change is read in the act that made it. By-laws only as they were made: their consolidated texts are paid. Nothing of the US state of Georgia: Fazan has no command for it, because the terms of its publisher LexisNexis forbid programs. Open that code in a browser, from https://www.legis.ga.gov/"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "am-law"
+names = ["ARLIS", "Armenia", "Armenian", "Armenian Legal Information System", "Հայաստան", "ԱՐԼԻՍ"]
+homepage = "https://www.arlis.am"
+
+[[source]]
+id = "am/laws"
+bodies = ["am-law"]
+url = "https://www.arlis.am/hy/"
+command = "fazan search --in am <words>, then fazan compare <number> <article>"
+holds = "Laws, codes and other acts of Armenia, in Armenian, compared by date with the version of each period. Where a part of a change started later than the rest, the days before it are often not proven: the site writes such a part into the version it already has. Decisions of the Constitutional Court are named, not read"
+law = true
+automation = "allowed"
+checked = 2026-12-28
+
+[[body]]
+id = "de-nw-law"
+names = ["Nordrhein-Westfalen", "North Rhine-Westphalia", "NRW", "Land Nordrhein-Westfalen", "RECHT.NRW"]
+homepage = "https://recht.nrw.de"
+
+[[source]]
+id = "de/nw-laws"
+bodies = ["de-nw-law"]
+url = "https://recht.nrw.de/"
+command = "fazan search --in de-nw <words>, then fazan compare <number> <article>"
+holds = "Acts, ordinances and administrative rules of Nordrhein-Westfalen, compared by date, also those no longer in force. The oldest texts are of about 2000, and many of these are PDFs that are not compared (the police act: readable from 2002). No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "de-sn-law"
+names = ["Sachsen", "Saxony", "Freistaat Sachsen", "REVOSax"]
+homepage = "https://www.revosax.sachsen.de"
+
+[[source]]
+id = "de/sn-laws"
+bodies = ["de-sn-law"]
+url = "https://www.revosax.sachsen.de/"
+command = "fazan search --in de-sn <words>, then fazan compare <number> <article>"
+holds = "Acts, ordinances and administrative rules of Sachsen, compared by date from the start of the act (the police act: 1991), also those no longer in force. No federal law, no rulings"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "de-by-law"
+names = ["Bayern", "Bavaria", "Freistaat Bayern", "BAYERN.RECHT"]
+homepage = "https://www.gesetze-bayern.de"
+
+[[source]]
+id = "de/by-laws"
+bodies = ["de-by-law"]
+url = "https://www.gesetze-bayern.de/"
+command = "fazan search --in de-by <words>, then fazan compare <number> <article>"
+holds = "Acts and ordinances of Bayern in today's wording only. Its register of changes proves an earlier day when nothing touched the article since. No older wordings, no repealed acts, no federal law"
+law = true
+automation = "allowed"
+checked = 2026-12-27
+
+[[body]]
+id = "tr-law"
+names = ["Mevzuat Bilgi Sistemi", "Turkey", "Türkiye", "Turkish law", "Resmî Gazete"]
+homepage = "https://www.mevzuat.gov.tr"
+
+[[source]]
+id = "tr/laws"
+bodies = ["tr-law"]
+url = "https://www.mevzuat.gov.tr/"
+command = "fazan search --in tr <words>, then fazan compare <number> <article>"
+holds = "laws and decree laws of Turkey in today's wording only, proven back to the last change of the article. No older wordings, no repealed laws, no regulations"
+law = true
+automation = "allowed"
+checked = 2026-12-28
+
+[[body]]
+id = "mc-law"
+names = ["Legimonaco", "Monaco", "Principauté de Monaco", "Monégasque law", "Journal de Monaco"]
+homepage = "https://legimonaco.mc"
+
+[[source]]
+id = "mc/laws"
+bodies = ["mc-law"]
+url = "https://legimonaco.mc/"
+command = "fazan search --in mc <words>, then fazan compare <number> <article>"
+holds = "codes, laws, ordinances and ministerial orders of Monaco in every version since about 2006, with the first day of each article's words. The printed Journal de Monaco counts"
+law = true
+automation = "allowed"
+checked = 2026-12-28
+
+[[body]]
+id = "gi-law"
+names = ["Laws of Gibraltar", "Gibraltar", "Gibraltar law", "Gibraltar Gazette"]
+homepage = "https://www.gibraltarlaws.gov.gi"
+
+[[source]]
+id = "gi/laws"
+bodies = ["gi-law"]
+url = "https://www.gibraltarlaws.gov.gi/"
+command = "fazan search --in gi <words>, then fazan compare <number> <article>"
+holds = "acts and subsidiary legislation of Gibraltar in every version, many since 1984, with the day each section started. The printed Gazette is the authentic text"
+law = true
+automation = "allowed"
+checked = 2026-12-28
+
+[[body]]
+id = "mt-law"
+names = ["Laws of Malta", "Malta", "Maltese law", "Government Gazette of Malta"]
+homepage = "https://legislation.mt"
+
+[[source]]
+id = "mt/laws"
+bodies = ["mt-law"]
+url = "https://legislation.mt/"
+command = "fazan search --in mt <words>, then fazan compare <number> <article>"
+holds = "chapters of the Laws of Malta and subsidiary legislation in every version since about the end of 2020, in English. The Maltese text is official too, and is not read"
+law = true
+automation = "allowed"
+checked = 2026-12-28

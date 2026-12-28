@@ -31,7 +31,22 @@ Under each article Justel notes who changed it, from which day, and as which cha
 ## What it does not cover
 
 - **The authentic text** is the Moniteur belge. Justel says that its texts are for information.
-- Judgments: the Constitutional Court is on const-court.be, the other courts on juportal.be. Say in the answer that rulings were not searched, if they were not.
+- Judgments, except those you name, see below. Say in the answer that rulings were not searched, if they were not.
 - Pictures and some tables: the text says `[IMAGE: see the page]`.
 - German translations. They are left at the end of a search and are not compared.
 - A search reads the newest and the oldest page of a long list. Add words of the title when the law is missing.
+
+## Courts
+
+```bash
+fazan law courts text be ECLI:BE:CASS:2020:ARR.20200109.1N.1       # add FR, NL or DE for that language
+fazan law courts text be "1/2024"                                   # Constitutional Court, by number
+```
+
+- **No search by words.** Juportal asks for a confirmation that you are no robot before it searches. Ask the user to search at `https://juportal.be/zoekmachine/zoekformulier` and to give you the ECLI. A role number such as `C.19.0139.N` needs that search too.
+- **Whose words:** Cassation prints the grounds of the party, with the judgment below, before its own decision, and sometimes the whole request after it. The Constitutional Court writes the views of the parties under A and its own under B. Headings added by Fazan mark this, and `check` warns. Other courts are not marked: read whose words you quote.
+- **Translations:** "this is a translation" means that the original is in another language. Quote the original.
+- **`CONC`** in the ECLI is the advice of the advocate general. It is not the decision.
+- **More recent decision:** Juportal sometimes names one, and the tool says so. When it names none, that shows nothing.
+- Decisions of about 2000 to 2015 can have hyphens inside words (`ar-rest`) from their print. Quote them as they stand.
+- Each court chooses what it publishes: "has no decision" does not show that there is none.

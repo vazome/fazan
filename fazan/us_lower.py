@@ -9,6 +9,7 @@ import json
 import os
 import re
 from collections import Counter
+from collections.abc import Callable
 from datetime import date
 from typing import Any
 
@@ -86,7 +87,11 @@ def asked_for(asked: str) -> tuple[str, str] | None:
 
 # ---------------- the print ----------------
 
-_STAMP = re.compile(r"^\W*(?:USCA ?\d* |Appellate |USDC \w+ |United States Court of Appeals )?(?:Case|Appeal|Document):? .{0,60}?\b(?:Doc\b|Document\b|Filed\b|DktEntry\b|ID:|Page:? \d).*|^\W*(?:<pageID>|Page ?ID ?[.#:].*|Entry ID: \d+|Date Filed: [\d/]+)\W*$", re.I)
+# The line that the clerk's system prints on each page. It has capitals, the docket number, and a number behind the next word: "appeal was filed on May 3" is text.
+_STAMP = re.compile(
+    r"^\W*(?:USCA ?\d* |Appellate |USDC \w+ |United States Court of Appeals )?(?-i:Case|CASE|Appeal|Document):? ?(?:#|No\. ?)?(?:\d+:)?\d[\w-]*\b.{0,60}?(?-i:\bDoc(?:ument|\.)?|\b(?:Date )?Filed|\bDktEntry|\bID|\bPage) ?[:#]{0,2} ?#?\d.*"
+    r"|^\W*(?:<pageID>|Page ?ID ?[.#:].*|Entry ID: \d+|Date Filed: [\d/]+)\W*$", re.I
+)
 _STAMPED = re.compile(r"(?<!\d)(\d{1,2})/(\d{1,2})/((?:20|19)?\d{2})(?!\d)")
 _NUMBER = re.compile(r"\W{0,3}(?:page )?\d{1,3}(?: of \d{1,3})?\W{0,3}", re.I)
 _TITLE = r"(?:(?:Senior|Chief|Acting|United States|U\. ?S\.|Circuit|District|Bankruptcy|Magistrate|Appellate|Presiding|Court of International Trade) )*(?:Judges?|Justices?)|C\. ?J\.|JJ?\."
@@ -143,12 +148,12 @@ def _without_margin(lines: list[Line]) -> list[Line]:
     return out
 
 
-def _bare(pages: list[list[Line]]) -> tuple[list[list[Line]], list[str], list[Part | None]]:
+def _bare(pages: list[list[Line]], stamp: re.Pattern[str] = _STAMP) -> tuple[list[list[Line]], list[str], list[Part | None]]:
     """(pages without stamps, page heads and numbers; the stamps; the opinion that the head of each page names)."""
     stamps, laid = [], []
     for lines in pages:
-        stamps += [line.text for line in lines if _STAMP.match(line.text)]
-        laid.append(_without_margin([line for line in lines if not _STAMP.match(line.text)]))
+        stamps += [line.text for line in lines if stamp.match(line.text)]
+        laid.append(_without_margin([line for line in lines if not stamp.match(line.text)]))
 
     def key(line: Line) -> str:
         return re.sub(r"\d+", "#", line.text)
@@ -181,7 +186,7 @@ def _split(lines: list[Line]) -> tuple[list[Line], list[Line]]:
     return lines[:note], lines[note:]
 
 
-def _pieces(lines: list[Line], left: float) -> list[tuple[bool, list[str]]]:
+def _pieces(lines: list[Line], left: float, opens: Callable[[str], Part | None] = opens) -> list[tuple[bool, list[str]]]:
     """The paragraphs of a page; the opening line of an opinion begins one wherever it stands."""
     out: list[tuple[bool, list[str]]] = []
     right, start = max((x.x1 for x in lines), default=0.0), 0
@@ -205,9 +210,9 @@ def _pieces(lines: list[Line], left: float) -> list[tuple[bool, list[str]]]:
     return merged
 
 
-def read(pages: list[list[Line]], *, appeal: bool, clerk: str = "") -> Reading:
-    """The opinions of one paper. clerk: what the docket says about it, which can name a dissent."""
-    laid, _, labels = _bare(pages)
+def read(pages: list[list[Line]], *, appeal: bool, clerk: str = "", opens: Callable[[str], Part | None] = opens, stamp: re.Pattern[str] = _STAMP) -> Reading:
+    """The opinions of one paper. clerk: what the docket says about it, which can name a dissent. opens, stamp: how the courts of a state open an opinion and mark a page."""
+    laid, _, labels = _bare(pages, stamp)
     sizes: Counter[float] = Counter()
     for lines in laid:
         for line in lines:
@@ -224,7 +229,7 @@ def read(pages: list[list[Line]], *, appeal: bool, clerk: str = "") -> Reading:
         body, raised = _split(page.body) if not page.head else _split(lines)
         small = [*raised, *page.small] if not page.head else raised
         first = len(sections)
-        for begins, words in _pieces(body, page.left):
+        for begins, words in _pieces(body, page.left, opens):
             text = joiner.paragraph(words)
             if re.fullmatch(r"[\W_]*_[\W_]*|[-–—=\s]+", text):  # a drawn line
                 continue

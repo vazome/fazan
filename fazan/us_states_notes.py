@@ -79,7 +79,7 @@ def prove(law: Reader, day: str, text: Text, changes: list[Change], *, begins: b
     more: dict[str, Any] = {"title": text.title, "notes": text.notes, "changes": tuple(changes), "page": text.page}
     if not changes:
         if text.current and day == _law._today8() and not text.gone:
-            return Wording("in_force", (f"text of the act since {day}",), lines=text.lines, open=told, **more)
+            return Wording("in_force", (f"text of the act on {day}",), lines=text.lines, open=told, **more)
         return unknown(f"{about}: the site shows only today's words, and no act from which to see since when they hold. Look at {law.link}", **more)
     if begins and day < earliest(changes[0]):
         return absent("not_yet_in_force", f"the history of the section begins with {changes[0].name}, {changes[0].when}", **more)
@@ -103,7 +103,7 @@ def prove(law: Reader, day: str, text: Text, changes: list[Change], *, begins: b
         since = ""
         if not now and newest.key not in sure:
             told = (*told, f"the start of {newest.name}, the last change, is not known. It is more than three years older than {_law._iso_date(day)}: see whether it had started")
-    return Wording("in_force", (f"in force since {since}" if since else f"text of the act since {day}",), lines=text.lines, open=told, **more)
+    return Wording("in_force", (f"in force since {since}" if since else f"text of the act on {day}",), lines=text.lines, open=told, **more)
 
 
 def fits(words: list[str], name: str) -> int:

@@ -25,7 +25,7 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, at_courts, const_courts, de_courts, eba_qa, efta_court, eu, fr_courts, icj, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus
+from fazan import _law, at_courts, const_courts, courts, de_courts, eba_qa, efta_court, eu, fr_courts, icj, ie_courts, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus, us_state_courts
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.act import BOE, EU_IN_BOE, EU_NUMBER, recognise
 
@@ -72,6 +72,21 @@ IDENTIFIERS = [
     ("ECLI", const_courts.IT_ECLI, "ECLI:IT:COST:2020:1", "TOOL", "fazan law const-courts text it {id}"),
     ("ECLI", const_courts.CZ_ECLI, "ECLI:CZ:US:2011:PL.US.24.10.1", "TOOL", "fazan law const-courts text cz {id}"),
     ("Czech Constitutional Court", const_courts.CZ_NUMBER, "PL. ÚS 24/10", "TOOL", 'fazan law const-courts text cz "{id}"'),
+    ("Swedish court", courts.SE_REPORT, "NJA 2020 S. 397", "TOOL", 'fazan law courts text se "{id}"'),
+    ("Hong Kong judgment", courts.HK_CITATION, "[2024] HKCFA 1", "TOOL", 'fazan law courts text hk "{id}"'),
+    ("ECLI", courts.CZ_ECLI, "ECLI:CZ:NS:2005:25.CDO.1017.2004.1", "TOOL", "fazan law courts text cz {id}"),
+    ("Czech Supreme Court", r"\d{1,2} (?:[CTO]DO|ICDO|NS[CČ][RŘ]) \d{1,5}/(?:19|20)\d\d", "25 CDO 1017/2004", "TOOL", 'fazan law courts text cz "{id}"'),
+    ("ECLI", courts.NSS_ECLI, "ECLI:CZ:NSS:2016:5.AS.194.2014.45", "TOOL", "fazan law courts text cz-admin {id}"),
+    ("Czech Supreme Administrative Court", r"\d{1,2} A(?:S|DS|FS|ZS) \d{1,4}/20\d\d(?: ?- ?\d{1,4})?", "5 AS 194/2014 - 45", "TOOL", 'fazan law courts text cz-admin "{id}"'),
+    ("ECLI", courts.BE_ECLI, "ECLI:BE:CASS:2020:ARR.20200109.1N.1", "TOOL", "fazan law courts text be {id}"),
+    ("domain name dispute at WIPO", courts.WIPO_NUMBER, "D2000-0003", "TOOL", "fazan law courts text wipo {id}"),
+    ("Supreme Court of Japan", courts.JP_NUMBER, "平成24(受)2280", "TOOL", 'fazan law courts text jp "{id}"'),
+    ("New York decision", courts.NY_NUMBER, "2020 NY SLIP OP 00999", "TOOL", 'fazan law courts text us-ny "{id}"'),
+    ("Irish judgment", ie_courts.IE_CITATION, "[2021] IESC 12", "TOOL", 'fazan law courts text ie "{id}"'),
+    ("Illinois decision", us_state_courts.IL_NUMBER, "2019 IL APP (1ST) 181594", "TOOL", 'fazan law courts text us-il "{id}"'),
+    ("South Dakota decision", us_state_courts.SD_NUMBER, "2009 S.D. 41", "TOOL", 'fazan law courts text us-sd "{id}"'),
+    ("Maine decision", us_state_courts.ME_NUMBER, "2024 ME 10", "TOOL", 'fazan law courts text us-me "{id}"'),
+    ("US immigration appeals", courts.BIA_NUMBER, "27 I&N DEC. 825", "TOOL", 'fazan law courts text us-bia "{id}"'),
     ("EFTA Court", efta_court.CASE, "E-1/20", "TOOL", 'fazan law efta-court text "{id}"'),
     ("EBA question", eba_qa.NUMBER, "2018_4233", "TOOL", "fazan law eba-qa text {id}"),
     # the terms of the site keep out programs that gather its data: one decision, in a browser
@@ -82,7 +97,7 @@ IDENTIFIERS = [
     ("US Statutes at Large", us_docs.STATUTE, "78 STAT. 241", "TOOL", 'fazan law us-docs text "{id}"'),
     ("Federal Register", rf"{us_docs.CITATION}|{us_docs.ORDER}", "89 FR 32842", "TOOL", 'fazan law us-docs text "{id}"'),
     ("Federal Register", r"(?:[A-Z]\d{0,2}-)?20\d\d-\d{5}", "2024-08038", "TOOL", "fazan law us-docs text {id}"),
-    ("ECLI", r"ECLI:[A-Z]{2}:[A-Z0-9.]+:\d{4}:[A-Z0-9.]+", "ECLI:CZ:NS:2020:21.CDO.1.2020.1", "PERSON", "https://e-justice.europa.eu/ecli/{id}"),
+    ("ECLI", r"ECLI:[A-Z]{2}:[A-Z0-9.]+:\d{4}:[A-Z0-9.]+", "ECLI:SI:VSRS:2020:II.IPS.1.2020", "PERSON", "https://e-justice.europa.eu/ecli/{id}"),
 ]
 
 
@@ -245,6 +260,17 @@ def find(query: str) -> list[dict[str, Any]]:
             (const_courts.FR_ADDRESS, "fazan law const-courts text fr {}"),
             (const_courts.IT_ADDRESS, 'fazan law const-courts text it "{}"'),
             (const_courts.CZ_ADDRESS, "fazan law const-courts text cz {}"),
+            (courts.HK_ADDRESS, "fazan law courts text hk DIS={}"),
+            (courts.EE_ADDRESS, "fazan law courts text ee {}"),
+            (courts.BE_ADDRESS, "fazan law courts text be {}"),
+            (courts.WIPO_ADDRESS, "fazan law courts text wipo {}"),
+            (courts.JP_ADDRESS, "fazan law courts text jp {}"),
+            (ie_courts.IE_ADDRESS, "fazan law courts text ie https://judgments.courts.ie/judgments/{}"),
+            (courts.NY_ADDRESS, "fazan law courts text us-ny {}"),
+            (us_state_courts.ME_ADDRESS, "fazan law courts text us-me https://www.courts.maine.gov/courts/sjc/lawcourt/{}.pdf"),
+            (us_state_courts.WA_ADDRESS, "fazan law courts text us-wa https://www.courts.wa.gov/opinions/pdf/{}.pdf"),
+            (courts.CZ_ADDRESS, "fazan law courts text cz {}"),
+            (courts.NSS_ADDRESS, "fazan law courts text cz-admin ID={}"),
             (efta_court.ADDRESS, "fazan law efta-court text https://eftacourt.int/cases/{}"),
             (eba_qa.ADDRESS, "fazan law eba-qa text {}"),
             (icj.ADDRESS, "fazan law icj list {}"),

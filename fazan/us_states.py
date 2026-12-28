@@ -9,6 +9,9 @@ proven, the comparison, and the rules in the acts that changed a section. A stat
   notes     the source has today's text, and a dated history proves it back to the last change (Pennsylvania, Virginia, Louisiana, South Carolina, Delaware, Kansas, South Dakota, West Virginia, Oklahoma, Maine, Vermont)
   archives  the source has copies taken on known days, with the start of each text; one between two copies is missing (California).
 
+The regulations of a state stand beside its statutes under the same code, with a row in `us_states_table.REGULATIONS`, numbers of their
+own (us-ia/iac-875/4.2) and a reader named in `REGULATION_READERS`.
+
 What is not proven is told as an open point that blocks, and no words are shown for that day. Whether a change covers a lease,
 an accident or a suit from before it often stands only in the act that made it. Such acts are read where the history of the
 section names them and the state gives them lightly; the others are named with their address.
@@ -22,15 +25,16 @@ import re
 from typing import Any, Iterable
 
 from fazan import _law, applicable
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, now_iso, safe_filename, write_artifact
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, Stop, cached_get, die, emit, info, now_iso, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
 from fazan.pdfium import UNSURE
 from fazan.us import us_dates
-from fazan.us_states_table import STATES, State, written
+from fazan.us_states_table import REGULATIONS, STATES, State, written
 
 TOOL = "law"
 READERS = {"us-tx": "us_states_tx", "us-fl": "us_states_fl", "us-pa": "us_states_pa", "us-ca": "us_states_ca", "us-mo": "us_states_mo", "us-ut": "us_states_ut", "us-ia": "us_states_ia", "us-in": "us_states_in", "us-ct": "us_states_ct", "us-dc": "us_states_dc", "us-mn": "us_states_mn", "us-va": "us_states_va", "us-md": "us_states_md", "us-la": "us_states_la", "us-sc": "us_states_sc", "us-de": "us_states_de", "us-ks": "us_states_ks", "us-sd": "us_states_sd", "us-wv": "us_states_wv", "us-ok": "us_states_ok", "us-me": "us_states_me", "us-mt": "us_states_mt", "us-vt": "us_states_vt"}
+REGULATION_READERS = {"us-ia": "us_regs_ia"}
 LIMITS = (
     "court rulings, federal law that goes before the law of a state, and the rules of cities and counties are not shown here. "
     "Say in the answer whether you looked for them"
@@ -115,7 +119,7 @@ def absent(state: str, why: str, **more: Any) -> Wording:
 
 
 class Reader:
-    """One section of a state's statutes. A state fills in what stands below."""
+    """One section of a state's statutes, or one of its regulations. A state fills in what stands below."""
 
     def __init__(self, state: State, act: str, section: str) -> None:
         self.state, self.act, self.section = state, act, section
@@ -126,6 +130,7 @@ class Reader:
     def search(state: State, query: str) -> list[dict[str, str]]:
         raise NotImplementedError
 
+    piece = "Section"  # what `rules` gives of an act, for its heading
     chapter = ""  # the part of a code in which the section stands, when its number tells it
 
     @property
@@ -271,7 +276,7 @@ def judged(law: Reader, w: Wording) -> list[str]:
 
 
 def _reader(state: State) -> type[Reader]:
-    return importlib.import_module(f"fazan.{READERS[state.code]}").Section
+    return importlib.import_module(f"fazan.{(REGULATION_READERS if state.prefix else READERS)[state.code]}").Section
 
 
 def _asked(a: argparse.Namespace) -> Reader:
@@ -280,12 +285,17 @@ def _asked(a: argparse.Namespace) -> Reader:
     if found is None or found.jurisdiction not in STATES:
         examples = ", ".join(f"{s.example}/{s.article} ({s.name})" for s in STATES.values())
         die(f"{a.id!r} is not the number of a law of a US state known here: write {examples}, or the usual citation. Find it with `fazan search --in us-tx WORDS`", EXIT_USAGE, tool=TOOL)
-    state, act = STATES[found.jurisdiction], found.id.partition("/")[2]
+    act = found.id.partition("/")[2]
+    state = STATES[found.jurisdiction]
+    if (rules := REGULATIONS.get(state.code)) and act.startswith(rules.prefix):
+        state = rules
     if state.codes and act not in state.codes:
         die(f"{state.name} has no code {act!r} that is read here: {', '.join(f'{code} = {names[0]}' for code, names in state.codes.items())}", EXIT_USAGE, tool=TOOL)
     said = (getattr(a, "article", None) or found.provision.strip("/")).strip()
     if not said:
         die(f"which section? For example `fazan compare {found.id} {state.article}`. A whole code is too large to be read at once", EXIT_USAGE, tool=TOOL)
+    if state.prefix:  # 701—7.2(421,17A), with the agency in front and the sections of the statutes that it carries out behind
+        said = re.sub(r"\([\d.,A-Z -]+\)$", "", re.sub(rf"^(?:rules?|r\.)?\s*(?:{act.removeprefix(state.prefix)}\s?[—–-]\s?)?", "", said, flags=re.I))
     number = re.sub(r"(?:\([\w.-]+\))+$", "", re.sub(r"^(?:§+|sections?|sec\.|arts?\.|articles?|s\.)\s*", "", said, flags=re.I))
     if not re.fullmatch(state.section, number, re.I):
         die(f"{said!r} is not a section of the law of {state.name}: write {state.article}", EXIT_USAGE, tool=TOOL)
@@ -301,9 +311,19 @@ def cmd_search(a: argparse.Namespace) -> None:
     query = flat(a.query)
     if not re.search(r"\w", query):
         die("write one or more words of the law", EXIT_USAGE, tool=TOOL)
+    rules = REGULATIONS.get(a.source)
     rows = _reader(state).search(state, query)
+    if rules:
+        try:
+            found = _reader(rules).search(rules, query)
+        except Stop:  # the statutes come from another site, and what was found there still helps
+            if not rows:
+                raise
+            found = []
+            info(f"WARNING: the regulations of {state.name} could not be searched, for the reason above. These are its statutes only", tool=TOOL)
+        rows = [*rows[: max(1, a.limit * 3 // 4, a.limit - len(found))], *found]
     if not rows:
-        die(f"The statutes of {state.name} have no section with {query!r}. Court rulings, regulations and local rules are not searched", EXIT_NOT_FOUND, tool=TOOL)
+        die(f"The statutes{' and regulations' if rules else ''} of {state.name} have no section with {query!r}. Court rulings{'' if rules else ', regulations'} and local rules are not searched", EXIT_NOT_FOUND, tool=TOOL)
     for r in rows[: a.limit]:
         emit(r)
 
@@ -396,7 +416,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
             gaps[f"in {c.name} no provision on its start or on older cases could be found by program. Read it at {c.page}"] = False
         rules += [f"## {c.key}: {c.name}", "", f"{OUR_NOTE}{c.when}; {c.page}", ""]
         for number, words in told[:MAX_RULES]:
-            rules += [heading(f"{c.key}-s{number} — Section {number} of {c.name}", []), law.as_printed(words), ""]
+            rules += [heading(f"{c.key}-s{number} — {law.piece} {number} of {c.name}", []), law.as_printed(words), ""]
             texts.append(words)
     if closed:
         gaps[f"these acts changed {law.label}, and what they say about older cases could not be read here: {'; '.join(map(_where, closed))}. Open them and look for a section on their application"] = False
@@ -425,7 +445,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
 
 def add_parser(top: Any) -> None:
     named = ", ".join(s.name for s in STATES.values())
-    p = top.add_parser("us-states", aliases=list(STATES), help=f"Statutes of US states: {named}. Use the code of the state in place of us-states. No court rulings, no city or county rules")
+    p = top.add_parser("us-states", aliases=list(STATES), help=f"Statutes of US states: {named}; and the regulations of {', '.join(s.name for s in REGULATIONS.values())}. Use the code of the state in place of us-states. No court rulings, no city or county rules")
     sub = p.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("search", help="Find sections by their words")
     p.add_argument("query")

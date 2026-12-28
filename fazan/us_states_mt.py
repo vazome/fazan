@@ -356,7 +356,7 @@ class Section(Reader):
         same = [self._start(x) for x in e.events if newest and x.year == newest.year and states[x.key]] if newest and newest.year >= int(day[:4]) - 4 else []
         since = text.since or (max(same) if same and all(same) else "")
         told = tuple(f"the edition of {e.year} says of the section: {c}" for c in text.clauses if c != "(Temporary)")
-        return Wording("in_force", (f"in force since {since}" if since else f"text of the act since {day}",), text.title, text.lines, (*e.notes, *(f"the edition of {e.year} has the clause {c}" for c in text.clauses)), open=told, changes=changes, page=e.page)
+        return Wording("in_force", (f"in force since {since}" if since else f"text of the act on {day}",), text.title, text.lines, (*e.notes, *(f"the edition of {e.year} has the clause {c}" for c in text.clauses)), open=told, changes=changes, page=e.page)
 
     @staticmethod
     def _plain(e: Edition, text: Text | None) -> str:

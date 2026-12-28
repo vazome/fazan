@@ -12,6 +12,7 @@ from typing import Any
 
 from fazan import _law
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, die
+from fazan.rtf import rtf_text
 from fazan.us import us_dates
 from fazan.us_states import TOOL, Change, Page, Reader, Wording, fetch, flat, unknown
 from fazan.us_states_notes import Text, earliest, fits, prove
@@ -30,57 +31,6 @@ _NOTE = re.compile(r"^NOTES?:")
 _GONE = re.compile(r"^(?:Unconstitutional\b.*|(?:Repealed|Renumbered|Expired|Omitted|Superseded|Reserved|Blank|Terminated|Deleted)\b.*)", re.I)
 _TWIN = re.compile(rf"\bLaws (?P<made>\d{{4}}),[^.;]*?c\. ?(?P<number>\d+)(?:, § ?[\w.-]+)? repealed by Laws (?P<ended>\d{{4}}),[^;]*?§ ?[\w-]+(?:, (?:emerg\. )?eff\. (?P<day>{_DAY}))?")
 _MOVED = re.compile(rf"\beffective date (?:of|for) Laws (?P<year>\d{{4}}),[^.;]*?c\. ?(?P<number>\d+)[^.;]*?(?:\bto (?P<day>{_DAY}))?(?=[.;]|$)", re.I)
-
-# ---------------- the text of an RTF file ----------------
-
-_TOKEN = re.compile(r"\\([a-zA-Z]+)(-?\d+)? ?|\\'([0-9a-fA-F]{2})|\\([^a-zA-Z])|([{}])|[\r\n]+|([^\\{}\r\n]+)")
-_SIGNS = {"par": "\n", "line": "\n", "sect": "\n", "page": "\n", "row": "\n", "tab": "\t", "cell": " | ", "endash": "–", "emdash": "—", "lquote": "‘", "rquote": "’", "ldblquote": "“", "rdblquote": "”", "bullet": "•", "emspace": " ", "enspace": " "}
-_HIDDEN = {
-    "fonttbl", "colortbl", "stylesheet", "info", "object", "objdata", "fldinst", "header", "headerf", "headerl", "headerr", "footer", "footerf", "footerl", "footerr", "filetbl", "revtbl", "bkmkstart", "bkmkend", "listtable", "listoverridetable",
-}
-
-
-def rtf_text(body: bytes) -> str:
-    """The text of an RTF file, a line for each paragraph. A picture leaves a mark. "" when the file is not whole."""
-    text = body.decode("latin-1")
-    out: list[str] = []
-    groups: list[tuple[bool, int]] = []
-    hidden, spare, drop = False, 1, 0  # spare: signs behind a \u for programs that do not know it
-    for m in _TOKEN.finditer(text):
-        word, number, code, sign, brace, plain = m.groups()
-        if brace == "{":
-            groups.append((hidden, spare))
-        elif brace == "}":
-            if not groups:
-                return ""
-            hidden, spare = groups.pop()
-            drop = 0
-        elif word == "pict" and not hidden:
-            out.append("[IMAGE: see the page]")
-            hidden = True
-        elif sign == "*" or word in _HIDDEN:
-            hidden = True
-        elif word == "uc":
-            spare = int(number or 1)
-        elif hidden:
-            continue
-        elif word == "u" and number:
-            out.append(chr(int(number) % 65536))
-            drop = spare
-        elif word in _SIGNS:
-            out.append(_SIGNS[word])
-        elif code:
-            if drop:
-                drop -= 1
-            else:
-                out.append(bytes([int(code, 16)]).decode("cp1252", "replace"))
-        elif sign in ("~", "_", "{", "}", "\\", "\r", "\n"):
-            out.append({"~": " ", "_": "-", "\r": "\n"}.get(sign, sign))
-        elif plain:
-            out.append(plain[drop:])
-            drop = max(0, drop - len(plain))
-    return "" if groups or not text.startswith("{\\rtf") else "".join(out)
-
 
 # ---------------- one section ----------------
 

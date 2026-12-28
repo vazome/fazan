@@ -36,6 +36,21 @@ fazan law jp text jp/412AC0000000061 --article 9 --as-of 20200131
 ## What it does not cover
 
 - **Acts that only change others**, notices (告示), circulars (通達), treaties, rules of the Supreme Court, by-laws of prefectures and towns.
-- **Judgments.** Say in the answer that case-law was not searched.
+- **Judgments of the lower courts.** For the Supreme Court see below. Say in the answer which case-law was not searched.
 - **Forms and formulas** that are pictures: marked `[IMAGE: see the page]`.
 - **An amendment of the last days:** e-Gov adds one some days after the gazette prints it.
+
+## Supreme Court
+
+```bash
+fazan law courts search jp 借家権                    # the newest 30 at most
+fazan law courts search jp "借家権 看板" --from 20100101
+fazan law courts text jp "平成24(受)2280"             # also 平成２４年（受）第２２８０号, or the address of the page
+```
+
+- **Search** takes one word or two, in Japanese. Both are then in the decision. Choose the short legal term, as the court writes it.
+- **Not all decisions are there,** and Fazan reads none of the lower courts. "Shows no decision" does not mean that there is none. The court also has English translations of some decisions on its site: they are not read here.
+- **Whose words:** the opinions of single judges (補足意見, 意見, 反対意見) and what the court tells of the judgment below or of the appeal (原審は…, 論旨は…) get a heading, and `fazan check` warns when a quotation stands under one. The second kind is known by its first words, so some places are missed: read the paragraph before you quote.
+- **The notes at the end** (判示事項, 裁判要旨) are a summary by the editors. They cannot be quoted as the judgment.
+- **The text** has letters such as Ａ in place of names, and the site says that it may differ from the original. Digits and commas are saved as printed (`１３条`, `，`): copy the quotation from the saved file.
+- **Later history:** nothing here tells whether a later decision changed the case law. Say that this was not checked.

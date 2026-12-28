@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 
+from fazan.regions import REGIONS, Region, named as named_in_a_region
 from fazan.us_states_table import STATES, State, named as named_in_a_state
 
 BOE = r"(?!DOUE-)[A-Z]{2,8}-[A-Za-z]-\d{4}-\d{1,6}"  # with the regional acts BOE consolidates, such as DOGC-f-2017-90456
@@ -108,6 +109,22 @@ COUNTRIES = {
             "Hong Kong e-Legislation, Department of Justice, Government of the Hong Kong Special Administrative Region, which owns the data, through DATA.GOV.HK (https://data.gov.hk). Laid out again here. This is not the verified copy: that one is the PDF on https://www.elegislation.gov.hk. The Chinese text is equally authentic.", "English",
         ),
         Country(
+            "tw", "Taiwan", "tw/N0030001", "24", (".law.moj.gov.tw",),
+            "全國法規資料庫 (Laws & Regulations Database), Ministry of Justice of the Republic of China (Taiwan) (https://law.moj.gov.tw), Open Government Data License, version 1.0 (https://data.gov.tw/license). Laid out again here. Where the text differs from the one the authority promulgated, that one counts.", "Chinese",
+        ),
+        Country(
+            "ge", "Georgia", "ge/1155567", "24", (".matsne.gov.ge",),
+            "საქართველოს საკანონმდებლო მაცნე (Legislative Herald of Georgia, https://matsne.gov.ge). A consolidated text, laid out again here: each act counts as it was published.", "Georgian",
+        ),
+        Country(
+            "dk", "Denmark", "dk/2017/1002", "2 a", (".retsinformation.dk",),
+            "Retsinformation, Civilstyrelsen (https://www.retsinformation.dk), free to use. The Danish state does not endorse this copy, which is laid out again here.", "Danish",
+        ),
+        Country(
+            "am", "Armenia", "am/51", "113", (".arlis.am",),
+            "ARLIS, Armenian Legal Information System, Ministry of Justice of the Republic of Armenia and Official Bulletin CJSC (https://www.arlis.am). Laid out again here: the text on the site counts.", "Armenian",
+        ),
+        Country(
             "no", "Norway", "no/lov/2005-06-17-62", "14-9", (".lovdata.no",),
             "Contains data under the Norwegian licence for Open Government data (NLOD) 2.0 (https://data.norge.no/nlod/en/2.0) distributed by Lovdata (https://lovdata.no). A consolidated text: the act itself is the one in Norsk Lovtidend.", "Norwegian",
         ),
@@ -119,9 +136,45 @@ COUNTRIES = {
             "de", "Germany", "de/bgb", "573c", (".gesetze-im-internet.de",),
             "Gesetze im Internet, Bundesministerium der Justiz und für Verbraucherschutz and Bundesamt für Justiz (https://www.gesetze-im-internet.de). A consolidated text that is not official: the act itself is the one in the Bundesgesetzblatt. Federal law only.", "German",
         ),
+        Country(
+            "li", "Liechtenstein", "li/1921.015", "7", (".gesetze.li",),
+            "Lilex, Rechtsdienst der Regierung des Fürstentums Liechtenstein (https://www.gesetze.li). Konsolidierte Rechtsvorschriften dienen ausschliesslich der Information und entfalten keine Rechtswirkung: only the act in the Landesgesetzblatt counts.", "German",
+        ),
+        Country(
+            "cr", "Costa Rica", "cr/23655", "67", (".sinalevi.go.cr",),
+            "Sistema Nacional de Legislación Vigente (SINALEVI), Procuraduría General de la República de Costa Rica (https://sinalevi.go.cr). A consolidated text: the act itself is the one in La Gaceta.", "Spanish",
+        ),
+        Country(
+            "mx", "Mexico", "mx/lft", "76", (".diputados.gob.mx",),
+            "Cámara de Diputados del H. Congreso de la Unión, Leyes Federales Vigentes (https://www.diputados.gob.mx/LeyesBiblio/). A compilation for information only (sólo de carácter informativo): the act itself is the one in the Diario Oficial de la Federación. Federal law only.", "Spanish",
+        ),
+        Country(
+            "ie", "Ireland", "ie/2004/act/27", "34", (".revisedacts.lawreform.ie", ".irishstatutebook.ie"),
+            "Text of the acts: Houses of the Oireachtas, Oireachtas (Open Data) PSI Licence (https://www.irishstatutebook.ie). Notes and revision: Law Reform Commission (https://revisedacts.lawreform.ie), CC BY 4.0. An administrative consolidation: the act itself is the one that was passed.", "English",
+        ),
+        Country(
+            "pl", "Poland", "pl/1974/141", "25", (".api.sejm.gov.pl", ".isap.sejm.gov.pl"),
+            "Dziennik Ustaw, through the API of the Kancelaria Sejmu RP (https://api.sejm.gov.pl/eli). Consolidated texts (teksty jednolite), read from the PDFs and laid out again here: the PDF counts.", "Polish",
+        ),
+        Country(
+            "tr", "Turkey", "tr/1.5.4857", "41", (".mevzuat.gov.tr",),
+            "Mevzuat Bilgi Sistemi, T.C. Cumhurbaşkanlığı Hukuk ve Mevzuat Genel Müdürlüğü (https://www.mevzuat.gov.tr). A consolidated text: the act itself is the one in the Resmî Gazete.", "Turkish",
+        ),
+        Country(
+            "mc", "Monaco", "mc/loi/1963/03-16-729", "2", (".legimonaco.mc",),
+            "Legimonaco, Direction des Affaires Juridiques, Gouvernement Princier de Monaco (https://legimonaco.mc). Reuse free of charge only. The consolidated text is for information: seule la version imprimée du Journal de Monaco fait foi.", "French",
+        ),
+        Country(
+            "gi", "Gibraltar", "gi/employment-act-9", "64", (".gibraltarlaws.gov.gi",),
+            "Laws of Gibraltar, HM Government of Gibraltar (https://www.gibraltarlaws.gov.gi). The text is for information: the authentic text is the one of the printed Gibraltar Gazette.", "English",
+        ),
+        Country(
+            "mt", "Malta", "mt/cap/452", "36", (".legislation.mt",),
+            "Laws of Malta, Office of the State Advocate (https://legislation.mt). © Office of the State Advocate.", "English",
+        ),
     )
 }
-PLACES: dict[str, Country | State] = {**COUNTRIES, **STATES}  # with the US states, which share the module `us_states`
+PLACES: dict[str, Country | State | Region] = {**COUNTRIES, **STATES, **REGIONS}  # the US states share the module `us_states`; a region names its module
 # (whose law, the subcommand of `fazan law`, what it can do with the act, the form of the number)
 _FORMS = (
     ("es", "boe", _ALL, re.compile(rf"(?P<id>{BOE})", re.I)),
@@ -137,7 +190,7 @@ _FORMS = (
         r"(?:ch/(?P<id>\d+(?:\.\d+)*|cc/\d+/[\w-]+)"
         r"|(?:https?://)?(?:www\.fedlex|fedlex\.data)\.admin\.ch/eli/(?P<address>cc/\d+/[\w-]+)(?:/\d{8})?(?:/(?:de|fr|it|rm|en))?/?)(?P<provision>#[\w/-]+)?"
     )),
-    ("at", "at", _ALL, re.compile(r"(?:at/|https?://(?:www\.|ogd\.)?ris\.bka\.gv\.at/GeltendeFassung\.wxe\?(?:[^&#]*&)*Gesetzesnummer=)(?P<id>\d{8})(?:&[^#]*)?", re.I)),
+    ("at", "at", _ALL, re.compile(r"(?:at/|https?://(?:www\.|ogd\.)?ris\.bka\.gv\.at/GeltendeFassung\.wxe\?(?![^#]*\bAbfrage=Lr)(?:[^&#]*&)*Gesetzesnummer=)(?P<id>\d{8})(?:&[^#]*)?", re.I)),
     ("nl", "nl", _ALL, re.compile(r"(?:https?://wetten\.overheid\.nl/)?(?P<id>BWBR\d{7})(?:/\d{4}-\d\d-\d\d(?:/\d+)?)?/?(?:\?[^#\s]*)?(?P<provision>#[\w.:-]+)?")),
     # A title of the United States Code, and a section behind it: us/usc/29/207, 29 U.S.C. 207, or its address on one of two sites.
     *(("us", "us", _ALL, re.compile(form, re.I)) for form in (
@@ -213,6 +266,21 @@ _FORMS = (
         r"(?:hk/(?P<id>\d{4}/(?:ln|er)?\d+|A?\d+[A-Z]*)"
         r"|https?://(?:www\.)?elegislation\.gov\.hk/hk/(?:cap)?(?P<address>\d{4}/(?:ln|er)?\d+|A?\d+[A-Z]*))(?P<provision>/(?:sch|s)\w+)?(?:[!@?#].*)?", re.I
     )),
+    # The pcode of a law on the database of the Ministry of Justice of Taiwan, or an address there, which can name one article.
+    ("tw", "tw", _ALL, re.compile(
+        r"(?:tw/|https?://law\.moj\.gov\.tw/(?:ENG/)?LawClass/Law\w+\.aspx\?(?:[^#\s]*&)?pcode=)(?P<id>[A-Z]\d{7})(?:&(?!flno=)[^&#\s]*)*(?P<provision>&flno=\d+(?:-\d+)*)?(?:&[^#\s]*)?(?:#\S*)?", re.I
+    )),
+    # The number in the address of a law of Georgia (the country) on the site of its Legislative Herald, which all its versions share.
+    ("ge", "ge", _ALL, re.compile(
+        r"(?:ge/|https?://(?:www\.)?matsne\.gov\.ge/(?:(?:ka|en|ru)/)?document/view/)(?P<id>\d{3,8})/?(?:\?[^#\s]*)?(?P<provision>#[\w!:.-]+)?", re.I
+    )),
+    # A Danish act or edition by its year and number in Lovtidende A, dk/2017/1002, as the site cites it, "LBK nr 1002 af 24/08/2017", or its address.
+    ("dk", "dk", _ALL, re.compile(
+        r"(?:dk/(?P<id>\d{4}/\d+)|(?P<cited>(?:LBK|LOV) nr\.? \d+ af \d\d/\d\d/\d{4})"
+        r"|https?://(?:www\.)?retsinformation\.dk/eli/lta/(?P<address>\d{4}/\d+)(?:/(?:dan|xml|html|pdf))*)/?(?P<provision>#[\w.-]+)?(?:[?#].*)?", re.I
+    )),
+    # The number in the address of an act of Armenia on ARLIS. Each version has a number of its own, and its page names that of the act.
+    ("am", "am", _ALL, re.compile(r"(?:am/|https?://(?:www\.)?arlis\.am/(?:hy/)?acts/)(?P<id>\d{1,8})(?:/latest)?/?(?:[?#].*)?", re.I)),
     # A Norwegian act or central regulation by its day and number, no/lov/2005-06-17-62, as Lovdata cites it, LOV-2005-06-17-62, or its
     # address. Old acts have no number: no/lov/1814-05-17.
     ("no", "no", _ALL, re.compile(
@@ -232,6 +300,44 @@ _FORMS = (
     ("de", "de", _ALL, re.compile(
         r"(?:de/(?P<id>[a-z0-9_][a-z0-9_-]*)"
         r"|https?://(?:www\.)?gesetze-im-internet\.de/(?P<address>[a-z0-9_][a-z0-9_-]*))(?:/(?:(?P<provision>(?:__|art_)\d+[a-z]*)\.html|index\.html|xml\.zip|BJNR\w+\.html|[\w-]+\.pdf)?)?(?:[?#].*)?", re.I
+    )),
+    # An act of Liechtenstein by year and number in its gazette, li/1921.015, as people cite it, "LGBl. 1921 Nr. 15", or its address. Austrian
+    # states write the year last: "LGBl. Nr. 15/1921".
+    ("li", "li", _ALL, re.compile(
+        r"(?:li/(?P<id>\d{4}\.\d{1,3})|(?P<cited>LGBl\.? ?\d{4} Nr\.? ?\d{1,3})"
+        r"|(?:https?://)?(?:www\.)?gesetze\.li/(?:konso|chrono)/(?:html/|pdf/)?(?P<address>\d{4}(?:\.\d{1,3}|\d{6})))/?(?:[?#].*)?", re.I
+    )),
+    # A law of Costa Rica by the number of its record in SINALEVI, or its address there. The number of the law itself is not enough: decrees have theirs too.
+    ("cr", "cr", _ALL, re.compile(r"(?:cr/|https?://(?:www\.)?sinalevi\.go\.cr/ResultadosNormativa/Informacion\?(?:[^#\s]*&)?param1=)(?P<id>\d{1,7})(?:&[^#\s]*)?(?:#.*)?", re.I)),
+    # A federal law of Mexico by the name of its page at the Chamber of Deputies, which is mostly its abbreviation, or the address of that page.
+    ("mx", "mx", _ALL, re.compile(r"(?:mx/|https?://(?:www\.)?diputados\.gob\.mx/LeyesBiblio/ref/)(?P<id>[a-z][a-z0-9_]*)(?:\.htm)?(?:[?#].*)?", re.I)),
+    # An Irish act by year and number, as its address on both sites has it: ie/2004/act/27 for No. 27 of 2004.
+    ("ie", "ie", _ALL, re.compile(
+        r"(?:ie/|(?:https?://)?(?:www\.irishstatutebook|irishstatutebook|revisedacts\.lawreform)\.ie/eli/)(?P<id>\d{4}/act/\d+)(?P<provision>/(?:section|schedule)/\w+)?"
+        r"(?:/(?:front|enacted|revised|en|ga|html|print|pdf))*/?(?:[?#].*)?", re.I
+    )),
+    # A Polish act by its year and position in Dziennik Ustaw, pl/1974/141, as people cite it, "Dz.U. 1974 nr 24 poz. 141", or its address.
+    ("pl", "pl", _ALL, re.compile(
+        r"(?:pl/(?:DU/)?(?P<id>\d{4}/\d+)|(?P<cited>Dz\. ?U\. ?(?:z )?\d{4}(?: r\.)?,?(?: Nr \d+,?)? poz\. ?\d+)"
+        r"|https?://isap\.sejm\.gov\.pl/isap\.nsf/DocDetails\.xsp\?id=(?P<address>WDU\d{11})"
+        r"|https?://(?:api\.sejm\.gov\.pl/eli/acts|eli\.gov\.pl/eli)/DU/(?P<eli>\d{4}/\d+)(?:/[\w./]*)?)", re.I
+    )),
+    # A Turkish act by its kind, series and number, tr/1.5.4857, as the site names its files, or its address there. "4857 sayılı Kanun" is not
+    # enough: the numbers began anew with each series (Tertip), so that two laws can have the number 2004.
+    ("tr", "tr", _ALL, re.compile(
+        r"(?:tr/(?P<id>\d{1,2}\.\d\.\d+)"
+        r"|https?://(?:www\.)?mevzuat\.gov\.tr/(?:MevzuatMetin/(?P<address>\d{1,2}\.\d\.\d+)\.(?:pdf|docx?)|(?:anasayfa/MevzuatFihristDetayIframe|mevzuat)/?\?(?P<cited>(?:&?Mevzuat(?:No|Tur|Tertip)=\d+){3})))(?:#.*)?", re.I
+    )),
+    # An act of Monaco by the end of its address: mc/code/code-civil, mc/loi/1963/03-16-729, mc/constitution.
+    ("mc", "mc", _ALL, re.compile(
+        r"(?:mc/|https?://(?:www\.)?legimonaco\.mc/(?:tnc/)?)(?P<id>constitution|code/[a-z0-9-]+|(?:loi|ordonnance-loi|ordonnance|arrete-[a-z]+|decision-[a-z]+|autre-texte-reglementaire)/\d{4}/\d\d-\d\d-[\w.-]+?)(?:@\d{4}\.\d\d\.\d\d)?/?(?:[?#].*)?", re.I
+    )),
+    # An act of Gibraltar by the end of its address, which closes with the number of its page: gi/employment-act-9.
+    ("gi", "gi", _ALL, re.compile(r"(?:gi/|https?://(?:www\.)?gibraltarlaws\.gov\.gi/legislations/)(?P<id>[a-z0-9-]*[a-z][a-z0-9-]*-\d+)(?:/version/\d\d-\d\d-\d{4})?/?(?:[?#].*)?", re.I)),
+    # A chapter or subsidiary legislation of Malta. "Cap. 486" alone also names a law of Hong Kong, so the words "Laws of Malta" must stand there.
+    ("mt", "mt", _ALL, re.compile(
+        r"(?:mt/|https?://(?:www\.)?legislation\.mt/eli/)(?P<id>cap/\d+[a-z]?|sl/[\da-z]+\.\d+|const)(?:/\d{8})?(?:/(?:eng|mlt))?(?:/[a-z]+)?/?(?:[?#].*)?"
+        r"|(?:cap\.? *|chapter +)(?P<cited>\d+[a-z]?),? *(?:of +the +)?laws +of +malta", re.I
     )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
@@ -255,6 +361,9 @@ def recognise(text: str) -> Act | None:
     if state := named_in_a_state(text):
         code, act, section = state
         return Act(code, code, _ALL, f"{code}/{act}", f"/{section}" if section else "")
+    if region := named_in_a_region(text):
+        code, number, provision = region
+        return Act(code, code, _ALL, number, provision)
     for jurisdiction, source, commands, form in _FORMS:
         if found := form.fullmatch(text.strip()):
             named = found.groupdict()
@@ -267,16 +376,21 @@ def recognise(text: str) -> Act | None:
 def _written(source: str, number: str) -> str:
     if source == "ch":  # by its number in the Swiss collection, or by its address when another act has taken the number over
         return f"ch/{number}"
+    if source == "tw":
+        return f"tw/{number.upper()}"
     if source == "au":
         return f"au/{number.upper()}"
     if source == "hk":
         return f"hk/{number.lower() if '/' in number else number.upper()}"
-    if source in ("at", "ee", "fi", "lu", "lv"):
+    if source in ("am", "at", "cr", "ee", "fi", "ge", "lu", "lv"):
         return f"{source}/{number}"
     if source == "cz":
         if cited := re.match(r"(n?\d+)/(\d{4}) Sb\.(.*)", number, re.I):
             number = f"{'sm/' if cited[3] else ''}{cited[2]}/{cited[1]}"
         return "cz/" + number.lower().removeprefix("sb/")
+    if source == "dk":
+        cited = re.fullmatch(r"\D+(\d+) af \d\d/\d\d/(\d{4})", number)
+        return f"dk/{cited[2]}/{int(cited[1])}" if cited else f"dk/{number}"
     if source == "sk":
         cited = re.match(r"(\d+)/(\d{4})\s?Z", number, re.I)
         return f"sk/{cited[2]}/{cited[1]}" if cited else f"sk/{number}"
@@ -287,6 +401,29 @@ def _written(source: str, number: str) -> str:
         return f"se/{number.replace('-', ':')}"
     if source == "de":
         return f"de/{number.lower()}"
+    if source == "pl":
+        if packed := re.fullmatch(r"WDU(\d{4})\d{3}(\d{4})", number, re.I):
+            return f"pl/{packed[1]}/{int(packed[2])}"
+        parts = re.findall(r"\d+", number)
+        return f"pl/{parts[0]}/{int(parts[-1])}"
+    if source == "ie":
+        return f"ie/{number.lower()}"
+    if source == "li":
+        year, issue = re.search(r"(\d{4})(?:\.| Nr\.? ?|(?=\d{6}))(\d{1,3})", number, re.I).groups()
+        return f"li/{year}.{int(issue):03d}"
+    if source in ("de", "mx"):
+        return f"{source}/{number.lower()}"
+    if source == "mt":
+        return f"mt/{number.lower()}" if "/" in number or number.lower() == "const" else f"mt/cap/{number.lower()}"
+    if source == "gi":
+        return f"gi/{number.lower()}"
+    if source == "mc":
+        return f"mc/{number.lower()}"
+    if source == "tr":
+        if "=" in number:
+            told = {name.lower(): value for name, value in re.findall(r"Mevzuat(\w+)=(\d+)", number, re.I)}
+            number = f"{told.get('tur')}.{told.get('tertip')}.{told.get('no')}"
+        return f"tr/{number}"
     if source == "jp":
         return f"jp/{number.upper()}"
     if source == "us":

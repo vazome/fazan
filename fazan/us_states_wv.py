@@ -160,7 +160,7 @@ class Section(Reader):
         if holds is None:
             other = next((b for b in others if b.text), None)
             if other is None and day == _law._today8():
-                return Wording("in_force", (f"text of the act since {day}",), lines=lines, open=(*told, "the text of the bills that made these words could not be read here, so they rest on the site alone, which gives no day for them"), **more)
+                return Wording("in_force", (f"text of the act on {day}",), lines=lines, open=(*told, "the text of the bills that made these words could not be read here, so they rest on the site alone, which gives no day for them"), **more)
             if other is None:
                 return unknown(f"{about}: the site shows today's words only, and the text of the bills that made them could not be read here, so it is not known since when they hold. Look at {self.link}", **more)
             return unknown(f"{about}: the words on the site are not those of the bills listed there, the last one read being {other.change.name}, {other.change.when}. An act that is not listed can have changed them, or the site has not worked one in. Compare {self.link} with {other.change.page}", **more)

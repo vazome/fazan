@@ -153,6 +153,15 @@ class At(CountryCase):
         self.assertNotIn("Paragraph vier", whole)
         self.assertLess(whole.index("### p4 "), whole.index("### p20 "))
 
+    def test_the_label_of_the_page_is_not_a_word_of_the_law(self) -> None:
+        """Above the text of a provision with a note, the page writes "Text" for everyone to see."""
+        label = b'<h3 class="onlyScreenreader">Text</h3>'
+        page = self.page({"FassungVom": "2022-01-01"})
+        self.assertIn(label, page)
+        self.broken["GeltendeFassung"] = (200, page.replace(label, b'<h3 id="Repeater_HeaderTextField_0">Text</h3>'))
+        whole = self.run_law("text", self.act, "--as-of", "2022-01-01")[1]
+        self.assertIn("### p4 \u2014 \u00a7 4: Liegegeb\u00fchren [in force since 20200601]\n\u00a7 4. " + NEW, whole)
+
     def test_a_page_with_other_provisions_than_the_list_is_no_text(self) -> None:
         self.broken["GeltendeFassung"] = (200, self.page({"FassungVom": "2022-01-01"}).replace(b" \xc2\xa7 20 ", b" \xc2\xa7 21 "))
         self.stops(EXIT_UPSTREAM, "text", self.act, "--as-of", "2022-01-01")

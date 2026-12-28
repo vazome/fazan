@@ -55,6 +55,7 @@ MONTHS = {
             "januar februar marts april maj juni juli august september oktober november december "
             "januar februar mars april mai juni juli august september oktober november desember "
             "januari februari mars april maj juni juli augusti september oktober november december "
+            "ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık "
             "tammikuuta helmikuuta maaliskuuta huhtikuuta toukokuuta kesäkuuta heinäkuuta elokuuta syyskuuta lokakuuta marraskuuta joulukuuta"
         ).split()
     )
@@ -94,14 +95,30 @@ _LATVIAN = re.compile(rf"\b(\d{{4}})\. ?gada (\d{{1,2}})\. ?({'|'.join(_LATVIAN_
 _SLOVAK_MONTHS = "január február marc apríl máj jún júl august septemb októb novemb decemb".split()
 _SLOVAK = re.compile(rf"\b(\d{{1,2}})\.\s*({'|'.join(_SLOVAK_MONTHS)})(?:r?(?:a|om|u|i))\s+(\d{{4}})\b", re.I)
 
+# "2025 წლის 1 იანვრიდან": the endings of the months are left out here.
+GEORGIAN_MONTHS = "იანვრ თებერვლ მარტ აპრილ მაის ივნის ივლის აგვისტ სექტემბრ ოქტომბრ ნოემბრ დეკემბრ".split()
+_GEORGIAN = re.compile(rf"\b(\d{{4}}) წლის (\d{{1,2}}) ({'|'.join(GEORGIAN_MONTHS)})")
+
+# "2026 թվականի հունվարի 1-ից", "2020 թ. մարտի 16-ից"
+ARMENIAN_MONTHS = "հունվար փետրվար մարտ ապրիլ մայիս հունիս հուլիս օգոստոս սեպտեմբեր հոկտեմբեր նոյեմբեր դեկտեմբեր".split()
+_ARMENIAN = re.compile(rf"\b(\d{{4}})\s*(?:թվականի|թ[.\u2024])\s*({'|'.join(ARMENIAN_MONTHS)})ի\s+(\d{{1,2}})(?!\d)", re.I)
+
+
+# "z dniem 1 stycznia 2026 r."
+_POLISH_MONTHS = "stycznia lutego marca kwietnia maja czerwca lipca sierpnia września października listopada grudnia".split()
+_POLISH = re.compile(rf"\b(\d{{1,2}}) ({'|'.join(_POLISH_MONTHS)}) (\d{{4}})\b", re.I)
+
 
 def dates_in(text: str) -> list[str]:
-    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Danish, Norwegian, Swedish, Finnish, Estonian, Czech, Slovak, Latvian or Japanese, as YYYYMMDD."""
+    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Danish, Norwegian, Swedish, Finnish, Estonian, Czech, Slovak, Latvian, Polish, Turkish, Georgian, Armenian, Japanese or Chinese (years of the Republic), as YYYYMMDD."""
     estonian = {f"{before or after}{_ESTONIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for before, d, m, after in _ESTONIAN.findall(text) if before or after}
     czech = {f"{y}{_CZECH_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _CZECH.findall(text)}
     slovak = {f"{y}{_SLOVAK_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _SLOVAK.findall(text)}
     latvian = {f"{y}{_LATVIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for y, d, m in _LATVIAN.findall(text)}
-    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)} | estonian | czech | slovak | latvian | japanese.dates(text))
+    georgian = {f"{y}{GEORGIAN_MONTHS.index(m) + 1:02d}{int(d):02d}" for y, d, m in _GEORGIAN.findall(" ".join(text.split()))}
+    polish = {f"{y}{_POLISH_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _POLISH.findall(text)}
+    armenian = {f"{y}{ARMENIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for y, m, d in _ARMENIAN.findall(text)}
+    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)} | estonian | czech | slovak | latvian | polish | georgian | armenian | japanese.dates(text))
 
 
 def _check_date8(val: str | None, flag: str) -> str | None:
@@ -227,6 +244,9 @@ def pdf_text(body: bytes, *, marks: bool = False) -> str:
 
 def scanned_pages(body: bytes) -> list[int]:
     """The pages of a PDF that show much more than their few readable words: scans, maps, text drawn as curves."""
+    def count(text: str) -> int:  # Chinese and Japanese set no spaces: two of their characters count as a word
+        return len(text.split()) + len(re.findall(r"[ぁ-ヿ㐀-鿿]", text)) // 2
+
     def hidden(words: int, dark: float) -> bool:
         # In real documents 100 printed words blacken about 2% of a page, and a logo or a line less than 1%.
         return words < 80 and dark > 1.5 + 0.03 * words
@@ -237,7 +257,7 @@ def scanned_pages(body: bytes) -> list[int]:
     out = []
     try:
         for n, page in enumerate(run("pdftotext", "-enc", "UTF-8", "-", "-").split(b"\f")[:-1], 1):
-            words = len(page.split())
+            words = count(page.decode("utf-8", "replace"))
             if words < 80:
                 dots = run("pdftoppm", "-gray", "-r", "20", "-f", str(n), "-l", str(n), "-").split(b"\n", 3)[3]
                 if hidden(words, 100 * sum(dot < 170 for dot in dots) / len(dots)):
@@ -245,7 +265,7 @@ def scanned_pages(body: bytes) -> list[int]:
         return out
     except FileNotFoundError:  # poppler is not installed
         pages, problem = pdfium.read(body, dark=True)
-        out = [n for n, p in enumerate(pages, 1) if hidden(len(p.text.split()), p.dark)]
+        out = [n for n, p in enumerate(pages, 1) if hidden(count(p.text), p.dark)]
     except (OSError, IndexError, subprocess.TimeoutExpired) as exc:
         problem = str(exc)
     if problem:

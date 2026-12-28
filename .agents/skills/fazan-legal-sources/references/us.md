@@ -1,6 +1,6 @@
 # US federal law: statutes (US Code) and regulations (eCFR)
 
-**Not here: state law, court rulings (for federal courts see the end of this page), laws outside the Code, rules of courts.** The statutes of some states are in [us-states.md](us-states.md). A question often needs the statute, the regulation made under it and rulings: say in the answer what you did not look into.
+**Not here: state law, court rulings (for federal courts, immigration appeals and the courts of five states see the end of this page), laws outside the Code, rules of courts.** The statutes of some states are in [us-states.md](us-states.md). A question often needs the statute, the regulation made under it and rulings: say in the answer what you did not look into.
 
 ```bash
 fazan search --in us gun control act              # an act by its popular name, with the sections beside it
@@ -130,3 +130,55 @@ fazan law us-courts search "geofence warrant" --court ca4 --from 20230101    # n
 - **Whose words:** the line "KITE, Circuit Judge, dissenting:" begins a part of its own. When a paper holds a dissent that could not be placed, everything stands under "Speaker not told by the print", and you have to look in the PDF.
 - **`publication`** repeats what the paper says about its use ("not for publication", "nonprecedential"): tell it in the answer.
 - **`doubts`** can tell of a later step written on the paper ("VACATED BY ..."). When it is silent, that shows nothing: "NOT KNOWN" stands there too.
+
+## Immigration appeals
+
+```bash
+fazan law courts search us-bia '"notice to appear"'      # names and summaries of the newest eight volumes
+fazan law courts text us-bia "24 I&N Dec. 824"            # a decision by its first page
+```
+
+- **What there is:** precedent decisions of the Board of Immigration Appeals (BIA) and of the Attorney General, from volume 10 on. Unpublished decisions and those of immigration judges are not there.
+- **Was it overruled?** The tool reads what the lists of the Justice Department say of the decision, in its own entry and in later ones, and prints it. `check` repeats it. A decision can be overruled and restored years later: read each step, and tell the last one.
+- **When the lists are silent, that shows nothing.** They do not tell what the courts of appeals did. A court can reject a decision for the states of its own circuit only: look for the circuit of the case (`fazan law us-courts`), and say in the answer what you did not look into.
+- **Headnotes** are saved as a note. Quote the decision itself.
+- **Dissents and concurring opinions** stand under "Separate opinion". Name the member.
+- **Volumes 10 to 20 are scans** with wrong letters: compare each quotation with the PDF. When the day cannot be read, nothing is saved, and a person has to look.
+
+## New York courts
+
+`fazan law courts text us-ny "2020 NY Slip Op 00999"` reads one decision of the New York State courts, from the end of 2003 on. It takes the slip opinion number or the address of the page.
+
+- **No search.** The search of the site asks for a person. Ask the user to search at https://www.nycourts.gov/reporter/ and to give you the number. A citation such as "35 NY3d 1" is not enough.
+- **Numbers 30000 to 39999** are mostly trial court decisions that exist only as a scanned PDF. Fazan does not read them, and "no page" does not show that there is no decision.
+- **"(U)"** after the number means that the opinion is uncorrected and will not be printed in the Official Reports. The command warns of it: say so when you quote one.
+- **Dissents and concurring opinions** get a heading of their own, and `fazan check` warns when a quotation comes from one. When the text speaks of one and the command did not find where it begins, it says so: read whose words you quote. The notes at the end of the page belong to all the opinions together and stand under "Speaker not marked": look for the number of the note in the text.
+- **Pages.** The marks for the pages of the printed reports are left out of the text. For a pin cite, look at the page itself.
+- **Later history.** Nothing here tells whether a higher court reversed the decision. Say that this was not checked.
+
+## Courts of Illinois, South Dakota, Maine and Washington State
+
+```bash
+fazan law courts text us-il "2019 IL 123186"              # also "2019 IL App (1st) 181594"; an order under Rule 23 ends in -U
+fazan law courts search us-il "retaining wall" --from 20190101 --to 20191231
+fazan law courts text us-sd "2009 S.D. 41"
+fazan law courts search us-sd "revenue"
+fazan law courts text us-me "2024 ME 10"
+fazan law courts text us-wa 101576-3
+fazan law courts search us-wa "<name>" --from 20230101 --to 20241231
+```
+
+| Code | Which courts | From | Search |
+|---|---|---|---|
+| `us-il` | Supreme Court and Appellate Court | 2011, when these numbers began | one phrase, in the name or the text; days too |
+| `us-sd` | Supreme Court | 2006 | words of the name of the case; no days |
+| `us-me` | Supreme Judicial Court | 2019 | none: ask the user to look at the list of the court |
+| `us-wa` | Supreme Court and Court of Appeals | 2013 | words of the name of the case, published opinions only, three years at most; this year when you name no days |
+
+- **Later history.** No site here tells whether a decision was later reversed or overruled. Say that this was not checked.
+- **Slip opinions.** `state_of_text` says which state of the text you have. In Illinois only "Final" is settled. South Dakota and Washington put slip opinions on their sites, and the printed reports are official. In Washington the first page can say that the opinion "has since been revised": the words of the official report can differ.
+- **No precedent.** Orders under Rule 23 in Illinois and unpublished opinions of the Washington Court of Appeals may be cited only in some cases. The command warns: say so in the answer.
+- **An order before the opinion.** Washington prints a later order that amends an opinion before it. Read what it changes before you quote.
+- **Whose words.** Each opinion stands under a heading with the name of its judge, and what stands before the first opinion (names, counsel, summary) has a heading too. When the command could not tell where a dissent begins, the heading is "Speaker not told by the print": look at the PDF.
+- **Counsel.** Maine and some Illinois opinions print the names of counsel at the end, under the heading of the last opinion.
+- **Other states.** For old cases see [us-cases.md](us-cases.md). The sites of many state courts refuse programs, and the terms of California, Delaware and Hawaii keep them out: the user can open those in a browser.

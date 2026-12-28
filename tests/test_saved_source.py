@@ -58,6 +58,16 @@ class SavedSource(unittest.TestCase):
         self.assertFalse(passages.read("### pr — [preambulo]")[0].marked)  # a title
         self.assertEqual(passages.read("### pr — [preambulo] [vigente desde 20200101]")[0].begins, "20200101")
 
+    def test_words_proven_for_one_day_only(self) -> None:
+        """Their file can be quoted for that day, and nobody can take the day for the start of the words."""
+        mark = "text of the act on 20260102"
+        shown = passages.read(passages.heading("a12 — Article 12", [mark]))[0]
+        self.assertEqual((shown.marked, shown.begins), (False, "20260102"))
+        self.assertEqual(self.problems(passages.heading("a12 — Article 12", ["text of the act on 20261225"]) + f"\n{WORDS}"), "")
+        said = kit._heading_marks(shown.heading)
+        self.assertIn("does not tell since when", said)
+        self.assertNotIn("2026", said)
+
     def test_the_note_of_any_editor_is_not_the_law(self) -> None:
         body = f"{passages.heading('a12 — Article 12', ['in force since 20200101'])}\nLe texte.\n> [Légifrance note, not law] {WORDS}"
         self.assertIn("note", self.problems(body))

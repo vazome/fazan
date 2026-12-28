@@ -13,7 +13,7 @@ from fazan import evidence, legalize, sources
 from fazan._http import EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM
 
 
-def commit(kind: str, title: str, number: str, day: str, by: str = "", address: str = "https://www.impo.com.uy/{}") -> dict[str, object]:
+def commit(kind: str, title: str, number: str, day: str, by: str = "", address: str = "https://www.normattiva.it/{}") -> dict[str, object]:
     """A commit message in the two forms that the dataset uses."""
     tail = " — versión original 2026" if kind == "bootstrap" else ""
     lines = [f"[{kind}] {title}{tail}", "", f"Norma: {number}", f"Fecha: {day}", f"Fuente: {address.format(number)}", "", f"Source-Id: {by}", f"Source-Date: {day}", f"Norm-Id: {number}"]
@@ -48,19 +48,19 @@ class TestLegalize(unittest.TestCase):
             commit("reform", "Fietsenwet", "BWBR0000001", "2018-01-01", "Stb.2017-9"),
             commit("reform", "Other", "BWBR00000011", "2017-01-01"),
         ]
-        code, rows, _ = self.run_find("Uruguay", "--law", "Fietsenwet", pages=[[about, law], changes])
+        code, rows, _ = self.run_find("Italy", "--law", "Fietsenwet", pages=[[about, law], changes])
         self.assertEqual((code, [r["answer"] for r in rows]), (EXIT_OK, ["LEAD", "LEAD", "GENERIC"]))
-        self.assertEqual((rows[0]["title"], rows[0]["number"], rows[0]["use"]), ("Fietsenwet", "BWBR0000001", "fazan sources get https://www.impo.com.uy/BWBR0000001"))
+        self.assertEqual((rows[0]["title"], rows[0]["number"], rows[0]["use"]), ("Fietsenwet", "BWBR0000001", "fazan sources get https://www.normattiva.it/BWBR0000001"))
         self.assertIn("lists changes on 2021-01-01 (an update of the dataset), 2019-07-01 (Stb.2019-10, Stb.2019-11, Stb.2019-12 and 1 more), 2018-01-01 (Stb.2017-9), and maybe earlier ones: check them in the official text", rows[0]["note"])
         self.assertNotIn("2026-12-23", str(rows))  # the day of the import is not the date of the law
         self.assertNotIn("2017-01-01", str(rows))
         self.assertIn("not evidence", rows[1]["note"])
-        self.assertIn("legalize-uy", rows[2]["dataset"])
-        self.assertEqual(self.asked, ["repo:legalize-dev/legalize-uy bootstrap fietsenwet", 'repo:legalize-dev/legalize-uy "Norm-Id: BWBR0000001"'])
+        self.assertIn("legalize-it", rows[2]["dataset"])
+        self.assertEqual(self.asked, ["repo:legalize-dev/legalize-it bootstrap fietsenwet", 'repo:legalize-dev/legalize-it "Norm-Id: BWBR0000001"'])
 
     def test_several_laws_get_no_second_question(self) -> None:
         laws = [commit("bootstrap", f"Wet {n} over fietsen", f"BWBR{n}", "2020-01-01") for n in range(10, 25)]
-        _, rows, _ = self.run_find("Uruguay", "--law", "over fietsen", pages=[laws])
+        _, rows, _ = self.run_find("Italy", "--law", "over fietsen", pages=[laws])
         self.assertEqual([r["answer"] for r in rows], ["LEAD"] * 10 + ["MORE", "GENERIC"])
         self.assertIn("5 more", rows[10]["note"])
         self.assertEqual(len(self.asked), 1)
@@ -78,13 +78,13 @@ class TestLegalize(unittest.TestCase):
 
     def test_an_address_that_is_not_official_or_not_safe_is_not_handed_over(self) -> None:
         for address in ("https://example.org/{}", "", "javascript:x"):
-            _, rows, _ = self.run_find("Uruguay", "--law", "Fietsenwet", pages=[[commit("bootstrap", "Fietsenwet", "BWBR1", "2020-01-01", address=address)], []])
-            self.assertEqual(rows[0]["use"], "fazan sources get https://www.impo.com.uy/", address)
-        _, rows, _ = self.run_find("Uruguay", "--law", "Fietsenwet", pages=[[commit("bootstrap", "Fietsenwet", "BWBR1", "2020-01-01", address="https://www.impo.com.uy/a;touch b")], []])
-        self.assertEqual(rows[0]["use"], "fazan sources get 'https://www.impo.com.uy/a;touch b'")
+            _, rows, _ = self.run_find("Italy", "--law", "Fietsenwet", pages=[[commit("bootstrap", "Fietsenwet", "BWBR1", "2020-01-01", address=address)], []])
+            self.assertEqual(rows[0]["use"], "fazan sources get https://www.normattiva.it/", address)
+        _, rows, _ = self.run_find("Italy", "--law", "Fietsenwet", pages=[[commit("bootstrap", "Fietsenwet", "BWBR1", "2020-01-01", address="https://www.normattiva.it/a;touch b")], []])
+        self.assertEqual(rows[0]["use"], "fazan sources get 'https://www.normattiva.it/a;touch b'")
 
     def test_our_own_route_and_a_country_without_dataset_ask_nobody(self) -> None:
-        for country, use in (("Spain", "fazan law boe search"), ("United Kingdom", "fazan search --uk"), ("Netherlands", "fazan search --in nl"), ("Malta", "n-lex"), ("Finland", "fazan search --in fi"), ("Norway", "fazan search --in no"), ("Sweden", "fazan search --in se"), ("Germany", "fazan search --in de"), ("Denmark", "retsinformation.dk")):
+        for country, use in (("Spain", "fazan law boe search"), ("United Kingdom", "fazan search --uk"), ("Netherlands", "fazan search --in nl"), ("Malta", "fazan search --in mt"), ("Cyprus", "n-lex"), ("Finland", "fazan search --in fi"), ("Norway", "fazan search --in no"), ("Sweden", "fazan search --in se"), ("Germany", "fazan search --in de"), ("Denmark", "fazan search --in dk")):
             _, rows, _ = self.run_find(country, "--law", "x", pages=[])
             self.assertIn(use, str(rows[0]["use"]))
 
@@ -103,7 +103,7 @@ class TestLegalize(unittest.TestCase):
 
     def test_text_saved_from_the_dataset_blocks_the_answer(self) -> None:
         text = "De eigenaar van een fiets zorgt voor een bel die op vijftig meter hoorbaar is."
-        for url in ("https://raw.githubusercontent.com/legalize-dev/legalize-uy/main/nl/BWBR0000001.md", "https://github.com/legalize-dev/legalize-uy", "https://legalize.dev/nl/law/BWBR0000001"):
+        for url in ("https://raw.githubusercontent.com/legalize-dev/legalize-it/main/nl/BWBR0000001.md", "https://github.com/legalize-dev/legalize-it", "https://legalize.dev/nl/law/BWBR0000001"):
             with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 args = mock.Mock(out=str(Path(tmp) / "sources"), expect=None)
                 sources._store(args, url, None, text.encode(), "text/plain", url, "2026-12-25T00:00:00Z", {})

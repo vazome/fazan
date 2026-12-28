@@ -1,4 +1,4 @@
-"""What countries share whose official source has only today's text: Norway, Sweden and Germany.
+"""What places share whose official source has only today's text: Norway, Sweden, Germany, Mexico, Ireland, Turkey, Bayern and Genève.
 
 Such a text is the law of an earlier day only when nothing changed the provision after that day. So each country says which acts
 changed a provision, or the whole act when its source does not go further, and since when the source shows these words. Here that is
@@ -10,14 +10,14 @@ without a day started more than six years after its act (27 December 2026). The 
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 import re
 from typing import Any, Callable, Iterable
 
 from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, die, emit, info, safe_filename, write_artifact
-from fazan.act import COUNTRIES
+from fazan.act import PLACES
 from fazan.passages import RULES, SECTION, heading, note
 
 TOOL = "law"
@@ -72,6 +72,9 @@ class Provision:
     gone: bool = False  # the source says that it is repealed
     repealed: str = ""  # the day from which the whole act is repealed, when the source keeps such acts
     open: tuple[str, ...] = ()  # for the reader to judge
+    struck: str = ""  # why the words printed may not be the law on any day, such as a judgment: marks them, so that quoting them blocks
+    starter: str = "the act"  # what started on `begins`: a provision added later has a day of its own
+    doubt: str = ""  # why nobody can tell from this source whether its words are in force
 
 
 @dataclass(frozen=True)
@@ -91,6 +94,8 @@ class Law:
     whole: bool = False  # the source tells the changes of the act, not those of each provision
     limits: tuple[str, ...] = ()  # what this source never tells, for every answer
     rules: tuple[tuple[str, str, tuple[str, ...]], ...] = ()  # (act, heading, lines) of its rules on start and older cases
+    more: Callable[[str], tuple[tuple[str, str, tuple[str, ...]], ...]] | None = None  # the same from the acts that changed it after a day, fetched only for a comparison
+    late: int = 10  # days that the source may be behind before a comparison is not known
 
     def at(self, p: Provision) -> str:
         return f"{p.label} of {self.id}"
@@ -120,10 +125,12 @@ def on(law: Law, p: Provision, day: str) -> Wording:
     seen = day >= law.shown  # the source showed these words on that day
     if p.never:
         return Wording("not_yet_in_force", f"NOT YET IN FORCE on this date: {p.never}")
+    if p.doubt:
+        return _unknown(f"{about}: {p.doubt}")
     if started := [c for c in p.coming if c.starts and c.starts <= day]:
         return _unknown(f"{about}: a change had started, and the text of the source does not hold it: {_named(started)}. Read that act")
     if p.begins and day < p.begins:
-        return Wording("not_yet_in_force", f"NOT YET IN FORCE on this date: the act started on {p.begins}")
+        return Wording("not_yet_in_force", f"NOT YET IN FORCE on this date: {p.starter} started on {p.begins}")
     if p.repealed and p.repealed <= day:
         return Wording("not_in_force", f"NOT IN FORCE on this date: the act is repealed from {p.repealed}")
     if p.ends and p.ends <= day:
@@ -143,7 +150,7 @@ def on(law: Law, p: Provision, day: str) -> Wording:
     if p.gone:
         return Wording("not_in_force", f"NOT IN FORCE on this date: repealed{f' from {since}' if since and not undated else ''}", open=tuple(told))
     told += [f"a change was passed, and the source gives no day for its start: {c}. See whether it has started since" for c in p.coming if not c.starts and c.earliest <= day]
-    return Wording("in_force", f"text of the act since {day}" if undated or not since else f"in force since {since}", p.lines, open=tuple(told))
+    return Wording("in_force", f"text of the act on {day}" if undated or not since else f"in force since {since}", p.lines, open=tuple(told))
 
 
 def _stale(law: Law, day: str) -> dict[str, bool]:
@@ -151,13 +158,18 @@ def _stale(law: Law, day: str) -> dict[str, bool]:
     if not law.current or day <= law.current:
         return {}
     old = date.fromisoformat(_law._iso_date(day)) - date.fromisoformat(_law._iso_date(law.current))
-    return {f"the file of the source is of {_law._iso_date(law.current)}: a change that started after that day is not in it": old.days > 10}
+    return {f"the file of the source is of {_law._iso_date(law.current)}: a change that started after that day is not in it": old.days > law.late}
+
+
+def _rule_dates(words: str) -> list[str]:
+    """The dates of a rule, also those that Turkish law writes in numbers: 1/7/2012."""
+    return [*applicable.rule_dates(words), *(f"{y}{int(m):02d}{int(d):02d}" for d, m, y in re.findall(r"(?<![\d/])(\d{1,2})/(\d{1,2})/(\d{4})(?![\d/])", words))]
 
 
 def _printed(code: str, p: Provision, w: Wording) -> str:
-    source = COUNTRIES[code].hosts[0].removeprefix(".")
+    source = PLACES[code].hosts[0].removeprefix(".")
     lines = w.lines or ((UNREAD,) if w.state == "unknown" else (NO_WORDS,))
-    head = heading(f"{p.pid} — {p.label}{f': {p.title}' if p.title else ''}", [w.mark])
+    head = heading(f"{p.pid} — {p.label}{f': {p.title}' if p.title else ''}", [w.mark, *([f"CHECK: {p.struck}"] if p.struck and w.lines else [])])
     return "\n".join([head, *lines, *([""] if p.notes else []), *(f"{note(source)}{n}" for n in p.notes)])
 
 
@@ -217,7 +229,9 @@ def _comparison(a: argparse.Namespace, days: dict[str, str], code: str, read: Re
     _past(max(days.values()))
     law = read(a.id, a.article)
     if not law.one:
-        die(f"which provision? For example `fazan compare {law.id} {COUNTRIES[code].article}`", EXIT_USAGE, tool=TOOL)
+        die(f"which provision? For example `fazan compare {law.id} {PLACES[code].article}`", EXIT_USAGE, tool=TOOL)
+    if law.more:
+        law = replace(law, rules=law.rules + law.more(str(int(min(days.values())) - applicable.RECENT)))
     names = {day: [n for n, d in days.items() if d == day] for day in sorted(set(days.values()))}
     found = {day: [on(law, p, day) for p in law.provisions] for day in names}
     first = min(names)
@@ -246,7 +260,7 @@ def _comparison(a: argparse.Namespace, days: dict[str, str], code: str, read: Re
         title=f"{law.title}, {label}",
         body=[*body, RULES, "", *rules],
         act_status={name: next((w.state for w in found[day] if w.state != "in_force"), "in_force") for name, day in days.items()},
-        differs=len({tuple((w.state, w.lines) for w in ws) for ws in found.values()}) > 1 or any(d > first for _, _, lines in law.rules for d in applicable.rule_dates(" ".join(lines))),
+        differs=len({tuple((w.state, w.lines) for w in ws) for ws in found.values()}) > 1 or any(d > first for _, _, lines in law.rules for d in _rule_dates(" ".join(lines))),
         changing_acts=[{"id": act, "rules": sum(one == act for one, _, _ in law.rules)} for act in dict.fromkeys(act for act, _, _ in law.rules)],
         gaps=gaps,
         source_url=law.url,
@@ -262,7 +276,7 @@ def _search(a: argparse.Namespace, code: str, find: Callable[[str], list[dict[st
         die("write one or more words of the title", EXIT_USAGE, tool=TOOL)
     rows = find(query)
     if not rows:
-        die(f"No law in force of {COUNTRIES[code].name} has {query!r} in its title. A law that was repealed is not in this source", EXIT_NOT_FOUND, tool=TOOL)
+        die(f"No law in force of {PLACES[code].name} has {query!r} in its title. A law that was repealed is not in this source", EXIT_NOT_FOUND, tool=TOOL)
     for r in rows[: a.limit]:
         emit(r)
 
@@ -276,7 +290,7 @@ def ranked(rows: list[dict[str, str]], query: str) -> list[dict[str, str]]:
 
 
 def add_parser(top: Any, code: str, about: str, read: Read, find: Callable[[str], list[dict[str, str]]]) -> None:
-    c = COUNTRIES[code]
+    c = PLACES[code]
     sub = top.add_parser(code, help=about).add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("search", help="Find a law by the words of its title")
     p.add_argument("query")

@@ -32,7 +32,7 @@ import tomllib
 from typing import Any
 
 from fazan import run_cli
-from fazan.act import COUNTRIES, EU_IN_BOE, EU_NUMBER, PLACES, STATES, recognise
+from fazan.act import COUNTRIES, EU_IN_BOE, EU_NUMBER, PLACES, REGIONS, STATES, recognise
 
 EXIT_OK = 0
 EXIT_BLOCKED = 1
@@ -142,7 +142,7 @@ _KIND_WORDS = {"ley", "real", "decreto", "orden", "para", "sobre", "como", "desd
 
 
 def _countries() -> str:
-    return ", ".join(f"{c.name} ({c.code})" for c in COUNTRIES.values()) + f"; US states: {', '.join(STATES)}"
+    return ", ".join(f"{c.name} ({c.code})" for c in COUNTRIES.values()) + f"; US states: {', '.join(STATES)}" + (f"; regions: {', '.join(f'{r.name} ({r.code})' for r in REGIONS.values())}" if REGIONS else "")
 
 
 def _country(said: str) -> str:
@@ -214,7 +214,7 @@ def _requests(words: list[str]) -> list[tuple[str, str | None]]:
         elif EU_IN_BOE.fullmatch(word):  # also behind another law, where it would be taken for an article
             die(f"{word} {EU_NUMBER}", EXIT_USAGE, tool=TOOL)
         elif not asked:
-            die(f"{word!r} is not the number of a law, such as BOE-A-2007-20555 (Spain), 32019L0771 (EU) or {', '.join(f'{c.example} ({c.name})' for c in COUNTRIES.values())}, or of a US state, such as {next(iter(STATES.values())).example}. Find it with `fazan search WORDS`, with --eu or --in COUNTRY before the words for the others. Other countries cannot be compared: see `fazan sources find COUNTRY`", EXIT_USAGE, tool=TOOL)
+            die(f"{word!r} is not the number of a law, such as BOE-A-2007-20555 (Spain), 32019L0771 (EU) or {', '.join(f'{c.example} ({c.name})' for c in COUNTRIES.values())}, or of a US state or a region of another country, such as {next(iter(STATES.values())).example}. Find it with `fazan search WORDS`, with --eu or --in COUNTRY before the words for the others. Other countries cannot be compared: see `fazan sources find COUNTRY`", EXIT_USAGE, tool=TOOL)
         else:
             asked[-1][1].extend(part.strip() for part in word.split(",") if part.strip())
     return list(dict.fromkeys((act, article) for act, articles in asked for article in articles or [None]))
@@ -308,6 +308,7 @@ def _heading_marks(heading: str) -> str:
     if not marks:
         return ""
     plain = marks[1].replace("vigente desde", "in force since").replace("norma BOE", "written by BOE").replace("new wording from", "a newer wording starts on").replace("original diario publication", "as first published").replace("publicada", "published")
+    plain = re.sub(r"text of the act on \d{8}", "the law on this day; the source does not tell since when", plain)
     return " [" + re.sub(r"\b(\d{4})(\d\d)(\d\d)\b", r"\1-\2-\3", plain) + "]"
 
 

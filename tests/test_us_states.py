@@ -2773,7 +2773,7 @@ class Montana(StateCase):
         self.book(2023, "44\n EFFECTIVE DATE: 5/22/2023 \u2011 SECTIONS 1 AND 3 \u20115\n\t\t EFFECTIVE DATE: 7/01/2023 - SECTION 2")
         record, text = self.compare("2012-06-01", "2023-06-30", "2023-07-01")
         self.assertEqual((set(record["act_status"].values()), record["decision"]), ({"in_force"}, "choose"))
-        self.assertIn(f"### 7-9-405 — § 7-9-405: Beets [text of the act since 20230630]\n(1) Hay is dry.\n(2) {MONTANA_OLD}\n\n> [Montana note, not law] History: {self.FIRST}.", text)
+        self.assertIn(f"### 7-9-405 — § 7-9-405: Beets [text of the act on 20230630]\n(1) Hay is dry.\n(2) {MONTANA_OLD}\n\n> [Montana note, not law] History: {self.FIRST}.", text)
         self.assertIn(f"Beets [in force since 20230701]\n(1) Hay is dry.\n(2) {MONTANA_NEW}\n", text)
         self.assertIn("Sec. 2, Ch. 44, L. 2023 (HB 77), in effect from 2023-07-01", self.gaps(record))
         file, rest = self.file(record), self.told(record)
@@ -3039,7 +3039,7 @@ class Vermont(StateCase):
     def test_a_subsection_in_two_texts(self) -> None:
         self.page(self.marked("effective until March 9, 2027; see also subsection (b) effective March 9, 2027, set out below.", "effective March 9, 2027; see also subsection (b) effective until March 9, 2027, set out above."))
         self.law(2026, 40, "May 2, 2026", "This act shall take effect on March 9, 2027.")
-        self.assertIn("Oats [in force since", self.run_law("text", "us-vt/6/977")[1].replace("text of the act since 20261225", "in force since"))
+        self.assertIn("Oats [in force since", self.run_law("text", "us-vt/6/977")[1].replace("text of the act on 20261225", "in force since"))
         self.assertIn("\n(a) Hay is dry.\n(b) Oats:\n(1) on Sunday.\n(c) Straw is not feed.\n", self.compare("2024-01-01")[1])
         with mock.patch("fazan._law._today8", lambda: "20270401"):
             self.assertIn("[in force since 20270309]\n(a) Hay is dry.\n(b) Rye:\n(1) on Monday.\n(c) Straw is not feed.\n", self.run_law("text", "us-vt/6/977")[1])
@@ -3238,6 +3238,8 @@ class Iowa(StateCase):
         asked = f"{IOWA}/publications/search?facet.pivot=l1,l2&fq=-status:Reserved&fq=current:%22true%22&tab=true&tc=true&fq=l1:%22law:1code%7CCode+of+Iowa%22&q="
         hit = '<div class="result-document" data-name="70A.4"><div class="result-title codeLink"><a>Section 70A.4</a>&nbsp;&nbsp;Oats for horses. <div class="publication">2027 Code of Iowa</div></div></div>'
         self.site[f"{asked}oats"] = f'<html><div id="searchResultsPane">{hit}</div></html>'.encode()
+        for words in ("oats", "zebra"):  # the rules of the agencies are searched too
+            self.site[f"{IOWA}/publications/search?fq=-status:Reserved&fq=current:%22true%22&tab=true&tc=true&fq=l1:%22law:ac%7CIowa+Administrative+Code%22&q={words}"] = b'<div id="searchResultsPane"><p>0 results</p></div>'
         self.assertEqual(self.search("oats"), [{"id": "us-ia/70A.4", "title": "Iowa Code § 70A.4: Oats for horses", "citation_url": f"{CODE}/70A.4.pdf"}])
         self.site[f"{asked}zebra"] = b'<html><div id="searchResultsPane"><p>0 results</p></div></html>'
         self.stops(EXIT_NOT_FOUND, self.search, "zebra")

@@ -11,9 +11,9 @@ from pathlib import Path
 
 from lxml import etree
 
-from fazan import at_courts, boe, boe_applicable, const_courts, de_courts, eba_qa, efta_court, es_sources, eu, eu_applicable, eu_extra, fr_courts, hudoc, icj, nl_courts, open_data, run_cli, trademark, treaty_status, uk_tribunals, un_law, us_cases, us_courts, us_data, us_docs, us_states
+from fazan import at_courts, boe, boe_applicable, const_courts, courts, de_courts, eba_qa, efta_court, es_sources, eu, eu_applicable, eu_extra, fr_courts, hudoc, icj, nl_courts, open_data, run_cli, trademark, treaty_status, uk_tribunals, un_law, us_cases, us_courts, us_data, us_docs, us_states
 from fazan._http import EXIT_UPSTREAM, EXIT_USAGE, Call, call_command, die
-from fazan.act import COUNTRIES
+from fazan.act import COUNTRIES, REGIONS
 
 
 def build_parser(kind: type[argparse.ArgumentParser] = argparse.ArgumentParser) -> argparse.ArgumentParser:
@@ -111,6 +111,8 @@ def build_parser(kind: type[argparse.ArgumentParser] = argparse.ArgumentParser) 
     for code in COUNTRIES:
         importlib.import_module(f"fazan.{code}").add_parser(top)
     us_states.add_parser(top)
+    for module in dict.fromkeys(r.module for r in REGIONS.values()):
+        importlib.import_module(f"fazan.{module}").add_parser(top)
     es_sources.add_parser(top)
     un_law.add_parser(top)
     uk_tribunals.add_parser(top)
@@ -119,6 +121,7 @@ def build_parser(kind: type[argparse.ArgumentParser] = argparse.ArgumentParser) 
     fr_courts.add_parser(top)
     nl_courts.add_parser(top)
     const_courts.add_parser(top)
+    courts.add_parser(top)
     efta_court.add_parser(top)
     eba_qa.add_parser(top)
     icj.add_parser(top)
