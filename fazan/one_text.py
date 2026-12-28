@@ -150,7 +150,7 @@ def on(law: Law, p: Provision, day: str) -> Wording:
     if p.gone:
         return Wording("not_in_force", f"NOT IN FORCE on this date: repealed{f' from {since}' if since and not undated else ''}", open=tuple(told))
     told += [f"a change was passed, and the source gives no day for its start: {c}. See whether it has started since" for c in p.coming if not c.starts and c.earliest <= day]
-    return Wording("in_force", "text of the act since unknown" if undated or not since else f"in force since {since}", p.lines, open=tuple(told))
+    return Wording("in_force", f"text of the act on {day}" if undated or not since else f"in force since {since}", p.lines, open=tuple(told))
 
 
 def _stale(law: Law, day: str) -> dict[str, bool]:

@@ -160,7 +160,7 @@ class Section(Reader):
         told += [f"the notes of the site say: {n[:400]!r}. Read it" for n in more["notes"][1:] if re.search(r"special provisions relating to (?:[\w ,]*\b)?(?:applicab|effective|transition|retroactiv|existing|savings?|continuation)", n, re.I)]
         if not lines or re.search(r"\((?:Repealed|Deleted by amendment|Reserved|Expired)\)$", more["title"], re.I):
             return absent("not_in_force", f"repealed or taken out{f' from {last}' if last else ''}", **more)
-        mark = f"in force since {last}" if last else f"text of the act since {day}"
+        mark = f"in force since {last}" if last else f"text of the act on {day}"
         return Wording("in_force", (mark,), lines=tuple(lines), open=tuple(told), **more)
 
     @staticmethod

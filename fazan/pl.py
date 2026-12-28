@@ -685,7 +685,7 @@ def _shown(act: Act, text: Text, number: str, day: str, changes: list[tuple[str,
     else:
         # Nothing changed it between the text before this one and this one.
         earlier = act.read[before].until if before in act.read else ""
-        mark = f"text of the act since {max(min(earlier or day, day), act.starts)}"
+        mark = f"text of the act since {max(earlier, act.starts)}" if earlier and earlier <= day else f"text of the act on {day}"
     if len(lines) == 1 and re.fullmatch(r"\(uchylon\w+\)\.?", lines[0]):
         return Wording("not_in_force", "NOT IN FORCE on this date: repealed", (lines[0],), text, notes, tuple(changes), open=tuple(told))
     if text.first and any("z wyjątkiem" in x for e in text.entries for x in e.lines if "wchodzi w życie" in x):

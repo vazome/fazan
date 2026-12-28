@@ -441,7 +441,7 @@ def on(law: _Law, pid: str, label: str, day: str) -> _Wording:
         ends = [law.start(x) for listed in law.acts.values() for x in listed if any(k.startswith("Derogaci") for k in x.kinds) and x.signed > str(int(law.now.made) - OLD)]
         if not ends or not all(ends) or day >= min(ends):
             return unknown("SINALEVI calls the whole law repealed, and the day of its end cannot be told here for this article")
-    marks = [f"in force since {since}" if since else f"text of the act since {day}"]
+    marks = [f"in force since {since}" if since else f"text of the act on {day}"]
     if _COURT.search(told):
         marks.append("CHECK: a court annulled or limited a part of these words")
         gaps.append((f"a note of SINALEVI tells of a judgment on {label}: {told[:400]!r}. Read it", False))

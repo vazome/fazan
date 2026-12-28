@@ -87,7 +87,7 @@ class Poland(CountryCase):
     def test_two_wordings_on_two_dates(self) -> None:
         record, saved = self.compare("2021-06-30", "2021-07-01")
         self.assertEqual((record["decision"], record["act_status"]["day1"], record["act_status"]["day2"], record["jurisdiction"], record["official"]), ("choose", "in_force", "in_force", "pl", True))
-        self.assertIn("### art2 — Art. 2 [text of the act since 20210630]\n1. Wypożyczający oferuje kask.\n2. Kask jest bezpłatny.\n", saved)
+        self.assertIn("### art2 — Art. 2 [text of the act on 20210630]\n1. Wypożyczający oferuje kask.\n2. Kask jest bezpłatny.\n", saved)
         self.assertIn("### art2 — Art. 2 [in force since 20210701]\n1. Wypożyczający oferuje kask.\n2. Kask jest płatny.\n2a. Kask ma atest.\n", saved)
         self.assertIn("note, not law] footnote 2: Dodany przez", saved)
         self.assertIn("## pl/2021/1100\n\n### rules-2021-1100", saved)

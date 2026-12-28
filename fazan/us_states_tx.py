@@ -166,7 +166,7 @@ class Section(Reader):
         if not re.search(r"\w", " ".join(lines)):
             return unknown(f"the site gave {self.cite} for {_law._iso_date(day)} without words. Look at {self.link}", **more)
         begun = [c.starts for c in acts if "" < c.starts <= day]
-        mark = f"in force since {max(begun)}" if begun and all(c.starts for c in acts) else f"text of the act since {day}"
+        mark = f"in force since {max(begun)}" if begun and all(c.starts for c in acts) else f"text of the act on {day}"
         return Wording("in_force", (mark,), lines=tuple(lines), open=tuple(dict.fromkeys(told)), **more)
 
     def _titled(self, lines: list[str]) -> tuple[str, list[str]]:

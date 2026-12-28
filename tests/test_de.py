@@ -52,7 +52,7 @@ class Germany(CountryCase):
     def test_todays_words(self) -> None:
         record, saved = self.run_law("text", self.act, "--article", "§ 2a Abs. 1")
         self.assertEqual((record["act_status"], record["official"], record["unmerged_changes"], record["article"], record["citation_url"]), ("in_force", True, [], "§ 2a", "https://www.gesetze-im-internet.de/fahrrvg/__2a.html"))
-        self.assertIn("### §2a — § 2a: Preis [text of the act since unknown]\nDer Vermieter nennt\n1. den Preis je Stunde,\n2. den Preis je Tag:\na) werktags,\n\n>", saved)
+        self.assertIn("### §2a — § 2a: Preis [text of the act on 20261225]\nDer Vermieter nennt\n1. den Preis je Stunde,\n2. den Preis je Tag:\na) werktags,\n\n>", saved)
         self.assertIn("note, not law] (+++ § 2a: Zur Anwendung", saved)
         _, saved = self.run_law("text", self.act, "--article", "1")
         self.assertIn("(1) Das Gesetz regelt die Miete von Fahrrädern. Es gilt auch für Räder bis 2 m^2 Grundfläche.", saved)
