@@ -410,6 +410,20 @@ class LowerCase(CourtCase):
 
 
 class TestLowerCourts(LowerCase):
+    def test_only_the_stamp_of_the_clerk_is_taken_for_one(self) -> None:
+        """A line of the opinion that a stamp swallows is lost without a word."""
+        for line in (
+            STAMP, "Case 5:31-cv-08861-BLF Document 74 Filed 06/09/31 Page 1 of 1", "USCA4 Appeal: 31-1234 Doc: 34 Filed: 06/09/2031 Pg: 1 of 20", "Case 31-1234, Document 123-1, 06/09/2031, 2834123, Page1 of 20",
+            "USCA Case #31-1234 Document #1850000 Filed: 06/09/2031 Page 1 of 20", "USCA11 Case: 31-12345 Date Filed: 06/09/2031 Page: 1 of 9", "Appellate Case: 31-1234 Document: 010110 Date Filed: 06/09/2031 Page: 1",
+            "Case: 31-12345, 06/09/2031, ID: 11223344, DktEntry: 45-1, Page 1 of 20", "Case: 31-12345 Document: 00515 Page: 1 Date Filed: 06/09/2031", "Case 5:31-cv-00012-ABC-DEF Doc #: 12 Filed: 06/09/31 1 of 9. PageID #: 1234", "PageID.123",
+        ):
+            self.assertTrue(us_lower._STAMP.match(line), line)
+        for line in (
+            "appeal was timely filed on May 3, 2031, and the kite", "Appeal was filed on 3 May 2031.", "case filed by the owner of the kite", "Case No. 31-4567 was filed in May", "document filed under seal shows",
+            "Document 74, filed on June 9, tells of the wind", "case, the document 12 days later", "Case 31-4567, which the owner filed 3 days late,",
+        ):
+            self.assertFalse(us_lower._STAMP.match(line), line)
+
     def test_a_court_and_a_docket_number_find_one_paper(self) -> None:
         for asked in ("ca7 31-4567", "7th Cir. No. 31-4567", "CA7 31-04567", "USCOURTS-ca7-31-04567", "USCOURTS-CA7-31-04567-0", "https://www.govinfo.gov/content/pkg/USCOURTS-ca7-31-04567/pdf/USCOURTS-ca7-31-04567-0.pdf", "https://www.govinfo.gov/app/details/USCOURTS-ca7-31-04567/USCOURTS-ca7-31-04567-0"):
             with self.subTest(asked):

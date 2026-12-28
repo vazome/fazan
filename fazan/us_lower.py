@@ -87,7 +87,11 @@ def asked_for(asked: str) -> tuple[str, str] | None:
 
 # ---------------- the print ----------------
 
-_STAMP = re.compile(r"^\W*(?:USCA ?\d* |Appellate |USDC \w+ |United States Court of Appeals )?(?:Case|Appeal|Document):? .{0,60}?\b(?:Doc\b|Document\b|Filed\b|DktEntry\b|ID:|Page:? \d).*|^\W*(?:<pageID>|Page ?ID ?[.#:].*|Entry ID: \d+|Date Filed: [\d/]+)\W*$", re.I)
+# The line that the clerk's system prints on each page. It has capitals, the docket number, and a number behind the next word: "appeal was filed on May 3" is text.
+_STAMP = re.compile(
+    r"^\W*(?:USCA ?\d* |Appellate |USDC \w+ |United States Court of Appeals )?(?-i:Case|CASE|Appeal|Document):? ?(?:#|No\. ?)?(?:\d+:)?\d[\w-]*\b.{0,60}?(?-i:\bDoc(?:ument|\.)?|\b(?:Date )?Filed|\bDktEntry|\bID|\bPage) ?[:#]{0,2} ?#?\d.*"
+    r"|^\W*(?:<pageID>|Page ?ID ?[.#:].*|Entry ID: \d+|Date Filed: [\d/]+)\W*$", re.I
+)
 _STAMPED = re.compile(r"(?<!\d)(\d{1,2})/(\d{1,2})/((?:20|19)?\d{2})(?!\d)")
 _NUMBER = re.compile(r"\W{0,3}(?:page )?\d{1,3}(?: of \d{1,3})?\W{0,3}", re.I)
 _TITLE = r"(?:(?:Senior|Chief|Acting|United States|U\. ?S\.|Circuit|District|Bankruptcy|Magistrate|Appellate|Presiding|Court of International Trade) )*(?:Judges?|Justices?)|C\. ?J\.|JJ?\."
