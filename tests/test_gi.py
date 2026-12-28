@@ -161,6 +161,13 @@ class Gibraltar(CountryCase):
         for day, words in (("20200331", OLD), ("20200401", NEW)):
             self.assertIn(words, self.run_law("text", ACT, "--article", "s. 2(1)", "--as-of", day)[1])
 
+    def test_an_old_text_that_already_holds_a_later_change_proves_nothing(self) -> None:
+        self.site[f"{FILES}15-05-2010.pdf"] = SECOND
+        record, _ = self.compare("2015-01-01", "2021-01-01")
+        self.assertEqual(record["decision"], "incomplete")
+        self.assertIn("already holds a change of 2020-04-01", " ".join(record["gaps"]))
+        self.assertEqual(self.compare("2015-01-01", article="1")[0]["decision"], "same", "the change is not about section 1")
+
     def test_the_act_starts_on_the_day_of_the_table_and_not_of_the_version(self) -> None:
         # The first text is of 15 May 2010, and the act started on 1 June 2010.
         self.assertEqual(self.state("2010-05-20", "2010-06-01"), ["not_yet_in_force", "in_force", "in_force"])

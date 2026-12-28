@@ -183,6 +183,9 @@ def wording(place: Place, act: Act, article: str, day: str) -> Wording:
         return none("not_yet_in_force", f"NOT YET IN FORCE on this date: the provision {'has no day of its start yet' if starts == NEVER else f'started on {starts}'}", "", version)
     if act.staged[0]:  # the first day of the act is not the first day of each provision
         units = [replace(u, since="") if u.since and u.since < act.staged[0] else u for u in units]
+    # A source can put a change into a text that it already has, or date a text back: the words then came later than the day.
+    young = {b.name: b for u in units for b in u.changed_by if b.day > day}
+    came = [f"the text that the source has for {_iso(day)} already holds a change of {_iso(b.day)}, by {b.name}: the words of {_iso(day)} are not known. Read that act" for b in young.values()]
     several = len(units) if len({u.key for u in units}) < len(units) else 1
     early = bool(act.staged[0]) and day < act.staged[0]
     gone = all(u.gone for u in units)
@@ -192,7 +195,7 @@ def wording(place: Place, act: Act, article: str, day: str) -> Wording:
         "\n\n".join("\n".join([u.title, *u.lines]) for u in units),
         tuple(units),
         version,
-        (*version.text.doubts, *(u.doubt for u in units if u.doubt), *([f"some provisions of {act.id} started only later than the others, and it is not known here whether this one had on {_iso(day)}: read {act.staged[1]}"] if early and not gone else [])),
+        (*version.text.doubts, *(u.doubt for u in units if u.doubt), *came, *([f"some provisions of {act.id} started only later than the others, and it is not known here whether this one had on {_iso(day)}: read {act.staged[1]}"] if early and not gone else [])),
     )
 
 
