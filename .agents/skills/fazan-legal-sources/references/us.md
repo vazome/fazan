@@ -1,6 +1,6 @@
 # US federal law: statutes (US Code) and regulations (eCFR)
 
-**Not here: state law, court rulings (for federal courts and immigration appeals see the end of this page), laws outside the Code, rules of courts.** The statutes of some states are in [us-states.md](us-states.md). A question often needs the statute, the regulation made under it and rulings: say in the answer what you did not look into.
+**Not here: state law, court rulings (for federal courts, immigration appeals and New York courts see the end of this page), laws outside the Code, rules of courts.** The statutes of some states are in [us-states.md](us-states.md). A question often needs the statute, the regulation made under it and rulings: say in the answer what you did not look into.
 
 ```bash
 fazan search --in us gun control act              # an act by its popular name, with the sections beside it
@@ -144,3 +144,14 @@ fazan law courts text us-bia "24 I&N Dec. 824"            # a decision by its fi
 - **Headnotes** are saved as a note. Quote the decision itself.
 - **Dissents and concurring opinions** stand under "Separate opinion". Name the member.
 - **Volumes 10 to 20 are scans** with wrong letters: compare each quotation with the PDF. When the day cannot be read, nothing is saved, and a person has to look.
+
+## New York courts
+
+`fazan law courts text us-ny "2020 NY Slip Op 00999"` reads one decision of the New York State courts, from the end of 2003 on. It takes the slip opinion number or the address of the page.
+
+- **No search.** The search of the site asks for a person. Ask the user to search at https://www.nycourts.gov/reporter/ and to give you the number. A citation such as "35 NY3d 1" is not enough.
+- **Numbers 30000 to 39999** are mostly trial court decisions that exist only as a scanned PDF. Fazan does not read them, and "no page" does not show that there is no decision.
+- **"(U)"** after the number means that the opinion is uncorrected and will not be printed in the Official Reports. The command warns of it: say so when you quote one.
+- **Dissents and concurring opinions** get a heading of their own, and `fazan check` warns when a quotation comes from one. When the text speaks of one and the command did not find where it begins, it says so: read whose words you quote. The notes at the end of the page belong to all the opinions together and stand under "Speaker not marked": look for the number of the note in the text.
+- **Pages.** The marks for the pages of the printed reports are left out of the text. For a pin cite, look at the page itself.
+- **Later history.** Nothing here tells whether a higher court reversed the decision. Say that this was not checked.

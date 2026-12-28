@@ -612,3 +612,54 @@ class TestWipoPanels(CourtCase):
         self.assertEqual(self.find("kite", self.site(results="<p>Sorry</p>"))[0], EXIT_UPSTREAM)
         self.assertEqual(self.find("kite", self.site(), "--to", "20200101")[0], EXIT_USAGE)
         self.assertIn("courts text wipo", sources.find("D2024-0001")[0]["use"])
+
+
+class TestNewYork(CourtCase):
+    country = "us-ny"
+
+    def page(self, *, number: str = "2024 NY Slip Op 90123 [99 NY3d 217]", day: str = "December 19, 2024", court: str = "Court of Appeals", state: str = "As corrected through Wednesday, May 8, 2025", dissent: str = "Rope, J. (dissenting).") -> httpx.Response:
+        head = "".join(f'<tr><td align="center">{x}</td></tr>' for x in ("<B>Kite v String</B>", number, day, "Wind, J.", court, "Published by New York State Law Reporting Bureau pursuant to Judiciary Law &sect; 431.", state))
+        return httpx.Response(200, headers={"content-type": "text/html"}, text=(
+            f"<HTML><HEAD><TITLE>Kite v String (2024 NY Slip Op 90123)</TITLE></HEAD><BODY><table>{head}</table><font>[*1]</font><p>A. Kite, Appellant,</p><p>v</p><p>B. String, Respondent.</p><p>{{**99 NY3d at 219}} OPINION OF THE COURT</p><p>Wind, J.</p>"
+            f"<p>A kite is a chattel[*2] and belongs to {{**99 NY3d at 220}}the person who holds the string.</p><p>{dissent}</p><p>I dissent and vote to reverse.</p><p>I would hold that a kite belongs to nobody at all.[FN1]</p>"
+            "<p>Judges Gale and Breeze concur. Judge Rope dissents in an opinion.</p><p>Order affirmed, with costs to the kite.</p><p>Footnotes</p><p>Footnote 1:The string was never found by anybody.</p></BODY></HTML>"
+        ))
+
+    def test_a_decision_without_the_marks_of_its_pages(self) -> None:
+        for asked in ("2024 NY Slip Op 90123", "Kite v String, 2024 N.Y. Slip Op. 90123(U)", "https://www.nycourts.gov/reporter/3dseries/2024/2024_90123.htm"):
+            with self.subTest(asked):
+                code, rows, err = self.ask(asked, self.page())
+                self.assertEqual(code, 0, err)
+        r = rows[1]
+        self.assertEqual((r["id"], r["decision_date"], r["court"], r["reported_as"], r["jurisdiction"], r["separate_opinions"]), ("2024 NY Slip Op 90123", "2024-12-19", "Court of Appeals (New York)", "99 NY3d 217", "us", 1))
+        good = self.check("A kite is a chattel and belongs to the person who holds the string")
+        self.assertEqual((good["result"], [w for w in good["warnings"] if "stand under" in w]), ("passed", []))
+        self.assertEqual(self.check("A kite is a chattel and belongs to the person who cut the string")["result"], "blocked")
+        self.assertIn("Separate opinion", " ".join(self.check("I would hold that a kite belongs to nobody at all")["warnings"]))
+        self.assertNotIn("stand under", " ".join(self.check("Order affirmed, with costs to the kite")["warnings"]))
+        self.assertIn("Speaker not marked", " ".join(self.check("The string was never found by anybody")["warnings"]))  # a note of the dissent, printed after the vote
+
+    def test_the_line_of_the_votes(self) -> None:
+        for line in ("Chief Judge Wind and Judges Gale and Breeze concur. Judge Rope dissents in an opinion.", "Wind, J.P., Gale and Rope, JJ., concur.", "WIND, J.P., GALE, BREEZE and ROPE, JJ., concur.", "Concur—Wind, J.P., Gale, Rope, JJ."):
+            self.assertTrue(courts._NY_VOTE.match(line), line)
+        for line in ("I dissent and vote to reverse.", "Judge Wind and the majority concur in a rule that nobody asked for.", "Other courts concur in this view."):
+            self.assertFalse(courts._NY_VOTE.match(line), line)
+
+    def test_an_opinion_that_will_not_be_printed_and_a_dissent_that_was_not_found(self) -> None:
+        _, rows, err = self.ask("2024 NY Slip Op 90123", self.page(number="2024 NY Slip Op 90123(U)", state="This opinion is uncorrected and will not be published in the printed Official Reports.", dissent="Rope writes:"))
+        self.assertEqual(rows[1]["id"], "2024 NY Slip Op 90123(U)")
+        self.assertIn("uncorrected and will not be published", err)
+        self.assertIn("did not find where it begins", err)
+
+    def test_a_missing_page_answers_200(self) -> None:
+        gone = httpx.Response(200, text="<html><title>404 ERROR - N.Y. State Courts</title><body>Sorry</body></html>")
+        self.assertIn("does not show that there is none", self.refused("2024 NY Slip Op 90123", gone, EXIT_NOT_FOUND))
+        self.refused("2024 NY Slip Op 90123", httpx.Response(403, text="<html><title>Just a moment...</title></html>"), EXIT_UPSTREAM)
+        self.refused("2024 NY Slip Op 90123", self.page(number="2024 NY Slip Op 90124"), EXIT_NOT_FOUND)
+        self.refused("2024 NY Slip Op 90123", self.page(day="soon"), EXIT_NOT_FOUND)
+        self.refused("2024 NY Slip Op 90123", self.page(court="Kite Club"), EXIT_NOT_FOUND)
+        self.refused("99 NY3d 217", self.page(), EXIT_USAGE)
+
+    def test_the_search_is_left_to_a_person(self) -> None:
+        self.assertEqual((self.find("kite", self.page())[0], self.requests), (EXIT_USAGE, []))
+        self.assertIn("courts text us-ny", sources.find("2024 NY Slip Op 01234")[0]["use"])

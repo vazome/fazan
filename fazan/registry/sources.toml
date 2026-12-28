@@ -204,6 +204,11 @@ names = ["Executive Office for Immigration Review", "EOIR", "Board of Immigratio
 homepage = "https://www.justice.gov/eoir"
 
 [[body]]
+id = "us-ny-reporter"
+names = ["New York State Law Reporting Bureau", "New York Official Reports", "New York Court of Appeals", "New York courts"]
+homepage = "https://www.nycourts.gov/reporter/"
+
+[[body]]
 id = "us-cases"
 names = ["Caselaw Access Project", "US case law", "US state courts", "US state cases", "Harvard Law School Library"]
 homepage = "https://case.law"
@@ -1709,6 +1714,15 @@ command = "fazan law courts text us-bia \"<citation, such as 24 I&N Dec. 824>\""
 holds = "precedent decisions of the US Board of Immigration Appeals and of the Attorney General from volume 10 of the I&N Decisions on, by citation; a search by words reads the summaries of the newest eight volumes. The lists tell of later decisions of the same two that overruled one, never of what the courts of appeals did"
 automation = "allowed"
 checked = 2026-12-27
+
+[[source]]
+id = "us/ny-decisions"
+bodies = ["us-ny-reporter"]
+url = "https://www.nycourts.gov/reporter/"
+command = "fazan law courts text us-ny \"<2020 NY Slip Op 00999>\""
+holds = "decisions of the Court of Appeals, the Appellate Division and other courts of New York State, one at a time by slip opinion number, from the end of 2003 on. No search: the site asks for a person first. Many trial court decisions, numbered 30000 to 39999, exist only as a PDF that Fazan does not read. Nothing tells whether a decision was later reversed"
+automation = "allowed"
+checked = 2026-12-28
 
 [[source]]
 id = "us/scotus"
