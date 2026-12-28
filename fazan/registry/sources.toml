@@ -209,6 +209,26 @@ names = ["New York State Law Reporting Bureau", "New York Official Reports", "Ne
 homepage = "https://www.nycourts.gov/reporter/"
 
 [[body]]
+id = "us-il-courts"
+names = ["Illinois Courts", "Supreme Court of Illinois", "Illinois Supreme Court", "Illinois Appellate Court", "Illinois Official Reports"]
+homepage = "https://www.illinoiscourts.gov"
+
+[[body]]
+id = "us-sd-courts"
+names = ["Supreme Court of South Dakota", "South Dakota Supreme Court", "South Dakota Unified Judicial System"]
+homepage = "https://ujs.sd.gov/supreme-court/"
+
+[[body]]
+id = "us-me-courts"
+names = ["Supreme Judicial Court of Maine", "Maine Supreme Judicial Court", "Maine Law Court", "State of Maine Judicial Branch"]
+homepage = "https://www.courts.maine.gov/courts/sjc/"
+
+[[body]]
+id = "us-wa-courts"
+names = ["Washington State Courts", "Washington Supreme Court", "Washington State Supreme Court", "Washington Court of Appeals"]
+homepage = "https://www.courts.wa.gov/opinions/"
+
+[[body]]
 id = "us-cases"
 names = ["Caselaw Access Project", "US case law", "US state courts", "US state cases", "Harvard Law School Library"]
 homepage = "https://case.law"
@@ -1756,6 +1776,42 @@ bodies = ["us-ny-reporter"]
 url = "https://www.nycourts.gov/reporter/"
 command = "fazan law courts text us-ny \"<2020 NY Slip Op 00999>\""
 holds = "decisions of the Court of Appeals, the Appellate Division and other courts of New York State, one at a time by slip opinion number, from the end of 2003 on. No search: the site asks for a person first. Many trial court decisions, numbered 30000 to 39999, exist only as a PDF that Fazan does not read. Nothing tells whether a decision was later reversed"
+automation = "allowed"
+checked = 2026-12-28
+
+[[source]]
+id = "us/il-decisions"
+bodies = ["us-il-courts"]
+url = "https://www.illinoiscourts.gov/top-level-opinions/"
+command = "fazan law courts search us-il \"<phrase>\", then fazan law courts text us-il \"<2019 IL 123186>\""
+holds = "opinions of the Supreme Court and the Appellate Court of Illinois, and orders under Rule 23, by their public-domain number (from 2011) and by a phrase of their text. The site says of each whether it is a slip opinion, released or final. Older opinions without such a number are there for a person. Nothing tells whether a decision was later reversed"
+automation = "allowed"
+checked = 2026-12-28
+
+[[source]]
+id = "us/sd-decisions"
+bodies = ["us-sd-courts"]
+url = "https://ujs.sd.gov/supreme-court/opinions/"
+command = "fazan law courts text us-sd \"<2009 S.D. 41>\""
+holds = "opinions of the Supreme Court of South Dakota from 2006 on, by number and by words of the name of the case. They are slip opinions: the North Western Reporter is official. Nothing tells whether a decision was later reversed"
+automation = "allowed"
+checked = 2026-12-28
+
+[[source]]
+id = "us/me-decisions"
+bodies = ["us-me-courts"]
+url = "https://www.courts.maine.gov/courts/sjc/opinions.html"
+command = "fazan law courts text us-me \"<2024 ME 10>\""
+holds = "opinions of the Supreme Judicial Court of Maine from 2019 on, one at a time by number. No search: the list of the court does not reach programs whole. Nothing tells whether a decision was later reversed"
+automation = "allowed"
+checked = 2026-12-28
+
+[[source]]
+id = "us/wa-decisions"
+bodies = ["us-wa-courts"]
+url = "https://www.courts.wa.gov/opinions/"
+command = "fazan law courts text us-wa <101576-3>"
+holds = "opinions of the Supreme Court and the Court of Appeals of Washington State from 2013 on, by docket number; the published ones also by words of the name of the case and by year. They are slip opinions: the printed Washington Reports are official. Nothing tells whether a decision was later reversed"
 automation = "allowed"
 checked = 2026-12-28
 

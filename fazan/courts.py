@@ -17,7 +17,7 @@ from urllib.parse import quote, urlencode, urljoin
 
 from lxml import html as lxml_html
 
-from fazan import _law
+from fazan import _law, us_state_courts
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info
 from fazan.const_courts import IMAGE, SEPARATE, TOOL, Court, Decision, Found, Page, Query, _absent, _day_first, _parts, _unread, day_in, lines_of, register
 from fazan.passages import note
@@ -1454,6 +1454,7 @@ COURTS = {
         "New York State Law Reporting Bureau (https://www.nycourts.gov/reporter/)", "Published under section 431 of the Judiciary Law; no terms of reuse found", "2020 NY Slip Op 00999", _ny_parse, _ny_read, _ny_search,
         "no search here, only reading by slip opinion number: the site asks for a person before it searches",
     ),
+    **us_state_courts.COURTS,
     "jp": Court(
         "Supreme Court of Japan", "Japanese", "not said: published by the court, with names replaced",
         "Courts in Japan (https://www.courts.go.jp/hanrei/)", "Judgments are free of copyright in Japan; the site asks that its content is not changed", "平成24(受)2280", _jp_parse, _jp_read, _jp_search,
@@ -1463,4 +1464,4 @@ COURTS = {
 
 
 def add_parser(top: Any) -> None:
-    register(top, "courts", "", COURTS, "Decisions of courts and tribunals", {"days": " (not for hk, cz-admin, us-bia, be, wipo and us-ny)", "limit": "; hk shows 10 at most, ee 25, jp 30, cz-admin 40"})
+    register(top, "courts", "", COURTS, "Decisions of courts and tribunals", {"days": " (not for hk, cz-admin, us-bia, be, wipo, us-ny, us-sd and us-me)", "limit": "; hk shows 10 at most, us-sd 20, ee 25, jp 30, cz-admin 40"})
