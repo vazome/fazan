@@ -99,14 +99,20 @@ GEORGIAN_MONTHS = "იანვრ თებერვლ მარტ აპრ�
 _GEORGIAN = re.compile(rf"\b(\d{{4}}) წლის (\d{{1,2}}) ({'|'.join(GEORGIAN_MONTHS)})")
 
 
+# "z dniem 1 stycznia 2026 r."
+_POLISH_MONTHS = "stycznia lutego marca kwietnia maja czerwca lipca sierpnia września października listopada grudnia".split()
+_POLISH = re.compile(rf"\b(\d{{1,2}}) ({'|'.join(_POLISH_MONTHS)}) (\d{{4}})\b", re.I)
+
+
 def dates_in(text: str) -> list[str]:
-    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Danish, Norwegian, Swedish, Finnish, Estonian, Czech, Slovak, Latvian, Georgian, Japanese or Chinese (years of the Republic), as YYYYMMDD."""
+    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Danish, Norwegian, Swedish, Finnish, Estonian, Czech, Slovak, Latvian, Polish, Georgian, Japanese or Chinese (years of the Republic), as YYYYMMDD."""
     estonian = {f"{before or after}{_ESTONIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for before, d, m, after in _ESTONIAN.findall(text) if before or after}
     czech = {f"{y}{_CZECH_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _CZECH.findall(text)}
     slovak = {f"{y}{_SLOVAK_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _SLOVAK.findall(text)}
     latvian = {f"{y}{_LATVIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for y, d, m in _LATVIAN.findall(text)}
     georgian = {f"{y}{GEORGIAN_MONTHS.index(m) + 1:02d}{int(d):02d}" for y, d, m in _GEORGIAN.findall(" ".join(text.split()))}
-    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)} | estonian | czech | slovak | latvian | georgian | japanese.dates(text))
+    polish = {f"{y}{_POLISH_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _POLISH.findall(text)}
+    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)} | estonian | czech | slovak | latvian | polish | georgian | japanese.dates(text))
 
 
 def _check_date8(val: str | None, flag: str) -> str | None:

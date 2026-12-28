@@ -58,6 +58,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Portuguese acts with a consolidated text | `fazan search --in pt <words>`, `fazan law pt text pt/lei/7/2009 --article 366 --as-of YYYYMMDD` | [pt.md](references/pt.md) |
 | Finnish acts and decrees | `fazan search --in fi <words>`, `fazan law fi text fi/2001/55 --article 7:2 --as-of YYYYMMDD` | [fi.md](references/fi.md) |
 | Costa Rican laws, decrees and regulations (SINALEVI) | `fazan search --in cr <words>`, `fazan law cr text cr/23655 --article 67 --as-of YYYYMMDD` | [cr.md](references/cr.md) |
+| Polish acts with a consolidated text since 2012 | `fazan search --in pl <words>`, `fazan law pl text pl/1974/141 --article 25 --as-of YYYYMMDD` | [pl.md](references/pl.md) |
 | Irish acts with a revised text | `fazan search --in ie <words>`, `fazan law ie text ie/2004/act/27 --article 34` | [ie.md](references/ie.md) |
 | [Norwegian](https://lovdata.no) acts and central regulations, today's text; proven back to the last change | `fazan search --in no <words>`, `fazan law no text no/lov/2005-06-17-62 --article 14-9` | [no.md](references/no.md) |
 | [Swedish](https://data.riksdagen.se) acts and ordinances, today's text; proven back to the last change | `fazan search --in se <words>`, `fazan law se text se/1982:80 --article 7` | [se.md](references/se.md) |

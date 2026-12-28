@@ -144,6 +144,10 @@ COUNTRIES = {
             "ie", "Ireland", "ie/2004/act/27", "34", (".revisedacts.lawreform.ie", ".irishstatutebook.ie"),
             "Text of the acts: Houses of the Oireachtas, Oireachtas (Open Data) PSI Licence (https://www.irishstatutebook.ie). Notes and revision: Law Reform Commission (https://revisedacts.lawreform.ie), CC BY 4.0. An administrative consolidation: the act itself is the one that was passed.", "English",
         ),
+        Country(
+            "pl", "Poland", "pl/1974/141", "25", (".api.sejm.gov.pl", ".isap.sejm.gov.pl"),
+            "Dziennik Ustaw, through the API of the Kancelaria Sejmu RP (https://api.sejm.gov.pl/eli). Consolidated texts (teksty jednolite), read from the PDFs and laid out again here: the PDF counts.", "Polish",
+        ),
     )
 }
 PLACES: dict[str, Country | State | Region] = {**COUNTRIES, **STATES, **REGIONS}  # the US states share the module `us_states`; a region names its module
@@ -281,6 +285,12 @@ _FORMS = (
         r"(?:ie/|(?:https?://)?(?:www\.irishstatutebook|irishstatutebook|revisedacts\.lawreform)\.ie/eli/)(?P<id>\d{4}/act/\d+)(?P<provision>/(?:section|schedule)/\w+)?"
         r"(?:/(?:front|enacted|revised|en|ga|html|print|pdf))*/?(?:[?#].*)?", re.I
     )),
+    # A Polish act by its year and position in Dziennik Ustaw, pl/1974/141, as people cite it, "Dz.U. 1974 nr 24 poz. 141", or its address.
+    ("pl", "pl", _ALL, re.compile(
+        r"(?:pl/(?:DU/)?(?P<id>\d{4}/\d+)|(?P<cited>Dz\. ?U\. ?(?:z )?\d{4}(?: r\.)?,?(?: Nr \d+,?)? poz\. ?\d+)"
+        r"|https?://isap\.sejm\.gov\.pl/isap\.nsf/DocDetails\.xsp\?id=(?P<address>WDU\d{11})"
+        r"|https?://(?:api\.sejm\.gov\.pl/eli/acts|eli\.gov\.pl/eli)/DU/(?P<eli>\d{4}/\d+)(?:/[\w./]*)?)", re.I
+    )),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
     ("uk", "uk", _ALL, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
@@ -340,6 +350,11 @@ def _written(source: str, number: str) -> str:
         return f"se/{number.replace('-', ':')}"
     if source == "de":
         return f"de/{number.lower()}"
+    if source == "pl":
+        if packed := re.fullmatch(r"WDU(\d{4})\d{3}(\d{4})", number, re.I):
+            return f"pl/{packed[1]}/{int(packed[2])}"
+        parts = re.findall(r"\d+", number)
+        return f"pl/{parts[0]}/{int(parts[-1])}"
     if source == "ie":
         return f"ie/{number.lower()}"
     if source == "li":

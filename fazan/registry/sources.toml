@@ -1909,10 +1909,11 @@ checked = 2026-12-26
 id = "pl/laws"
 bodies = ["pl-law"]
 url = "https://api.sejm.gov.pl/eli/"
-holds = "Polish law from the parliament. Search by title: https://api.sejm.gov.pl/eli/acts/search?title=WORD&publisher=DU; an act and what changed it: https://api.sejm.gov.pl/eli/acts/DU/YEAR/NUMBER; its text: the same address with /text.pdf. A consolidated text leaves out later changes"
+command = "fazan search --in pl <words>, then fazan compare <number> <article>"
+holds = "Polish acts from the parliament, compared by date with the consolidated texts printed since 2012 and their footnotes. An act changed since its last consolidated text stays unknown from that change on. One text by hand: https://api.sejm.gov.pl/eli/acts/DU/YEAR/NUMBER/text.pdf. Regulations, local law and judgments are not covered"
 law = true
 automation = "allowed"
-checked = 2026-12-25
+checked = 2026-12-27
 
 [[source]]
 id = "it/constitutional-court"
