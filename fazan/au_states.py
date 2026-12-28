@@ -56,7 +56,7 @@ SITES = {
 }
 
 
-READERS = {"au-sa": "au_states_sa"}  # state -> its module, with a Book and a function search
+READERS = {"au-sa": "au_states_sa", "au-wa": "au_states_wa"}  # state -> its module, with a Book and a function search
 CODES = (*SITES, *READERS)
 
 
@@ -714,6 +714,10 @@ class Book:
         """(an act that changed the law, as it was made; the address for people)."""
         return _parsed(self.code, maker, f"view/xml/asmade/{maker}"), f"https://{self.site.host}/view/html/asmade/{maker}"
 
+    def speaks(self, rule: Unit, made: File) -> bool:
+        """Whether a rule in an act that changed several laws can be about this one. A reader that knows better says so."""
+        return True
+
     def rules(self, key: str, makers: list[str], new: bool) -> tuple[Rules, dict[str, bool]]:
         """(act -> its title, the passages printed, how many of them are rules on older cases; what is open).
 
@@ -894,14 +898,14 @@ def _rules(book: Book, key: str, makers: list[str], covered: set[str], out: Rule
             gaps[f"{maker} changed this provision, and its own text could not be read here: {read or 'the site has none as it was made'}. Look at {where} for rules on older cases"] = maker not in covered
             continue
         aimed = [u for u in read.rules()]
-        fit, rest = _choose(aimed, key)
+        fit, rest = _choose([u for u in aimed if book.speaks(u, read)], key)
+        rest += [u for u in aimed if not book.speaks(u, read)]
         begins = [u for u in read.units if u.lines and u not in fit and not u.key.startswith("sch") and re.search(r"\bcommence", u.title, re.I)][:1]
         if rest:
             gaps[f"{maker} ({read.title}) has more rules on older cases, not printed here: {'; '.join(f'{u.label} ({u.title})' for u in rest[:10])}. See whether one is about your case: {where}"] = False
         elif not aimed and maker not in covered:
             gaps[f"no transitional provision was found in {maker} ({read.title}), which changed this provision, nor in the act itself: look at {where}"] = False
-        if fit or begins:
-            out[f"{book.code}/{maker}"] = (read.title, [_passage(u, key) for u in (*begins, *fit)], len(fit))
+        out[f"{book.code}/{maker}"] = (read.title, [_passage(u, key) for u in (*begins, *fit)] or [f"{OUR_NOTE}it was read, and it has no rule on older cases that speaks of this provision"], len(fit))
     return out, gaps
 
 

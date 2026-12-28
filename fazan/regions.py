@@ -55,6 +55,11 @@ AUSTRALIA: tuple[Region, ...] = (
         "Despite any headers, footers or other markings, this legislation is NOT published under the Legislation Revision and Publication Act 2002. To access legislation that is published under the Legislation Revision and Publication Act 2002, please go to www.legislation.sa.gov.au.", "English",
         (r"https?://www\.legislation\.sa\.gov\.au/lz\?path=(?:/|%2F)c(?:/|%2F)(?P<id>[ar](?:/|%2F)[^#&]+)", r"https?://www\.legislation\.sa\.gov\.au/_legislation-documents/lz/c/(?P<id>[ar]/[\w-]+)/\S*"), False, titled=True,
     ),
+    Region(
+        "au-wa", "Western Australia", "au_states", r"[as]\d{1,6}", "au-wa/a693", "30", (".legislation.wa.gov.au",),
+        "Based on content from the Western Australian Legislation website, CC BY 4.0, © State of Western Australia. For the latest information on Western Australian legislation, visit www.legislation.wa.gov.au. The PDF is the official version.", "English",
+        (r"https?://www\.legislation\.wa\.gov\.au/legislation/statutes\.nsf/law_(?P<id>[as]\d{1,6})(?:_[a-z]+)?\.html(?:&\S*)?",), False,
+    ),
 )
 SWITZERLAND: tuple[Region, ...] = (
     _canton("ch-be", "Bern", "661.11", "20", "belex.sites.be.ch", "BELEX, Staatskanzlei des Kantons Bern", "German or French", www=True),

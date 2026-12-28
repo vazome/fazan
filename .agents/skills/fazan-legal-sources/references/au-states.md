@@ -1,6 +1,6 @@
 # Laws of Australian states
 
-Acts and regulations of Queensland, South Australia and Tasmania, compared by date. **Not here: court rulings, federal law ([au.md](au.md)), and the law of the other states and territories.** Rent, most crimes, contracts and most work-safety law are state law, and a federal act can still stand above them: say in the answer what you did not look into.
+Acts and regulations of Queensland, South Australia, Tasmania and Western Australia, compared by date. **Not here: court rulings, federal law ([au.md](au.md)), and the law of the other states and territories.** Rent, most crimes, contracts and most work-safety law are state law, and a federal act can still stand above them: say in the answer what you did not look into.
 
 ```bash
 fazan search --in au-qld residential tenancies
@@ -9,7 +9,7 @@ fazan law au-tas text au-tas/act-1997-082 --article 20 --as-of 20200110
 fazan compare au-sa/a/residential-tenancies-act-1995 80
 ```
 
-- **The number** is the code of the state, then the number on its site: `act-2008-073` is Act No. 73 of 2008. Regulations are `sl-2025-0089` in Queensland and `sr-2012-122` in Tasmania. South Australia has no such number: it is `a/` for an act or `r/` for regulations and rules, then the title in small letters with dashes. The address of a law on the site works too, with its day and section.
+- **The number** is the code of the state, then the number on its site: `act-2008-073` is Act No. 73 of 2008. Regulations are `sl-2025-0089` in Queensland and `sr-2012-122` in Tasmania. South Australia has no such number: it is `a/` for an act or `r/` for regulations and rules, then the title in small letters with dashes. Western Australia has the number of its page: `a693` for an act, `s4744` for regulations. The address of a law on the site works too, with its day and section.
 - **A provision** is `57`, `57A`, `"Schedule 1"` or `"Schedule 1 section 302"`. `57(1)` gives the whole section. The Criminal Codes are schedules of their acts: write the number alone.
 
 | State | Number | The words of a day are proven by |
@@ -17,6 +17,7 @@ fazan compare au-sa/a/residential-tenancies-act-1995 80
 | Queensland | `au-qld/act-2008-073` + `57` | the site's version for that day. Older versions are converted PDFs without sections: in the two acts tested they end in 2014 and 2015 |
 | South Australia | `au-sa/a/residential-tenancies-act-1995` + `80` | the site's RTF file for that day, which names its own first and last day. In the acts tested the files begin in November 2003; older versions are PDFs |
 | Tasmania | `au-tas/act-1997-082` + `20` | the site's version for that day, from about 1 February 1997 |
+| Western Australia | `au-wa/a693` + `30` | the site's HTML file for that day, in the tenancy act from 15 November 2005 |
 
 ## What stops you, and why
 
@@ -26,6 +27,7 @@ fazan compare au-sa/a/residential-tenancies-act-1995 80
 - **"the site says of this version":** a note of the site. It can tell of another law that changed how this one worked without touching its words, as in 2020 to 2022. Read that law.
 - **"has more rules ... which do not name this provision":** the act keeps rules on older cases and none names your section. Read their titles.
 - **"the act ended on ...":** look for the act that ended it and its savings. South Australia names it, the other sites do not.
+- **"changed this provision, and its own text could not be read here":** open the act or the regulations at the address given and look for rules on older cases.
 - **"does not name the law that did it":** open the legislative history of the act on the site.
 
 ## Queensland
@@ -48,6 +50,13 @@ fazan compare au-sa/a/residential-tenancies-act-1995 80
 - The site prints sections that have not started like all others. The tool reads section 2 and the proclamations. If no single day is found for the whole act, the first two years stay incomplete, and up to ten years it is an open point.
 - A note under the section names each change and the day from which it applied.
 
+## Western Australia
+
+- The site leaves out what has not started and says so. Such a section is NOT YET IN FORCE here.
+- The rules on older cases can stand in the act itself, in the notes at its end, or in the act that made the change. The tool looks in all three. That last act is shown as `no-11-of-2024`: find it on the site under "Acts as passed", by its year.
+- Regulations that change other regulations (`sl-2024-143`, or a page of the Gazette) are not read: the comparison is then incomplete until you have looked.
+- The PDF is the official version. The tool reads the HTML file of the same version.
+
 ## Reading the text
 
 - `text of the act since` is the start of the version of the whole act. The section can be older.
@@ -56,4 +65,4 @@ fazan compare au-sa/a/residential-tenancies-act-1995 80
 
 ## Other states and territories
 
-No comparison here. Give the person the official site: [New South Wales](https://legislation.nsw.gov.au), [Victoria](https://www.legislation.vic.gov.au), [Western Australia](https://www.legislation.wa.gov.au), [ACT](https://www.legislation.act.gov.au), [Northern Territory](https://legislation.nt.gov.au).
+No comparison here. Give the person the official site: [New South Wales](https://legislation.nsw.gov.au), [Victoria](https://www.legislation.vic.gov.au), [ACT](https://www.legislation.act.gov.au), [Northern Territory](https://legislation.nt.gov.au).

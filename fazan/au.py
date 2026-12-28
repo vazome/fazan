@@ -43,6 +43,7 @@ _OVER = {"Repealed": "was repealed", "Ceased": "ceased", "NeverEffective": "neve
 _AIMED = re.compile(r"\b(?:transitional|savings?|application(?! (?:for|to|by|form|fee|is|must|may)\b))\b", re.I)
 _OWN = re.compile(r"\b(?:transitional|savings?|application provisions?|application of (?:the )?(?:amendments|amending))\b", re.I)  # in the act itself, where "Application of this Division" is no such rule
 _PLACES = r"(?:sub)?(?:sections?|regulations?|rules?|clauses?|paragraphs?|subparagraphs?)"
+_FRAME = re.compile(r"\b(?:In this (?:section|clause|item|Part|Division|Schedule)|This (?:section|clause|item|subsection|subclause) (?:applies|does not apply)|Despite (?:sub)?(?:section|clause))\b")  # says what the rest of the rule means or covers
 _NAMES_ANY = re.compile(rf"\b{_PLACES}\s+(?:\d|[A-Z]{{1,3}}\d)", re.I)
 _MONTHS = {m[:3]: n for m, n in _law.MONTHS.items() if m in "january february march april may june july august september october november december".split()}
 _DAY = re.compile(r"\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)[a-z]*\.? (\d{4})\b")
@@ -96,7 +97,7 @@ def _named(a: argparse.Namespace) -> str:
     """The register's id of the act asked for, such as C2004A03712."""
     found = recognise(a.id)
     if found is None or found.source != "au":
-        die(f"{a.id!r} is not the id of an Australian federal law: write it with au/ in front, such as au/C2009A00028. Find it with `fazan search --in au WORDS`. Of the states, Queensland (au-qld), South Australia (au-sa) and Tasmania (au-tas) are covered", EXIT_USAGE, tool=TOOL)
+        die(f"{a.id!r} is not the id of an Australian federal law: write it with au/ in front, such as au/C2009A00028. Find it with `fazan search --in au WORDS`. Of the states, Queensland (au-qld), South Australia (au-sa), Tasmania (au-tas) and Western Australia (au-wa) are covered", EXIT_USAGE, tool=TOOL)
     number = found.id.removeprefix("au/")
     if number[5] == "C":  # one version of an act, with a number of its own
         rows = _rows(_json("versions", **{"$filter": f"registerId eq '{number}'", "$top": 2}))
@@ -747,7 +748,7 @@ def _passage(unit: Unit, key: str) -> str:
         if not parts or re.match(r"\(\d+[A-Z]*\) ", line):
             parts.append([])
         parts[-1].append(line)
-    kept = [p for p in parts if _names("\n".join(p), key) or not _NAMES_ANY.search("\n".join(p))] if _names(unit.plain, key) else parts
+    kept = [p for p in parts if _names("\n".join(p), key) or _FRAME.search("\n".join(p)) or not _NAMES_ANY.search("\n".join(p))] if _names(unit.plain, key) else parts
     left = [f"{OUR_NOTE}{len(parts) - len(kept)} more paragraphs of it, about other provisions, are left out"] if len(kept) < len(parts) else []
     return "\n".join([heading(unit.headed, []), *(line for p in kept for line in p), *left])
 
