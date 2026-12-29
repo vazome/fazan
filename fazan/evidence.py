@@ -25,6 +25,7 @@ from typing import Any, Iterable
 
 from fazan import _law, doubts, passages, run_cli
 from fazan._http import EXIT_BLOCKED, EXIT_OK, EXIT_USAGE, die, now_iso
+from fazan.args import Parser
 from fazan.act import corrected
 from fazan.applicable import NO_RULE, gap_id, parse_events
 from fazan.boe_applicable import doc_key, told_later as _told_later
@@ -1058,7 +1059,7 @@ def cmd_verify(a: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(prog="fazan evidence", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = Parser(prog="fazan evidence", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("verify", help="Check a Markdown answer directly against its cited stored texts; exit 1 if blocked")
     p.add_argument("answer", help="the answer in Markdown; cited paths are relative to its folder")

@@ -13,10 +13,11 @@ from lxml import etree
 
 from fazan import at_courts, boe, boe_applicable, const_courts, courts, de_courts, eba_qa, efta_court, es_sources, eu, eu_applicable, eu_extra, fr_courts, hudoc, icj, nl_courts, open_data, run_cli, trademark, treaty_status, uk_tribunals, un_law, us_cases, us_courts, us_data, us_docs, us_states
 from fazan._http import EXIT_UPSTREAM, EXIT_USAGE, Call, call_command, die
+from fazan.args import Parser
 from fazan.act import COUNTRIES, REGIONS
 
 
-def build_parser(kind: type[argparse.ArgumentParser] = argparse.ArgumentParser) -> argparse.ArgumentParser:
+def build_parser(kind: type[argparse.ArgumentParser] = Parser) -> argparse.ArgumentParser:
     ap = kind(prog="fazan law", description=__doc__)
     top = ap.add_subparsers(dest="source", required=True)
 

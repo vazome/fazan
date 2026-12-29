@@ -34,6 +34,7 @@ from fazan._http import (
     safe_filename,
     write_artifact,
 )
+from fazan.args import Parser
 
 TOOL = "archive"
 WAYBACK_CDX = "https://web.archive.org/cdx/search/cdx"
@@ -269,7 +270,7 @@ def cmd_save(a: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="fazan archive", description=__doc__)
+    ap = Parser(prog="fazan archive", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("cdx", help="Query Wayback Machine CDX index (rate-limited, capped)")
