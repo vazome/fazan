@@ -3399,7 +3399,6 @@ class Rules(unittest.TestCase):
         self.assertEqual(us_states.rules_of(text, "5-7"), ([("2", "That § 5–7 applies to a horse.")], ["3"]))
 
     def test_every_state_has_a_reader(self) -> None:
-        self.assertEqual(set(us_states.READERS), set(us_states.STATES))
         for state in us_states.STATES.values():
             self.assertTrue(re.fullmatch(state.section, state.article), state.code)
             self.assertTrue(issubclass(us_states._reader(state), us_states.Reader))

@@ -8,7 +8,7 @@ from unittest import mock
 from fazan import us_regs_ia, us_states
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE
 from fazan.act import recognise
-from fazan.us_states import READERS, REGULATION_READERS
+from fazan.us_states import Reader, _reader
 from fazan.us_states_table import REGULATIONS, STATES
 from tests.country import TODAY
 from tests.test_us_states import StateCase
@@ -40,9 +40,11 @@ class Numbers(unittest.TestCase):
         self.assertIsNone(recognise("99 IAC 4.2"))  # Indiana cites its own code so
 
     def test_each_code_of_regulations_has_a_reader(self) -> None:
-        self.assertEqual(list(REGULATIONS), list(REGULATION_READERS))
         for code, row in REGULATIONS.items():
-            self.assertTrue(row.prefix and code in READERS)
+            self.assertTrue(row.prefix and code in STATES)
+            regulations, statutes = _reader(row), _reader(STATES[code])
+            self.assertTrue(issubclass(regulations, Reader) and issubclass(statutes, Reader))
+            self.assertEqual((regulations.__module__, statutes.__module__), (f"fazan.us_regs_{code[3:]}", f"fazan.us_states_{code[3:]}"))
             self.assertEqual((row.name, row.credit, row.hosts), (STATES[code].name, STATES[code].credit, STATES[code].hosts))
             self.assertEqual(recognise(f"{row.example}/{row.article}").id, row.example)
 
