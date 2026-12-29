@@ -3308,7 +3308,7 @@ class NewYork(NewYorkCase):
                 for args in (("text", "us-ny/AGM/90-A"), ("search", "oats")):
                     said = self.refused(EXIT_CREDS, *args)
                     self.assertIn("NYSENATE_API_KEY", said)
-                    self.assertTrue(value.strip() or "https://legislation.nysenate.gov/" in said)
+                    self.assertTrue(value.strip() or us_states_ny.GET_KEY in said)
         self.assertEqual(self.asked, [])
         with mock.patch.object(self, "answer", return_value=(401, {"success": False, "errorCode": 701})):
             self.assertIn("did not accept the key", self.refused(EXIT_CREDS, "text", "us-ny/AGM/90-A"))

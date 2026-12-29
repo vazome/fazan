@@ -2,7 +2,7 @@
 
 Built from the BEA's user guide of 20 April 2026 (https://apps.bea.gov/api/_pdf/bea_web_service_api_user_guide.pdf). The BEA wants the key in
 the address, repeats it in every answer, and sends its errors with HTTP 200.
-Not yet tried with a working key: on 29 December 2026 the BEA answered that ours was not active. Its answers were read from the copies that DBnomics keeps.
+Tried with a key on 29 December 2026: NIPA by year, quarter and month, Regional, GDPbyIndustry and ITA. A new key may answer "not active" for a while after the link in the email was opened.
 """
 from __future__ import annotations
 
