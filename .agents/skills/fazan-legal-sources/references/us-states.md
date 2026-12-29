@@ -37,6 +37,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 | Maine | `us-me/26` + `664`: the title | today's text and the acts in its history, back to the last change only |
 | Montana | `us-mt/39` + `39-3-409`: the title | editions after each regular session, and the first day of each act; from 1 January 2011 |
 | Vermont | `us-vt/21` + `384`: the title | today's text and the acts in its history, back to the last change only |
+| New York | `us-ny/RPP` + `235-B`: the three letters of the site for the law | the text published by that day, since 22 September 2014; needs a free key |
 
 ## What stops you, and why
 
@@ -264,3 +265,16 @@ The rules of the agencies of Iowa: `us-ia/iac-875` + `4.2` is rule 4.2 of agency
 - It is an unofficial copy. Vermont Statutes Annotated is the one that the site copies.
 - Search looks through the text, in one title when its number comes first: `fazan search --in us-vt 9 security deposit`.
 - Title 9A (the Uniform Commercial Code), the appendices with the charters of towns, the Constitution and the rules of agencies are not read.
+
+## New York
+
+- **It needs a key of the user:** `NYSENATE_API_KEY`, free, from https://legislation.nysenate.gov/ (a name and an email address). Never ask for it in the chat. Without it the command stops and says so.
+- **The day of publication is not the day a text became law.** The source takes in new texts about once a week and names no act. Never write "in force since" with one of its days. For the first day, and for older cases, the user needs the act: say so in the answer.
+- **"published others on ..., 4 days later":** a change often is law some days before the source has it. When another text follows within 60 days after the date, no words are shown. Look for the act, or ask the user to.
+- Days before 22 September 2014, and before the oldest text of a section, are refused. 22 September 2014 is only the day on which the collection begins.
+- Words that start or end on a known day stand in the text beforehand, marked "NB Effective June 30, 2030". Fazan shows those of the day and tells what it left out. A mark that waits for an event ("NB Repealed upon certain conditions"), or an end that has passed while the words are still printed, leaves the section open.
+- "gone from the source since" gives a day of publication too. A section can stand under another number now: search for its words.
+- The three letters: `PEN` Penal, `CPL` Criminal Procedure, `CVP` Civil Practice Law and Rules, `RPP` Real Property, `RPA` Real Property Actions, `GOB` General Obligations, `GBS` General Business, `LAB` Labor, `VAT` Vehicle and Traffic, `DOM` Domestic Relations, `EPT` Estates, Powers and Trusts, `CNS` the Constitution (`us-ny/CNS` + `A1S6` is article I, section 6). A usual citation works: `"N.Y. Real Prop. Law § 235-b"`, `"CPLR 3212"`. A wrong code gets the whole list.
+- Search looks through today's text for all the words, those with them in the title first, and only in one law when it comes first: `fazan search --in us-ny RPP security deposit`.
+- The Senate says that its service is not an official source itself: it passes on the database of the Legislative Bill Drafting Commission.
+- The rules of agencies (NYCRR), the rules of court, and the laws of New York City are not read. For decisions of the state's courts: `fazan law courts text us-ny`.

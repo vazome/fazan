@@ -4,7 +4,7 @@ The table `us_states_table.STATES` names the states. Here stands what they share
 proven, the comparison, and the rules in the acts that changed a section. A state has a reader of its own in a module named in
 `READERS`. The readers prove the wording of a day in one of these ways:
 
-  by_date   the source gives the text of any day (Texas), or each version with its first and last day (Missouri, Utah)
+  by_date   the source gives the text of any day (Texas; New York, by the day of publication), or each version with its first and last day (Missouri, Utah)
   editions  the source has an edition a year, and the acts tell when a change between two started (Florida; Iowa, by `us_states_editions`, Iowa and Indiana, Indiana and Connecticut, Minnesota, Maryland, Montana)
   notes     the source has today's text, and a dated history proves it back to the last change (Pennsylvania, Virginia, Louisiana, South Carolina, Delaware, Kansas, South Dakota, West Virginia, Oklahoma, Maine, Vermont)
   archives  the source has copies taken on known days, with the start of each text; one between two copies is missing (California).
@@ -33,7 +33,7 @@ from fazan.us import us_dates
 from fazan.us_states_table import REGULATIONS, STATES, State, written
 
 TOOL = "law"
-READERS = {"us-tx": "us_states_tx", "us-fl": "us_states_fl", "us-pa": "us_states_pa", "us-ca": "us_states_ca", "us-mo": "us_states_mo", "us-ut": "us_states_ut", "us-ia": "us_states_ia", "us-in": "us_states_in", "us-ct": "us_states_ct", "us-dc": "us_states_dc", "us-mn": "us_states_mn", "us-va": "us_states_va", "us-md": "us_states_md", "us-la": "us_states_la", "us-sc": "us_states_sc", "us-de": "us_states_de", "us-ks": "us_states_ks", "us-sd": "us_states_sd", "us-wv": "us_states_wv", "us-ok": "us_states_ok", "us-me": "us_states_me", "us-mt": "us_states_mt", "us-vt": "us_states_vt"}
+READERS = {"us-tx": "us_states_tx", "us-fl": "us_states_fl", "us-pa": "us_states_pa", "us-ca": "us_states_ca", "us-mo": "us_states_mo", "us-ut": "us_states_ut", "us-ia": "us_states_ia", "us-in": "us_states_in", "us-ct": "us_states_ct", "us-dc": "us_states_dc", "us-mn": "us_states_mn", "us-va": "us_states_va", "us-md": "us_states_md", "us-la": "us_states_la", "us-sc": "us_states_sc", "us-de": "us_states_de", "us-ks": "us_states_ks", "us-sd": "us_states_sd", "us-wv": "us_states_wv", "us-ok": "us_states_ok", "us-me": "us_states_me", "us-mt": "us_states_mt", "us-vt": "us_states_vt", "us-ny": "us_states_ny"}
 REGULATION_READERS = {"us-ia": "us_regs_ia"}
 LIMITS = (
     "court rulings, federal law that goes before the law of a state, and the rules of cities and counties are not shown here. "

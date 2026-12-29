@@ -36,7 +36,7 @@ def ask(method: str, **asked: str) -> tuple[dict[str, Any], Answer]:
     """The results of one question. The answer that comes back has neither the key nor an address with it."""
     key = key_of(KEY, "BEA", GET_KEY)
     params = {"method": method, **asked, "ResultFormat": "JSON"}
-    got = fetch(API, "BEA", params={"UserID": key, **params}, hide=(key,), no_wait_429=True)
+    got = fetch(API, "BEA", params=params, secret={"UserID": key}, ttl_s=0, no_wait_429=True)
     got = Answer(got.status, got.body, got.retrieved_at, f"{API}?{urlencode(params, safe=',')}")
     j = parse_json(got.body, "BEA", tool=TOOL)
     api = j.get("BEAAPI") if isinstance(j, dict) else None

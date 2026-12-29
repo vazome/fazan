@@ -146,7 +146,7 @@ Tested on 27 December 2026. Building, police, school, neighbour and press law is
 
 ## US states: statutes
 
-Tested on 26 December 2026. The court rulings and local rules of the states are not covered, and of the regulations only those of Iowa.
+Tested on 26 December 2026, New York on 29 December. The court rulings and local rules of the states are not covered, and of the regulations only those of Iowa.
 
 | State | Dated wording | Terms | Access | Level | Status |
 |---|---|---|---|---|---|
@@ -179,7 +179,7 @@ Tested on 26 December 2026. The court rulings and local rules of the states are 
 | [Maine](https://legislature.maine.gov/statutes/) | today's text, with marks for what starts later; the acts tell when they started | the state reserves all rights to the text; no terms on use found | HTML, JSON, PDF | today's text, proven back to the last change | built: proven back to the last change; many acts of 2009 to 2018 have no first day there |
 | [Montana](https://mca.legmt.gov/bills/mca/index.html) | an edition after each regular session, online from 1995, and a book with the first day of each act from 2009 | not found | HTML, PDF | compare by date, with days that stay open | built: compare by date from 2011; the acts are not read |
 | [Vermont](https://legislature.vermont.gov/statutes/) | today's text, with marks for what starts later; the history has the first day of most acts, and a young act without one is read | no rule on use by programs but the pace in `robots.txt` | HTML, JSON, PDF | today's text, proven back to the last change | built: proven back to the last change; half a minute between requests |
-| [New York](https://legislation.nysenate.gov/) | weekly since 2014, by its documentation | any purpose | API with a free key | compare by date | waits for a key |
+| [New York](https://legislation.nysenate.gov/) | per section, each text since 22 September 2014 with the day it was published, about once a week; not the day it became law, and no act is named. Words that start or end on a known day are marked in the text | any purpose | JSON with a free key | compare by date, with the 60 days before a change open | built on 29 December 2026: compare by day of publication from 22 September 2014. Of 45 acts of 2020 to 2026 that began when signed, 44 were published 2 to 9 days later and one after 53 days. In seven large laws of 7,098 sections, 42 have marks that leave them open today |
 | [Iowa Administrative Code](https://www.legis.iowa.gov/law/administrativeRules) | an edition every second week since 2 July 2008, one file for each version of a rule, with the day of printing and the first day of each filing; a list of all filings with delays and emergencies | not found; `robots.txt` open | HTML, PDF; the firewall now and then puts a bot check in place of a page | compare by date, with days that stay open | built: `us-ia/iac-875` + `4.2`, compare by date from 2 July 2008 |
 | [Texas Administrative Code](https://www.sos.texas.gov/rules-and-meetings) | not seen | "Unauthorized or improper use" of the portal is forbidden | the old addresses lead to a portal (`texas-sos.appianportalsgov.com`) that answers a program with "Client not supported" (HTTP 406) | address only | closed: tested on 28 December 2026 |
 | [Florida Administrative Code](https://flrules.org/) | not seen | not seen | human check (Cloudflare, HTTP 403) before every page, `robots.txt` too | address only | closed: tested on 28 December 2026 |

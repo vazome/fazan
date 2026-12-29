@@ -416,6 +416,30 @@ def _has_sensitive_headers(headers: dict[str, str] | None) -> bool:
     return bool(headers and any(k.lower() in _SENSITIVE_HEADERS for k in headers))
 
 
+class _WithSecret(httpx.BaseTransport):
+    """Adds parameters to the address when the request leaves, and nowhere else: the client goes on with the address it was given, and
+    so do its answers, its errors and its log."""
+
+    def __init__(self, inner: httpx.BaseTransport, secret: dict[str, str]) -> None:
+        self._inner, self._secret = inner, secret
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        sent = httpx.Request(request.method, request.url.copy_merge_params(self._secret), headers=request.headers, stream=request.stream, extensions=request.extensions)
+        return self._inner.handle_request(sent)
+
+    def close(self) -> None:
+        self._inner.close()
+
+
+def _carry(client: httpx.Client, secret: dict[str, str]) -> httpx.Client:
+    """The client, sending these parameters with each request, also through a proxy."""
+    if not hasattr(client, "_transport") or not hasattr(client, "_mounts"):  # httpx has no public place for it
+        raise RuntimeError("this version of httpx cannot keep a key out of its addresses")
+    client._transport = _WithSecret(client._transport, secret)
+    client._mounts = {where: transport and _WithSecret(transport, secret) for where, transport in client._mounts.items()}
+    return client
+
+
 class _NoCookieJar(http.cookiejar.CookieJar):
     """Stateless cookie jar that never stores or sends cookies across pooled public requests."""
 
@@ -615,7 +639,7 @@ def cached_get(
     largest: int | None = None,
     quota: tuple[int, float] | None = None,
     foreign: bool = False,
-    hide: tuple[str, ...] = (),
+    secret: dict[str, str] | None = None,
     tool: str = "tool",
 ) -> tuple[int, bytes, dict[str, str], str]:
     """HTTP GET with optional disk cache, shared per-host rate limit, and 429 backoff.
@@ -631,16 +655,20 @@ def cached_get(
     quota is (requests, seconds): how many the publisher allows in a time. Answers from the cache do not count.
     foreign marks an address that somebody else wrote, such as one in a catalogue: only https, and only hosts on the open internet,
     also after a redirect.
-    hide has the secrets that stand in params, for a publisher that wants its key in the address. Such an answer is never cached, a
-    redirect is not followed, and the address, headers, body and errors that come back do not have them.
+    secret holds parameters such as a key, for a publisher that takes it in the address only. They go to that address and stand in
+    nothing else: no cache file, cache name, record, error or log. A redirect is not followed, and an answer that repeats one comes
+    back with "(your key)" in its place and is not cached.
     """
+    if secret:
+        if not url.startswith("https://"):
+            raise ValueError("a key is sent over https only")
+        follow_redirects = False
     if foreign and (fault := foreign_fault(url)):
         die(f"{url!r} was not opened: {fault}", EXIT_UPSTREAM, tool=tool)
     if span:
         headers = {**(headers or {}), "Range": f"bytes=-{span[1]}" if span[0] is None else f"bytes={span[0]}-{span[1]}", "Accept-Encoding": "identity"}
     accept = next((v for k, v in (headers or {}).items() if k.lower() == "accept"), "")
-    sensitive = body is not None or bool(hide) or _has_sensitive_headers(headers)
-    follow_redirects = follow_redirects and not hide
+    sensitive = body is not None or _has_sensitive_headers(headers)
     no_cache = bool(os.environ.get(NO_CACHE) or _CTX.call and _CTX.call.no_cache)
     if sensitive or (no_cache and not fixed) or on_redirect is not None:
         ttl_s = 0
@@ -707,7 +735,8 @@ def cached_get(
         host = urlsplit(url).hostname or "default"
         last_err: str | None = None
         req_timeout = httpx.Timeout(timeout, connect=20.0)
-        use_pool = make_client is _DEFAULT_MAKE_CLIENT and on_redirect is None and not sensitive and not foreign
+        use_pool = make_client is _DEFAULT_MAKE_CLIENT and on_redirect is None and not sensitive and not foreign and not secret
+        hidden = tuple((secret or {}).values())
         for attempt in range(retries + 1):
             # Allow the normal queue, but do not sit out another process's 429 pause with --no-wait.
             if not rate_limit(host, min_interval_s, max_wait_s=30.0 if no_wait_429 else None):
@@ -727,6 +756,8 @@ def cached_get(
                         r = client.post(url, params=params, headers=headers, json=json_body, timeout=req_timeout, follow_redirects=follow_redirects)
                 else:
                     with make_client(timeout=timeout, follow_redirects=follow_redirects, on_redirect=on_redirect, **({"foreign": True} if foreign else {})) as client:
+                        if secret:
+                            _carry(client, secret)
                         if span:
                             r = _part(client, url, _most(span), params=params, headers=headers)
                         elif largest:
@@ -738,7 +769,7 @@ def cached_get(
                         else:
                             r = client.post(url, params=params, headers=headers, json=json_body)
             except httpx.HTTPError as exc:
-                last_err = without(f"{type(exc).__name__}: {exc}", hide)
+                last_err = without(f"{type(exc).__name__}: {exc}", hidden)
                 if attempt < retries:
                     time.sleep(min(10.0, 2.0 ** (attempt + 1)))
                     continue
@@ -757,9 +788,9 @@ def cached_get(
                 time.sleep(min(15.0, 2.0 ** (attempt + 1)))
                 continue
 
-            resp_headers = {k.lower(): without(v, hide) for k, v in r.headers.items()}
-            final_url = without(str(r.url), hide)
-            content = without(r.content, hide)
+            resp_headers = {k.lower(): without(v, hidden) for k, v in r.headers.items()}
+            final_url = without(str(r.url), hidden)
+            content = without(r.content, hidden)
             retrieved_at = now_iso()
             problem = None
             if span and r.status_code in _WHOLE_OR_PART:
@@ -769,7 +800,7 @@ def cached_get(
             if problem:
                 die(f"{host} answered HTTP {r.status_code} with {problem}: {final_url}", EXIT_UPSTREAM, tool=tool)
             result = (r.status_code, content, {**resp_headers, RETRIEVED_AT: retrieved_at}, final_url)
-            if entry is not None and r.status_code in _WHOLE_OR_PART and content.strip():
+            if entry is not None and content == r.content and r.status_code in _WHOLE_OR_PART and content.strip():
                 meta = {
                     "status": r.status_code,
                     "headers": resp_headers,

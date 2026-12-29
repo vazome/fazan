@@ -153,7 +153,7 @@ def _beside(ref: str, name: str, about: Row) -> tuple[str, str, str]:
 
 def ask(ref: str, asked: list[tuple[str, str]], key: str) -> Answer:
     """The question with the key. The answer has the address without it."""
-    got = fetch(f"{BASE}/{ref}", WHO, params=[*asked, ("key", key)], accept="*/*", hide=(key,), may_fail=(204, 301, 302, 303, 307, 308, 400, 404), no_wait_429=True)
+    got = fetch(f"{BASE}/{ref}", WHO, params=asked, accept="*/*", secret={"key": key}, ttl_s=0, may_fail=(204, 301, 302, 303, 307, 308, 400, 404), no_wait_429=True)
     got = Answer(got.status, got.body, got.retrieved_at, f"{BASE}/{ref}?{urlencode(asked, safe=',:*')}")
     if 300 <= got.status < 400 or got.text.lstrip().startswith("<") and "key" in got.said().lower():
         stop(f"the {WHO} did not accept the key in {KEY}, or the key is not active yet. {GET_KEY}", EXIT_CREDS)
