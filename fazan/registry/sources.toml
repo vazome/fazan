@@ -650,7 +650,7 @@ homepage = "https://www.inpi.fr"
 
 [[body]]
 id = "euipo"
-names = ["EUIPO", "EU trademark register", "European Union Intellectual Property Office trademarks", "Marca de la Unión Europea"]
+names = ["EUIPO", "TMview", "EU trademark register", "European Union Intellectual Property Office trademarks", "Marca de la Unión Europea"]
 homepage = "https://www.euipo.europa.eu"
 
 [[body]]
@@ -1159,10 +1159,20 @@ reason = "robots.txt closes the search page to programs. The command uses EUIPO'
 checked = 2026-12-25
 
 [[source]]
+id = "eu/tmview"
+bodies = ["euipo"]
+url = "https://www.tmdn.org/tmview/"
+holds = "copies of the trademark registers of the EU countries and of EUIPO, sent by each office (TMview)"
+command = "fazan law trademark search \"<name>\" --office tmview"
+automation = "person_only"
+reason = "The command uses EUIPO's service for programs, which needs a free key; it was tried only against EUIPO's sandbox. The page is for people"
+checked = 2026-12-29
+
+[[source]]
 id = "fr/trademarks"
 bodies = ["inpi"]
 url = "https://data.inpi.fr/marques/"
-holds = "French trademarks, and copies of the EU and WIPO international trademarks in force"
+holds = "French trademarks, and copies of the EU and WIPO international trademarks"
 command = "fazan law trademark search \"<name>\" --office inpi"
 automation = "person_only"
 reason = "The command uses INPI's service for programs, which needs a free account"
@@ -1183,8 +1193,8 @@ checked = 2026-12-25
 id = "us/trademarks"
 bodies = ["uspto"]
 url = "https://tsdr.uspto.gov/"
-holds = "US federal trademarks, one record by its serial number. A person searches names at https://tmsearch.uspto.gov/"
-command = "fazan law trademark text <serial number> --office us"
+holds = "US federal trademarks, one record by its serial or registration number. A person searches names at https://tmsearch.uspto.gov/"
+command = "fazan law trademark text <number> --office us"
 automation = "person_only"
 reason = "USPTO has no service in which a program can search names. The command reads one record and needs a free key"
 checked = 2026-12-25
@@ -1203,7 +1213,7 @@ checked = 2026-12-27
 id = "un/wipo-brands"
 bodies = ["WIPO"]
 url = "https://branddb.wipo.int/"
-holds = "trademarks of many offices and international registrations (Global Brand Database). The international ones in force: `fazan law trademark search \"<name>\" --office inpi`"
+holds = "trademarks of many offices and international registrations (Global Brand Database). The international ones, in a copy at INPI: `fazan law trademark search \"<name>\" --office inpi`"
 automation = "person_only"
 reason = "the terms of use forbid automated queries, also single ones, and the page shows a human check: the user types and sends the search. The page that is then open can be read in a browser shared with the user"
 checked = 2026-12-27

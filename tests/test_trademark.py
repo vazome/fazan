@@ -1,6 +1,7 @@
 """Offline tests for fazan/trademark.py against fake servers. The marks and owners are invented; the shapes are the offices' own (EUIPO's OpenAPI, OEPM's WSDL)."""
 from __future__ import annotations
 
+import base64
 import copy
 import json
 import os
@@ -57,8 +58,9 @@ class MarkCase(EsCase):
 
         with mock.patch.dict(os.environ, {**dict.fromkeys(KEYS, ""), **keys}):
             code, rows, err = self.run_cli(["trademark", *argv], serve, pdf_text=pdf_text)
-        for told in (json.dumps(rows, ensure_ascii=False), err, *(f.read_text("utf-8", "replace") for f in self.out.parent.rglob("*") if f.is_file())):
-            for secret in (*filter(None, keys.values()), "tok-556677"):
+        basic = base64.b64encode(f"{keys.get('EUIPO_CLIENT_ID')}:{keys.get('EUIPO_CLIENT_SECRET')}".encode()).decode()
+        for told in (json.dumps(rows, ensure_ascii=False), err, *(f.read_text("utf-8", "replace") for f in self.out.parent.rglob("*") if f.is_file()), *(str(r.url) for r in self.requests)):
+            for secret in (*filter(None, keys.values()), "tok-556677", basic):
                 self.assertNotIn(secret, told)
         self.assertNotIn("verified", err)
         return code, rows, err
@@ -77,10 +79,15 @@ class TestSearch(MarkCase):
         self.assertIn("EUIPO", err)
         self.assertIn("Not checked: names that look or sound alike", err)
         login, asked = self.requests
-        self.assertEqual(parse_qs(login.content.decode()), {"client_id": ["id-778899"], "client_secret": [SECRET], "grant_type": ["client_credentials"], "scope": ["uid"]})
+        self.assertEqual(parse_qs(login.content.decode()), {"grant_type": ["client_credentials"], "scope": ["uid"]})
+        self.assertEqual(base64.b64decode(login.headers["authorization"].removeprefix("Basic ")).decode(), f"id-778899:{SECRET}")
         self.assertEqual((asked.headers["authorization"], asked.headers["x-ibm-client-id"], asked.url.params["size"]), ("Bearer tok-556677", "id-778899", "20"))
         field = "wordMarkSpecification.verbalElement=="
         self.assertEqual(asked.url.params["query"], f"{field}*Blimpora* or {field}*BLIMPORA* or {field}*blimpora*")
+        code, _, err = self.ask("search", "Blim Pora", "--office", "eu", answer=listing({**FOUND, "wordMarkSpecification": {"verbalElement": "BLIM-PORA"}}, {**FOUND, "wordMarkSpecification": {"verbalElement": "BLIMXPORA"}}))
+        self.assertIn(f"{field}*blim?pora* or", self.requests[1].url.params["query"])  # EUIPO found 9 marks for "coca cola" and 84 with the hyphen and as one word
+        self.assertIn(f"{field}*blimpora*", self.requests[1].url.params["query"])
+        self.assertIn("1 record(s)", err)
         self.ask("search", 'BLIM "PORA"', "--office", "eu", "--match", "exact", answer=listing(FOUND))
         self.assertTrue(self.requests[1].url.params["query"].startswith(rf'{field}"BLIM \"PORA\"" or '))
 
@@ -146,7 +153,7 @@ class TestSearch(MarkCase):
             self.assertIn(trademark.OFFICES[office].page, err)
             self.assertIn("fazan sources add FILE.pdf", err)
         self.assertEqual(self.ask("text", "1", "--office", "uk")[0], EXIT_UPSTREAM)
-        for argv in (("search", "*", "--office", "eu"), ("search", "a*b", "--office", "eu"), ("search", "a", "--office", "eu", "--limit", "101"), ("text", "12", "--office", "us"), ("text", "x", "--office", "eu"), ("text", "123", "--office", "es")):
+        for argv in (("search", "*", "--office", "eu"), ("search", "a*b", "--office", "eu"), ("search", "a", "--office", "eu", "--limit", "101"), ("search", "a", "--office", "eu", "--origin", "ES"), ("search", "a", "--office", "tmview", "--origin", "UK"), ("text", "M1000001", "--office", "tmview"), ("text", "12", "--office", "us"), ("text", "x", "--office", "eu"), ("text", "123", "--office", "es")):
             self.assertEqual((self.ask(*argv)[0], self.requests), (EXIT_USAGE, []), argv)
 
     def test_open_shows_only_the_offices_own_page_and_sends_nothing(self) -> None:
@@ -171,6 +178,7 @@ class TestSearch(MarkCase):
             self.assertIn("fazan law trademark", " ".join(r["use"] for r in sources.find(query)), query)
         for query, answer, page in (("WIPO", "PERSON", "https://branddb.wipo.int/"), ("UK IPO", "AGENT", "https://trademarks.ipo.gov.uk/")):  # WIPO's terms forbid automated queries, also in a browser
             self.assertIn((answer, page), [(r["answer"], r["use"]) for r in sources.find(query)])
+        self.assertIn("--office tmview", " ".join(r["use"] for r in sources.find("TMview")))
         self.assertEqual(sources._source_for_url("https://euipo.europa.eu/eSearch/#details/trademarks/099000001")["id"], "eu/trademarks")
         self.assertIsNone(sources._source_for_url("https://euipo.europa.eu/ohimportal/en/guidelines"))  # EUIPO's other pages stay readable
 
@@ -190,18 +198,20 @@ NOTICE = """<?xml version="1.0" encoding="UTF-8"?><TradeMark xmlns="http://www.w
 
 
 class TestInpi(MarkCase):
-    def inpi(self, *argv: str, answer: httpx.Response, login: int = 200):
+    UPDATED = httpx.Response(200, json={"collectionMetadata": {k: {"year": "2021", "month": "03", "day": "5"} for k in ("TMINT", "CTMARK", "FMARK")}})
+
+    def inpi(self, *argv: str, answer: httpx.Response, login: int = 200, updated: httpx.Response = UPDATED):
         def serve(request: httpx.Request) -> httpx.Response:
             step = len(self.requests)
             if step == 1:
                 return httpx.Response(401, headers=[("set-cookie", "XSRF-TOKEN=x1; Path=/"), ("set-cookie", "__cf_bm=q; Expires=Fri, 25 Dec 2026 06:43:26 GMT")])
             if step == 2:
                 return httpx.Response(login, headers=[("set-cookie", "access_token=tok-556677; HttpOnly"), ("set-cookie", "refresh_token=ref; HttpOnly"), ("set-cookie", "XSRF-TOKEN=x2; Path=/")] if login == 200 else [])
-            return answer
+            return updated if request.url.path.endswith("/marques/metadata") else answer
 
         with mock.patch.dict(os.environ, KEYS):
             code, rows, err = self.run_cli(["trademark", *argv, "--office", "inpi"], serve)
-        for told in (json.dumps(rows), err):
+        for told in (json.dumps(rows), err, *(f.read_text("utf-8", "replace") for f in self.out.parent.rglob("*") if f.is_file())):
             for secret in ("user-778899", SECRET, "tok-556677"):
                 self.assertNotIn(secret, told)
         return code, rows, err
@@ -216,7 +226,7 @@ class TestInpi(MarkCase):
         self.assertIn("WIPO", world["register"])
         self.assertIn("status", world["not_given"])
         self.assertEqual((paris["status"], paris["owner"], paris["territory"]), ("Marque expirée", "A; B", "France"))
-        first, login, asked = self.requests
+        first, login, asked, _ = self.requests
         self.assertEqual(json.loads(login.content), {"username": "user-778899", "password": SECRET, "rememberMe": True})
         self.assertEqual((login.headers["x-xsrf-token"], asked.headers["x-xsrf-token"]), ("x1", "x2"))
         for part in ("XSRF-TOKEN=x2", "access_token=tok-556677", "session_token=ref"):
@@ -234,6 +244,40 @@ class TestInpi(MarkCase):
         other = {"ApplicationNumber": "7", "Mark": "OTHER", "ukey": "FMARK|7"}
         self.assertEqual(self.inpi("search", "blimpora", answer=french(other, count=500))[0], EXIT_UPSTREAM)
         self.assertEqual(self.inpi("search", "blimpora", answer=french(other))[0], EXIT_NOT_FOUND)
+
+    def test_the_day_of_inpis_last_update_is_inpis_own_or_said_to_be_unknown(self) -> None:
+        """Its licence asks for that day; our own day in its place would be false."""
+        notice = httpx.Response(200, content=NOTICE.encode())
+        _, rows, _ = self.inpi("text", "WO9000001", answer=notice)
+        self.assertEqual((rows[1]["register_updated"], rows[1]["register_updated_note"]), ("2021-03-05", "the day INPI gives for the last update of this collection"))
+        self.assertIn("2021-03-05", (self.out / "TM_inpi_WO9000001.md").read_text().partition("\n---\n")[0])
+        self.assertNotIn("2021-03-05", (self.out / "TM_inpi_WO9000001.md").read_text().partition("\n---\n")[2])  # else each recheck shows a change
+        newer = NOTICE.replace("<MarkFeature>", "<PublicationDate>2021-04-01</PublicationDate><MarkFeature>")
+        self.assertIn("a later one, 2021-04-01", self.inpi("text", "WO9000001", answer=httpx.Response(200, content=newer.encode()))[1][1]["register_updated_note"])
+        for silent in (httpx.Response(404), httpx.Response(522), httpx.Response(200, json={"collectionMetadata": {"TMINT": {"year": "x"}}}), httpx.Response(200, json=[])):
+            with mock.patch("fazan._http.time.sleep"):
+                code, rows, _ = self.inpi("text", "WO9000001", answer=notice, updated=silent)
+            self.assertEqual((code, rows[1]["register_updated"], rows[1]["register_updated_note"]), (0, None, "INPI did not give the day of the last update"))
+        self.assertEqual(self.inpi("search", "blimpora", answer=french(WORLD))[1][0]["register_updated"], "2021-03-05")
+        self.assertEqual(self.requests[-1].headers["accept"], "application/json")  # to */* INPI gives no JSON
+
+    def test_a_wipo_owner_in_free_form_and_old_french_goods_without_a_class(self) -> None:
+        free = NOTICE.replace("<FormattedName><OrganizationName>Quellmoor Testing GmbH</OrganizationName></FormattedName>", "<FreeFormatName><FreeFormatNameDetails><FreeFormatNameLine>Quellmoor</FreeFormatNameLine><FreeFormatNameLine>Testing AG</FreeFormatNameLine></FreeFormatNameDetails></FreeFormatName>")
+        self.assertEqual(self.inpi("text", "WO9000001", answer=httpx.Response(200, content=free.encode()))[1][1]["owner"], "Quellmoor Testing AG")
+        old = NOTICE.replace("<ClassNumber>9</ClassNumber>", "<ClassNumber>00</ClassNumber>").replace("</ClassDescription>", "</ClassDescription><ClassDescription><ClassNumber>18</ClassNumber></ClassDescription>")
+        _, rows, _ = self.inpi("text", "WO9000001", answer=httpx.Response(200, content=old.encode()))
+        self.assertEqual(rows[1]["classes"], [18])
+        text = (self.out / "TM_inpi_WO9000001.md").read_text()
+        self.assertIn("Goods and services, without a class: Computer software", text)
+        self.assertNotIn("Class 0", text)
+
+    def test_a_short_fault_of_cloudflare_is_asked_again(self) -> None:
+        answers = iter([httpx.Response(522), french(WORLD)])
+        with mock.patch("fazan._http.time.sleep"):
+            step = iter([httpx.Response(401, headers={"set-cookie": "XSRF-TOKEN=x1"}), httpx.Response(200, headers={"set-cookie": "access_token=tok-556677"})])
+            with mock.patch.dict(os.environ, KEYS):
+                code, rows, err = self.run_cli(["trademark", "search", "blimpora", "--office", "inpi"], lambda q: self.UPDATED if q.url.path.endswith("/metadata") else next(answers) if q.url.path.endswith("/search") else next(step))
+        self.assertEqual((code, len(rows)), (0, 1), err)
 
     def test_failures_say_nothing_about_the_name(self) -> None:
         unknown = {"ApplicationNumber": "7", "Mark": "BLIMPORA", "ukey": "NEWKIND|7"}
@@ -272,7 +316,7 @@ class TestText(MarkCase):
         for office, number, answer, wanted in (
             ("eu", "099000001", httpx.Response(200, json=other), EXIT_UPSTREAM), ("eu", "099000001", httpx.Response(200, json={}), EXIT_UPSTREAM), ("eu", "099000001", httpx.Response(404), EXIT_NOT_FOUND),
             ("es", "M9000001", spanish("9000002"), EXIT_UPSTREAM), ("es", "M9000001", spanish(), EXIT_NOT_FOUND), ("es", "M9000001", httpx.Response(500), EXIT_UPSTREAM),
-            ("us", "99000001", httpx.Response(404), EXIT_NOT_FOUND), ("us", "99000001", httpx.Response(500), EXIT_UPSTREAM), ("us", "99000001", httpx.Response(403), EXIT_CREDS),
+            ("us", "99000001", httpx.Response(404, text="The status is currently unavailable or data has not yet loaded into the database."), EXIT_UPSTREAM), ("tmview", "ES500000009000001", httpx.Response(404), EXIT_UPSTREAM), ("us", "99000001", httpx.Response(500), EXIT_UPSTREAM), ("us", "99000001", httpx.Response(403), EXIT_CREDS),
             ("us", "99000001", httpx.Response(200, text="<html>sign in</html>"), EXIT_UPSTREAM),
         ):
             with self.subTest(office=office, status=answer.status_code):
@@ -289,10 +333,145 @@ class TestText(MarkCase):
         self.assertTrue(etree.fromstring(saved.encode()).tag.endswith("signoDistintivoList"))
         self.assertNotIn("resultStatus", saved)
 
-    def test_a_us_record_is_the_offices_pdf(self) -> None:
-        pdf = httpx.Response(200, content=b"%PDF-1.4 x", headers={"content-type": "application/pdf"})
-        text = "Mark: BLIMPORA\nUS Serial Number: 99000001\n" + "International Class 009: invented goods. " * 10
-        code, rows, err = self.ask("text", "99/000,001", "--office", "us", answer=pdf, pdf_text=text)
-        self.assertEqual((code, [r["format"] for r in rows], rows[1]["identity"]), (0, ["pdf", "markdown_from_pdf"], "confirmed"), err)
-        self.assertEqual((str(self.requests[0].url), self.requests[0].headers["uspto-api-key"]), ("https://tsdrapi.uspto.gov/ts/cd/casestatus/sn99000001/download.pdf", SECRET))
-        self.assertEqual(self.ask("text", "99000001", "--office", "us", answer=pdf, pdf_text=text.replace("99000001", "99000002"))[1][1]["identity"], "unconfirmed")
+    def us(self, number: str, xml: str, pdf_text: str = "US Serial Number: 99000001\n" + "invented goods " * 20):
+        def serve(request: httpx.Request) -> httpx.Response:
+            if request.url.path.endswith("/download.pdf"):
+                return httpx.Response(200, content=b"%PDF-1.4 x", headers={"content-type": "application/pdf"})
+            return httpx.Response(200, content=xml.encode(), headers={"content-type": "application/xml"})
+
+        with mock.patch.dict(os.environ, KEYS):
+            code, rows, err = self.run_cli(["trademark", "text", number, "--office", "us"], serve, pdf_text=pdf_text)
+        for told in (json.dumps(rows), err, *(f.read_text("utf-8", "replace") for f in self.out.parent.rglob("*") if f.is_file()), *(str(r.url) for r in self.requests)):
+            self.assertNotIn(SECRET, told)
+        return code, rows, err
+
+    def test_a_us_record_has_its_fields_from_the_xml_and_keeps_the_pdf(self) -> None:
+        code, rows, err = self.us("99/000,001", US_XML)
+        self.assertEqual((code, [Path(r["path"]).name for r in rows]), (0, ["TM_us_99000001.xml", "TM_us_99000001.md", "TM_us_99000001.pdf"]), err)
+        xml, pdf = self.requests
+        self.assertEqual([str(r.url) for r in (xml, pdf)], [f"https://tsdrapi.uspto.gov/ts/cd/casestatus/sn99000001/{end}" for end in ("info", "download.pdf")])
+        self.assertEqual((xml.headers["uspto-api-key"], xml.headers["accept"]), (SECRET, "application/xml"))  # without it TSDR sometimes sends JSON
+        self.assertEqual(
+            {k: rows[1][k] for k in ("number", "registration_number", "mark", "owner", "status", "status_date", "filing_date", "registration_date", "renewal_date", "classes", "not_given")},
+            {"number": "99000001", "registration_number": "900001", "mark": "BLIMPORA", "owner": "Quellmoor Testing Inc.; Second Testing LLC", "status": "The registration has been renewed.", "status_date": "2024-05-15",
+             "filing_date": "2010-04-22", "registration_date": "2011-07-03", "renewal_date": "2021-07-03", "classes": [32, 35], "not_given": ["expiry_date"]},
+        )
+        text = (self.out / "TM_us_99000001.md").read_text()
+        for words in ("Class 32: BEVERAGES", "Class 35: Shops [status of this class: CANCELLED]", "History 2024-05-15: NOTICE OF RENEWAL"):
+            self.assertIn(words, text)
+        for words in ("OTHER MARK", "First Owner", "Class 45"):
+            self.assertNotIn(words, text)
+        self.assertEqual((rows[2]["made_on_request"], rows[2]["identity"]), (True, "confirmed"))
+        # USPTO prints the time in the PDF, so the audit of a folder would call it changed each time.
+        with mock.patch.object(recheck, "_fetch_again", return_value=recheck.Call(records=rows)), mock.patch.object(recheck, "emit") as emit, mock.patch.object(recheck, "_finish"):
+            recheck._recheck_directory(self.out)
+        self.assertEqual({c.args[0]["file"][12:]: c.args[0]["state"] for c in emit.call_args_list}["01.pdf"], "not_rechecked")
+
+    def test_a_us_mark_is_found_by_its_registration_number(self) -> None:
+        for number in ("900001", "0,900,001", "RN900001"):
+            code, rows, err = self.us(number, US_XML)
+            self.assertEqual((code, rows[0]["number"], self.requests[0].url.path.split("/")[-2]), (0, "99000001", "rn0900001"), err)
+
+    def test_another_us_record_or_pdf_is_not_saved(self) -> None:
+        for number, xml, text in (("99000002", US_XML, ""), ("900002", US_XML, ""), ("99000001", "<html/>", ""), ("99000001", "{}", ""), ("99000001", US_XML, "US Serial Number: 99000002 " * 20)):
+            with self.subTest(number=number, xml=xml[:9]):
+                code, rows, _ = self.us(number, xml, text)
+                self.assertEqual((code, rows, self.out.exists()), (EXIT_UPSTREAM, [], False))
+
+    def test_a_us_404_is_not_taken_for_no_such_mark(self) -> None:
+        code, _, err = self.ask("text", "99000001", "--office", "us", answer=httpx.Response(404, text="The status is currently unavailable or data has not yet loaded into the database."))
+        self.assertEqual(code, EXIT_UPSTREAM)
+        self.assertIn("currently unavailable", err)
+        self.assertNotIn("no record", err)
+
+
+# The traps of real TSDR files: the marks, owners and numbers of other cases in the history, a former US class before the class of Nice, and every past owner.
+US_XML = """<?xml version="1.0"?><t:TrademarkTransaction xmlns:t="http://www.wipo.int/standards/XMLSchema/ST96/Trademark" xmlns:c="http://www.wipo.int/standards/XMLSchema/ST96/Common"><t:TrademarkTransactionBody><t:TransactionContentBag><t:TransactionData><t:TrademarkBag><t:Trademark>
+<t:AssociatedMarkBag><t:AssociatedMark><t:RegistrationNumber>7</t:RegistrationNumber></t:AssociatedMark></t:AssociatedMarkBag>
+<c:ApplicationNumber><c:IPOfficeCode>US</c:IPOfficeCode><c:ApplicationNumberText>99000001</c:ApplicationNumberText></c:ApplicationNumber><c:RegistrationNumber>900001</c:RegistrationNumber>
+<t:ApplicationDate>2010-04-22-05:00</t:ApplicationDate><c:RegistrationDate>2011-07-03</c:RegistrationDate><t:MarkCurrentStatusDate>2024-05-15</t:MarkCurrentStatusDate><t:MarkCategory>Trademark</t:MarkCategory>
+<t:LegalProceedingsBag><t:WordMarkSpecification><t:MarkVerbalElementText>OTHER MARK</t:MarkVerbalElementText></t:WordMarkSpecification></t:LegalProceedingsBag>
+<t:MarkRepresentation><t:MarkReproduction><t:WordMarkSpecification><t:MarkVerbalElementText>BLIMPORA</t:MarkVerbalElementText></t:WordMarkSpecification></t:MarkReproduction></t:MarkRepresentation>
+<t:GoodsServicesBag><t:GoodsServices><t:GoodsServicesClassificationBag><t:GoodsServicesClassification><t:ClassificationKindCode>Primary</t:ClassificationKindCode><t:ClassNumber>045</t:ClassNumber></t:GoodsServicesClassification>
+<t:GoodsServicesClassification><t:ClassificationKindCode>Nice</t:ClassificationKindCode><t:ClassNumber>032</t:ClassNumber></t:GoodsServicesClassification></t:GoodsServicesClassificationBag>
+<t:ClassDescriptionBag><t:ClassDescription><t:ClassNumber>045</t:ClassNumber><t:GoodsServicesDescriptionText>BEVERAGES</t:GoodsServicesDescriptionText></t:ClassDescription>
+<t:ClassDescription><t:NationalStatusBag><t:NationalStatus><t:NationalStatusExternalDescriptionText>ACTIVE</t:NationalStatusExternalDescriptionText></t:NationalStatus></t:NationalStatusBag></t:ClassDescription></t:ClassDescriptionBag></t:GoodsServices>
+<t:GoodsServices><t:GoodsServicesClassificationBag><t:GoodsServicesClassification><t:ClassificationKindCode>Nice</t:ClassificationKindCode><t:ClassNumber>035</t:ClassNumber></t:GoodsServicesClassification></t:GoodsServicesClassificationBag>
+<t:ClassDescriptionBag><t:ClassDescription><t:GoodsServicesDescriptionText>Shops</t:GoodsServicesDescriptionText></t:ClassDescription>
+<t:ClassDescription><t:NationalStatusBag><t:NationalStatus><t:NationalStatusExternalDescriptionText>CANCELLED</t:NationalStatusExternalDescriptionText></t:NationalStatus></t:NationalStatusBag></t:ClassDescription></t:ClassDescriptionBag></t:GoodsServices></t:GoodsServicesBag>
+<t:ApplicantBag><t:Applicant c:sequenceNumber="31"><c:Contact><c:Name><c:EntityName>Quellmoor Testing Inc.</c:EntityName></c:Name></c:Contact></t:Applicant><t:Applicant c:sequenceNumber="31"><c:Contact><c:Name><c:EntityName>Second Testing LLC</c:EntityName></c:Name></c:Contact></t:Applicant>
+<t:Applicant c:sequenceNumber="10"><c:Contact><c:Name><c:EntityName>First Owner</c:EntityName></c:Name></c:Contact></t:Applicant></t:ApplicantBag>
+<t:MarkEventBag><t:MarkEvent><t:NationalMarkEvent><t:MarkEventDescriptionText>NOTICE OF RENEWAL</t:MarkEventDescriptionText></t:NationalMarkEvent><t:MarkEventDate>2024-05-15</t:MarkEventDate></t:MarkEvent></t:MarkEventBag>
+<t:NationalTrademarkInformation><t:MarkCurrentStatusExternalDescriptionText>The registration has been renewed.</t:MarkCurrentStatusExternalDescriptionText><t:RenewalDate>2021-07-03</t:RenewalDate></t:NationalTrademarkInformation>
+</t:Trademark></t:TrademarkBag></t:TransactionData></t:TransactionContentBag></t:TrademarkTransactionBody></t:TrademarkTransaction>"""
+
+
+def copied(n: int, office: str = "ES") -> dict:
+    """A mark in TMview's list, in the shape of its sandbox."""
+    return {"st13": f"{office}50000000900{n:04}", "registrationOffice": office, "applicationNumber": f"M900{n:04}", "markFeature": "WORD", "niceClasses": [9], "wordMarkSpecification": {"verbalElement": "BLIMPORA"},
+            "applicants": [{"identifier": "1", "name": "Prueba Inventada SL"}], "applicationDate": "2018-11-16", "territories": [office], "status": "REGISTERED", "score": 6.1}
+
+
+class TestTmview(MarkCase):
+    def test_a_row_names_the_office_of_origin_and_says_that_no_day_of_update_is_known(self) -> None:
+        code, rows, err = self.ask("search", "blimpora", "--office", "tmview", "--origin", "es", answer=listing(copied(1)))
+        self.assertEqual((code, rows[0]["number"], rows[0]["office_of_origin"], rows[0]["number_at_origin"], rows[0]["territory"], rows[0]["register_updated"]), (0, "ES500000009000001", "ES", "M9000001", "ES", None), err)
+        self.assertIn("copy in TMview (EUIPO) of the register of the office ES", rows[0]["register"])
+        self.assertIn("does not say when", rows[0]["register_updated_note"])
+        asked = self.requests[1]
+        self.assertEqual((asked.url.host, asked.url.path, asked.headers["x-ibm-client-id"]), ("api.euipo.europa.eu", "/tmview-search/trademarks", "id-778899"))
+        self.assertEqual(asked.url.params["query"], "registrationOffice==ES and (wordMarkSpecification.verbalElement==*blimpora*)")
+        code, rows, err = self.ask("search", "blimpora", "--office", "tmview", "--origin", "ES", answer=listing())
+        self.assertEqual((code, rows), (EXIT_NOT_FOUND, []))
+        self.assertIn("from the office ES", err)
+
+    def test_tmviews_or_between_words_does_not_reach_the_rows(self) -> None:
+        """TMview takes *coca cola* for "coca or cola": 3501 Spanish marks in the sandbox, BICOCA among them, where 31 have both words."""
+        marks = [{**copied(n), "wordMarkSpecification": {"verbalElement": words}} for n, words in enumerate(("BLIM-PORA", "Blimpora Sun", "BLIM DE PORA", "BLIMO"))]
+        code, rows, err = self.ask("search", "Blim Pora", "--office", "tmview", answer=listing(*marks))
+        self.assertEqual((code, [r["mark"] for r in rows]), (0, ["BLIM-PORA", "Blimpora Sun"]), err)
+        self.assertEqual(self.requests[1].url.params["query"], "(wordMarkSpecification.verbalElement==*Blim* and wordMarkSpecification.verbalElement==*Pora*)")
+        self.assertIn("2 record(s)", err)
+        code, rows, err = self.ask("search", "Blim Pora", "--office", "tmview", answer=listing(marks[3], total=900))
+        self.assertEqual((code, rows), (EXIT_UPSTREAM, []))
+        self.assertNotIn("no mark", err)
+        self.ask("search", "l'Blimpora", "--office", "tmview", answer=listing())
+        self.assertEqual(self.requests[1].url.params["query"], "(wordMarkSpecification.verbalElement==*Blimpora*)")
+
+    def test_more_than_one_page_is_read_and_a_cut_list_says_so(self) -> None:
+        def serve(request: httpx.Request) -> httpx.Response:
+            if request.url.path.endswith("/accessToken"):
+                return httpx.Response(200, json={"access_token": "tok-556677"})
+            page, size = int(request.url.params["page"]), int(request.url.params["size"])
+            self.assertLessEqual(size, 50)  # TMview answers HTTP 400 to more
+            return listing(*(copied(page * size + n) for n in range(size)), total=108)
+
+        with mock.patch.dict(os.environ, KEYS):
+            code, rows, err = self.run_cli(["trademark", "search", "blimpora", "--office", "tmview", "--limit", "60"], serve)
+        self.assertEqual((code, len({r["number"] for r in rows}), len(self.requests)), (0, 60, 3), err)
+        self.assertIn("THE LIST IS NOT COMPLETE: only 60 of up to 108", err)
+
+    def test_an_answer_that_cannot_be_read_is_a_failure(self) -> None:
+        for answer in (httpx.Response(404), httpx.Response(400, json={"title": "Invalid"}), httpx.Response(502), listing(total=3), listing({"x": 1}), listing(copied(1, "FR")), httpx.Response(200, json={})):
+            with mock.patch("fazan._http.time.sleep"):
+                code, rows, err = self.ask("search", "blimpora", "--office", "tmview", "--origin", "ES", answer=answer)
+            self.assertEqual((code, rows), (EXIT_UPSTREAM, []), err)
+
+    def test_a_record_is_saved_with_its_goods(self) -> None:
+        record = {
+            "st13": "ES500000009000001", "registrationOffice": "ES", "applicationNumber": "M9000001", "markFeature": "Combined", "wordMarkSpecification": {"verbalElement": "BLIMPORA"}, "status": "Registered", "statusDate": "2019-06-17",
+            "goodsAndServices": [{"classificationKind": "Nice", "classDescriptions": [{"classNumber": "29", "description": [{"language": "es", "terms": ["CARNE", "FRUTAS"]}]}, {"classNumber": 30, "description": {"language": "es", "terms": ["PAN"]}}]}],
+            "applicationDate": "2018-11-16", "registrationDate": "2019-06-11", "applicants": [{"office": "ES", "organizationName": "Prueba Inventada SL"}],
+        }
+        code, rows, err = self.ask("text", "ES500000009000001", "--office", "tmview", answer=httpx.Response(200, json=record))
+        self.assertEqual((code, rows[1]["owner"], rows[1]["classes"], rows[1]["status_date"], rows[1]["register_updated"]), (0, "Prueba Inventada SL", [29, 30], "2019-06-17", None), err)
+        text = (self.out / "TM_tmview_ES500000009000001.md").read_text()
+        for words in ("Class 29: es: CARNE; FRUTAS", "Class 30: es: PAN", "TMview does not say when"):
+            self.assertIn(words, text)
+        code, rows, _ = self.ask("text", "ES500000009000002", "--office", "tmview", answer=httpx.Response(200, json=record))
+        self.assertEqual((code, rows, self.out.exists()), (EXIT_UPSTREAM, [], False))
+
+    def test_the_product_knows_no_sandbox(self) -> None:
+        """EUIPO's sandbox holds test data. Only tests/euipo_sandbox.py goes there."""
+        for file in Path(trademark.__file__).parent.rglob("*.py"):
+            self.assertNotIn("sandbox.euipo", file.read_text("utf-8"), file.name)

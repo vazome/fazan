@@ -255,7 +255,9 @@ def _recheck_directory(folder: Path) -> None:
                     if hashlib.sha256(path.read_bytes()).hexdigest() != rec["sha256"]:
                         raise Problem(f"{path} was changed after the download")
                     cmd = fresh_command(rec)
-                    if cmd is None:
+                    if rec.get("made_on_request"):  # with the time printed in it, so it is another file each time
+                        row = {"state": "not_rechecked", "why": "the office makes this file anew for each request: the text beside it is the one to compare"}
+                    elif cmd is None:
                         row = {"state": "not_rechecked", "why": f"no read-only command that can be replayed ({' '.join((rec.get('command') or ['unknown'])[:2])})"}
                     else:
                         again = fetched.get(tuple(cmd)) or Call(code=EXIT_UPSTREAM, error="not fetched")

@@ -439,7 +439,10 @@ def ask(secret: str, query: str, limit: int) -> tuple[int, list[dict[str, Any]]]
 
 
 def plain(words: str) -> str:
-    """The words without what the search of GovInfo reads as a command."""
+    """The words without what the search of GovInfo reads as a command. AND, OR and NOT keep their meaning, in small letters too."""
+    if words.count('"') % 2:  # a quotation that never ends takes in the filters behind it, and nothing is found
+        info("a quotation mark without its partner was left out of the search", tool=TOOL)
+        words = words.replace('"', " ")
     return " ".join(re.sub(r'[^\w\s"\'’.&-]', " ", words).split())
 
 
@@ -449,15 +452,18 @@ def search(words: str, court: str, since: str, until: str, limit: int) -> None:
         die(f"{court!r} is no court this command knows: use a code such as ca9, cand or nyed, a name such as \"9th Cir.\" or \"N.D. Cal.\", or all", EXIT_USAGE, tool=TOOL)
     if code in MISSING:
         die(f"GovInfo has nothing from {MISSING[code]}, so nothing was searched. This does not show that there is no decision: look on the site of the court, or ask a law library", EXIT_NOT_FOUND, tool=TOOL)
-    if not plain(words):
+    if not (words := plain(words)):
         die("give words of the decision or of its title", EXIT_USAGE, tool=TOOL)
     if not (secret := key()):
         die(
             f"nothing was searched: the search of the lower federal courts needs a key of your own in the environment variable {KEY}. {GET_KEY}. Without a key you can read a decision when you know its court and docket number: "
             'fazan law us-courts text "ca7 20-1411". Supreme Court cases need no key either', EXIT_CREDS, tool=TOOL,
         )
-    query = f"collection:USCOURTS {plain(words)}" + (f" courtcode:{code}" if code else "") + (f" publishdate:range({since or '1980-01-01'},{until or date.today().isoformat()})" if since or until else "")
+    # Without the brackets one "or" or "not" in the words switches off the collection, the court and the days.
+    query = f"collection:USCOURTS ({words})" + (f" courtcode:{code}" if code else "") + (f" publishdate:range({since or '1980-01-01'},{until or date.today().isoformat()})" if since or until else "")
     count, rows = ask(secret, query, limit)
+    if any(not str(r.get("packageId")).startswith(f"USCOURTS-{code}-" if code else "USCOURTS-") for r in rows):
+        die("GovInfo gave decisions of other courts than the one asked for, so its list cannot be used. Try other words", EXIT_UPSTREAM, tool=TOOL)
     if not count:
         die(f"GovInfo found nothing. This does not show that there is no decision. {GAPS}", EXIT_NOT_FOUND, tool=TOOL)
     info(f"{count} hits, {len(rows)} shown, best first. {GAPS}. {LATER}", tool=TOOL)
@@ -470,5 +476,5 @@ def old_cases(words: str, limit: int) -> list[dict[str, Any]] | None:
     """Supreme Court cases of the bound volumes whose words match; None without a key."""
     if not (secret := key()):
         return None
-    _, rows = ask(secret, f"collection:USREPORTS {plain(words)}", limit)
+    _, rows = ask(secret, f"collection:USREPORTS ({plain(words)})", limit)
     return [r for r in rows if re.fullmatch(r"USREPORTS-\d+-\d+(?:-\d+)?", str(r.get("granuleId")))]

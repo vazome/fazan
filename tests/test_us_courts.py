@@ -573,10 +573,20 @@ class TestLowerSearch(LowerCase):
         self.assertIn("courtcode:ca7", query)
         self.assertIn("publishdate:range(2031-01-01,", query)
         self.assertNotIn("collection:BILLS", query)
+        self.assertNotIn('"', query)  # one alone takes in the filters behind it: GovInfo then finds nothing
         self.assertNotIn("778899", str(self.asked.url) + err + str(rows))
         self.assertIn("41 hits", err)
         self.assertIn("S.D.N.Y.", err)
         self.assertIn("reversed, vacated or overruled", err)
+
+    def test_a_small_or_in_the_words_does_not_switch_off_the_court(self) -> None:
+        """GovInfo reads "or", "and" and "not" as commands, and gave district courts for `patent and not claim --court ca13`."""
+        code, _, err = self.low("search", "trade or commerce", "--court", "ca7", "--to", "20310101", key="kk-778899", hits=httpx.Response(200, json=self.HITS))
+        self.assertEqual(code, 0, err)
+        self.assertRegex(json.loads(self.asked.content)["query"], r"^collection:USCOURTS \(trade or commerce\) courtcode:ca7 publishdate:range")
+        code, rows, err = self.low("search", "kite", "--court", "ca9", key="kk-778899", hits=httpx.Response(200, json=self.HITS))
+        self.assertEqual((code, rows), (EXIT_UPSTREAM, []))
+        self.assertIn("other courts", err)
 
     def test_no_hits_a_refused_key_and_a_fault_differ(self) -> None:
         def ask(answer: httpx.Response, court: str = "all") -> tuple[int, str]:
