@@ -90,7 +90,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | European Parliament, infringement procedures | `fazan law eu ep`, `fazan law eu infringements` | [eu.md](references/eu.md) |
 | Strasbourg court, anti-torture committee, Social Charter | `fazan law hudoc search "<words>" [--site cpt\|exec\|esc]`, `fazan law hudoc text <itemid>` | [international.md](references/international.md) |
 | UN treaty bodies | `fazan law un search`, `fazan law un text "<symbol>"` | [international.md](references/international.md) |
-| Is a name registered as a trademark | `fazan law trademark search "<name>" --office eu\|es\|inpi`, `fazan law trademark text <number> --office eu\|es\|inpi\|us` | [trademarks.md](references/trademarks.md) |
+| Is a name registered as a trademark | `fazan law trademark search "<name>" --office eu\|tmview\|es\|inpi`, `fazan law trademark text <number> --office eu\|tmview\|es\|inpi\|us` | [trademarks.md](references/trademarks.md) |
 | Country information | `fazan coi ecoi search`, `fazan coi ecoi text` | [international.md](references/international.md) |
 | Statistics, interest and exchange rates of a day, tables in PDFs | `fazan stats eurostat\|ine\|unhcr\|worldbank\|oecd\|imf\|ilo\|ecb\|boe\|ons\|bls\|census\|bea\|bde\|bundesbank\|fed\|insee\|istat`, and more offices in `fazan stats --help`, `fazan pdf-extract` | [statistics.md](references/statistics.md) |
 | Data sets of national open data portals (facts, no law) | `fazan law open-data search "<words>" --in es`, then `show`, `get` | [open-data.md](references/open-data.md) |

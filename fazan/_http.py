@@ -784,7 +784,7 @@ def cached_get(
                 info(f"HTTP 429 from {host}; backing off {int(wait)}s", tool=tool)
                 continue
 
-            if r.status_code in (502, 503, 504) and attempt < retries:
+            if r.status_code in (502, 503, 504, 520, 521, 522, 523, 524) and attempt < retries:  # 520 to 524: Cloudflare did not reach the site behind it
                 time.sleep(min(15.0, 2.0 ** (attempt + 1)))
                 continue
 
