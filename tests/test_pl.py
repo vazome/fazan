@@ -87,7 +87,7 @@ class Poland(CountryCase):
     def test_two_wordings_on_two_dates(self) -> None:
         record, saved = self.compare("2021-06-30", "2021-07-01")
         self.assertEqual((record["decision"], record["act_status"]["day1"], record["act_status"]["day2"], record["jurisdiction"], record["official"]), ("choose", "in_force", "in_force", "pl", True))
-        self.assertIn("### art2 — Art. 2 [text of the act on 20210630]\n1. Wypożyczający oferuje kask.\n2. Kask jest bezpłatny.\n", saved)
+        self.assertIn("### art2 — Art. 2 [text of the act on 20210630]\n1. Wypożyczający oferuje kask.\n2. Kask jest bezpłat[¬]ny.\n", saved)  # a line of the PDF ends there, and nothing tells whether with a hyphen
         self.assertIn("### art2 — Art. 2 [in force since 20210701]\n1. Wypożyczający oferuje kask.\n2. Kask jest płatny.\n2a. Kask ma atest.\n", saved)
         self.assertIn("note, not law] footnote 2: Dodany przez", saved)
         self.assertIn("## pl/2021/1100\n\n### rules-2021-1100", saved)
@@ -202,7 +202,7 @@ class Poland(CountryCase):
         self.pdf("2022/800", again)
         self.assertIn("Kask jest płatny.", self.words("2", "20210701"))
         self.assertEqual(self.compare("2020-07-01")[0]["decision"], "incomplete")
-        self.assertIn("Kask jest bezpłatny.", self.words("2", "20190301"))
+        self.assertIn("Kask jest bezpłat[¬]ny.", self.words("2", "20190301"))
 
     def test_words_that_start_later_inside_a_paragraph_are_not_told_apart(self) -> None:
         self.pdf("2022/800", [SECOND[0], page("Załącznik do obwieszczenia", "Art. 1. Cena jest pełna {1)} i jawna.", "~{1)} Dodany przez art. 1 ustawy z dnia 2 marca 2022 r. o zmianie ustawy (Dz. U. poz. 600), która wejdzie w życie z dniem 1 maja 2023 r.")])

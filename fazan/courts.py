@@ -21,6 +21,7 @@ from fazan import _law, ie_courts, us_state_courts
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info
 from fazan.const_courts import BELOW, IMAGE, OWN, SEPARATE, TOOL, Court, Decision, Found, Page, Query, _absent, _day_first, _parts, _unread, day_in, lines_of, register
 from fazan.passages import note
+from fazan.pdfium import Cuts
 
 UNMARKED = "## Speaker not marked: the court, a party or a court below (heading added by Fazan)"
 
@@ -185,13 +186,14 @@ def _se_read(ref: tuple[str, str]) -> Decision:
     record = Page(json.dumps(r, ensure_ascii=False, indent=1).encode(), retrieved, f"{SE}publiceringar/{r['id']}")
     ext, files = ".json", [f for f in r.get("bilagaLista") or [] if str(f.get("filnamn", "")).lower().endswith(".pdf")]
     lines = lines_of(lxml_html.fromstring(f"<div>{r['innehall']}</div>")) if (r.get("innehall") or "").strip() else []
+    cuts = Cuts()
     if not lines and files:
         url = f"{SE}bilagor/{quote(files[0]['fillagringId'], safe='')}"
         status, body, headers, final = cached_get(url, timeout=90.0, ttl_s=_law.FRESH_S, min_interval_s=1.5, tool=TOOL)
         if status != 200 or not body.startswith(b"%PDF"):
             die(f"the open data of the {SE_COURT} answered HTTP {status} without the PDF of this decision: {url}", EXIT_UPSTREAM, tool=TOOL)
         record, ext = Page(body, headers[RETRIEVED_AT], final), ".pdf"
-        lines = [" ".join(line.split()) for line in _law.pdf_text(body).splitlines() if line.strip()]
+        lines = [" ".join(line.split()) for line in cuts.plain(_law.pdf_text(body)).splitlines() if line.strip()]
         if len(files) > 1:
             info(f"WARNING: this decision has {len(files)} files, and only {files[0]['filnamn']} was read. The others: {', '.join(f['filnamn'] for f in files[1:])}", tool=TOOL)
     if not lines:
@@ -210,6 +212,7 @@ def _se_read(ref: tuple[str, str]) -> Decision:
             info(f"the report also prints the courts below, the parties or a draft. Only what stands under \"{OWN[3:]}\" are the words of the deciding court", tool=TOOL)
     else:
         lines = [x for line in lines for x in ([SEPARATE, line] if _SE_DISSENT.match(line) and len(line) < 300 else [line])]
+    lines = [cuts.shown(line) for line in lines]
     if summary := " ".join((r.get("sammanfattning") or "").split()):
         lines.append(f"{SE_NOTE}Summary: {summary}")
     return Decision(
@@ -856,7 +859,7 @@ def _bia_read(ref: tuple[int, int]) -> Decision:
     status, body, headers, final = cached_get(file, timeout=90.0, ttl_s=_law.FRESH_S, min_interval_s=1.5, tool=TOOL)
     if status != 200 or not body.startswith(b"%PDF"):
         die(f"the site of the US Justice Department answered HTTP {status} without the PDF of {asked}: {file}", EXIT_UPSTREAM, tool=TOOL)
-    lines, headnotes = _bia_lines(_law.pdf_text(body), entry)  # type: ignore[arg-type]
+    lines, headnotes = _bia_lines((cuts := Cuts()).plain(_law.pdf_text(body)), entry)  # type: ignore[arg-type]
     head = " ".join(lines[:40])
     named = (volume, number) in {(int(a), int(b)) for a, b in _BIA_CITE.findall(head)} or bool(re.search(rf"Interim Decision ?#? ?{entry.serial}\b", " ".join(lines), re.I))  # type: ignore[union-attr]
     # "Decided May 2, 2007, as amended June 1, 2007": the later day is that of the text.
@@ -888,7 +891,7 @@ def _bia_read(ref: tuple[int, int]) -> Decision:
     info(f"WARNING: {BIA_LATER}", tool=TOOL)
     by = _BIA_BY.get(entry.by, entry.by)  # type: ignore[union-attr]
     return Decision(
-        asked, day, "precedent decision", [f"## {by}, Matter of {entry.name}, {asked} ({entry.by} {entry.year})", *out, *notes], Page(body, headers[RETRIEVED_AT], final), file, ".pdf",  # type: ignore[union-attr]
+        asked, day, "precedent decision", [f"## {by}, Matter of {entry.name}, {asked} ({entry.by} {entry.year})", *map(cuts.shown, out), *notes], Page(body, headers[RETRIEVED_AT], final), file, ".pdf",  # type: ignore[union-attr]
         {
             "court": by, "parties": f"Matter of {entry.name}", "identity": "confirmed" if named else "unconfirmed", "interim_decision": entry.serial, "separate_opinions": out.count(SEPARATE),  # type: ignore[union-attr]
             "gaps": [f"{asked}: {BIA_LATER}"], "told_later": list(filter(None, (entry.told, *said))),  # type: ignore[union-attr]
@@ -1081,8 +1084,9 @@ def _wipo_read(number: str) -> Decision:
     pdf = text_page.body.startswith(b"%PDF")
     if status != 200 or not pdf and text_page.doc is None:
         die(f"the site of WIPO answered HTTP {status} without the text of {number}, though it names a decision of {day}: {page.url}", EXIT_UPSTREAM, tool=TOOL)
+    cuts = Cuts()
     if pdf:
-        lines = [x for line in _law.pdf_text(text_page.body).replace("\f", "\n").splitlines() if (x := " ".join(line.split())) and not re.fullmatch(r"page \d{1,3}", x)]
+        lines = [x for line in cuts.plain(_law.pdf_text(text_page.body)).replace("\f", "\n").splitlines() if (x := " ".join(line.split())) and not re.fullmatch(r"page \d{1,3}", x)]
     else:
         lines = lines_of(text_page.doc.xpath("//body")[0])
         lines = lines[1:] if lines[:1] == [IMAGE] else lines  # the sign of WIPO
@@ -1098,7 +1102,7 @@ def _wipo_read(number: str) -> Decision:
     info("this is the decision of a panel under the rules for domain names, and of no court. It binds no other panel, and a court can decide the same dispute anew", tool=TOOL)
     names = head.get("Domain name(s)", "")
     return Decision(
-        number, day, "panel decision on a domain name, not of a court", [f"## WIPO panel, Case No. {number}: {names[:200]}", *marked], text_page, f"{WIPO}search/text.jsp?case={number}", ".pdf" if pdf else ".html",
+        number, day, "panel decision on a domain name, not of a court", [f"## WIPO panel, Case No. {number}: {names[:200]}", *map(cuts.shown, marked)], text_page, f"{WIPO}search/text.jsp?case={number}", ".pdf" if pdf else ".html",
         {
             "court": "WIPO administrative panel", "file_numbers": number, "parties": f"{head.get('Complainant', '')} v. {head.get('Respondent', '')}"[:300], "domain_names": names[:500], "outcome": result, "panel": head.get("Panelist"),
             "jurisdiction": "international", "language": "see the text", "day_read_in": "text" if in_text else "details of the case", "separate_opinions": marked.count(SEPARATE),
@@ -1383,7 +1387,7 @@ def _jp_read(ref: tuple[str, Any]) -> Decision:
     if not told.get("pdf_url", "").endswith(f"/hanrei-pdf-{which}.pdf"):
         _absent(JP_COURT, asked, url, "the page links no text of this decision")
     status, body, headers, final = cached_get(f"https://www.courts.go.jp/assets/hanrei/hanrei-pdf-{which}.pdf", timeout=90.0, ttl_s=_law.FRESH_S, min_interval_s=2.0, tool=TOOL)
-    lines = _jp_paragraphs(_law.pdf_text(body)) if status == 200 and body.startswith(b"%PDF") else []
+    lines = _jp_paragraphs((cuts := Cuts()).plain(_law.pdf_text(body))) if status == 200 and body.startswith(b"%PDF") else []
     if sum(map(len, lines)) < 80:
         die(f"the site of the {JP_COURT} gave no text for this decision (HTTP {status}); the user can open the page: {url}", EXIT_UPSTREAM, tool=TOOL)
     # The newer texts open with the number and the day; the older ones begin with the order.
@@ -1402,7 +1406,7 @@ def _jp_read(ref: tuple[str, Any]) -> Decision:
     notes = [f"{JP_NOTE}{label}: {shown[label]}" for label in ("判示事項", "裁判要旨", "参照法条") if shown.get(label)] + ([f"{JP_NOTE}the judges, in the order in which the PDF gives them: {names}"] if names else [])
     number = told["composite_jiken_number"]
     return Decision(
-        number, day, told.get("judge_type_name", ""), [f"## {court}, {number}, {told.get('jiken_name', '')}", *out, *notes], Page(body, headers[RETRIEVED_AT], final), url, ".pdf",
+        number, day, told.get("judge_type_name", ""), [f"## {court}, {number}, {told.get('jiken_name', '')}", *map(cuts.shown, out), *notes], Page(body, headers[RETRIEVED_AT], final), url, ".pdf",
         fields={"court": f"{court} ({JP_COURT})", "case_name": told.get("jiken_name") or None, "outcome": told.get("judge_result_name") or None, "reported_as": shown.get("判例集等巻・号・頁") or None, "separate_opinions": out.count(SEPARATE)},
         file=f"{day}_{which}",
     )

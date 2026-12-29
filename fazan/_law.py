@@ -111,6 +111,7 @@ _POLISH = re.compile(rf"\b(\d{{1,2}}) ({'|'.join(_POLISH_MONTHS)}) (\d{{4}})\b",
 
 def dates_in(text: str) -> list[str]:
     """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Danish, Norwegian, Swedish, Finnish, Estonian, Czech, Slovak, Latvian, Polish, Turkish, Georgian, Armenian, Japanese or Chinese (years of the Republic), as YYYYMMDD."""
+    text = text.replace(pdfium.UNSURE, "")  # a line end of a PDF can cut the name of a month
     estonian = {f"{before or after}{_ESTONIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for before, d, m, after in _ESTONIAN.findall(text) if before or after}
     czech = {f"{y}{_CZECH_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _CZECH.findall(text)}
     slovak = {f"{y}{_SLOVAK_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _SLOVAK.findall(text)}
@@ -215,10 +216,10 @@ def page_text(body: bytes) -> tuple[str, str]:
     return text, "\n\n## Left out of the text above (menus, titles, side texts)\n\n" + "\n\n".join(rest) if rest else ""
 
 
-def pdf_text(body: bytes, *, marks: bool = False) -> str:
+def pdf_text(body: bytes) -> str:
     """The whole PDF in reading order, or "" with a warning. PDFium reads it when `pdftotext` is missing.
 
-    marks: show the places where a word is cut at a line end and nothing tells whether it has a hyphen."""
+    `pdfium.UNSURE` stands where a word is cut at a line end and nothing tells whether it has a hyphen. Who only looks for words takes it out."""
     text, problem = pdftotext("-", body=body)
     texts = text.split("\f")
     if problem == NO_PDFTOTEXT:
@@ -226,12 +227,12 @@ def pdf_text(body: bytes, *, marks: bool = False) -> str:
         unread = unread or pdfium.damage(body)
         hyphens = pdfium.Hyphens([p.text for p in pages])
         problem = f"the PDF cannot be read whole: {unread}" if unread else ""
-        texts = [] if unread else [hyphens.settled(p.text, marks) for p in pages]
+        texts = [] if unread else [hyphens.settled(p.text) for p in pages]
         if unsure := [str(n) for n, p in enumerate(pages, 1) if not p.ordered and not unread]:
             info(f"WARNING: the order of the text on page(s) {', '.join(unsure)} is not certain (columns, tables, notes in the margin): compare quotations with the PDF", tool=TOOL)
     elif text.strip() and len(pages := pdfium.lines_of(pdftotext("-", "-bbox-layout", body=body)[0])) == len(texts) - 1:
         hyphens = pdfium.Hyphens(["\n".join(line for block in p for line in block) for p in pages])
-        mended = [hyphens.restored(t, p, marks) for t, p in zip(texts, pages)]
+        mended = [hyphens.restored(t, p) for t, p in zip(texts, pages)]
         texts = [*(t for t, _ in mended), texts[-1]]
         if lost := [str(n) for n, (_, whole) in enumerate(mended, 1) if not whole]:
             info(f"WARNING: {HYPHENS_LOST.format(', '.join(lost))}", tool=TOOL)

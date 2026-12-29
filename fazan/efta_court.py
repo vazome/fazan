@@ -144,7 +144,7 @@ def cmd_text(a: argparse.Namespace) -> None:
     status, body, headers, url = cached_get(_address(f), headers={"Accept": "application/pdf"}, timeout=120.0, ttl_s=_law.FRESH_S, min_interval_s=1.0, tool=TOOL)
     if status != 200 or not body.lstrip().startswith(b"%PDF"):
         die(f"HTTP {status} or no PDF at {url}", EXIT_UPSTREAM, tool=TOOL)
-    text = _law.pdf_text(body, marks=True)
+    text = _law.pdf_text(body)
     if len(text) < _law.MIN_TEXT:
         die(f"the PDF has no readable text (a scan?), so nothing shows that it is the decision {number}, and nothing was saved. Read it at {page}", EXIT_NOT_FOUND, tool=TOOL)
 

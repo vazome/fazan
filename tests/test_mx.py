@@ -194,6 +194,13 @@ class Mexico(CountryCase):
         self.put(more="( Declaratoria de Invalidez de la Ley DOF 30/05/2019 )")
         self.assertIn("CHECK: the list of laws says that it is repealed or invalid", self.compare("2026-01-01", article="1")[1])
 
+    def test_a_word_that_a_line_end_cuts_is_told_and_its_day_is_read(self) -> None:
+        self.put(LAW.replace("Las campanas sonarán.", "Las campanas so[¬]narán.").replace("entrará en vigor", "entra[¬]rá en vigor"))
+        self.assertIn("Las campanas so[¬]narán.", self.run_law("text", self.act, "--article", "353-N")[1])
+        record, text = self.compare("2026-06-01", article="3")
+        self.assertIn("[in force since 20260502]", text)
+        self.assertIn("La reforma al artículo 12 entrará en vigor cuando exista el registro.", " ".join(record["gaps"]))
+
     def test_starts(self) -> None:
         def start(words: str, day: str = "20221227", number: str = "5") -> str:
             return mx._start_of(mx._starts([words], day, "LEY Federal de Bicicletas"), number)[0]

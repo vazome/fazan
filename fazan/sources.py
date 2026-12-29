@@ -28,6 +28,7 @@ from urllib.parse import unquote, urlsplit
 from fazan import _law, at_courts, const_courts, courts, de_courts, eba_qa, efta_court, eu, fr_courts, icj, ie_courts, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus, us_state_courts
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.args import Parser
+from fazan.pdfium import UNSURE
 from fazan.act import BOE, EU_IN_BOE, EU_NUMBER, recognise
 
 TOOL = "sources"
@@ -490,7 +491,8 @@ def _store(
 
 
 def _holds(expect: str, text: str) -> bool:
-    return " ".join(expect.split()).casefold() in " ".join(text.split()).casefold()
+    """Whether the words stand in a text. A word that a line end of a PDF cuts may be asked for with a hyphen and without."""
+    return any(" ".join(expect.split()).casefold() in " ".join(text.replace(UNSURE, read).split()).casefold() for read in ("", "-"))
 
 
 def _headless(url: str) -> tuple[bytes | None, str]:

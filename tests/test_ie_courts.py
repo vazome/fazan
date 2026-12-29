@@ -79,6 +79,13 @@ class TestIreland(CourtCase):
     def three(self) -> str:
         return self.record(self.file(1, "Kite J.", agree="String J., Wind J."), self.file(2, "Gale J."), self.file(3, "Rope J."))
 
+    def test_a_word_that_a_line_end_cuts_is_told(self) -> None:
+        self.read(f"{CITED} Kite J.", MAJORITY.replace("holds the string", "holds the wind[¬]mill"))
+        for read in ("windmill", "wind-mill"):
+            r = self.check(f"A kite is a chattel and it belongs to the person who holds the {read}")
+            self.assertEqual(r["result"], "passed")
+            self.assertIn("wind-mill at the end of a line", " ".join(r["warnings"]))
+
     def warned(self, quote: str, said: str = "The court held") -> str:
         r = self.check(quote, said)
         self.assertEqual(r["result"], "passed", r)

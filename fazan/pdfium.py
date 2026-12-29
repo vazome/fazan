@@ -396,6 +396,7 @@ _WORD = r"[^\W_]+"
 _AND = frozenset("and or und oder bzw. et ou y e o u i en of".split())
 _AT_END = re.compile(rf"([^\s{CUT}]*[^\s{CUT}-])( ?)(?:{CUT}|-(?= ?\n(?!\n)))\s*(?=([^\s{CUT}]+))")
 _PIECES = re.compile(rf"[^\W\d_]+(?:{APART}[^\W\d_]+)+")
+_SIGNED = re.compile(rf"[^\W\d_]+(?:{re.escape(UNSURE)}[^\W\d_]+)*")
 _NO_LETTER = re.compile(r"[\s\u00ad-]")
 # A hyphen after these can make another word of the same letters: "re-sign" and "resign", "co-op" and "coop".
 _FRONT = frozenset("re co pre pro ex over under extra".split())
@@ -432,21 +433,23 @@ class Hyphens:
             begin = (a + b)[: len(a) + 3]
             n = bisect_left(self.sorted, begin)
             joined, apart = n < len(self.sorted) and self.sorted[n].startswith(begin), (a, b[:3]) in self.pairs_begin
+            if joined and a in self.words and b in self.words:  # "alpha" and "methylphenethylamine", which "alphamethadol" does not join
+                return UNSURE
         return "-" if apart and not joined else "" if joined and not apart else UNSURE
 
-    def settled(self, text: str, marks: bool) -> str:
-        """A text that PDFium read, without its own signs. marks: show the places where nothing tells."""
+    def settled(self, text: str) -> str:
+        """A text that PDFium read, without its own signs, and with UNSURE where nothing tells."""
         def put(m: re.Match[str]) -> str:
             if m[2]:
                 return f"{m[1]} - "
             if m[1][-1].isalpha() and m[3][0].isdigit() or not re.search(_WORD, m[3]):  # the number of a paragraph can stand there: "produc-/14 tion"
                 return f"{m[1]}-\n"
-            said = self.between(m[1], m[3])
-            return m[1] + (said if marks or said != UNSURE else "")
+            return m[1] + self.between(m[1], m[3])
         return _AT_END.sub(put, _PIECES.sub(self.whole, text).replace(APART, " ")).replace(CUT, "-\n")
 
-    def restored(self, text: str, blocks: list[list[str]], marks: bool) -> tuple[str, bool]:
+    def restored(self, text: str, blocks: list[list[str]]) -> tuple[str, bool]:
         """(a page that `pdftotext` read, with the hyphens that it dropped at line ends, whether that is certain). blocks: the same page from `lines_of`.
+        A hyphen that it kept is never taken out: at most UNSURE stands there.
 
         Both have the same letters in the same order, so the letters before a line end are counted to find its place."""
         text = text.replace(UNSURE, "(¬)")
@@ -475,10 +478,44 @@ class Hyphens:
                 said = f"{'-' * ends}\n{begins}"  # what stands behind it need not go on from here
             else:
                 said = self.between(before.split()[-1], follows.split()[0])
-                said = (said if marks or said != UNSURE else "") + begins
+                said = (said if said or dropped else UNSURE) + begins
             out += [text[done:start], said]
             done = stop
         return "".join(out) + text[done:], whole
+
+
+class Cuts:
+    """The words of a PDF that have UNSURE in them. A reader looks for days and headings in what `plain` gives, where such a word stands whole, and
+    prints what can be quoted with `shown`, which puts the sign back."""
+
+    def __init__(self) -> None:
+        self.words: list[str] = []
+        self.signed: list[str] = []  # the same words, with the sign
+        self.cut: set[str] = set()
+
+    def plain(self, text: str) -> str:
+        found = [*_SIGNED.findall(text), "", "", ""]
+        self.signed += found
+        self.words += [w.replace(UNSURE, "") for w in found]
+        self.cut |= {w.replace(UNSURE, "") for w in found if UNSURE in w}
+        return text.replace(UNSURE, "")
+
+    def shown(self, words: str) -> str:
+        """These words with the signs, each where the same words stand around it in the text."""
+        own = _SIGNED.findall(words)
+        if self.cut.isdisjoint(own):
+            return words
+        around = lambda some, n: (some[max(0, n - 3) : n], some[n + 1 : n + 4])  # noqa: E731
+        n = iter(range(len(own)))
+
+        def put(m: re.Match[str]) -> str:
+            here = next(n)
+            if m[0] not in self.cut:
+                return m[0]
+            same = [i for i, word in enumerate(self.words) if word == m[0]]
+            beside = [i for i in same if any(a and a == b for a, b in zip(around(self.words, i), around(own, here)))]
+            return next((self.signed[i] for i in beside or same if UNSURE in self.signed[i]), m[0])
+        return _SIGNED.sub(put, words)
 
 
 def lines_of(layout: str) -> list[list[list[str]]]:

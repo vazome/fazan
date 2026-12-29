@@ -220,6 +220,7 @@ class Text:
     named: tuple[str, ...]  # the changing acts that its announcement lists
     rules: dict[str, list[str]]  # what the announcement quotes of them
     first: bool = False  # the act itself
+    cuts: pdfium.Cuts = field(default_factory=pdfium.Cuts)
 
     @cached_property
     def events(self) -> dict[int, Event]:
@@ -386,7 +387,8 @@ def read_text(number: str, body: bytes, url: str, retrieved: str, first: bool, p
     if not first and at is None:
         die(f"{url} is no announcement of a consolidated text in the form known here", EXIT_UPSTREAM, tool=TOOL)
     hyphens = pdfium.Hyphens(["\n".join(line.text.replace(pdfium.CUT, f"{pdfium.CUT}\n") for line in page) for page in lines])
-    clean = lambda text: " ".join(hyphens.settled(text, False).split())  # noqa: E731
+    cuts = pdfium.Cuts()
+    clean = lambda text: " ".join(cuts.plain(hyphens.settled(text)).split())  # noqa: E731
     until, named, rules = promulgated, (), {}
     if at:
         words, _ = _notes_and_words([*lines[: at[0]], lines[at[0]][: at[1]]])
@@ -401,7 +403,7 @@ def read_text(number: str, body: bytes, url: str, retrieved: str, first: bool, p
         e.lines = [clean(x) for x in e.lines]
     if not until or not entries:
         die(f"{url} is not in the form of a Polish act known here: {'no day of its law' if not until else 'no articles'}. Open it", EXIT_UPSTREAM, tool=TOOL)
-    return Text(number, url, retrieved, body, until, entries, {n: clean(x) for n, x in notes.items()}, named, rules, first)
+    return Text(number, url, retrieved, body, until, entries, {n: clean(x) for n, x in notes.items()}, named, rules, first, cuts)
 
 
 # ---------------- an act ----------------
@@ -811,7 +813,7 @@ def _acts(names: Iterable[str]) -> str:
 
 def _printed(number: str, w: Wording) -> str:
     words = w.lines if w.state == "in_force" else (*w.lines, "" if w.lines else "[not known]" if w.unread else NO_WORDS)
-    return "\n".join([heading(f"{_pid(number)} — {_label(number)}", [w.mark]), *filter(None, words), *([""] if w.notes else []), *(NOTE + n for n in w.notes)])
+    return "\n".join([heading(f"{_pid(number)} — {_label(number)}", [w.mark]), *(w.text.cuts.shown(x) if w.text else x for x in words if x), *([""] if w.notes else []), *(NOTE + n for n in w.notes)])
 
 
 def _pid(number: str) -> str:
@@ -879,7 +881,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     texts = list({t.number: t for t in act.read.values()}.values())
     rules: dict[str, list[str]] = {}
     for one in near:
-        held = list(dict.fromkeys(line for t in texts for line in t.rules.get(one, [])))
+        held = list({line: t.cuts.shown(line) for t in texts for line in t.rules.get(one, [])}.values())
         if held:
             rules[f"pl/{one}"] = [heading(f"rules-{one.replace('/', '-')} — Dz. U. {one.replace('/', ' poz. ')}, final provisions as the consolidated text quotes them", []), *held]
         else:
@@ -888,7 +890,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     if newest and act.starts > recent:
         own = [e for e in newest.entries if not e.holds(number) and any(_RULE.search(x) for x in e.lines)][-MAX_OWN:]
         if own:
-            rules[act.id] = [x for e in own for x in (heading(f"{_pid(e.ids[0])} — {_label(e.ids[0])}", []), *(" ".join(_SIGN.sub(" ", line).split()) for line in e.lines), "")]
+            rules[act.id] = [x for e in own for x in (heading(f"{_pid(e.ids[0])} — {_label(e.ids[0])}", []), *(newest.cuts.shown(" ".join(_SIGN.sub(" ", line).split())) for line in e.lines), "")]
     later = any(first < d for held in rules.values() for d in applicable.rule_dates(" ".join(held[1:])))
     shown = found[last].text or newest
     return applicable.Comparison(
