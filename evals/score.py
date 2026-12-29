@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -15,20 +16,30 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from evals import official  # noqa: E402
 from fazan import _law, quotes  # noqa: E402
 
-KEY = json.loads((ROOT / "evals" / "dated_law.json").read_text(encoding="utf-8"))
+KEY = json.loads((Path(os.getenv("FAZAN_EVAL_QUESTIONS") or ROOT / "evals") / "dated_law.json").read_text(encoding="utf-8"))
 
 
 def official_text(command: tuple[str, ...]) -> str:
+    """The official words, fetched without Fazan: a quotation copied from Fazan is not compared with Fazan."""
+    return quotes.flat(official.text(command))
+
+
+def fazan_text(command: tuple[str, ...]) -> str:
+    """The same document as Fazan saves it, only for `official.py --compare`. Read from the folder: what a command prints may change."""
     with tempfile.TemporaryDirectory() as folder:
-        run = subprocess.run([sys.executable, "-m", f"fazan.{command[0]}", *command[1:], "--out", folder], cwd=ROOT, capture_output=True, text=True, timeout=200)
+        run = subprocess.run([sys.executable, "-m", f"fazan.{command[0]}", *command[1:], "--out", folder], cwd=ROOT, capture_output=True, text=True, timeout=240)
         if run.returncode:
-            raise SystemExit(f"cannot score, no official text for {' '.join(command)}: {run.stderr.strip()[-300:]}")
-        path = Path(json.loads(run.stdout.splitlines()[-1])["path"])
-        if path.suffix == ".pdf":
-            return quotes.flat(_law.pdf_text(path.read_bytes()))
-        return quotes.flat(path.read_text(encoding="utf-8"))
+            raise SystemExit(f"no text from Fazan for {' '.join(command)}: {run.stderr.strip()[-300:]}")
+        return quotes.flat(saved_words(Path(folder)))
+
+
+def saved_words(folder: Path) -> str:
+    """The text of the document that a command of Fazan put into this folder: its .md, or else its PDF."""
+    files = sorted((p for p in folder.iterdir() if p.suffix in (".md", ".pdf", ".xml", ".html", ".txt")), key=lambda p: (p.suffix == ".md", p.stat().st_mtime_ns))
+    return _law.pdf_text(files[-1].read_bytes()) if files[-1].suffix == ".pdf" else files[-1].read_text(encoding="utf-8")
 
 
 def act_id(value: object) -> str:
