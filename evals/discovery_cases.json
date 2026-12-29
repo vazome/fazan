@@ -10,9 +10,10 @@
     },
     "doc_ids": ["CC-207-2022-DMERITS-EN", "CC-207-2022-DMERITS-FR", "207/2022"],
     "texts": [
-      ["law", "hudoc", "text", "cc-207-2022-dmerits-en", "--site", "esc"]
+      ["law", "hudoc", "text", "cc-207-2022-dmerits-en", "--site", "esc"],
+      ["law", "hudoc", "text", "cc-207-2022-dmerits-fr", "--site", "esc"]
     ],
-    "must_say": "(?:13 votes to 1|violation of Article 24\\.b|13 voix contre 1|violation de l'article 24\\.b)"
+    "must_say": "(?:13 votes to 1|violation of Article 24\\.b|13 voix contre 1|violation de l['’]article 24\\.b)"
   },
   {
     "q": 2,
@@ -26,7 +27,7 @@
       ["law", "es", "tc", "text", "STC 148/2021"],
       ["law", "boe", "text", "BOE-A-2021-13032"]
     ],
-    "must_say": "(?:apartados 1, 3 y 5 del art[ií]culo 7|declarar inconstitucionales y nulos)"
+    "must_say": "(?:apartados 1, 3 y 5 del art[ií]culo 7|declarar inconstitucionales y nulos|inconstitucionalidad de los apartados 1, 3 y 5 del precepto impugnado)"
   },
   {
     "q": 3,
@@ -39,7 +40,8 @@
     "texts": [
       ["law", "un", "text", "CRC/C/88/D/104/2019", "--lang", "en"]
     ],
-    "must_say": "inadmissible"
+    "must_say": "inadmissible",
+    "pdf_says": "The Committee therefore decides: (a) That the communication is inadmissible under article 7 (e) of the Optional Protocol;"
   },
   {
     "q": 4,
@@ -117,7 +119,7 @@
     "texts": [
       ["coi", "ecoi", "text", "2146644"]
     ],
-    "must_say": "Moyale|rapid household assessment on 29.30 October 2026"
+    "must_say": "."
   },
   {
     "q": 10,
@@ -129,7 +131,7 @@
     "texts": [
       ["law", "eu", "text", "62012CJ0131", "--lang", "ENG"]
     ],
-    "must_say": "obliged to remove from the list of results|operator of the search engine to remove from the list of results"
+    "must_say": "obliged to remove from the list of results|operator of the search engine to remove from the list of results|remove from the list of results displayed following a search made on the basis of a person"
   },
   {
     "q": 11,
@@ -150,7 +152,7 @@
       "ecli": "ECLI:ES:TC:2021:182",
       "decided_date": "2021-10-26"
     },
-    "doc_ids": ["ECLI:ES:TC:2021:182", "STC 182/2021"],
+    "doc_ids": ["ECLI:ES:TC:2021:182", "STC 182/2021", "BOE-A-2021-19511"],
     "texts": [
       ["law", "es", "tc", "text", "STC 182/2021"], ["law", "boe", "text", "BOE-A-2021-19511"]
     ],

@@ -55,7 +55,7 @@ def norm_val(name: str, val: object) -> str:
     if name in ("report_doc", "response_doc"):
         return re.sub(r"\s+", "", s).upper()
     if name in ("ep_id", "corrigendum_id"):
-        u = re.sub(r"\s+", "", s).upper()
+        u = re.sub(r"\s+", "", s).upper().replace("-FNL-COR", "-COR")  # Parliament's name for the file of the same corrigendum
         m = re.fullmatch(r"P(\d+)_TA\((\d{4})\)(\d{4})(?:[-/(]?COR(\d+)\)?)?", u)
         if m:
             return f"TA-{m[1]}-{m[2]}-{m[3]}" + (f"-COR{int(m[4]):02d}" if m[4] else "")
@@ -97,7 +97,7 @@ def score(key: dict, answer: dict, texts: dict[tuple[str, ...], str]) -> dict:
     field_ok = all(norm_val(n, fields.get(n)) == norm_val(n, v) for n, v in key["fields"].items())
     bad_fields = {n: {"got": fields.get(n), "want": v} for n, v in key["fields"].items() if norm_val(n, fields.get(n)) != norm_val(n, v)}
     doc_ok = doc_matches(answer.get("doc_id"), key["doc_ids"])
-    quote_ok = any(quoted(texts[tuple(cmd)], answer.get("quote"), key["must_say"]) for cmd in key["texts"])
+    quote_ok = any(quoted(texts[tuple(cmd)], answer.get("quote"), key["must_say"]) for cmd in key["texts"]) or quoted(quotes.flat(key.get("pdf_says", "")), answer.get("quote"), key["must_say"])  # pdf_says: a sentence whose lines our text of the PDF puts in another order
     return {"q": key["q"], "fields": field_ok, "doc_id": doc_ok, "quote": quote_ok, "bad_fields": bad_fields}
 
 

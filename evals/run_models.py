@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -56,8 +57,13 @@ def batches() -> list[tuple[str, str]]:
 
 
 def sandbox(work: Path, fazan: bool) -> list[str]:
-    """Hide the answers on both sides, and Fazan on one. Nothing else of the user's setup is touched."""
-    answers = [ROOT.parent, HOME / "github/fazan", work.parents[2], *(HOME / ".claude/projects").glob("*fazan*")]
+    """Hide the answers on both sides, and Fazan on one. Nothing else of the user's setup is touched.
+
+    Old logs of the agents and temporary folders can hold answers too. What was downloaded before the test is hidden, so Fazan starts
+    with an empty cache on each side; only its record of when each site was last asked is shared.
+    """
+    answers = [ROOT.parent, HOME / "github/fazan", HOME / ".cache/fazan-evals", work.parents[2], *(p for d in (".claude", ".claude_personal") for p in (HOME / d / "projects").glob("*fazan*")), HOME / ".cache/fazan", HOME / ".cache/uv/git-v2", Path("/var/tmp"), Path("/tmp"),
+               HOME / ".t3/worktrees", HOME / ".t3/userdata", HOME / ".codex/archived_sessions", HOME / ".codex/memories_v2", *(HOME / ".gemini/antigravity-cli" / d for d in ("brain", "conversations"))]
     tool = [KIT, HOME / ".local/share/uv/tools/fazan", *(HOME / ".agents/skills" / s for s in SKILLS)]
     cmd = ["bwrap", "--die-with-parent", "--bind", "/", "/", "--dev-bind", "/dev", "/dev", "--proc", "/proc"]
     for path in answers + ([] if fazan else [p.resolve() for p in tool]):
@@ -66,7 +72,13 @@ def sandbox(work: Path, fazan: bool) -> list[str]:
     if fazan:
         for skill in SKILLS:
             cmd += ["--ro-bind", str(KIT / "skills" / skill), str((HOME / ".agents/skills" / skill).resolve())]
-    return cmd + ["--bind", str(work), str(work), "--chdir", str(work)]
+        cache = work.parents[1] / "cache"
+        cache.mkdir(exist_ok=True)
+        (HOME / ".cache/fazan/locks").mkdir(parents=True, exist_ok=True)
+        cmd += ["--bind", str(cache), str(HOME / ".cache/fazan"), "--bind", str(HOME / ".cache/fazan/locks"), str(HOME / ".cache/fazan/locks")]
+    sessions = work.parent / "sessions"  # Codex writes its own log here, and helpers() reads it
+    sessions.mkdir(exist_ok=True)
+    return cmd + ["--bind", str(sessions), str(HOME / ".codex/sessions"), "--bind", str(work), str(work), "--chdir", str(work)]
 
 
 def agent(model: str, prompt: str) -> list[str]:
@@ -102,7 +114,7 @@ def usage(model: str, log: Path) -> dict:
         return {"ok": not last.get("is_error"), "out": sum(u["outputTokens"] for u in used), "read": sum(u["inputTokens"] + u["cacheReadInputTokens"] + u["cacheCreationInputTokens"] for u in used), "usd": last["total_cost_usd"], "turns": last["num_turns"], "models": sorted(last["modelUsage"])}
     if model in CODEX:
         ends = [r["usage"] for r in rows if r.get("type") == "turn.completed"]
-        extra = helpers(rows) if ends else []
+        extra = helpers(rows, log.parent / "sessions") if ends else []
         read, cached, out = (sum(u[k] for u in ends + extra) for k in ("input_tokens", "cached_input_tokens", "output_tokens"))
         turns = sum(r.get("type") == "item.completed" for r in rows)
     else:
@@ -124,7 +136,7 @@ def run(out: Path, model: str, fazan: bool, name: str, prompt: str) -> None:
     work.mkdir(parents=True)
     if fazan:
         prompt += "\n\nUse fazan and its skills for the research. No case folder or answer.md is needed: only answers.json."
-    env = {k: os.environ[k] for k in ("HOME", "USER") if k in os.environ} | {"PATH": f"{KIT / 'bin'}:{os.environ['PATH']}", "LANG": "C.UTF-8", "TERM": "dumb"}
+    env = {k: os.environ[k] for k in ("HOME", "USER", "CLAUDE_CONFIG_DIR") if k in os.environ} | {"PATH": f"{KIT / 'bin'}:{os.environ['PATH']}", "LANG": "C.UTF-8", "TERM": "dumb"}
     start = time.time()
     with open(folder / "log.jsonl", "w") as log, open(folder / "err.txt", "w") as err:
         try:
@@ -170,7 +182,15 @@ if __name__ == "__main__":
     out, models = Path(sys.argv[1]).resolve(), sys.argv[2:]
     if models == ["collect"]:
         sys.exit(collect(out))
-    kit()
-    jobs = [(out, m, f, n, p) for n, p in batches() for m in models for f in (True, False)]
-    with ThreadPoolExecutor(int(os.getenv("JOBS", "4"))) as pool:
-        list(pool.map(lambda job: run(*job), jobs))
+    if not os.getenv("KEEP_KIT"):  # set it for a second run beside a first one
+        kit()
+    only = os.getenv("ONLY", "")  # a regular expression for the names of the batches, e.g. dated
+    limits = {who: threading.Semaphore(int(os.getenv("JOBS", "3"))) for who in ("claude", "codex", "neon")}  # for each login
+
+    def one(job: tuple[Path, str, bool, str, str]) -> None:
+        with limits["codex" if job[1] in CODEX else "neon" if job[1] == "neon" else "claude"]:
+            run(*job)
+
+    jobs = [(out, m, f, n, p) for n, p in batches() if re.match(only, n) for m in models for f in (True, False)]
+    with ThreadPoolExecutor(len(jobs) or 1) as pool:
+        list(pool.map(one, jobs))
