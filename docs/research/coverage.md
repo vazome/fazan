@@ -254,6 +254,9 @@ Tested on 27 December 2026. They are data, never law.
 | [Bank of England](https://www.bankofengland.co.uk/boeapps/database/) | Bank Rate by day since 1975, other series by code | `fazan stats boe rate`, `data` |
 | [ONS (UK)](https://www.ons.gov.uk/) | time series such as RPI, CPI and GDP | `fazan stats ons search`, `data` |
 | [BLS (US)](https://www.bls.gov/data/) | consumer prices, unemployment and other series by code | `fazan stats bls data` |
+| [US Census Bureau](https://www.census.gov/data.html) | population, income, poverty, housing and businesses by area, with the margin of error; needs a free key. Tested on 29 December 2026 | `fazan stats census search`, `tables`, `variables`, `areas`, `data` |
+| [BEA (US)](https://www.bea.gov/data) | national accounts, income by state and county, industries, trade; needs a free key. **Not yet tried with a working key**: on 29 December 2026 the BEA answered that ours was not active | `fazan stats bea search`, `dims`, `data` |
+| [DBnomics](https://db.nomics.world/) | copies of about 90 offices, for those not read directly, such as [Ireland](https://www.cso.ie/). No official source, and some copies are years old: Mexico and Poland are of April 2022. Tested on 29 December 2026 | `fazan stats dbnomics search`, `series`, `data` |
 | [World Bank](https://data.worldbank.org/) | indicators by country and year | `fazan stats worldbank search`, `data` |
 | [ILO](https://ilostat.ilo.org/) | labour statistics (ILOSTAT) | `fazan stats ilo search`, `data` |
 | [OECD](https://data-explorer.oecd.org/), [IMF](https://data.imf.org/) | tables of their public catalogues | `fazan stats oecd`, `imf`: `search`, `dims`, `data` |
@@ -295,8 +298,9 @@ Checked on 27 December 2026, and again on 29 December for EUIPO, USPTO, Chile, N
 | [dados.gov.br](https://dados.gov.br/) (Brazil) | open data of Brazil | an account on the portal | not built: answers 401 without a key |
 | [data.go.kr](https://www.data.go.kr/) (South Korea) | open data of Korea | [Registration](https://auth.data.go.kr/sso/common-signup), for Korean nationals and companies registered there | not built: needs a key to test |
 | [data.gov.in](https://www.data.gov.in/) (India) | open data of India | [Login, then register](https://www.data.gov.in/help) | not built: needs a key to test |
-| [US Census](https://www.census.gov/data.html) | US census data | [Key signup](https://api.census.gov/data/key_signup.html), free | not built: needs a key |
-| [BEA](https://www.bea.gov/data) (US) | US national accounts | [Signup](https://apps.bea.gov/API/signup/), free | not built: needs a key |
+| [US Census](https://www.census.gov/data.html) | US census data | [Key signup](https://api.census.gov/data/key_signup.html), free | command ready, tried with a key (`CENSUS_API_KEY`). The lists of tables need no key |
+| [BEA](https://www.bea.gov/data) (US) | US national accounts | [Signup](https://apps.bea.gov/API/signup/), free. The key works after you open the link in the email | command ready (`BEA_API_KEY`), not yet tried with a working key |
+| [DBnomics](https://db.nomics.world/) | copies of about 90 offices | an account on its site | works without a key. DBnomics [announced](https://dbnomics.discourse.group/t/dbnomics-site-update-new-features-and-improvements/984) that it will want one; how a program sends it was not published on 29 December 2026, so Fazan cannot send one |
 | [FRED](https://fred.stlouisfed.org/) (US) | US and other economic series | Official approval of the Federal Reserve Bank of St. Louis: its [terms](https://fred.stlouisfed.org/legal/) forbid to store the data or to use the API to develop software | not built: needs official approval |
 | [EIA](https://www.eia.gov/) (US) | US energy figures | [Registration](https://www.eia.gov/opendata/register.php) | not built: needs a key |
 | [e-Stat](https://www.e-stat.go.jp/en) (Japan) | Japanese statistics | [Registration](https://www.e-stat.go.jp/en/mypage/user/preregister) | not built: needs an account |

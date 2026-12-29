@@ -14,7 +14,7 @@ import re
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from fazan import run_cli, stats_insee, stats_national, stats_pxweb, stats_rates, stats_sdmx, stats_tables, stats_world
+from fazan import run_cli, stats_bea, stats_census, stats_dbnomics, stats_insee, stats_national, stats_pxweb, stats_rates, stats_sdmx, stats_tables, stats_world
 from fazan._http import (
     RETRIEVED_AT,
     EXIT_NOT_FOUND,
@@ -452,7 +452,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=cmd_ine_table)
 
-    for module in (stats_national, stats_world, stats_sdmx, stats_pxweb, stats_rates, stats_insee, stats_tables):
+    for module in (stats_national, stats_world, stats_sdmx, stats_pxweb, stats_rates, stats_insee, stats_tables, stats_census, stats_bea, stats_dbnomics):
         module.add_parsers(top)
     return ap
 

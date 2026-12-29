@@ -16,7 +16,7 @@ from typing import Iterator
 
 import httpx
 
-from fazan import stats_national, trademark, us_lower
+from fazan import stats_bea, stats_census, stats_national, trademark, us_lower
 from fazan._http import EXIT_BLOCKED, EXIT_OK, cache_dir, make_client, repo_root
 
 SITES = {"Spain": "https://www.boe.es/robots.txt", "EU": "https://publications.europa.eu/robots.txt", "UK": "https://www.legislation.gov.uk/robots.txt", "Human rights court": "https://hudoc.echr.coe.int/robots.txt"}
@@ -133,6 +133,8 @@ def _keys() -> Iterator[Finding]:
     wanted.append(("Wayback Machine Save Page Now", ARCHIVE_KEYS, "https://archive.org/account/s3.php"))
     wanted.append(("Search of US federal courts (GovInfo)", (us_lower.KEY,), us_lower.GET_KEY))
     wanted.append(("More US labour statistics a day (BLS)", (stats_national.BLS_KEY,), stats_national.BLS_GET_KEY))
+    wanted.append(("Figures of the US Census Bureau", (stats_census.KEY,), stats_census.GET_KEY))
+    wanted.append(("US national accounts (BEA)", (stats_bea.KEY,), stats_bea.GET_KEY))
     for use, names, how in wanted:
         unset = [n for n in names if not os.environ.get(n, "").strip()]
         yield ("Optional API keys", "OPTIONAL", f"{use}: {' and '.join(unset)} not set", how) if unset else ("Optional API keys", "OK", f"{use}: {' and '.join(names)} set", "")

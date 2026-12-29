@@ -2682,6 +2682,48 @@ automation = "allowed"
 checked = 2026-12-27
 
 [[body]]
+id = "us-census-bureau"
+names = ["US Census Bureau", "Census Bureau", "United States Census", "American Community Survey"]
+homepage = "https://www.census.gov/"
+
+[[source]]
+id = "us/census"
+bodies = ["us-census-bureau"]
+url = "https://api.census.gov/data.html"
+holds = "US population, income, poverty, housing and businesses by state, county and smaller areas; the figures need a free key (CENSUS_API_KEY)"
+command = "fazan stats census data 2023/acs/acs5 B19013_001E --for state:06"
+automation = "allowed"
+checked = 2026-12-29
+
+[[body]]
+id = "us-bea"
+names = ["BEA", "Bureau of Economic Analysis", "US Bureau of Economic Analysis"]
+homepage = "https://www.bea.gov/"
+
+[[source]]
+id = "us/bea"
+bodies = ["us-bea"]
+url = "https://apps.bea.gov/api/"
+holds = "US national accounts (GDP), income by state and county, industries, foreign trade; needs a free key (BEA_API_KEY)"
+command = "fazan stats bea data NIPA/T10101 --filter Frequency=A --line 1 --since 2024"
+automation = "allowed"
+checked = 2026-12-29
+
+[[body]]
+id = "dbnomics"
+names = ["DBnomics", "db.nomics.world"]
+homepage = "https://db.nomics.world/"
+
+[[source]]
+id = "int/dbnomics"
+bodies = ["dbnomics"]
+url = "https://api.db.nomics.world/"
+holds = "copies of the series of about 90 statistics offices and central banks, some of them years old; no official source"
+command = "fazan stats dbnomics search \"house prices\""
+automation = "allowed"
+checked = 2026-12-29
+
+[[body]]
 id = "us-federal-reserve"
 names = ["Federal Reserve", "Federal Reserve Board", "Board of Governors of the Federal Reserve System", "Federal Reserve Bank of New York", "federal funds rate", "prime rate"]
 homepage = "https://www.federalreserve.gov/"

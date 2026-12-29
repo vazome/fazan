@@ -22,7 +22,7 @@ import threading
 import time
 import traceback
 from typing import Any, Callable, Iterator
-from urllib.parse import urlsplit
+from urllib.parse import quote, quote_plus, urlsplit
 import uuid
 
 import certifi
@@ -586,6 +586,14 @@ def _wrong_part(span: tuple[int | None, int], r: httpx.Response) -> str | None:
     return None if (first, last) == wanted and len(r.content) == last - first + 1 else "another part of the file than was asked for"
 
 
+def without(text: Any, hide: tuple[str, ...]) -> Any:
+    """The text, or the bytes, without these secrets in any form a server repeats them: as they are, as in an address, in capitals."""
+    for form in sorted({f for s in hide if s for f in (s, quote(s, safe=""), quote_plus(s))}, key=len, reverse=True):
+        mark = "(your key)"
+        text = re.sub(re.escape(form.encode()), mark.encode(), text, flags=re.I) if isinstance(text, bytes) else re.sub(re.escape(form), mark, text, flags=re.I)
+    return text
+
+
 def cached_get(
     url: str,
     *,
@@ -607,6 +615,7 @@ def cached_get(
     largest: int | None = None,
     quota: tuple[int, float] | None = None,
     foreign: bool = False,
+    hide: tuple[str, ...] = (),
     tool: str = "tool",
 ) -> tuple[int, bytes, dict[str, str], str]:
     """HTTP GET with optional disk cache, shared per-host rate limit, and 429 backoff.
@@ -622,13 +631,16 @@ def cached_get(
     quota is (requests, seconds): how many the publisher allows in a time. Answers from the cache do not count.
     foreign marks an address that somebody else wrote, such as one in a catalogue: only https, and only hosts on the open internet,
     also after a redirect.
+    hide has the secrets that stand in params, for a publisher that wants its key in the address. Such an answer is never cached, a
+    redirect is not followed, and the address, headers, body and errors that come back do not have them.
     """
     if foreign and (fault := foreign_fault(url)):
         die(f"{url!r} was not opened: {fault}", EXIT_UPSTREAM, tool=tool)
     if span:
         headers = {**(headers or {}), "Range": f"bytes=-{span[1]}" if span[0] is None else f"bytes={span[0]}-{span[1]}", "Accept-Encoding": "identity"}
     accept = next((v for k, v in (headers or {}).items() if k.lower() == "accept"), "")
-    sensitive = body is not None or _has_sensitive_headers(headers)
+    sensitive = body is not None or bool(hide) or _has_sensitive_headers(headers)
+    follow_redirects = follow_redirects and not hide
     no_cache = bool(os.environ.get(NO_CACHE) or _CTX.call and _CTX.call.no_cache)
     if sensitive or (no_cache and not fixed) or on_redirect is not None:
         ttl_s = 0
@@ -726,7 +738,7 @@ def cached_get(
                         else:
                             r = client.post(url, params=params, headers=headers, json=json_body)
             except httpx.HTTPError as exc:
-                last_err = f"{type(exc).__name__}: {exc}"
+                last_err = without(f"{type(exc).__name__}: {exc}", hide)
                 if attempt < retries:
                     time.sleep(min(10.0, 2.0 ** (attempt + 1)))
                     continue
@@ -745,29 +757,30 @@ def cached_get(
                 time.sleep(min(15.0, 2.0 ** (attempt + 1)))
                 continue
 
-            resp_headers = {k.lower(): v for k, v in r.headers.items()}
-            final_url = str(r.url)
+            resp_headers = {k.lower(): without(v, hide) for k, v in r.headers.items()}
+            final_url = without(str(r.url), hide)
+            content = without(r.content, hide)
             retrieved_at = now_iso()
             problem = None
             if span and r.status_code in _WHOLE_OR_PART:
                 problem = _wrong_part(span, r)
             if not problem and r.status_code in _WHOLE_OR_PART:
-                problem = _wrong_content(accept, r.content) or (check(r.content, resp_headers) if check else None)
+                problem = _wrong_content(accept, content) or (check(content, resp_headers) if check else None)
             if problem:
                 die(f"{host} answered HTTP {r.status_code} with {problem}: {final_url}", EXIT_UPSTREAM, tool=tool)
-            result = (r.status_code, r.content, {**resp_headers, RETRIEVED_AT: retrieved_at}, final_url)
-            if entry is not None and r.status_code in _WHOLE_OR_PART and r.content.strip():
+            result = (r.status_code, content, {**resp_headers, RETRIEVED_AT: retrieved_at}, final_url)
+            if entry is not None and r.status_code in _WHOLE_OR_PART and content.strip():
                 meta = {
                     "status": r.status_code,
                     "headers": resp_headers,
                     "final_url": final_url,
                     "retrieved_at": retrieved_at,
-                    "sha256": hashlib.sha256(r.content).hexdigest(),
+                    "sha256": hashlib.sha256(content).hexdigest(),
                 }
                 tmp = entry.with_name(f".{entry.name}.{os.getpid()}.{threading.get_ident()}.{uuid.uuid4().hex[:8]}.tmp")
-                tmp.write_bytes(json.dumps(meta).encode("utf-8") + b"\n" + r.content)
+                tmp.write_bytes(json.dumps(meta).encode("utf-8") + b"\n" + content)
                 os.replace(tmp, entry)
-            if run_owner and run_slot is not None and r.status_code in _WHOLE_OR_PART and r.content.strip():
+            if run_owner and run_slot is not None and r.status_code in _WHOLE_OR_PART and content.strip():
                 run_slot.append((result, False))
             return result
 

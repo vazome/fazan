@@ -34,7 +34,8 @@ class Case(unittest.TestCase):
         """Run the command; answers has a piece of an address and what the publisher sends for it: a body, or (status, body)."""
         def fake_get(url: str, **kw):
             self.asked.append((url, kw))
-            whole = url + "?" + "&".join(f"{k}={v}" for k, v in (kw.get("params") or {}).items())
+            params = kw.get("params") or {}
+            whole = url + "?" + "&".join(f"{k}={v}" for k, v in (params if isinstance(params, list) else params.items()))
             for piece, body in answers.items():
                 if piece in whole:
                     status, body = body if isinstance(body, tuple) else (200, body)
@@ -70,6 +71,12 @@ class CheckTest(Case):
     def test_whole_answer(self) -> None:
         self.assertTrue(self.facts(["2026-02", "2026-01", "2026-03"], "2026-01", "2026-Q1")["complete"])
         self.assertTrue(self.facts(["2026-01-02", "2026-01-05"], "2026-01-01", "2026-01-06")["complete"])
+
+    def test_missing_period_that_is_shorter_than_its_neighbour(self) -> None:
+        for only, since, until in (("2024", "2023", "2024"), ("2024", "2024", "2025"), ("2026-03", "2026-02", "2026-03"), ("2026-01", "2026-01", "2026-02"), ("2026-Q2", "2026-Q1", "2026-Q2"),
+                                   ("2026-S2", "2026-S1", "2026-S2")):
+            self.assertFalse(self.facts([only], since, until)["complete"], (only, since, until))
+            self.assertTrue(self.facts([only], only, only)["complete"], only)
 
     def test_missing_ends_holes_and_doubles_are_said(self) -> None:
         for periods, since, until, words in ((["2026-02"], "2026-01", None, "start after"), (["2026-02"], None, "2026-03", "end before"),
