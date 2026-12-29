@@ -364,6 +364,11 @@ names = ["Vermont General Assembly", "Vermont Legislature", "Vermont", "Vermont 
 homepage = "https://legislature.vermont.gov"
 
 [[body]]
+id = "us-ny-legislature"
+names = ["New York State Senate", "New York State Legislature", "New York", "Laws of New York", "New York Consolidated Laws", "Open Legislation"]
+homepage = "https://www.nysenate.gov"
+
+[[body]]
 id = "us-wv-legislature"
 names = ["West Virginia Legislature", "West Virginia", "West Virginia Code", "W. Va. Code"]
 homepage = "https://www.wvlegislature.gov"
@@ -1656,6 +1661,16 @@ holds = "Vermont Statutes: today's words, proven back to the last change of the 
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "us/ny-laws"
+bodies = ["us-ny-legislature"]
+url = "https://legislation.nysenate.gov/"
+command = "fazan search --in us-ny <words>, then fazan compare <number> <section>"
+holds = "Laws of New York: a section as published by a date since 22 September 2014. The day of publication is not the day it became law, and the 60 days before a change stay open. Needs a free key in NYSENATE_API_KEY. No court rulings, no agency rules (NYCRR), no laws of New York City"
+law = true
+automation = "allowed"
+checked = 2026-12-29
 
 [[source]]
 id = "us/wv-statutes"

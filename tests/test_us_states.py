@@ -5,16 +5,20 @@ import contextlib
 from datetime import datetime
 import io
 import json
+import logging
+import os
 from pathlib import Path
 import re
 import struct
 import unittest
 from unittest import mock
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl, quote, urlsplit
 import zipfile
 
-from fazan import law, passages, recheck, us_states, us_states_mo, us_states_mt, us_states_ok, us_states_vt, us_states_wv
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT
+import httpx
+
+from fazan import _http, law, passages, recheck, us_states, us_states_mo, us_states_mt, us_states_ny, us_states_ok, us_states_vt, us_states_wv
+from fazan._http import EXIT_CREDS, EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT
 from fazan._law import _iso_date
 from fazan.act import recognise
 from fazan.applicable import gap_id
@@ -87,6 +91,8 @@ class Numbers(unittest.TestCase):
             ("26 M.R.S. § 664(1)", "us-me/26", "/664"), ("17-A M.R.S.A. § 207-A", "us-me/17-A", "/207-A"), ("Me. Rev. Stat. tit. 14, § 6033", "us-me/14", "/6033"), ("us-me/18-c/5-101", "us-me/18-C", "/5-101"),
             ("Mont. Code Ann. § 39-3-409(1)", "us-mt/39", "/39-3-409"), ("61-8-1002, MCA", "us-mt/61", "/61-8-1002"), ("MCA § 45-9-102", "us-mt/45", "/45-9-102"),
             ("21 V.S.A. § 384(a)", "us-vt/21", "/384"), ("Vt. Stat. Ann. tit. 9, § 4461a", "us-vt/9", "/4461a"), ("us-vt/32/5930II", "us-vt/32", "/5930ii"),
+            ("N.Y. Penal Law § 125.25(1)", "us-ny/PEN", "/125.25"), ("N.Y. Real Prop. Law § 235-b (McKinney 2020)", "us-ny/RPP", "/235-B"), ("N.Y. Gen. Oblig. Law (McKinney) § 7-108", "us-ny/GOB", "/7-108"), ("New York Labor Law section 740", "us-ny/LAB", "/740"),
+            ("N.Y. C.P.L.R. 3212(b)", "us-ny/CVP", "/3212"), ("CPLR § 3212", "us-ny/CVP", "/3212"), ("N.Y. U.C.C. Law § 2-314", "us-ny/UCC", "/2-314"), ("N.Y. Est. Powers & Trusts Law § 5-1.1-A", "us-ny/EPT", "/5-1.1-A"), ("us-ny/cns/a1s6", "us-ny/CNS", "/A1S6"), ("us-ny/rpp", "us-ny/RPP", ""),
             ("25 Del. C. § 5514(a)", "us-de/25", "/5514"), ("Del. Code Ann. tit. 11, § 1447A", "us-de/11", "/1447A"),
             ("K.S.A. 58-2550(b)", "us-ks/58", "/58-2550"), ("K.S.A. 2025 Supp. 79-32,110", "us-ks/79", "/79-32,110"), ("Kan. Stat. Ann. § 16a-1-101", "us-ks/16a", "/16a-1-101"), ("us-ks/74-99B01", "us-ks/74", "/74-99b01"), ("us-ks/16A", "us-ks/16a", ""),
             ("SDCL 43-32-24", "us-sd/43", "/43-32-24"), ("S.D. Codified Laws § 57A-2A-101(1)", "us-sd/57A", "/57A-2A-101"), ("SDCL § 60-11-3.1", "us-sd/60", "/60-11-3.1"), ("us-sd/57a", "us-sd/57A", ""),
@@ -99,7 +105,7 @@ class Numbers(unittest.TestCase):
                 self.assertEqual(recognise(named.id + named.provision), named)
 
     def test_what_is_no_number_of_a_state(self) -> None:
-        for said in ("Tex. Made Up Code § 1.001", "us-zz/PR/92.019", "92.019", "§ 92.019", "Property Code 92.019", "us/29/541", "68 P.S. § 250.512", "RSMo", "§ 41-6a-502", "290.502 (2016)", "I.C. § 18-4001"):
+        for said in ("Tex. Made Up Code § 1.001", "us-zz/PR/92.019", "92.019", "§ 92.019", "Property Code 92.019", "us/29/541", "68 P.S. § 250.512", "RSMo", "§ 41-6a-502", "290.502 (2016)", "I.C. § 18-4001", "N.Y. Made Up Law § 1", "Penal Law § 125.25", "2020 NY Slip Op 00999", "N.Y.C. Admin. Code § 27-2005"):
             with self.subTest(said):
                 self.assertFalse((found := recognise(said)) and found.jurisdiction.startswith("us-"))
 
@@ -3079,6 +3085,308 @@ class Vermont(StateCase):
         self.stops(EXIT_NOT_FOUND, self.search, "zebra")
         self.site[f"{address}?Keywords=zebra&Title="] = b"<html>Error</html>"
         self.stops(EXIT_UPSTREAM, self.search, "zebra")
+
+
+# ---------------- New York ----------------
+
+
+NY_KEY = "s3cret-Value/42 +"
+NY_OATS = "A stable shall give a horse oats once a day."
+NY_MORE = "A stable shall give a horse oats twice a day."
+
+
+class NewYorkCase(StateCase):
+    """The service answers from `texts`: for each section the day a text was published and its words, None from the day it was gone."""
+
+    state = "us-ny"
+    act = "us-ny/AGM"
+    article = "90-A"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.texts: dict[str, list[tuple[str, str | None]]] = {"1": [("2014-09-22", "  § 1. Name.")]}
+        self.repeals: dict[str, str] = {}
+        self.hits: list[dict[str, str]] = []
+        self.sent: list[object] = []
+        env = mock.patch.dict(os.environ, {us_states_ny.KEY: NY_KEY})
+        env.start()
+        self.addCleanup(env.stop)
+
+    @staticmethod
+    def words(*paragraphs: str, star: str = "", marks: tuple[str, ...] = ()) -> str:
+        return "\\n".join([f"  {star}§ 90-a. Oats. {paragraphs[0]}", *(f"  {p}" for p in paragraphs[1:]), *(f"  * NB {m}" for m in marks)])
+
+    def put(self, *texts: tuple[str, str | None], number: str = "90-A") -> None:
+        self.texts[number] = list(texts)
+
+    def get(self, url: str, **how: object) -> tuple[int, bytes, dict[str, str], str]:
+        self.sent.append(how.get("secret"))
+        params = dict(how.get("params") or parse_qsl(urlsplit(url).query))  # type: ignore[call-overload]
+        self.asked.append(url)
+        status, answer = self.answer(urlsplit(url).path.removeprefix("/api/3/laws/").split("/"), params)
+        return status, json.dumps(answer).encode(), {RETRIEVED_AT: "2026-12-25T00:00:00Z"}, url
+
+    def answer(self, path: list[str], params: dict[str, object]) -> tuple[int, dict[str, object]]:
+        ok = lambda result, **more: (200, {"success": True, "result": result, **more})  # noqa: E731
+        day = str(params.get("date"))
+        if path[-1] == "search":
+            return ok({"items": [{"result": h} for h in self.hits]}, total=len(self.hits))
+        if path == ["repealed"]:
+            rows = [{"lawId": "AGM", "locationId": n, "publishedDate": d, "repealedDate": d} for n, d in self.repeals.items()]
+            return ok({"items": rows[int(str(params["offset"])) - 1 :]}, total=len(rows))
+        if len(path) == 1:
+            if day < "2014-09-22":
+                return 404, {"success": False, "errorCode": 22}
+            items = []
+            for number, texts in self.texts.items():
+                held = [t for t in texts if t[0] <= day]
+                if held and held[-1][1] is not None:
+                    items.append({"locationId": number, "docType": "SECTION", "activeDate": held[-1][0], "repealed": False, "documents": {"items": []}})
+            return ok({"lawVersion": {"activeDate": "2014-09-22"}, "info": {"lawId": path[0]}, "documents": {"locationId": "-CH69", "docType": "CHAPTER", "repealed": False, "documents": {"items": items}}})
+        texts = [t for t in self.texts.get(path[1], []) if t[1] is not None]
+        held = [t for t in texts if t[0] <= day]
+        if not held:
+            return 404, {"success": False, "errorCode": 21}
+        # As the service does, also after the section was gone.
+        return ok({"lawId": path[0], "locationId": path[1], "title": "Oats", "publishedDates": [d for d, _ in texts], "activeDate": held[-1][0], "text": held[-1][1], "parentLocationIds": ["-CH69", "A7"]})
+
+    def changed(self) -> None:
+        self.put(("2014-09-22", self.words(NY_OATS)), ("2020-06-05", self.words(NY_MORE)))
+
+
+class NewYork(NewYorkCase):
+    def test_two_wordings_with_the_day_of_publication_and_no_day_of_start(self) -> None:
+        self.changed()
+        record, text = self.compare("2019-08-01", "2021-03-01", article="90-a")
+        self.assertEqual((record["decision"], record["id"], record["article"], record["official"]), ("choose", "us-ny/AGM", "§ 90-A", True))
+        self.assertIn(f"### 90-A — § 90-A: Oats [text of the act on 20190801]\n§ 90-a. Oats. {NY_OATS}\n\n> [New York note, not law] This text was published on 2014-09-22. That is not the day on which it took effect", text)
+        self.assertIn(f"[text of the act on 20210301]\n§ 90-a. Oats. {NY_MORE}", text)
+        self.assertNotIn("in force since", text)
+        gaps = self.gaps(record)
+        self.assertIn("published on 2014-09-22, 2020-06-05: do not give these days as the start of a rule", gaps)
+        self.assertIn("an act that the source does not name, published on 2020-06-05", gaps)
+        self.assertNotIn("published on 2014-09-22 (", gaps)  # the first day of the collection is no change
+
+    def test_the_same_wording_on_all_days(self) -> None:
+        self.changed()
+        self.assertEqual(self.compare("2021-03-01")[0]["decision"], "same")
+
+    def test_an_answer_with_the_wrong_day_or_word_is_blocked(self) -> None:
+        self.changed()
+        days = ("2019-08-01", "2021-03-01")
+        record, _ = self.compare(*days)
+        file, rest = self.file(record), self.told(record)
+        self.assertEqual(self.check(f'"{NY_OATS}" [§ 90-a]({file}#day1). {rest}', *days), "passed ")
+        self.assertTrue(self.check(f'"{NY_OATS}" [§ 90-a]({file}#day2). {rest}', *days).startswith("blocked"))
+        self.assertTrue(self.check(f'"{NY_OATS.replace("once", "thrice")}" [§ 90-a]({file}#day1). {rest}', *days).startswith("blocked"))
+        self.assertTrue(self.check(f'"This text was published on 2014-09-22" [§ 90-a]({file}#day1). {rest}', *days).startswith("blocked"))
+
+    def test_the_days_before_the_oldest_text_are_refused(self) -> None:
+        self.changed()
+        self.assertIn("the source keeps texts since 2014-09-22", self.refused(EXIT_UPSTREAM, "text", "us-ny/AGM/90-A", "--as-of", "20140921"))
+        self.put(("2018-05-04", self.words(NY_OATS)))
+        self.assertIn("oldest text of New York Agriculture and Markets Law § 90-A in the source was published on 2018-05-04", self.refused(EXIT_UPSTREAM, "text", "us-ny/AGM/90-A", "--as-of", "20160101"))
+        record, text = self.compare("2010-01-01", "2016-01-01")
+        self.assertEqual((record["decision"], record["act_status"]), ("incomplete", {"day1": "unknown", "day2": "unknown", "today": "in_force"}))
+        self.assertEqual(text.count(NY_OATS), 1)
+
+    def test_a_change_can_be_law_before_it_is_published(self) -> None:
+        self.changed()
+        self.assertIn("published others on 2020-06-05, 4 days later", self.refused(EXIT_UPSTREAM, "text", "us-ny/AGM/90-A", "--as-of", "20200601"))
+        self.assertIn("published others on 2020-06-05, 60 days later", self.refused(EXIT_UPSTREAM, "text", "us-ny/AGM/90-A", "--as-of", "20200406"))
+        self.assertIn(NY_OATS, self.run_law("text", "us-ny/AGM/90-A", "--as-of", "20200405")[1])
+        self.assertIn(NY_MORE, self.run_law("text", "us-ny/AGM/90-A", "--as-of", "20200605")[1])
+        self.put(("2014-09-22", self.words(NY_OATS)), ("2020-06-05", self.words(NY_OATS)))  # published again, and nothing changed
+        self.assertIn(NY_OATS, self.run_law("text", "us-ny/AGM/90-A", "--as-of", "20200601")[1])
+
+    def test_the_marks_tell_which_words_hold(self) -> None:
+        both = "\\n".join([self.words(NY_OATS, star="* ", marks=("Effective until January 26, 2022",)), self.words(NY_MORE, star="* ", marks=("Effective January 26, 2022",))])
+        self.put(("2014-09-22", self.words(NY_OATS)), ("2021-11-05", both), ("2022-03-04", self.words(NY_MORE)))
+        for day, words, left in (("20211101", NY_OATS, ""), ("20220125", NY_OATS, "NB Effective January 26, 2022"), ("20220126", NY_MORE, "NB Effective until January 26, 2022"), ("20220220", NY_MORE, "NB Effective until")):
+            with self.subTest(day):
+                text = self.run_law("text", "us-ny/AGM/90-A", "--as-of", day)[1]
+                law_, _, notes = text.partition("---")[2].partition("> [New York note")
+                self.assertIn(words, law_)
+                self.assertNotIn(NY_MORE if words == NY_OATS else NY_OATS, law_)
+                self.assertNotIn("* ", law_)
+                self.assertIn(left, notes)
+
+    def test_words_still_to_come_and_words_that_are_over(self) -> None:
+        self.put(("2019-04-19", self.words(NY_OATS, star="* ", marks=("Effective January 1, 2020",))), ("2020-01-10", self.words(NY_OATS)))
+        record, text = self.run_law("text", "us-ny/AGM/90-A", "--as-of", "20190601")
+        self.assertEqual(record["act_status"], "not_yet_in_force")
+        self.assertIn(f"[NOT YET IN FORCE on this date: the source marks the words as effective 20200101]\n{us_states.NO_WORDS}", text)
+        self.assertNotIn(NY_OATS, text.partition("> [New York note")[0])
+        self.put(("2014-09-22", self.words(NY_OATS, star="* ", marks=("Expired March 31, 1979",))))
+        self.assertEqual(self.run_law("text", "us-ny/AGM/90-A")[0]["act_status"], "not_in_force")
+
+    def test_a_mark_that_waits_for_an_event_shows_no_words(self) -> None:
+        for mark in ("Repealed upon certain conditions (see chapter 618 of 2021 § 4)", "Repealed March 1, 2016", "Effective July 1, 2028 until July 1, 2025", "Effective May 4, 2015 and Repealed September 6, 2017", "Not effective pursuant to a letter"):
+            with self.subTest(mark):
+                self.put(("2014-09-22", self.words("1. " + NY_OATS, "* 2. " + NY_MORE, marks=(mark,))))
+                self.assertIn("a mark in it says", self.refused(EXIT_UPSTREAM, "text", "us-ny/AGM/90-A", "--as-of", "20180101"))
+        self.put(("2014-09-22", self.words("1. " + NY_OATS, "* 2. " + NY_MORE, marks=("Repealed March 1, 2016",))))
+        self.assertIn(NY_MORE, self.run_law("text", "us-ny/AGM/90-A", "--as-of", "20150101")[1])
+
+    def test_a_repealed_section_is_not_shown_as_law(self) -> None:
+        self.put(("2014-09-22", self.words(NY_OATS)), ("2019-07-19", None))
+        self.repeals = {"90-A": "2019-07-19"}
+        record, text = self.run_law("text", "us-ny/AGM/90-A", "--as-of", "20240101")
+        self.assertEqual(record["act_status"], "not_in_force")
+        self.assertIn("NOT IN FORCE on this date: gone from the source since 20190719", text)
+        self.assertNotIn(NY_OATS, text)
+        self.assertIn("That is not the day of the repeal", " ".join(record["gaps"]))
+        self.assertIn("but not on", self.refused(EXIT_UPSTREAM, "text", "us-ny/AGM/90-A", "--as-of", "20190701"))
+        self.assertIn(NY_OATS, self.run_law("text", "us-ny/AGM/90-A", "--as-of", "20190101")[1])
+        self.repeals = {"A7": "2019-07-19"}  # its whole article went
+        self.assertEqual(self.run_law("text", "us-ny/AGM/90-A", "--as-of", "20240101")[0]["act_status"], "not_in_force")
+        self.repeals = {}
+        self.assertIn("does not say since when or why", self.refused(EXIT_UPSTREAM, "text", "us-ny/AGM/90-A", "--as-of", "20240101"))
+
+    def test_a_section_that_came_back(self) -> None:
+        self.put(("2014-09-22", self.words(NY_OATS)), ("2019-10-04", None), ("2019-10-18", self.words(NY_OATS)))
+        self.repeals = {"90-A": "2019-10-04"}
+        self.assertIn("came back on 2019-10-18", self.refused(EXIT_UPSTREAM, "text", "us-ny/AGM/90-A", "--as-of", "20191010"))
+        self.assertIn(NY_OATS, self.run_law("text", "us-ny/AGM/90-A", "--as-of", "20191020")[1])
+
+    def test_two_sections_with_one_number(self) -> None:
+        self.put(("2014-09-22", self.words(NY_OATS, star="* ", marks=("There are 2 § 90-a's",))))
+        self.put(("2016-01-08", self.words("Hay is free.", star="* ", marks=("There are 2 § 90-a's",))), number="90-A*2")
+        record, text = self.run_law("text", "us-ny/AGM/90-A", "--as-of", "20200101")
+        self.assertIn(NY_OATS, text)
+        self.assertIn("### 90-A-no-2 — § 90-A: Oats [text of the act on 20200101]\n§ 90-a. Oats. Hay is free.", text)
+        self.assertIn("more than one text with the number 90-A", self.gaps(record))
+
+    def test_the_lines_of_the_database_are_put_together(self) -> None:
+        self.assertEqual(us_states_ny.paragraphs(["  § 1. Hay. A horse shall", "eat hay.", "  2. This is re-", "straint of 7-", "108 and of--", "(a) oats."]), ["§ 1. Hay. A horse shall eat hay.", f"2. This is re{UNSURE}straint of 7-108 and of--(a) oats."])
+
+    def test_marks_that_do_not_fit_leave_the_text_open(self) -> None:
+        inside = us_states_ny.marked("  * § 9. Hay.\\n  ** 3. Old.\\n  ** NB Effective until May 26, 2027\\n  ** 3. New.\\n  ** NB Effective May 26, 2027\\n  4. End.\\n  * NB Repealed July 1, 2030")
+        self.assertEqual(us_states_ny.on(inside, "20260101").lines, ("§ 9. Hay.", "3. Old.", "4. End."))
+        self.assertEqual(us_states_ny.on(inside, "20280101").lines, ("§ 9. Hay.", "3. New.", "4. End."))
+        for text in ("  * § 9. Hay.\\n  ** 3. Old.\\n  * NB Effective until May 26, 2027\\n  ** 3. New.\\n  ** NB Effective May 26, 2027", "  § 9. Hay.\\n  * NB Repealed July 1, 2030", "  § 9. Hay.\\n  * 3. Oats."):
+            with self.subTest(text):
+                self.assertTrue(us_states_ny.on(us_states_ny.marked(text), "20260101").doubt)
+        long = us_states_ny.marked("  * 1. Hay.\\n  * NB Repealed upon notification that any agency determines in\\nwriting that hay is dear\\n  2. Oats.")
+        self.assertEqual(long.blocks[0].notes, ("Repealed upon notification that any agency determines in writing that hay is dear",))
+        slip = us_states_ny.marked("  ** 3. Hay.\\n  ** NB There are 2 sb 3's\\n  * 3. Oats.\\n  ** NB There are 2 sb 3's")
+        self.assertEqual(us_states_ny.on(slip, "20260101").lines, ("3. Hay.", "3. Oats."))
+
+    def test_the_newest_changes_can_be_missing(self) -> None:
+        self.changed()
+        record, _ = self.run_law("text", "us-ny/AGM/90-A")
+        self.assertIsNone(record["unmerged_changes"])
+        self.assertIn("about once a week", self.gaps(record))
+        self.assertEqual(self.run_law("text", "us-ny/AGM/90-A", "--as-of", "20260101")[0]["unmerged_changes"], [])
+
+    def test_no_such_section_and_no_such_law(self) -> None:
+        self.assertIn("there is no New York Agriculture and Markets Law § 99", self.refused(EXIT_NOT_FOUND, "text", "us-ny/AGM/99"))
+        self.refused(EXIT_USAGE, "text", "us-ny/ZZZ/99")
+
+    def test_an_answer_that_is_none_does_not_say_that_there_is_no_section(self) -> None:
+        for status, answer in ((404, {"success": False, "errorCode": 11}), (500, {}), (200, {"success": True, "result": {"text": "x"}}), (302, {})):
+            with self.subTest(status), mock.patch.object(self, "answer", return_value=(status, answer)):
+                self.refused(EXIT_UPSTREAM, "text", "us-ny/AGM/90-A")
+
+    def test_search_names_the_sections(self) -> None:
+        hit = {"lawId": "AGM", "locationId": "90-A*2", "title": "Oats", "docType": "SECTION"}
+        self.hits = [hit, {**hit, "locationId": "A7", "docType": "ARTICLE"}, {**hit, "lawId": "CMS"}, {**hit, "locationId": "90-A"}]
+        self.assertEqual(self.search("agriculture and markets law oats twice"), [{"id": "us-ny/AGM/90-A", "title": "New York Agriculture and Markets Law § 90-A. Oats", "citation_url": "https://www.nysenate.gov/legislation/laws/AGM/90-A"}])
+        self.assertTrue(all(a.endswith("/laws/AGM/search") for a in self.asked))
+        self.search("tax credit")
+        self.assertTrue(self.asked[-1].endswith("/laws/search"))  # a word, and not the code TAX
+        self.hits = []
+        self.stops(EXIT_NOT_FOUND, self.search, "zebra")
+
+    def test_the_key_goes_with_each_request_and_a_missing_one_is_told(self) -> None:
+        self.changed()
+        self.compare("2019-08-01")
+        self.assertEqual({json.dumps(s) for s in self.sent}, {json.dumps({"key": NY_KEY})})
+        self.asked.clear()
+        for value in ("", "  ", "k\u00e9y", "a\nb"):
+            with mock.patch.dict(os.environ, {us_states_ny.KEY: value}):
+                for args in (("text", "us-ny/AGM/90-A"), ("search", "oats")):
+                    said = self.refused(EXIT_CREDS, *args)
+                    self.assertIn("NYSENATE_API_KEY", said)
+                    self.assertTrue(value.strip() or "https://legislation.nysenate.gov/" in said)
+        self.assertEqual(self.asked, [])
+        with mock.patch.object(self, "answer", return_value=(401, {"success": False, "errorCode": 701})):
+            self.assertIn("did not accept the key", self.refused(EXIT_CREDS, "text", "us-ny/AGM/90-A"))
+
+
+class KeyOfNewYork(NewYorkCase):
+    """The same service behind the real `cached_get`: the key is in the address on the wire and nowhere else."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.wire: list[httpx.URL] = []
+        self.reply = self.serve
+        for patch in (
+            mock.patch.object(us_states, "cached_get", _http.cached_get), mock.patch.dict(os.environ, {"XDG_CACHE_HOME": str(self.dir / "cache")}), mock.patch.object(_http, "rate_limit", return_value=True),
+            mock.patch.object(_http, "make_client", lambda **k: httpx.Client(transport=httpx.MockTransport(lambda r: self.reply(r)), follow_redirects=k["follow_redirects"])), mock.patch("time.sleep"),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def serve(self, request: httpx.Request) -> httpx.Response:
+        self.wire.append(request.url)
+        self.sent.append({"key": request.url.params["key"]})
+        self.asked.append(str(request.url.copy_with(query=None)))
+        status, answer = self.answer(request.url.path.removeprefix("/api/3/laws/").split("/"), dict(request.url.params))
+        return httpx.Response(status, json=answer)
+
+    def forms(self) -> set[str]:
+        return {NY_KEY, quote(NY_KEY, safe=""), quote(NY_KEY), "s3cret-Value", "s3cret"}
+
+    def nowhere(self, *said: str) -> None:
+        held = [str(p) + p.read_text(encoding="utf-8", errors="replace") for p in self.dir.rglob("*") if p.is_file()]
+        for form in self.forms():
+            for text in (*said, *held):
+                self.assertNotIn(form, text)
+
+    def test_the_key_is_in_no_file_record_or_log(self) -> None:
+        self.changed()
+        with self.assertLogs(level=logging.DEBUG) as log:
+            record, text = self.compare("2019-08-01", "2021-03-01")
+        self.assertTrue(self.wire and all(u.params["key"] == NY_KEY for u in self.wire))
+        self.assertTrue(any("HTTP Request: GET https://legislation.nysenate.gov" in line for line in log.output))
+        self.assertTrue(list((self.dir / "cache").rglob("*.entry")))
+        self.nowhere(json.dumps(record), text, self.said, *log.output)
+        self.assertEqual(record["source_url"], "https://legislation.nysenate.gov/api/3/laws/AGM/90-A?date=2026-12-25")
+        asked = len(self.wire)
+        with mock.patch.dict(os.environ, {us_states_ny.KEY: "another"}):  # the name of a cache file does not depend on it
+            self.compare("2019-08-01", "2021-03-01")
+        self.assertEqual(len(self.wire), asked)
+
+    def test_no_error_or_redirect_carries_the_key(self) -> None:
+        def broken(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError(f"no way to {request.url}", request=request)
+
+        for reply in (
+            broken, lambda r: httpx.Response(302, headers={"location": f"https://elsewhere.example/?{r.url.query.decode()}"}), lambda r: httpx.Response(302, headers={"location": "https://elsewhere.example/"}),
+            lambda r: httpx.Response(200, text=f"<html>{r.url}"), lambda r: httpx.Response(200, json={"success": True, "result": {"text": NY_KEY}}), lambda r: httpx.Response(200, text="no"), lambda r: httpx.Response(500, text=str(r.url)), lambda r: httpx.Response(429),
+        ):
+            hosts: list[str] = []
+            self.reply = lambda r, reply=reply: (hosts.append(r.url.host), reply(r))[1]
+            with self.assertNoLogs(level=logging.WARNING):
+                said = self.refused(EXIT_UPSTREAM, "text", "us-ny/AGM/90-A")
+            self.assertEqual(set(hosts), {"legislation.nysenate.gov"})
+            self.nowhere(said)
+
+    def test_a_proxy_gets_the_key_inside_the_encrypted_request_only(self) -> None:
+        with mock.patch.dict(os.environ, {"HTTPS_PROXY": "http://127.0.0.1:9"}):
+            client = _http._carry(_http._DEFAULT_MAKE_CLIENT(), {"key": NY_KEY})
+        used = client._transport_for_url(httpx.URL("https://legislation.nysenate.gov/api/3/laws"))
+        self.assertIsInstance(used, _http._WithSecret)
+        self.assertIsNot(used, client._transport)
+        seen: list[httpx.Request] = []
+        with mock.patch.object(used._inner, "handle_request", lambda r: (seen.append(r), httpx.Response(200))[1]):
+            answer = client.get("https://legislation.nysenate.gov/api/3/laws?limit=1")
+        self.assertEqual((dict(seen[0].url.params), str(answer.url)), ({"limit": "1", "key": NY_KEY}, "https://legislation.nysenate.gov/api/3/laws?limit=1"))
+
+    def test_a_key_is_never_sent_without_encryption(self) -> None:
+        with self.assertRaises(ValueError):
+            _http.cached_get("http://legislation.nysenate.gov/api/3/laws", secret={"key": NY_KEY})
 
 
 class Rules(unittest.TestCase):

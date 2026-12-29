@@ -22,7 +22,7 @@ import threading
 import time
 import traceback
 from typing import Any, Callable, Iterator
-from urllib.parse import urlsplit
+from urllib.parse import quote, quote_plus, urlsplit
 import uuid
 
 import certifi
@@ -416,6 +416,30 @@ def _has_sensitive_headers(headers: dict[str, str] | None) -> bool:
     return bool(headers and any(k.lower() in _SENSITIVE_HEADERS for k in headers))
 
 
+class _WithSecret(httpx.BaseTransport):
+    """Adds parameters to the address when the request leaves, and nowhere else: the client goes on with the address it was given, and
+    so do its answers, its errors and its log."""
+
+    def __init__(self, inner: httpx.BaseTransport, secret: dict[str, str]) -> None:
+        self._inner, self._secret = inner, secret
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        sent = httpx.Request(request.method, request.url.copy_merge_params(self._secret), headers=request.headers, stream=request.stream, extensions=request.extensions)
+        return self._inner.handle_request(sent)
+
+    def close(self) -> None:
+        self._inner.close()
+
+
+def _carry(client: httpx.Client, secret: dict[str, str]) -> httpx.Client:
+    """The client, sending these parameters with each request, also through a proxy."""
+    if not hasattr(client, "_transport") or not hasattr(client, "_mounts"):  # httpx has no public place for it
+        raise RuntimeError("this version of httpx cannot keep a key out of its addresses")
+    client._transport = _WithSecret(client._transport, secret)
+    client._mounts = {where: transport and _WithSecret(transport, secret) for where, transport in client._mounts.items()}
+    return client
+
+
 class _NoCookieJar(http.cookiejar.CookieJar):
     """Stateless cookie jar that never stores or sends cookies across pooled public requests."""
 
@@ -607,6 +631,7 @@ def cached_get(
     largest: int | None = None,
     quota: tuple[int, float] | None = None,
     foreign: bool = False,
+    secret: dict[str, str] | None = None,
     tool: str = "tool",
 ) -> tuple[int, bytes, dict[str, str], str]:
     """HTTP GET with optional disk cache, shared per-host rate limit, and 429 backoff.
@@ -622,7 +647,13 @@ def cached_get(
     quota is (requests, seconds): how many the publisher allows in a time. Answers from the cache do not count.
     foreign marks an address that somebody else wrote, such as one in a catalogue: only https, and only hosts on the open internet,
     also after a redirect.
+    secret holds parameters such as a key, for a publisher that takes it in the address only. They go to that address and stand in
+    nothing else: no answer, cache file, cache name, record, error or log. A redirect is not followed. An answer that repeats one ends the run (exit 4).
     """
+    if secret:
+        if not url.startswith("https://"):
+            raise ValueError("a key is sent over https only")
+        follow_redirects = False
     if foreign and (fault := foreign_fault(url)):
         die(f"{url!r} was not opened: {fault}", EXIT_UPSTREAM, tool=tool)
     if span:
@@ -695,7 +726,8 @@ def cached_get(
         host = urlsplit(url).hostname or "default"
         last_err: str | None = None
         req_timeout = httpx.Timeout(timeout, connect=20.0)
-        use_pool = make_client is _DEFAULT_MAKE_CLIENT and on_redirect is None and not sensitive and not foreign
+        use_pool = make_client is _DEFAULT_MAKE_CLIENT and on_redirect is None and not sensitive and not foreign and not secret
+        hidden = {form for value in (secret or {}).values() if value for form in (value, quote(value, safe=""), quote_plus(value))}
         for attempt in range(retries + 1):
             # Allow the normal queue, but do not sit out another process's 429 pause with --no-wait.
             if not rate_limit(host, min_interval_s, max_wait_s=30.0 if no_wait_429 else None):
@@ -715,6 +747,8 @@ def cached_get(
                         r = client.post(url, params=params, headers=headers, json=json_body, timeout=req_timeout, follow_redirects=follow_redirects)
                 else:
                     with make_client(timeout=timeout, follow_redirects=follow_redirects, on_redirect=on_redirect, **({"foreign": True} if foreign else {})) as client:
+                        if secret:
+                            _carry(client, secret)
                         if span:
                             r = _part(client, url, _most(span), params=params, headers=headers)
                         elif largest:
@@ -727,6 +761,8 @@ def cached_get(
                             r = client.post(url, params=params, headers=headers, json=json_body)
             except httpx.HTTPError as exc:
                 last_err = f"{type(exc).__name__}: {exc}"
+                for form in hidden:
+                    last_err = last_err.replace(form, "***")
                 if attempt < retries:
                     time.sleep(min(10.0, 2.0 ** (attempt + 1)))
                     continue
@@ -746,6 +782,8 @@ def cached_get(
                 continue
 
             resp_headers = {k.lower(): v for k, v in r.headers.items()}
+            if any(form in value for form in hidden for value in resp_headers.values()) or any(form.encode() in r.content for form in hidden):
+                die(f"{host} answered HTTP {r.status_code} and repeated the key in its answer, so nothing of it was kept", EXIT_UPSTREAM, tool=tool)
             final_url = str(r.url)
             retrieved_at = now_iso()
             problem = None
