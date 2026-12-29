@@ -48,7 +48,7 @@ class CountryCase(unittest.TestCase):
     def run_law(self, *args: str) -> tuple[dict[str, object], str]:
         """(the record, the saved file) of `fazan law <code> ...`."""
         out, err = io.StringIO(), io.StringIO()
-        with mock.patch("sys.argv", ["law", self.code, *args, "--out", str(self.dir / "sources")]), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with mock.patch("sys.argv", ["law", self.code, *args, "--out", str(self.dir / "sources"), "--json"]), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             law.main()
         self.said = err.getvalue()
         record = json.loads(out.getvalue().splitlines()[-1])

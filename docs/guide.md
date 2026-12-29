@@ -176,6 +176,10 @@ Most statutes and court judgments need no keys. Free keys are needed for tradema
 | `OPEN POINT` | Issue a program cannot resolve. Investigate it, or note in `answer.md` that it remains open beside its `#gap-...` link |
 | `COURT RULING` | A court annulled or narrowed part of the article. Quote that note with `#annulment`, or cite the judgment directly |
 
+### The receipt of a saved file
+
+A command that saves a file ends with one line of JSON: the path, the state of the act, its number, the date, and the address to cite. Any other field in it is there because something is not as usual, such as `"official": false` or a list of `gaps`. `--json` prints the full record, which also stands in `manifest.jsonl` beside the file.
+
 ### `fazan check` outputs
 
 - `QUOTATIONS MATCH`: every quoted passage matches the saved source word for word for the case dates. It does not check whether your legal conclusion follows from the quote.

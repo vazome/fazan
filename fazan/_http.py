@@ -29,6 +29,9 @@ import certifi
 import httpcore
 import httpx
 
+import fazan
+from fazan import receipt
+
 EXIT_OK = 0
 EXIT_BLOCKED = 1  # `evidence`: verification blocked, or a rechecked source changed
 EXIT_USAGE = 2
@@ -145,6 +148,7 @@ def _say(line: str) -> None:
     if _CTX.call:
         _CTX.call.said.append(line)
     else:
+        receipt.note(line)
         print(line, file=sys.stderr, flush=True)
 
 
@@ -998,7 +1002,7 @@ def write_artifact(
     version_or_as_of: str | None = None,
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Atomically write an artifact file and emit a compact 1-line JSON provenance record.
+    """Atomically write an artifact file and emit its record as one line of JSON, which a typed command shortens to its receipt.
 
     Pass source_bytes when content is derived from a download, so the record also hashes the original.
     """
@@ -1036,7 +1040,7 @@ def write_artifact(
         record["certificate_list"] = f"{', '.join(sorted(_OWN_LIST_USED))}: a connection of this download had a certificate that is not on the public list, such as that of a sandbox or a company's proxy"
     # The command lets `fazan evidence recheck` ask the same question again. asked_at is not retrieved_at when the text came
     # from the cache: a question about "today" is recognised by the day it was asked.
-    command = _CTX.call.command if _CTX.call else [Path(sys.argv[0]).stem, *sys.argv[1:]]
+    command = _CTX.call.command if _CTX.call else [Path(sys.argv[0]).stem, *(word for word in sys.argv[1:] if word != "--json")]
     # Escape U+2028/U+2029 (ensure_ascii=False leaves them raw) so JSONL lines cannot split on Unicode line separators.
     line = json.dumps({"file": filename, "asked_at": now_iso(), "command": command, **record}, ensure_ascii=False).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     # File and record change under one lock, so the newest record always describes the file that is there.
@@ -1045,5 +1049,5 @@ def write_artifact(
         os.replace(tmp, dest)
         fh.write(line + "\n")
     out_record = {**record, "path": str(dest)}
-    emit(out_record)
+    emit(receipt.short(out_record) if fazan.short_receipts and not _CTX.call else out_record)
     return out_record

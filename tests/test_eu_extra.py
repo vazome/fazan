@@ -76,7 +76,7 @@ class Cli(unittest.TestCase):
 
         out, err, code = io.StringIO(), io.StringIO(), 0
         with tempfile.TemporaryDirectory() as tmp:
-            argv = ["law", "eu", *args, *(["--out", f"{tmp}/out"] if args[1] == "text" else [])]
+            argv = ["law", "eu", *args, *(["--out", f"{tmp}/out", "--json"] if args[1] == "text" else [])]
             with (
                 mock.patch.dict(os.environ, {"XDG_CACHE_HOME": f"{tmp}/cache"}),
                 mock.patch.object(sys, "argv", argv),
@@ -336,7 +336,7 @@ class TestAround(unittest.TestCase):
         def save(out: str) -> list[dict]:
             shown = io.StringIO()
             with (
-                mock.patch.object(sys, "argv", ["law", "eu", "infringements", "text", REF, "--out", out]),
+                mock.patch.object(sys, "argv", ["law", "eu", "infringements", "text", REF, "--out", out, "--json"]),
                 mock.patch.object(_http, "make_client", side_effect=lambda **_: httpx.Client(transport=httpx.MockTransport(serve))),
                 mock.patch.object(_http, "rate_limit", return_value=True),
                 contextlib.redirect_stdout(shown),

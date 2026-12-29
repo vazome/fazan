@@ -61,7 +61,7 @@ class Sites(unittest.TestCase):
     def run_law(self, *args: str) -> dict:
         self.runs += 1  # each with a cache of its own: the pages change between two runs
         out, cache = io.StringIO(), {"XDG_CACHE_HOME": f"{self.dir}{self.runs}"}
-        with mock.patch.dict(os.environ, cache), mock.patch("sys.argv", ["law", *args, "--out", str(self.dir)]), contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        with mock.patch.dict(os.environ, cache), mock.patch("sys.argv", ["law", *args, "--out", str(self.dir), "--json"]), contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             law.main()
             printed = json.loads(out.getvalue().splitlines()[-1])
             # Another part of Fazan gets the same record as the one that is printed and stored.

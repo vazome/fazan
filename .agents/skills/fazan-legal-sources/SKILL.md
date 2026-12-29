@@ -55,6 +55,6 @@ Read the reference of the source you use **before** citing from it: it holds the
 - **A `LEAD` is not evidence.** Its days and acts can be wrong or missing, and an old law can be absent. Use it to open the official text, and take every date from there. Search in the language of the law; if the full name finds nothing, try the abbreviation. The words go to GitHub's search: never put names or facts of the case in them.
 - `fazan law eu search --author EDPS` lists what an EU body published, newest first.
 - **For a case with dates**, `fazan compare` (skill `fazan-legal-research`) fetches the wording of every date at once. Use `fazan law ... text` for whole acts, judgments and general questions.
-- **Read `act_status` and `identity`** in the JSON line. Anything but `in_force` and `confirmed` needs a look before you cite.
+- **Read the last line of JSON, the receipt**, and the warnings above it. It names only `path`, `act_status`, number, date and address, and whatever is not as usual: an `act_status` other than `in_force`, and any other field, needs a look before you cite. `--json` prints the full record.
 - **Never scrape `eur-lex.europa.eu`** and never loop over search results of DOGC, CENDOJ, ecoi.net or AEPD: one document at a time, for a question.
 - **Exit codes:** `0` ok, `1` blocked or changed, `2` usage, `3` not found or no translation, `4` upstream or rate limit, `5` credentials needed, `6` an error in Fazan itself (say so; it tells nothing about the source).

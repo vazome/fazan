@@ -36,7 +36,7 @@ class CensusTest(KeyCase):
 
     def data(self, answer: object, *argv: str, ref: str = ACS, name: str = "B1_001E", about: dict | None = None, extra: dict | None = None):
         answers = {**self.SETS, **(extra or {}), f"variables/{name}.json": about or variable(name), "/variables/": (404, "<p>no</p>"), f"{ref}?get": answer}
-        return self.run_stats(answers, "census", "data", ref, name, "--out", self.out, *(argv or ("--for", "state:06")))
+        return self.run_stats(answers, "census", "data", ref, name, "--out", self.out, "--json", *(argv or ("--for", "state:06")))
 
     def acs(self, *rows: list, geo: tuple[str, ...] = ("state",)) -> list:
         return [["NAME", "B1_001E", "B1_001EA", "B1_001M", "B1_001MA", *geo], *rows]
@@ -135,7 +135,7 @@ class BeaTest(KeyCase):
 
     def data(self, results: object, *argv: str, params: object = None, table: str = "NIPA/T10105"):
         whole = results if isinstance(results, (tuple, str)) else {"BEAAPI": {"Request": {"RequestParam": [{"ParameterName": "USERID", "ParameterValue": "(your key)"}]}, "Results": results}}
-        return self.run_stats({"GetParameterList": {"BEAAPI": {"Results": params or self.PARAMS}}, "GetData": whole}, "bea", "data", table, "--out", self.out,
+        return self.run_stats({"GetParameterList": {"BEAAPI": {"Results": params or self.PARAMS}}, "GetData": whole}, "bea", "data", table, "--out", self.out, "--json",
                               *(argv or ("--filter", "Frequency=Q", "--since", "2025", "--until", "2025")))
 
     def test_table_headed_billions_has_figures_in_millions(self) -> None:

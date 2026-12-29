@@ -1,6 +1,6 @@
 """Find and download official laws, court decisions, treaties, open data, and trademark records.
 
-Full texts are saved to --out (default: ./sources), with one JSON record printed per saved file.
+Full texts are saved to --out (default: ./sources), and the last line printed for each file is its receipt: path, state, date, and whatever is not as usual (--json: the full record).
 Not sure which command to use? Run `fazan sources find "<country, court, or law number>"`.
 """
 from __future__ import annotations
