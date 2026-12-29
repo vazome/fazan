@@ -16,6 +16,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 from fazan import run_cli
 from fazan._law import FRESH_S, _check_date8, _html_doc, _iso_date, pdf_text, told_scans
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, parse_json, safe_filename, write_artifact
+from fazan.args import Parser
 
 TOOL = "coi"
 ECOI = "https://www.ecoi.net"
@@ -228,7 +229,7 @@ def cmd_ecoi_text(a: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(prog="fazan coi", description=__doc__)
+    ap = Parser(prog="fazan coi", description=__doc__)
     top = ap.add_subparsers(dest="source", required=True)
     ecoi = top.add_parser("ecoi", help="ecoi.net, the COI database of the Austrian Red Cross (ACCORD)")
     es = ecoi.add_subparsers(dest="cmd", required=True)

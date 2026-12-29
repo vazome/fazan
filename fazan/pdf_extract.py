@@ -6,7 +6,6 @@ that need OCR (system `tesseract -l spa+eng`), and emits 1 JSON line per artifac
 """
 from __future__ import annotations
 
-import argparse
 from collections import Counter
 import csv
 import hashlib
@@ -22,6 +21,7 @@ from pdfplumber.utils.exceptions import PdfminerException
 from fazan import passages, pdfium, run_cli
 from fazan._http import EXIT_NOT_FOUND, EXIT_USAGE, die, info, now_iso, safe_filename, write_artifact
 from fazan._law import HYPHENS_LOST, HYPHENS_UNCHECKED, NO_PDFTOTEXT, join_soft_hyphens, pdftotext
+from fazan.args import Parser
 from fazan.stored import load_manifest
 
 TOOL = "pdf-extract"
@@ -131,7 +131,7 @@ def _mark_hidden(text: str, hidden: list[str]) -> str:
 
 
 def _main() -> None:
-    ap = argparse.ArgumentParser(prog="fazan pdf-extract", description=__doc__)
+    ap = Parser(prog="fazan pdf-extract", description=__doc__)
     ap.add_argument("pdf", help="Path to input PDF file")
     ap.add_argument("--out", default="./sources", help="Output directory (default: ./sources)")
     ap.add_argument("--pages", help="1-based page list/ranges, e.g. '1-5,8'")
