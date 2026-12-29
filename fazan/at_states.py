@@ -16,7 +16,7 @@ from functools import cached_property
 import re
 from typing import Any, Iterable
 
-from fazan import applicable, at
+from fazan import _law, applicable, at
 from fazan._http import EXIT_NOT_FOUND, EXIT_USAGE, die, emit
 from fazan.act import recognise
 from fazan.regions import AUSTRIA
@@ -182,7 +182,7 @@ def _request(a: argparse.Namespace) -> Law:
 
 def cmd_search(a: argparse.Namespace) -> None:
     if a.source not in _STATES:
-        die(f"which state? Write its code in place of at-states: {', '.join(_STATES)}", EXIT_USAGE, tool=at.TOOL)
+        _law.which("state", AUSTRIA)
     rows = at.find_laws(a.query, book(a.source))
     if not rows:
         die(f"No law of {_STATES[a.source][0]} has {a.query!r} in its title", EXIT_NOT_FOUND, tool=at.TOOL)

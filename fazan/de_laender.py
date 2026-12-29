@@ -754,6 +754,8 @@ def _missing(law: Law, article: str, read: Iterable[Wording]) -> None:
 
 
 def cmd_search(a: argparse.Namespace) -> None:
+    if a.source not in STATES:
+        _law.which("German state", GERMANY)
     state, query = STATES[a.source], _flat(a.query)
     if not re.search(r"\w", query):
         die("write one or more words of the title", EXIT_USAGE, tool=TOOL)

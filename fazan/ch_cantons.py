@@ -463,6 +463,8 @@ def find_laws(canton: str, query: str, lang: str = "de") -> list[dict[str, str]]
 
 
 def cmd_search(a: argparse.Namespace) -> None:
+    if a.source not in CANTONS:
+        _law.which("canton", SWITZERLAND)
     canton, query = CANTONS[a.source], _flat(a.query)
     if not re.search(r"\w", query):
         die("write one or more words of the title", EXIT_USAGE, tool=TOOL)

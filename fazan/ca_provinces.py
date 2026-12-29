@@ -360,7 +360,7 @@ def _asked(a: argparse.Namespace) -> tuple[Law, str]:
 
 def cmd_search(a: argparse.Namespace) -> None:
     if a.source not in READERS:
-        die(f"which province? Write `fazan search --in ca-on WORDS`; they are {', '.join(f'{r.code} ({r.name})' for r in CANADA)}", EXIT_USAGE, tool=TOOL)
+        _law.which("province", CANADA)
     query = flat(a.query)
     if not re.search(r"\w", query):
         die("write one or more words of the title", EXIT_USAGE, tool=TOOL)

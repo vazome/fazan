@@ -298,7 +298,7 @@ def _asked(a: argparse.Namespace) -> Reader:
 
 def cmd_search(a: argparse.Namespace) -> None:
     if a.source not in STATES:
-        die(f"which state? Write `fazan search --in us-tx WORDS`; the states are {', '.join(f'{s.code} ({s.name})' for s in STATES.values())}", EXIT_USAGE, tool=TOOL)
+        _law.which("state", STATES.values())
     state = STATES[a.source]
     query = flat(a.query)
     if not re.search(r"\w", query):

@@ -23,7 +23,7 @@ from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT,
 from fazan.act import recognise
 from fazan.au import _BY_SCHEDULE, _SCHEDULE, OUR_NOTE, _choose, _day8, _downloaded, _iso, _key, _label, _passage, _schedule_key, _slug, _years_before
 from fazan.passages import RULES, SECTION, heading, note
-from fazan.regions import REGIONS
+from fazan.regions import AUSTRALIA, REGIONS
 
 TOOL = "law"
 NEVER = "9999"  # the year Tasmania gives to a change without a day of its start
@@ -775,6 +775,8 @@ def _loose(file: File) -> list[str]:
 
 def cmd_search(a: argparse.Namespace) -> None:
     code = a.source
+    if code not in CODES:
+        _law.which("state", AUSTRALIA)
     words = re.findall(r"[^\W_]+", a.query)
     if not [w for w in words if w.lower() not in ("and", "or", "not")]:
         die("write one or more words of the title", EXIT_USAGE, tool=TOOL)
@@ -1003,8 +1005,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
 
 def add_parser(top: Any) -> None:
     named = ", ".join(REGIONS[code].name for code in CODES)
-    first, *others = CODES
-    p = top.add_parser(first, aliases=others, help=f"Laws of the Australian states: {named}. Use the code of the state. No federal law (au) and no court rulings")
+    p = top.add_parser("au-states", aliases=CODES, help=f"Laws of the Australian states: {named}. Use the code of the state in place of au-states. No federal law (au) and no court rulings")
     sub = p.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("search", help="Find laws by words of their title")
     p.add_argument("query")
