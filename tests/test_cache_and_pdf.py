@@ -171,6 +171,22 @@ class CacheTest(unittest.TestCase):
             _http.back_off("example.org", 10)
             self.assertFalse(_http.rate_limit("example.org", 0, max_wait_s=5))  # waited for, no end of the run
 
+    def test_a_wait_of_a_minute_is_sat_out(self) -> None:
+        """HUDOC answers 502 and asks for 60 seconds. An agent that was sent away tried eight other commands instead."""
+        now = [1_800_000_000.0]
+        starts: list[float] = []
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            starts.append(now[0])
+            return httpx.Response(502, headers={"retry-after": "60"}) if len(starts) == 1 else httpx.Response(200, content=b"report")
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp}), contextlib.redirect_stderr(io.StringIO()), \
+             mock.patch.object(_http.time, "time", side_effect=lambda: now[0]), mock.patch.object(_http.time, "sleep", side_effect=lambda s: now.__setitem__(0, now[0] + s)), \
+             mock.patch.object(_http, "make_client", side_effect=lambda **k: httpx.Client(transport=httpx.MockTransport(answer))):
+            self.assertEqual(_http.cached_get("https://example.org/a")[1], b"report")
+        self.assertEqual(len(starts), 2)
+        self.assertGreaterEqual(starts[1] - starts[0], 60)
+
     def test_a_429_with_a_very_long_wait_is_kept_whole(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp}):
             with self.assertRaises(SystemExit):

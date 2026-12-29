@@ -43,7 +43,7 @@ MANIFEST = "manifest.jsonl"
 USER_AGENT = "fazan/0.1 (httpx)"
 MAX_PAUSE_S = 3600.0  # longest wait for a host; a stored time further ahead means the clock was moved back
 MAX_CLOSED_S = 86400.0  # longest time a host is left alone because it said how long it is out of service
-SHORT_WAIT_S = 15.0  # a site that is back within this time is waited for; for a longer time the run ends
+SHORT_WAIT_S = 60.0  # a site that is back within this time is waited for, as after an HTTP 429 without a time; for a longer time the run ends
 TURN_S = 60.0  # longest wait for another process that is fetching the same document
 
 
