@@ -9,7 +9,7 @@ import re
 from typing import Any
 
 from fazan._http import EXIT_NOT_FOUND, EXIT_USAGE, emit, info
-from fazan._stats import TOOL, Answer, Row, add_out, add_period, check, days, limit_arg, matches, save, show, stop, to_csv, words
+from fazan._stats import TOOL, Answer, Row, add_out, add_period, check, code_of, days, limit_arg, matches, save, show, stop, to_csv, words
 
 MOST_CELLS = 150_000  # figures of one answer: more is no question about a case
 
@@ -74,10 +74,10 @@ def time_dim(cube: Cube, who: str) -> tuple[Dim, dict[str, str]]:
 
 
 def find_dim(dims: list[Dim], name: str) -> Dim:
-    want = name.strip().lower()
-    for same in ([d for d in dims if d.id.lower() == want], [d for d in dims if d.name.lower() == want]):
-        if len(same) == 1:
-            return same[0]
+    if code := code_of(name, (d.id for d in dims), "the dimensions of the table"):
+        return next(d for d in dims if d.id == code)
+    if len(same := [d for d in dims if d.name.lower() == name.strip().lower()]) == 1:
+        return same[0]
     stop(f"the table has no dimension {name.strip()!r}. It has {', '.join(d.id if d.id == d.name else f'{d.id} ({d.name})' for d in dims)}", EXIT_USAGE)
 
 
@@ -85,10 +85,10 @@ def find_codes(d: Dim, text: str) -> list[str]:
     """The codes meant by a comma list of codes or whole names. An unknown one ends the run and names near ones."""
     out: list[str] = []
     for v in [text.strip()] if text.strip() in d.codes else words(text, f"--filter {d.id}"):
-        same = [v] if v in d.codes else [c for c in d.codes if c.lower() == v.lower()] or [c for c, n in d.codes.items() if n.strip().lower() == v.lower()]
+        same = [code] if (code := code_of(v, d.codes, d.id)) is not None else [c for c, n in d.codes.items() if n.strip().lower() == v.lower()]
         if len(same) != 1:
             near = same[:6] or [c for c, n in d.codes.items() if v.lower() in n.lower()][:6] or difflib.get_close_matches(v, d.codes, 6)
-            stop(f"{d.id} has {'several codes for' if same else 'no code'} {v!r}" + (f"; near: {', '.join(f'{c} ({d.codes[c]})' for c in near)}" if near else "; `dims --dim` lists the codes"), EXIT_USAGE)
+            stop(f"{d.id} has {'several codes with the name' if same else 'no code'} {v!r}" + (f"; near: {', '.join(f'{c} ({d.codes[c]})' for c in near)}" if near else "; `dims --dim` lists the codes"), EXIT_USAGE)
         out += [c for c in same if c not in out]
     return out
 

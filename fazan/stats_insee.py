@@ -11,7 +11,7 @@ from typing import Any
 from lxml import etree
 
 from fazan._http import EXIT_NOT_FOUND, EXIT_USAGE
-from fazan._stats import Answer, Row, add_out, add_period, add_search, check, fetch, in_order, limit_arg, matches, save, show, stop, to_csv, words
+from fazan._stats import Answer, Row, add_out, add_period, add_search, check, code_of, fetch, in_order, limit_arg, matches, save, show, stop, to_csv, words
 
 BASE = "https://api.insee.fr/series/BDM/V1/"
 CREDIT = "Source: Insee, Licence Ouverte 2.0; give the day of the last update. https://www.insee.fr/en/information/2409130"
@@ -54,7 +54,8 @@ def cmd_search(a: argparse.Namespace) -> None:
 
 
 def cmd_series(a: argparse.Namespace) -> None:
-    about = next((s for s in _sets() if s["dataset"].upper() == a.dataset.strip().upper()), None)
+    sets = {s["dataset"]: s for s in _sets()}
+    about = sets.get(code_of(a.dataset, sets, "the datasets of INSEE") or "")
     if about is None:
         stop(f"INSEE has no dataset {a.dataset}: `fazan stats insee search` finds one", EXIT_NOT_FOUND)
     root, _ = _ask(f"data/{about['dataset']}", {"detail": "nodata"}, 86400, f"INSEE lists no series in {about['dataset']}",

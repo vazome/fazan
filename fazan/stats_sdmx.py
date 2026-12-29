@@ -8,7 +8,7 @@ import re
 from typing import Any
 
 from fazan._http import EXIT_NOT_FOUND, EXIT_USAGE, emit, info, parse_json
-from fazan._stats import TOOL, Answer, Row, add_out, add_period, add_search, check, fetch, in_order, limit_arg, matches, read_csv, save, show, stop, to_csv, within, words
+from fazan._stats import TOOL, Answer, Row, add_out, add_period, add_search, check, code_of, fetch, in_order, limit_arg, matches, read_csv, save, show, stop, to_csv, within, words
 
 
 @dataclass(frozen=True)
@@ -123,7 +123,10 @@ def _table(pub: Publisher, text: str) -> Table:
     if not m:
         stop(f"{text!r} is no name of a table: `fazan stats {pub.name} search` finds one", EXIT_USAGE)
     agency, id_, version = m.groups()
-    found = [t for t in _catalogue(pub) if t.id.lower() == id_.lower() and (not agency or t.agency.lower() == agency.lower())]
+    listed = _catalogue(pub)
+    named = code_of(id_, (t.id for t in listed if not agency or t.agency.lower() == agency.lower()), f"the tables of {pub.who}")
+    owner = code_of(agency, (t.agency for t in listed if t.id == named), f"the agencies of {pub.who}") if agency else None
+    found = [t for t in listed if t.id == named and (not agency or t.agency == owner)]
     if not found:
         stop(f"{pub.who} lists no table {text}: `fazan stats {pub.name} search` finds one", EXIT_NOT_FOUND)
     if len(found) > 1:
@@ -159,9 +162,8 @@ def _describe(pub: Publisher, t: Table) -> list[Dim]:
 
 
 def _find_dim(dims: list[Dim], name: str) -> Dim:
-    for d in dims:
-        if d.id.lower() == name.strip().lower():
-            return d
+    if code := code_of(name, (d.id for d in dims), "the dimensions of the table"):
+        return next(d for d in dims if d.id == code)
     stop(f"the table has no dimension {name.strip()!r}. It has {', '.join(d.id for d in dims)}", EXIT_USAGE)
 
 
@@ -179,13 +181,13 @@ def choose(dims: list[Dim], filters: list[str]) -> dict[str, list[str]]:
             stop(f"--filter {d.id} is given twice: write {d.id}=A,B", EXIT_USAGE)
         chosen[d.id] = []
         for v in words(values, f"--filter {d.id}"):
-            code = v if v in d.codes or not d.codes else next((c for c in d.codes if c.lower() == v.lower()), None)
+            code = code_of(v, d.codes, d.id) if d.codes else v
             if code is None:
                 near = [c for c, n in d.codes.items() if v.lower() in n.lower()][:6] or difflib.get_close_matches(v.upper(), d.codes, 6)
                 stop(f"{d.id} has no code {v!r}" + (f"; near: {', '.join(f'{c} ({d.codes[c]})' for c in near)}" if near else "; `dims --dim` lists the codes"), EXIT_USAGE)
             if not re.fullmatch(r"[\w@$\-]+", code):
                 stop(f"{code!r} is no code", EXIT_USAGE)
-            chosen[d.id].append(code)
+            chosen[d.id] += [code] if code not in chosen[d.id] else []
     return chosen
 
 

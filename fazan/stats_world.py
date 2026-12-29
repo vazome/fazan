@@ -7,7 +7,7 @@ import re
 from typing import Any
 
 from fazan._http import EXIT_NOT_FOUND, EXIT_USAGE, parse_json
-from fazan._stats import TOOL, Answer, Row, add_out, add_search, check, days, fetch, in_order, matches, read_csv, save, show, stop, to_csv, words, year_arg
+from fazan._stats import TOOL, Answer, Row, add_out, add_search, check, code_of, days, fetch, in_order, matches, read_csv, save, show, stop, to_csv, words, year_arg
 
 WB = "https://api.worldbank.org/v2/"
 WB_CREDIT = "Source: World Bank, CC BY 4.0 unless the indicator says otherwise. Say what you changed. https://datacatalog.worldbank.org/public-licenses"
@@ -59,10 +59,11 @@ def _wb_areas(text: str) -> tuple[list[str], list[str], dict[str, str]]:
     if text.strip().lower() == "all":
         chosen = known
     else:
-        by_code = {code.upper(): c for c in known for code in (c["id"], c["iso2Code"])}
-        if unknown := [w for w in words(text, "--area") if w.upper() not in by_code]:
+        by_code = {code: c for c in known for code in (c["id"], c["iso2Code"])}
+        asked = {w: code_of(w, by_code, "the areas of the World Bank") for w in words(text, "--area")}
+        if unknown := [w for w, code in asked.items() if code is None]:
             stop(f"World Bank has no area {', '.join(unknown)}: use ISO codes such as ESP, or WLD for the world", EXIT_USAGE)
-        chosen = [by_code[w.upper()] for w in words(text, "--area")]
+        chosen = [by_code[code] for code in asked.values() if code]
     return list(dict.fromkeys(c["id"] for c in chosen)), [c["id"] for c in chosen if c["region"]["value"].strip() == "Aggregates"], {c["iso2Code"]: c["id"] for c in known}
 
 
@@ -104,8 +105,8 @@ def cmd_ilo_search(a: argparse.Namespace) -> None:
 
 def cmd_ilo_data(a: argparse.Namespace) -> None:
     in_order(a.since, a.until)
-    code = a.code.strip().upper()
-    about = next((r for r in _ilo_toc() if r["id"].upper() == code), None)
+    code, toc = a.code.strip().upper(), {r["id"]: r for r in _ilo_toc()}
+    about = toc.get(code_of(a.code, toc, "the indicators of the ILO") or "")
     if about is None:
         stop(f"ILO has no indicator {code}: `fazan stats ilo search` finds one. The code ends in _A, _Q or _M (year, quarter, month)", EXIT_NOT_FOUND)
     wanted = {"ref_area": [w.upper() for w in words(a.area, "--area")]}
