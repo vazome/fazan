@@ -63,7 +63,7 @@ def _tc_fetch(client: httpx.Client, method: str, path: str, **kw: Any) -> Any:
     try:
         r = client.request(method, TC_ROOT + path, **kw)
     except httpx.HTTPError as exc:
-        die(f"Constitutional Court search failed: {type(exc).__name__}: {exc}", EXIT_UPSTREAM, tool=TOOL)
+        die(_http.certificate_fault(exc, urlsplit(TC_ROOT).hostname or "") or f"Constitutional Court search failed: {type(exc).__name__}: {exc}", EXIT_UPSTREAM, tool=TOOL)
     doc = _law._html_doc(r.content, dict(r.headers)) if r.status_code == 200 else None
     if doc is None:
         die(f"Constitutional Court search HTTP {r.status_code}", EXIT_UPSTREAM, tool=TOOL)

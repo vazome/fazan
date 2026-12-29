@@ -39,6 +39,7 @@ EXIT_INTERNAL = 6  # an error in Fazan itself; none of the others may be read in
 
 RETRIEVED_AT = "x-retrieved-at"
 NO_CACHE = "FAZAN_NO_CACHE"  # set by `fazan evidence recheck`: whatever can change must come from the source now
+OWN_LIST = "x-fazan-certificate-list"  # on an answer whose certificate only the list of the user's environment knows: the names of the variables
 MANIFEST = "manifest.jsonl"
 USER_AGENT = "fazan/0.1 (httpx)"
 MAX_PAUSE_S = 3600.0  # longest wait for a host; a stored time further ahead means the clock was moved back
@@ -346,14 +347,80 @@ def _read_cache(entry: Path, ttl_s: int, accept: str, check: Check | None) -> tu
             return None
         if _wrong_content(accept, body) or (check and check(body, meta["headers"])):
             return None
+        if own := meta["headers"].get(OWN_LIST):
+            if not _own_lists():  # who trusts the public list alone does not get what came over another one
+                return None
+            _OWN_LIST_USED.add(own)
         return meta["status"], body, {**meta["headers"], RETRIEVED_AT: meta["retrieved_at"]}, meta["final_url"]
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
 
+_OWN_LIST_USED: set[str] = set()  # by a connection of this run
+
+
 @functools.lru_cache(maxsize=None)
-def ssl_context(*, fnmt: bool = False, rsa_exchange: bool = False) -> ssl.SSLContext:
+def _own_lists() -> tuple[tuple[str, str, str], ...]:
+    """(variable, file, folder) of the certificate lists that the user, or the sandbox that runs this for them, names in the standard variables, as
+    curl and Python read them. A sandbox or a company whose proxy opens each connection has a certificate of its own, and names it there. Whoever can set
+    them could as well set the proxy or replace this program."""
+    out = []
+    for variable, file, folder in (("SSL_CERT_FILE", os.environ.get("SSL_CERT_FILE", ""), ""), ("SSL_CERT_DIR", "", os.environ.get("SSL_CERT_DIR", ""))):
+        if not file and not folder:
+            continue
+        try:
+            if folder and not any(Path(part).is_dir() for part in folder.split(os.pathsep)):
+                raise OSError("it is no folder")
+            ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).load_verify_locations(cafile=file or None, capath=folder or None)
+            out.append((variable, file, folder))
+        except (OSError, ValueError) as exc:  # an SSLError is an OSError
+            info(f"WARNING: the certificate list that {variable} names cannot be read, and is left out: {exc}", tool="fazan")
+    return tuple(out)
+
+
+@functools.lru_cache(maxsize=None)
+def _public_list() -> frozenset[bytes]:
+    return frozenset(ssl.create_default_context(cafile=certifi.where()).get_ca_certs(binary_form=True))
+
+
+def _publicly_trusted(tls: Any) -> bool:
+    """Whether the certificate of a connection ends in one of the public list. A connection that cannot tell counts as not."""
+    try:
+        root = getattr(tls, "_sslobj", tls).get_verified_chain()[-1]  # httpcore gives the inner object, which Python 3.12 has too
+        return root.public_bytes(2) in _public_list()  # 2: as DER
+    except (AttributeError, IndexError, TypeError, ValueError, ssl.SSLError):
+        return False
+
+
+def _note_list(answer: httpx.Response) -> None:
+    """Mark an answer that came over a connection which only a list of the environment vouches for."""
+    answer.headers.pop(OWN_LIST, None)  # ours alone to say
+    stream = answer.extensions.get("network_stream")
+    tls = stream.get_extra_info("ssl_object") if stream else None
+    if (own := _own_lists()) and tls is not None and not _publicly_trusted(tls):
+        answer.headers[OWN_LIST] = " and ".join(variable for variable, *_ in own)
+        _OWN_LIST_USED.add(answer.headers[OWN_LIST])
+
+
+def certificate_fault(exc: Exception, host: str) -> str:
+    """What to do when the certificate of a site was not accepted, "" for any other failure."""
+    if "CERTIFICATE_VERIFY_FAILED" not in str(exc):
+        return ""
+    own = " and ".join(variable for variable, *_ in _own_lists())
+    return (
+        f"the certificate of {host} was not accepted, so nothing was downloaded ({re.sub(r'.*certificate verify failed: ', '', str(exc)).partition(' (_ssl')[0]}). "
+        f"Trusted are the public list{f' and the one of {own}' if own else ''}. "
+        "The sandbox of an AI agent and the proxy of a company can put a certificate of their own in the place of the site's. Then run this command outside the sandbox, if the user allows it, "
+        "or let the user name the certificate of that proxy in SSL_CERT_FILE. If there is no such proxy, do not trust this connection. The check cannot be switched off"
+    )
+
+
+@functools.lru_cache(maxsize=None)
+def ssl_context(*, fnmt: bool = False, rsa_exchange: bool = False, own: tuple[tuple[str, str, str], ...] = ()) -> ssl.SSLContext:
+    """own: more lists to trust, beside the public one."""
     ctx = ssl.create_default_context(cafile=certifi.where())
+    for _, file, folder in own:
+        ctx.load_verify_locations(cafile=file or None, capath=folder or None)
     if fnmt:
         ctx.load_verify_locations(cafile=repo_root() / "fazan" / "certs" / "fnmt-chain.pem")
     if rsa_exchange:  # one more cipher; the certificate checks and the security level stay as they are
@@ -431,20 +498,22 @@ def make_client(timeout: float = 60.0, follow_redirects: bool = True, on_redirec
         if on_redirect:
             on_redirect(place)
 
+    # An address that somebody else wrote goes through no proxy, so no certificate of one is taken for it.
+    own = () if foreign else _own_lists()
     return httpx.Client(
-        event_hooks={"response": [redirected]},
+        event_hooks={"response": [_note_list, redirected]},
         timeout=httpx.Timeout(timeout, connect=20.0),
         follow_redirects=follow_redirects,
         headers={"User-Agent": USER_AGENT},
         # A proxy would look up the names itself, unchecked, so an address of somebody else never goes through one.
-        **({"transport": _transport(ssl_context(), True), "trust_env": False} if foreign else {"verify": ssl_context()}),
+        **({"transport": _transport(ssl_context(), True), "trust_env": False} if foreign else {"verify": ssl_context(own=own)}),
         # Some .gob.es servers omit FNMT's intermediate. httpx picks the mount per request, so after a redirect
         # the new host is verified with its own context.
         # shortcut: requests to these hosts ignore HTTPS_PROXY, pass proxy= to the transports if one is ever needed.
         mounts={
-            "https://*.gob.es": _transport(ssl_context(fnmt=True), foreign),
+            "https://*.gob.es": _transport(ssl_context(fnmt=True, own=own), foreign),
             # The DOGC's file server has a valid certificate but offers only AES256-SHA, which Python leaves out by default.
-            "https://portaldogc.gencat.cat": _transport(ssl_context(rsa_exchange=True), foreign),
+            "https://portaldogc.gencat.cat": _transport(ssl_context(rsa_exchange=True, own=own), foreign),
         },
     )
 
@@ -813,6 +882,8 @@ def cached_get(
                         else:
                             r = client.post(url, params=params, headers=headers, json=json_body)
             except httpx.HTTPError as exc:
+                if fault := certificate_fault(exc, host):  # the same check gives the same answer: asked once
+                    die(fault, EXIT_UPSTREAM, tool=tool)
                 last_err = without(f"{type(exc).__name__}: {exc}", hidden)
                 if attempt < retries:
                     time.sleep(min(10.0, 2.0 ** (attempt + 1)))
@@ -961,6 +1032,8 @@ def write_artifact(
         record["source_sha256"] = hashlib.sha256(source_bytes).hexdigest()
     if extra:
         record.update(extra)
+    if _OWN_LIST_USED:
+        record["certificate_list"] = f"{', '.join(sorted(_OWN_LIST_USED))}: a connection of this download had a certificate that is not on the public list, such as that of a sandbox or a company's proxy"
     # The command lets `fazan evidence recheck` ask the same question again. asked_at is not retrieved_at when the text came
     # from the cache: a question about "today" is recognised by the day it was asked.
     command = _CTX.call.command if _CTX.call else [Path(sys.argv[0]).stem, *sys.argv[1:]]

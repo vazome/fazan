@@ -17,7 +17,7 @@ from typing import Iterator
 import httpx
 
 from fazan import cl, stats_bea, stats_census, stats_national, trademark, us_lower, us_states_ny
-from fazan._http import EXIT_BLOCKED, EXIT_OK, cache_dir, make_client, repo_root
+from fazan._http import EXIT_BLOCKED, EXIT_OK, cache_dir, certificate_fault, make_client, repo_root
 
 SITES = {"Spain": "https://www.boe.es/robots.txt", "EU": "https://publications.europa.eu/robots.txt", "UK": "https://www.legislation.gov.uk/robots.txt", "Human rights court": "https://hudoc.echr.coe.int/robots.txt"}
 ARCHIVE_KEYS = ("IA_S3_ACCESS_KEY", "IA_S3_SECRET_KEY")
@@ -82,6 +82,8 @@ def _site(name: str) -> Finding:
             client.get(SITES[name])  # any answer shows that the site can be reached
         return "Official sources", "OK", f"{name} ({host})", ""
     except httpx.HTTPError as exc:
+        if fault := certificate_fault(exc, host):
+            return "Official sources", "MISSING", f"{name} ({host}): its certificate was not accepted", fault
         return "Official sources", "MISSING", f"{name} ({host}) unreachable ({type(exc).__name__})", NETWORK_FIX
 
 
