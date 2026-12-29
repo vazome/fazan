@@ -21,6 +21,7 @@ from fazan.japanese import DIGITS, number
 from fazan.passages import RULES, SECTION, heading, note
 from fazan.quotes import cut
 from fazan.starts import NEVER, Start, on_day, plus, wide
+from fazan.stored import completeness
 
 TOOL = "law"
 SITE = "https://law.moj.gov.tw"
@@ -633,7 +634,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         source_bytes=used.body,
         citation_url=law.link,
         version_or_as_of=day,
-        extra={"id": law.id, "jurisdiction": "tw", "official": True, "article": label or None, "act_status": state, "gaps": list(gaps), "unmerged_changes": None if any(_stale(law, day).values()) else []},
+        extra={"id": law.id, "jurisdiction": "tw", "official": True, "article": label or None, "act_status": state, "gaps": list(gaps), **completeness(may_lack=_stale(law, day), failed=any(_stale(law, day).values()))},
     )
 
 
@@ -697,13 +698,9 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     found = {day: _ruled(law, key, day, w) for day, w in found.items()}
     by_words: dict[str, list[str]] = {}
     gaps: dict[str, bool] = {}
-    notes: list[str] = []
     for day, w in found.items():
         by_words.setdefault(_printed(key, w), []).append(day)
-        late = _stale(law, day)
-        if set(n for n, d in days.items() if d == day) == {"today"} and not any(late.values()):
-            notes, late = [*late], {}  # the site is always some days behind: this counts for a date of the case, not for today
-        gaps |= late | {g: False for g in w.open} | ({w.unread: True} if w.unread else {})
+        gaps |= _stale(law, day) | {g: False for g in w.open} | ({w.unread: True} if w.unread else {})
     body: list[str] = []
     for words, same in by_words.items():
         body += [*(f"{SECTION}{day} ({name})" for day in same for name, d in days.items() if d == day), "", words, ""]
@@ -740,7 +737,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         gaps=gaps,
         source_url=law.text(used).url if used >= 0 else law.url,
         citation_url=law.link,
-        notes=[*notes, *(f"the history on the site names this change: {cut(r.said, 400)}" for r in changes)],
+        notes=[f"the history on the site names this change: {cut(r.said, 400)}" for r in changes],
         recent=[law.id] if changes else [],
         rule_days=tuple(d for _, w in rules for d in days_in(mine("".join(w.lines)))),
         counts=mine,

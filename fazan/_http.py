@@ -882,6 +882,8 @@ def write_artifact(
         raise ValueError(f"unknown kind of file: {kind!r}")
     if kind in ("law", "comparison", "corrigendum") and (missing := [fact for fact in LAW_FACTS if fact not in (extra or {})]):
         raise ValueError(f"the record of {filename} does not say: {', '.join(missing)}")
+    if not retrieved_at:
+        raise ValueError(f"the record of {filename} does not say when the source was read")
     dest_dir = Path(out_dir)
     if dest_dir.suffix in (".md", ".json", ".pdf", ".txt", ".html") and not dest_dir.is_dir():
         die(f"--out is a folder, and {str(out_dir)!r} looks like a file: leave it out to save in ./sources under Fazan's own file name", EXIT_USAGE)

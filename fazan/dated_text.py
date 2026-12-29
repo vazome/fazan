@@ -15,6 +15,7 @@ from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, die, emit, info, now_iso, safe_filename, write_artifact
 from fazan.act import PLACES
 from fazan.passages import RULES, SECTION, heading, note
+from fazan.stored import completeness
 
 TOOL = "law"
 NO_WORDS = "[no words on this date]"
@@ -309,7 +310,7 @@ def _text(place: Place, a: argparse.Namespace) -> None:
         version_or_as_of=day,
         extra={
             "id": act.id, "jurisdiction": place.code, "official": True, "article": label or None, "act_status": state, "gaps": told,
-            "unmerged_changes": None if gaps else [m for m, certain in lacks.items() if certain],
+            **completeness([m for m, certain in lacks.items() if certain], may_lack=[m for m, certain in lacks.items() if not certain], failed=bool(gaps)),
         },
     )
 

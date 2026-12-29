@@ -30,6 +30,7 @@ from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT,
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
 from fazan.pdfium import Cuts
+from fazan.stored import completeness
 from fazan.us import us_dates
 from fazan.us_states_table import REGULATIONS, STATES, State, written
 
@@ -343,7 +344,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         source_bytes=page.body if page else None,
         citation_url=law.link,
         version_or_as_of=day,
-        extra={"id": law.id, "jurisdiction": law.state.code, "official": True, "article": law.label, "act_status": state, "gaps": gaps, "unmerged_changes": None if stale else []},
+        extra={"id": law.id, "jurisdiction": law.state.code, "official": True, "article": law.label, "act_status": state, "gaps": gaps, **completeness(may_lack=[stale] if stale else [])},
     )
 
 

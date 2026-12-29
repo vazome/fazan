@@ -19,6 +19,7 @@ from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, die, emit, info, safe_filename, write_artifact
 from fazan.act import PLACES
 from fazan.passages import RULES, SECTION, heading, note
+from fazan.stored import completeness
 
 TOOL = "law"
 OLD = 100000  # ten years, for YYYYMMDD
@@ -115,6 +116,10 @@ def _named(changes: Iterable[Change]) -> str:
     return "; ".join(map(str, listed[:MAX_NAMED])) + (f"; and {len(listed) - MAX_NAMED} more" if len(listed) > MAX_NAMED else "")
 
 
+def _undated(c: Change) -> str:
+    return f"a change was passed, and the source gives no day for its start: {c}. See whether it has started since"
+
+
 def _unknown(why: str) -> Wording:
     return Wording("unknown", "CHECK: the source does not prove the words of this date", unread=why)
 
@@ -149,7 +154,7 @@ def on(law: Law, p: Provision, day: str) -> Wording:
         told.append(f"the source gives no day for the start of {_named(undated)}. It is more than ten years older than {_law._iso_date(day)}, so it is taken as started: say so in the answer")
     if p.gone:
         return Wording("not_in_force", f"NOT IN FORCE on this date: repealed{f' from {since}' if since and not undated else ''}", open=tuple(told))
-    told += [f"a change was passed, and the source gives no day for its start: {c}. See whether it has started since" for c in p.coming if not c.starts and c.earliest <= day]
+    told += [_undated(c) for c in p.coming if not c.starts and c.earliest <= day]
     return Wording("in_force", f"text of the act on {day}" if undated or not since else f"in force since {since}", p.lines, open=tuple(told))
 
 
@@ -193,6 +198,7 @@ def _text(a: argparse.Namespace, code: str, read: Read) -> None:
     states = {w.state for _, w in found}
     state = "in_force" if "in_force" in states else next(iter(sorted(states - {"unknown"})), "unknown")
     # A start that the source leaves open is a change nobody here can place: the text of a day is then not known to be whole.
+    undated = [_undated(c) for p, w in found if w.state == "in_force" for c in p.coming if not c.starts and c.earliest <= day]
     missing = [f"{c} is not in this text" for p in law.provisions for c in p.coming if c.starts and c.starts <= day]
     for told in (*gaps, *([] if state == "in_force" else [state.replace("_", " ").upper()])):
         info(f"WARNING: {law.id}: {told}", tool=TOOL)
@@ -209,7 +215,7 @@ def _text(a: argparse.Namespace, code: str, read: Read) -> None:
         version_or_as_of=day,
         extra={
             "id": law.id, "jurisdiction": code, "official": True, "article": label or None, "act_status": state, "gaps": list(gaps),
-            "unmerged_changes": None if any(_stale(law, day).values()) else list(dict.fromkeys(missing)),
+            **completeness(missing, may_lack=[*_stale(law, day), *undated], failed=any(_stale(law, day).values())),
         },
     )
 

@@ -23,6 +23,7 @@ from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, now_iso, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
+from fazan.stored import completeness
 from fazan.us import us_dates
 
 TOOL = "law"
@@ -627,18 +628,18 @@ def cmd_text(a: argparse.Namespace) -> None:
     if w.unread:
         die(w.unread, EXIT_UPSTREAM, tool=TOOL)
     page = w.page
-    missing: list[str] | None = []
+    missing: list[str] = []
+    beyond: list[str] = []
+    failed: dict[str, bool] = {}
     told: list[str] = []
     if page is s.now and s.now and not page.gone or s.now and day >= s.now.through:
-        changed, noted, since, unread = s.behind()
+        changed, noted, since, failed = s.behind()
         late = day >= since if since else False
         missing = changed if late else []
-        told += [f"NOT IN THIS TEXT: {m}" for m in missing] + [f"a new note belongs to this section, which can say to which cases a change applies: {n}" for n in noted if late] + list(unread)
-        if unread:
-            missing = None
-        elif day > s.now.through:
-            told.append(f"{_beyond(s, day)}. `fazan check` does not take this text for that day: use `fazan compare {s.act}/{s.number}`, where the open point can be told, or --as-of {s.now.through}")
-            missing = missing or None
+        told += [f"NOT IN THIS TEXT: {m}" for m in missing] + [f"a new note belongs to this section, which can say to which cases a change applies: {n}" for n in noted if late] + list(failed)
+        if not failed and day > s.now.through:
+            beyond = [_beyond(s, day)]
+            told += beyond
     told += _limits(page, day)
     if w.state != "in_force":
         told.append(re.search(r"\[(.*)\]", w.printed.splitlines()[0])[1])
@@ -658,7 +659,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         source_bytes=page.body if page else None,
         citation_url=s.cited,
         version_or_as_of=day,
-        extra={"id": s.act, "jurisdiction": "us", "official": True, "article": s.label, "act_status": w.state, "gaps": [COURTS, *told], "unmerged_changes": missing},
+        extra={"id": s.act, "jurisdiction": "us", "official": True, "article": s.label, "act_status": w.state, "gaps": [COURTS, *told], **completeness(missing, may_lack=beyond, failed=bool(failed))},
     )
 
 

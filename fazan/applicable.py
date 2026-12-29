@@ -16,7 +16,7 @@ from typing import Any, Callable, Iterable, Iterator
 from fazan import _law, passages
 from fazan._http import EXIT_USAGE, die, info, now_iso, safe_filename, write_artifact
 from fazan.passages import edition, is_note
-from fazan.stored import jurisdiction, official
+from fazan.stored import gap_id, jurisdiction, official
 
 _DEFERRED_DELAY = re.compile(
     r"(?:efectos|aplicable|de aplicación|exigible)[^.]{0,160}\b(?:a los|al|tras|expiraci[oó]n|transcurrid\w+|cabo de)\b[^.]{0,40}\b(?:mes|meses|años?)\b"
@@ -60,11 +60,6 @@ def rule_dates(passage: str, place: str = "") -> list[str]:
 
 # The gap of a comparison that needs a choice when no act read gives a rule to choose by: an answer then tells it instead of quoting one.
 NO_RULE = "the wording or the status is not the same on every date, and no rule in the acts read says which cases it covers. Say in the answer which date you take and why"
-
-
-def gap_id(text: str) -> str:
-    """The name under which an answer says how a gap was closed or told."""
-    return "gap-" + hashlib.sha256(text.encode()).hexdigest()[:6]
 
 
 def starts_later(rules: Iterable[str], first: str, act_start: str, place: str = "") -> bool:

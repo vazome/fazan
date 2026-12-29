@@ -186,6 +186,11 @@ def which(kind: str, places: Iterable[Any]) -> None:
     die(f"which {kind}? Write `fazan search --in {places[0].code} WORDS`; the {kind}s are {', '.join(f'{p.code} ({p.name})' for p in places)}", EXIT_USAGE, tool=TOOL)
 
 
+def days_between(before: str, after: str) -> int:
+    """How many days after `before` the day `after` is, below 0 when it is earlier."""
+    return (date.fromisoformat(_iso_date(after)) - date.fromisoformat(_iso_date(before))).days
+
+
 def _today8() -> str:
     return date.today().strftime("%Y%m%d")
 

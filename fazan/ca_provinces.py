@@ -22,8 +22,10 @@ from typing import Any, Iterable
 from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, now_iso, safe_filename, write_artifact
 from fazan.act import recognise
+from fazan.ca import BEHIND
 from fazan.passages import RULES, SECTION, heading, note
 from fazan.regions import CANADA, REGIONS, Region
+from fazan.stored import completeness
 
 TOOL = "law"
 READERS = {"ca-on": "ca_provinces_on", "ca-bc": "ca_provinces_bc", "ca-mb": "ca_provinces_mb"}
@@ -433,7 +435,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         source_bytes=page.body,
         citation_url=law.link(key),
         version_or_as_of=day,
-        extra={"id": law.id, "jurisdiction": law.region.code, "official": True, "article": name or None, "act_status": state, "gaps": gaps, "unmerged_changes": None if day > law.covered else []},
+        extra={"id": law.id, "jurisdiction": law.region.code, "official": True, "article": name or None, "act_status": state, "gaps": gaps, **completeness(may_lack=[_late(law)] if day > law.covered else [], failed=_law.days_between(law.covered, day) > BEHIND)},
     )
 
 
@@ -464,7 +466,9 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     groups: dict[str, list[str]] = {}
     for day, w in found.items():
         gaps |= {told: False for told in w.open} | ({w.unread: True} if w.unread else {})
-        if day > law.covered and names[day] != ["today"]:
+        if day > law.covered and names[day] == ["today"] and _law.days_between(law.covered, day) <= BEHIND:
+            gaps[_late(law)] = False
+        elif day > law.covered:
             gaps[f"{_late(law)}: what {_law._iso_date(day)} says could not be read, and the words shown for it are the last ones known"] = True
         # An edition starts anew when any section changes. The same words are printed once, with the day since when they are proven.
         groups.setdefault(w.plain + w.unread, []).append(day)
@@ -513,7 +517,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         gaps=gaps,
         source_url=newest.page.url if newest and newest.page else law.today.url,
         citation_url=law.link(key),
-        notes=[_late(law), *(f"enacted and not in force: {told}" for told in coming[:MAX_LISTED])],
+        notes=[*([_late(law)] if last <= law.covered else []), *(f"enacted and not in force: {told}" for told in coming[:MAX_LISTED])],
         recent=[act["id"] for act in acts],
         own={"official": True},  # the readers ask nothing but the publisher of the province; its credit says that a copy is not an official version
     )

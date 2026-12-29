@@ -6,11 +6,13 @@ import io
 import json
 from pathlib import Path
 import tempfile
+from typing import Any
 import unittest
 from unittest import mock
 
 from fazan import evidence, law
 from fazan._http import RETRIEVED_AT
+from fazan.applicable import gap_id
 
 TODAY = "20261225"
 
@@ -68,5 +70,16 @@ class CountryCase(unittest.TestCase):
     def check(self, answer: str, *days: str) -> str:
         """"passed " or "blocked " and the reasons."""
         (self.dir / "answer.md").write_text(answer, encoding="utf-8")
-        report = evidence.verify(self.dir / "answer.md", {f"day{n + 1}": day.replace("-", "") for n, day in enumerate(days)})
+        return self._told(evidence.verify(self.dir / "answer.md", {f"day{n + 1}": day.replace("-", "") for n, day in enumerate(days)}))
+
+    def general(self, answer: str) -> str:
+        """The same for an answer without dated facts."""
+        (self.dir / "answer.md").write_text(answer, encoding="utf-8")
+        return self._told(evidence.verify(self.dir / "answer.md", {}, general=True))
+
+    def told(self, record: dict[str, object]) -> str:
+        """The links by which an answer tells the open points."""
+        return " ".join(f"This was not looked into [open point]({self.file(record)}#{gap_id(g)})." for g in record["gaps"])
+
+    def _told(self, report: dict[str, Any]) -> str:
         return report["result"] + " " + " ".join(p["problem"] for p in report["problems"]) + "".join(report["dates_not_checked"])

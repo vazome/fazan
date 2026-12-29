@@ -125,6 +125,20 @@ class Ontario(ProvinceCase):
         self.assertIsNone(self.run_law("text", self.act, "--article", "1", "--as-of", "20261220")[0]["unmerged_changes"])
         self.assertEqual(self.compare("2026-12-20")[0]["decision"], "incomplete")
 
+    def test_the_usual_delay_is_told_and_a_long_one_blocks(self) -> None:
+        late = "worked in the changes up to 2026-12-10"
+        record, _ = self.compare("2021-01-01")
+        self.assertEqual(record["decision"], "same")
+        self.assertIn(late, " ".join(record["gaps"]))
+        text, _ = self.run_law("text", self.act, "--article", "1", "--as-of", "20261220")
+        self.assertIn(late, " ".join(text["may_lack"]))
+        text, _ = self.run_law("text", self.act, "--article", "1")
+        self.assertIn("not for 20261225", self.general(f"[Section 1]({self.file(text)}#today)."))
+        self.site[self.api + "currency-date"] = b"December 10, 2021"
+        self.assertEqual(self.compare("2021-01-01")[0]["decision"], "incomplete")
+        text, _ = self.run_law("text", self.act, "--article", "1", "--as-of", "20261220")
+        self.assertEqual((text["unmerged_changes"], text.get("may_lack")), (None, None))
+
     def test_what_is_not_in_force(self) -> None:
         for article, day, state in (("2.1", "20190101", "not_yet_in_force"), ("6", "20250101", "not_yet_in_force"), ("1", "20070101", "not_yet_in_force")):
             self.assertEqual(self.run_law("text", self.act, "--article", article, "--as-of", day)[0]["act_status"], state, article)

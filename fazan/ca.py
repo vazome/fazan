@@ -22,6 +22,7 @@ from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, now_iso, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
+from fazan.stored import completeness
 
 TOOL = "law"
 # Everything is read from these two addresses: this is why the records can call it official, whatever else GitHub holds.
@@ -34,6 +35,7 @@ KEPT_S = 30 * 86400  # a file under the number of its commit never changes
 MAX_PAGES = 5  # of the commits of a file, 100 each
 MAX_COMING = 8  # coming changes told in a comparison
 NOTE, OUR_NOTE = note("Justice Laws"), note("Fazan")
+BEHIND = 60  # days: a text of Canadian law is some weeks behind as a rule, and one that is older says nothing on the law of today
 LIMITS = (
     "court rulings, provincial law and the changes of the last weeks are not shown here: the text goes on printing words that a court has struck down, without any mark, "
     "and the department brings its files up to date some weeks late. Say in the answer whether you looked for rulings and newer changes"
@@ -675,7 +677,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         source_bytes=file.body,
         citation_url=page,
         version_or_as_of=day,
-        extra={"id": act.id, "jurisdiction": "ca", "official": True, "article": unit.named(act.lang) if unit else None, "text_language": act.lang, "act_status": state, "gaps": [LIMITS, *gaps], "unmerged_changes": missing},
+        extra={"id": act.id, "jurisdiction": "ca", "official": True, "article": unit.named(act.lang) if unit else None, "text_language": act.lang, "act_status": state, "gaps": [LIMITS, *gaps], **completeness(may_lack=[late] if day > book.covered else [], failed=_law.days_between(book.covered, day) > BEHIND)},
     )
 
 
@@ -722,7 +724,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         by_words.setdefault(w.printed, []).append(day)
         if w.state == "unknown":
             gaps[w.why] = True
-        if day > book.covered and names[day] != ["today"]:
+        if day > book.covered and (names[day] != ["today"] or _law.days_between(book.covered, day) > BEHIND):  # for today LIMITS tells it
             gaps[f"the files speak for days up to {_iso(book.covered)}: what {_iso(day)} says could not be read, and the words shown for it are the last ones known"] = True
     for words, same in by_words.items():
         body += [*(f"{SECTION}{day} ({name})" for day in same for name in names[day]), "", words, ""]

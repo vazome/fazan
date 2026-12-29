@@ -9,7 +9,7 @@ The words the code uses for what it handles.
 - **Official:** whether a text comes from the official source: yes, no or not known. For law and judgments only yes passes `check`.
 - **Mark:** what the last brackets of a heading say about the wording below. A mark Fazan does not know blocks.
 - **Note:** a line written by the editors of a source. It is never quoted as the law.
-- **Changes missing:** amendments in force that a text does not hold yet. Not known also blocks.
+- **Changes missing:** amendments in force that a text does not hold yet. Not known also blocks. A text that only may lack one, because its publisher is some days behind or a change has no day of start, says so in `may_lack`, and the answer has to tell it (`completeness` in `fazan/stored.py`).
 - **Comparison:** what a country found on one provision for the dates of a case (`fazan/applicable.py`).
 - **Decision:** `same`, `choose` or `incomplete`. Made in one place, for every country.
 - **Open point (gap):** something that could not be read, or that the reader has to judge. The answer has to deal with each one.

@@ -20,7 +20,7 @@ import re
 from typing import Any, Iterable
 
 from fazan import _law, applicable, pdfium
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, Stop, cached_get, die, emit, info, safe_filename, write_artifact
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, Stop, cached_get, die, emit, info, now_iso, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
 
@@ -951,7 +951,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         "\n".join([*head, "", "---", "", "\n\n".join(_printed(n, w) for n, w in found.items())]) + "\n",
         kind="law",
         source_url=text.url if text else f"{API}DU/{act.number}",
-        retrieved_at=text.retrieved if text else None,
+        retrieved_at=text.retrieved if text else now_iso(),
         source_bytes=text.body if text else None,
         citation_url=act.page,
         version_or_as_of=day,

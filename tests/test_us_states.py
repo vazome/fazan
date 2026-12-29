@@ -3199,6 +3199,16 @@ class NewYork(NewYorkCase):
         self.put(("2014-09-22", self.words(NY_OATS)), ("2020-06-05", self.words(NY_OATS)))  # published again, and nothing changed
         self.assertIn(NY_OATS, self.run_law("text", "us-ny/AGM/90-A", "--as-of", "20200601")[1])
 
+    def test_the_text_of_today_is_quoted_once_the_delay_is_told(self) -> None:
+        self.changed()
+        record, _ = self.run_law("text", "us-ny/AGM/90-A")
+        self.assertIsNone(record["unmerged_changes"])
+        [late] = record["may_lack"]
+        quote = f'"{NY_MORE}" [§ 90-a]({self.file(record)})'
+        self.assertIn("may lack a change", self.general(f"{quote}."))
+        told = f"{quote}. The source is some days behind [open point]({self.file(record)}#{gap_id(late)})."
+        self.assertTrue(self.general(told).startswith("passed"), self.general(told))
+
     def test_the_marks_tell_which_words_hold(self) -> None:
         both = "\\n".join([self.words(NY_OATS, star="* ", marks=("Effective until January 26, 2022",)), self.words(NY_MORE, star="* ", marks=("Effective January 26, 2022",))])
         self.put(("2014-09-22", self.words(NY_OATS)), ("2021-11-05", both), ("2022-03-04", self.words(NY_MORE)))
