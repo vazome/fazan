@@ -217,6 +217,18 @@ class BeaTest(KeyCase):
         self.assertFalse(ask([row("06000")], "--filter", "GeoFips=06000,99000", "--filter", "LineCode=3")[1][0]["complete"])
         self.assertEqual(ask([row("06000", "1")], "--filter", "GeoFips=06000", "--filter", "LineCode=3")[0], _http.EXIT_UPSTREAM)
 
+    def test_regional_table_with_two_lines(self) -> None:
+        params = {"Parameter": [{"ParameterName": n, "ParameterIsRequiredFlag": f} for n, f in (("GeoFips", "1"), ("LineCode", "1"), ("TableName", "1"), ("Year", "0"))]}
+        def ask(*lines: str):
+            rows = [{"Code": f"SAINC1-{n}", "GeoFips": "06000", "GeoName": "X", "TimePeriod": "2024", "CL_UNIT": "Dollars", "UNIT_MULT": "0", "DataValue": "5"} for n in lines]
+            return self.data({"PublicTable": "SAINC1 Invented", "Data": rows}, "--filter", "GeoFips=06000", "--filter", "LineCode=1,2", "--since", "2024", "--until", "2024", params=params, table="Regional/SAINC1")
+        _, (r,), _ = ask("1", "2")
+        self.assertEqual((r["complete"], r["rows"]), (True, 2))
+        _, (r,), _ = ask("1")
+        self.assertFalse(r["complete"])
+        self.assertIn("SAINC1-2", " ".join(r["notes"]))
+        self.assertEqual(ask("1", "2", "3")[0], _http.EXIT_UPSTREAM)
+
     def test_periods_and_lists(self) -> None:
         for r, want in (({"TimePeriod": "2025M7"}, "2025-07"), ({"TimePeriod": "2025Q3"}, "2025-Q3"), ({"Year": "2025", "Quarter": "IV"}, "2025-Q4"), ({"Year": "2025", "Quarter": "2025"}, "2025"), ({"Year": "2025"}, "2025")):
             self.assertEqual(stats_bea.period(r), want)

@@ -181,8 +181,8 @@ def cmd_data(a: argparse.Namespace) -> None:
         for r in rows:
             r["frequency"] = "Q" if "-Q" in r["period"] else "M" if "-" in r["period"] else "A"
         wanted["frequency"], unseen = by, [u for u in unseen if not u.lower().startswith("frequency=")]
-    if "Code" in rows[0] and (line := next((v for n, v in asked.items() if n.lower() == "linecode"), "ALL")).upper() != "ALL":
-        wanted["Code"], unseen = [f"{next(iter(table.values()))}-{line}"], [u for u in unseen if not re.match(r"(?:LineCode|TableName)=", u, re.I)]
+    if table and "Code" in rows[0] and (line := next((v for n, v in asked.items() if n.lower() == "linecode"), "ALL")).upper() != "ALL":
+        wanted["Code"], unseen = [f"{next(iter(table.values()))}-{one}" for one in line.split(",")], [u for u in unseen if not re.match(r"(?:LineCode|TableName)=", u, re.I)]
     if lines:
         wanted["LineNumber"] = lines
     names = [c for c in rows[0] if c not in ("DataValue", "NoteRef", "period", "value", "frequency", "TimePeriod", "Year", "Quarter", "CL_UNIT", "UNIT_MULT", "METRIC_NAME") and not re.search(r"descr|name$", c, re.I)]
