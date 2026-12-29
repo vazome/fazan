@@ -195,14 +195,14 @@ class PerformanceSafetyTests(unittest.TestCase):
                 with mock.patch("sys.argv", ["fazan", "compare", "--case", str(case), "BOE-A-2020-90001", "1", "2", "3", "BOE-A-2020-90002", "1"]), contextlib.redirect_stdout(out2), contextlib.redirect_stderr(err2):
                     with self.assertRaises(SystemExit) as stop:
                         kit.main()
-            # Valid act fetched ONCE; malformed XML in 90002 isolated into FAILED without losing 90001's results or compared.txt.
+            # Valid act fetched ONCE; malformed XML in 90002 isolated into FAILED without losing 90001's results or its file.
             self.assertEqual(stop.exception.code, _http.EXIT_UPSTREAM)
             self.assertEqual(seen.get("/datosabiertos/api/legislacion-consolidada/id/BOE-A-2020-90001/metadatos"), 1, seen)
             self.assertEqual(seen.get("/datosabiertos/api/legislacion-consolidada/id/BOE-A-2020-90001/texto"), 1, seen)
             self.assertEqual(seen.get("/datosabiertos/api/legislacion-consolidada/id/BOE-A-2020-90001/analisis"), 1, seen)
             self.assertIn("FAILED:", out2.getvalue())
             self.assertIn("Cite: [Article 1](sources/BOE-A-2020-90001_applicable_", out2.getvalue())
-            self.assertTrue((case / "compared.txt").is_file())
+            self.assertEqual(len(list((case / "compared").glob("BOE-A-2020-90001_1-2-3_BOE-A-2020-90002_1_2025-01-01_*.txt"))), 1)
             manifest = stored.load_manifest(case / "sources")
             self.assertEqual(len(manifest), 3)
             for rec in manifest.values():

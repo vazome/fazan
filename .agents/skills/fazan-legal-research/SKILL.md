@@ -64,7 +64,7 @@ Copy it, and tick a step only when it is done:
 
 ## 3. Compare the dates
 
-`fazan compare` takes several laws, each followed by its articles (EU law: `--lang ENG`, `SPA` or `FRA`). Ask for everything in one call, and only for provisions you may use; an act that BOE has not consolidated (many instructions and orders) is compared whole, with no article. For several articles it prints a table of the results first. What does not fit on the screen is named under `NOT SHOWN` and is in `compared.txt`, at the line given in the table: read it there. It saves one file per article and prints the words on each date (for a later wording, only what changed), the link to cite, and:
+`fazan compare` takes several laws, each followed by its articles (EU law: `--lang ENG`, `SPA` or `FRA`). Ask for everything in one call, and only for provisions you may use; an act that BOE has not consolidated (many instructions and orders) is compared whole, with no article. For several articles it prints a table of the results first. Each comparison has a file of its own, named in its first line: what `NOT SHOWN` leaves out is there, at the line given in the table. Search in that file; `compared.txt` only lists the comparisons. It saves one file per article and prints the words on each date (for a later wording, only what changed), the link to cite, and:
 
 - **SAME WORDING:** the same words on every date. This does not say that the rule applied: read the notes, and add the date of an earlier offence, contract or application that can decide.
 - **DOUBT:** the printed words may not be the law (BOE's text is out of date, or a court suspended or annulled part). Read the open point below it before you rely on them.
