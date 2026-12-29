@@ -19,7 +19,7 @@ cd studies/headphones
 
 ### 2. Find the statute
 
-`fazan search` searches Spanish law titles by default. Add `--eu` for EU law, or `--in COUNTRY` for other countries, US states, and regions (e.g. `--in uk`, `--in de`, `--in us-ny`). The right act is rarely the first result — pick it by title. Here it is `BOE-A-2007-20555`, the Spanish Consumer Protection Act (*Ley General para la Defensa de los Consumidores y Usuarios*).
+`fazan search` searches Spanish law titles by default. Add `--eu` for EU law, or `--in COUNTRY` for other countries, US states, and regions (e.g. `--in uk`, `--in de`, `--in us-ny`). The right act is rarely the first result: pick it by title. Here it is `BOE-A-2007-20555`, the Spanish Consumer Protection Act (*Ley General para la Defensa de los Consumidores y Usuarios*).
 
 ```bash
 fazan search Defensa de los Consumidores
@@ -130,7 +130,7 @@ fazan search --in ca-on "residential tenancies"
 fazan compare ca-on/06r17 48.1
 ```
 
-Much law is not made by the country: rents in Canada and Australia, building rules in Austria and Germany, taxes in Switzerland. The code of a region is that of its country with a short name behind it, such as `ca-on` for Ontario or `ch-zh` for Zürich. Run `fazan search --in list` to see all country, US state, and region codes.
+Much law is not made by the country: rents in Canada and Australia, building rules in Austria and Germany, taxes in Switzerland. The code of a region is that of its country with a short name behind it, such as `au-qld` for Queensland, `ca-on` for Ontario, or `ch-zh` for Zürich. In `fazan law --help`, these are grouped as `us-states`, `at-states`, `au-states`, `ca-provinces`, `ch-cantons`, and `de-laender`: pass the individual code (not the group name) when running a command. Run `fazan search --in list` to see all country, US state, and region codes.
 
 ### Read a law where only today's text is official
 

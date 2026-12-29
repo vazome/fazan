@@ -1,11 +1,11 @@
-# Laws of Australian states
+# Laws of Australian states and territories (`au-states`)
 
-Acts and regulations of Queensland, South Australia, Tasmania, Victoria, Western Australia and the Northern Territory, compared by date. **Not here: court rulings, federal law ([au.md](au.md)), and the law of the other states and territories.** Rent, most crimes, contracts and most work-safety law are state law, and a federal act can still stand above them: say in the answer what you did not look into.
+Acts and regulations of Queensland, South Australia, Tasmania, Victoria, Western Australia and the Northern Territory, compared by date. In `fazan law --help` they stand under `au-states`: use the code of the state or territory (`au-qld`, `au-sa`, `au-tas`, `au-vic`, `au-wa`, `au-nt`) in place of `au-states`. **Not here: court rulings, federal law ([au.md](au.md)), and the law of the other states and territories.** Rent, most crimes, contracts and most work-safety law are state law, and a federal act can still stand above them: say in the answer what you did not look into.
 
 ```bash
 fazan search --in au-qld residential tenancies
 fazan compare au-qld/act-2008-073 57 "Schedule 1"
-fazan law au-tas text au-tas/act-1997-082 --article 20 --as-of 20200110
+fazan law au-tas text au-tas/act-1997-082 --article 20 --as-of 2020-01-10
 fazan compare au-sa/a/residential-tenancies-act-1995 80
 ```
 
