@@ -3199,6 +3199,25 @@ class NewYork(NewYorkCase):
         self.put(("2014-09-22", self.words(NY_OATS)), ("2020-06-05", self.words(NY_OATS)))  # published again, and nothing changed
         self.assertIn(NY_OATS, self.run_law("text", "us-ny/AGM/90-A", "--as-of", "20200601")[1])
 
+    def test_a_change_told_in_advance_does_not_excuse_one_published_before_it(self) -> None:
+        """The words that the marks give for 15 June came out without a mark on 5 June: they can have been law on the 1st."""
+        both = "\\n".join([self.words(NY_OATS, star="* ", marks=("Effective until June 15, 2020",)), self.words(NY_MORE, star="* ", marks=("Effective June 15, 2020",))])
+        ask = ("text", "us-ny/AGM/90-A", "--as-of", "20200601")
+        self.put(("2014-09-22", both), ("2020-06-05", self.words(NY_MORE)))
+        self.assertIn("published others on 2020-06-05, 4 days later", self.refused(EXIT_UPSTREAM, *ask))
+        self.put(("2014-09-22", both), ("2020-06-15", self.words(NY_MORE)))
+        self.assertIn(NY_OATS, self.run_law(*ask)[1])
+
+    def test_an_end_told_in_advance_does_not_excuse_a_section_gone_before_it(self) -> None:
+        ask = ("text", "us-ny/AGM/90-A", "--as-of", "20200601")
+        for mark in ("Expires June 15, 2020", "Effective until June 15, 2020", "Repealed June 15, 2020"):
+            whole = self.words(NY_OATS, star="* ", marks=(mark,))
+            with self.subTest(mark):
+                self.put(("2014-09-22", whole), ("2020-06-05", None))
+                self.assertIn("but not on", self.refused(EXIT_UPSTREAM, *ask))
+                self.put(("2014-09-22", whole), ("2020-06-15", None))
+                self.assertIn(NY_OATS, self.run_law(*ask)[1])
+
     def test_the_text_of_today_is_quoted_once_the_delay_is_told(self) -> None:
         self.changed()
         record, _ = self.run_law("text", "us-ny/AGM/90-A")
