@@ -26,11 +26,11 @@ fazan setup
 - **The law on your dates.** A Madrid lease from February 2019 gets three years. Look it up today and you read five.
 - **Misquotes get blocked.** Change one word of the law and `fazan check` shows you where.
 - **Links to the source.** Every checked quote leads to the official text, with a copy saved on your computer.
-- **No subscription.** The law comes free from official sites. A few sources need a free API key: trademark registers, New York statutes, US federal court search, US Census and BEA figures, and saving web pages to the Internet Archive.
+- **No subscription.** The law comes free from official sites. A few sources need a free API key: trademark registers, the laws of Chile and New York, US federal court search, US Census and BEA figures, and saving web pages to the Internet Archive.
 
 **Coverage**
 
-- **Law compared by date:** Spain (including Catalan acts consolidated in BOE), the EU, the UK, Armenia, Australia, Austria, Belgium, Canada, Costa Rica, Czechia, Denmark, Estonia, Finland, Georgia, Gibraltar, Hong Kong, Japan, Latvia, Liechtenstein, Luxembourg, Malta, Monaco, the Netherlands, Poland, Portugal, Slovakia, Switzerland, Taiwan and the United States.
+- **Law compared by date:** Spain (including Catalan acts consolidated in BOE), the EU, the UK, Armenia, Australia, Austria, Belgium, Canada, Chile, Costa Rica, Czechia, Denmark, Estonia, Finland, Georgia, Gibraltar, Hong Kong, Japan, Latvia, Liechtenstein, Luxembourg, Malta, Monaco, the Netherlands, Poland, Portugal, Slovakia, Switzerland, Taiwan and the United States.
 - **Laws of regions, by date:** the nine Austrian states, 20 Swiss cantons, Nordrhein-Westfalen and Sachsen, six Australian states and territories (Queensland, Victoria, Tasmania, South Australia, Western Australia, Northern Territory) and three Canadian provinces (Ontario, British Columbia, Manitoba).
 - **US states:** the statutes of Texas, Florida, Pennsylvania, California, Missouri, Utah, Iowa, Indiana, Connecticut, Minnesota, Virginia, Maryland, Louisiana, South Carolina, Delaware, Kansas, South Dakota, West Virginia, Oklahoma, Maine, Montana, Vermont, New York and the District of Columbia. About half of them by date, the others in today's text. For state agency rules, only Iowa is covered.
 - **Today's text only**, with how far back it is proven: Germany and Mexico (federal law), Bayern, the canton of Genève, Ireland (about 600 revised acts), Norway, Sweden and Turkey.

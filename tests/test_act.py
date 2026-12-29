@@ -56,6 +56,7 @@ WAYS = {
     "de/bgb": ["de/bgb", "https://www.gesetze-im-internet.de/bgb/__573c.html"],
     "li/1921.015": ["li/1921.015", "li/1921.15", "LGBl. 1921 Nr. 15", "https://www.gesetze.li/konso/1921.15", "https://www.gesetze.li/konso/pdf/1921015000"],
     "cr/23655": ["cr/23655", "https://sinalevi.go.cr/ResultadosNormativa/Informacion?param1=23655&param2=133229&param3=1"],
+    "cl/207436": ["cl/207436", "https://www.bcn.cl/leychile/navegar?idNorma=207436&idVersion=2024-08-01", "https://www.leychile.cl/N?i=207436&f=2024-08-01&p=8511823"],
     "mx/lft": ["mx/lft", "https://www.diputados.gob.mx/LeyesBiblio/ref/lft.htm"],
     "ie/2004/act/27": ["ie/2004/act/27", "https://www.irishstatutebook.ie/eli/2004/act/27/section/12/enacted/en/html"],
     "pl/1974/141": ["pl/1974/141", "pl/DU/1974/141", "Dz.U. 1974 nr 24 poz. 141", "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141", "https://eli.gov.pl/eli/DU/1974/141/ogl"],

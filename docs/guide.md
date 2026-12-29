@@ -154,7 +154,7 @@ fazan recheck
 
 ### Configure optional API keys
 
-Most statutes and court judgments need no keys. Free keys are needed for trademark registers, New York statutes, searching lower US federal courts, US Census and BEA figures, higher daily limits at the US BLS, and saving web pages to the Wayback Machine.
+Most statutes and court judgments need no keys. Free keys are needed for trademark registers, the laws of Chile and New York, searching lower US federal courts, US Census and BEA figures, higher daily limits at the US BLS, and saving web pages to the Wayback Machine.
 
 1. Run `fazan doctor` to see which environment variables are already set and where to request any missing ones.
 2. Supply the environment variables however you already manage secrets (1Password, Bitwarden, a system keychain, or your shell). Fazan never writes keys to disk or prints them.
