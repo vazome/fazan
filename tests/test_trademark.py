@@ -363,9 +363,16 @@ class TestText(MarkCase):
             self.assertNotIn(words, text)
         self.assertEqual((rows[2]["made_on_request"], rows[2]["identity"]), (True, "confirmed"))
         # USPTO prints the time in the PDF, so the audit of a folder would call it changed each time.
-        with mock.patch.object(recheck, "_fetch_again", return_value=recheck.Call(records=rows)), mock.patch.object(recheck, "emit") as emit, mock.patch.object(recheck, "_finish"):
-            recheck._recheck_directory(self.out)
-        self.assertEqual({c.args[0]["file"][12:]: c.args[0]["state"] for c in emit.call_args_list}["01.pdf"], "not_rechecked")
+        def audit(again: recheck.Call) -> tuple[int, dict[str, str]]:
+            with mock.patch.object(recheck, "_fetch_again", return_value=again), mock.patch.object(recheck, "emit") as emit, self.assertRaises(SystemExit) as stop:
+                recheck._recheck_directory(self.out)
+            return stop.exception.code, {Path(c.args[0]["file"]).suffix: c.args[0]["state"] for c in emit.call_args_list}
+        self.assertEqual(audit(recheck.Call(records=rows)), (0, {".xml": "same", ".md": "same", ".pdf": "skipped"}))
+        # The PDF is passed over only for a record beside it that was checked.
+        self.assertEqual(audit(recheck.Call(code=EXIT_UPSTREAM, error="HTTP 503")), (EXIT_UPSTREAM, {".xml": "not_rechecked", ".md": "not_rechecked", ".pdf": "skipped"}))
+        manifest = self.out / "manifest.jsonl"
+        manifest.write_text("".join(line for line in manifest.read_text().splitlines(True) if ".pdf" in line))
+        self.assertEqual(audit(recheck.Call(records=rows)), (EXIT_UPSTREAM, {".pdf": "not_rechecked"}))
 
     def test_a_us_mark_is_found_by_its_registration_number(self) -> None:
         for number in ("900001", "0,900,001", "RN900001"):
