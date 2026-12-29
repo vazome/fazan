@@ -124,7 +124,7 @@ def _keys(office: str) -> list[str]:
     keys = [os.environ.get(k, "").strip() for k in o.keys]
     if not all(keys):
         die(
-            f"{o.register}: nothing was looked up — set {' and '.join(o.keys)}.\n"
+            f"{o.register}: nothing was looked up. Set {' and '.join(o.keys)}.\n"
             f"  Get a key: {o.get_key}.\n"
             f"  {_by_hand(office)}",
             EXIT_CREDS,
@@ -672,7 +672,11 @@ def cmd_text(a: argparse.Namespace) -> None:
 
 def add_parser(top: Any) -> None:
     keys = "; ".join(f"{k}: {' and '.join(o.keys)}" for k, o in OFFICES.items() if o.keys)
-    tm = top.add_parser("trademark", help="Trademark registers: search a name (EU, EU countries in TMview, Spain, France with WIPO), save one record (also US); needs the office's free key").add_subparsers(dest="cmd", required=True)
+    tm = top.add_parser(
+        "trademark",
+        help="Trademark registers: search a name (EU, EU countries in TMview, Spain, France with WIPO), save one record (also US); needs the office's free key",
+        description="Search or read official trademark registers (eu, tmview, es, inpi; text also reads us; uk and wipo open in your browser with --open). Free API keys come from environment variables: run `fazan doctor` to check which keys are set.",
+    ).add_subparsers(dest="cmd", required=True)
     about = f"Keys are read from the environment ({keys}). eu and tmview were tried only against EUIPO's sandbox (test data), es not yet with a key: compare the first result with the office's page. The registers for uk and wipo have no service for programs: --open shows the page in your browser."
     open_help = "Also open the office's own search page in your browser, for you to search"
     p = tm.add_parser(
@@ -690,6 +694,6 @@ def add_parser(top: Any) -> None:
     p.add_argument("number", help="eu: 018000001 or W01000001; es: M1000001 (M, N, R or H before the digits); inpi: FR, EU or WO and the number; tmview: ES500000001000001, as its search shows it; us: serial number of 8 digits, or registration number")
     p.add_argument("--office", required=True, choices=list(OFFICES), help="Register to read: eu, tmview, es, inpi, us. For uk and wipo, open by hand (--open)")
     p.add_argument("--lang", default="en", help="eu and tmview: language of the goods and services, 2 letters; without that language EUIPO gives the first language of the application")
-    p.add_argument("--out", default="./sources")
+    p.add_argument("--out", default="./sources", help="Output directory (default: ./sources)")
     p.add_argument("--open", action="store_true", help=open_help)
     p.set_defaults(fn=cmd_text)

@@ -193,7 +193,7 @@ def _country(said: str) -> str:
         import difflib
 
         names = {c.code: c.code for c in PLACES.values()} | {c.name.lower(): c.code for c in PLACES.values()}
-        near = difflib.get_close_matches(low, list(names), 1)
+        near = difflib.get_close_matches(low, list(names), 1, cutoff=0.75)
         hint = f" Did you mean '{names[near[0]]}' ({PLACES[names[near[0]]].name})?" if near else ""
         raise argparse.ArgumentTypeError(
             f"{said!r} is not a known country, US state, or region code here.{hint} "

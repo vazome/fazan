@@ -217,7 +217,7 @@ def _main() -> None:
                 scanned_pages.append(pno)
             md_parts.append(f"## Page {pno}")
             md_parts.append("")
-            md_parts.append(txt if txt else "_[Low or no extractable text — likely scanned image or chart; run OCR with `pdftoppm` + `tesseract -l spa+eng`]_")
+            md_parts.append(txt if txt else "_[Low or no extractable text: likely scanned image or chart; run OCR with `pdftoppm` + `tesseract -l spa+eng`]_")
             md_parts.append("")
 
             if not a.no_tables:

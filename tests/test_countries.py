@@ -93,8 +93,10 @@ class Countries(unittest.TestCase):
 
         for said in ("uk", "UK", "united kingdom"):
             self.assertEqual(kit._country(said), "uk")
-        with self.assertRaisesRegex(Exception, "fazan sources find Atlantis"):
+        with self.assertRaises(Exception) as bad:
             kit._country("Atlantis")
+        self.assertIn("fazan sources find Atlantis", str(bad.exception))
+        self.assertNotIn("Did you mean", str(bad.exception))
         with self.assertRaisesRegex(Exception, "Did you mean 'de' \\(Germany\\)"):
             kit._country("germny")
         out = io.StringIO()
