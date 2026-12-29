@@ -15,7 +15,7 @@ import html
 import io
 import json
 import re
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 import unicodedata
 from urllib.parse import urlencode
 import zipfile
@@ -30,6 +30,7 @@ IMAGE = "[IMAGE: see the page]"
 SEPARATE = "## Separate opinion, not the decision of the court (heading added by Fazan)"
 BELOW = "## Court below, parties or a draft, not the deciding court (heading added by Fazan)"
 OWN = "## The court's own words (heading added by Fazan)"
+UNMARKED = "## Speaker not marked: the court, a party or a court below (heading added by Fazan)"
 _RAISED = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 _BLOCKS = {"p", "div", "li", "ul", "ol", "tr", "table", "blockquote", "section", "article", "pre", "dl", "dt", "dd", "h1", "h2", "h3", "h4", "h5", "h6", "hr"}
 
@@ -108,6 +109,22 @@ def _get(url: str, court: str, hint: str = "") -> Page:
 
 def _absent(court: str, asked: str, url: str, why: str) -> None:
     die(f"the page of the {court} does not show the decision {asked} ({why}), so nothing was saved: {url}", EXIT_NOT_FOUND, tool=TOOL)
+
+
+def _several(court: str, asked: str, found: Iterable[tuple[str, str]]) -> None:
+    die(f"the {court} has more than one decision with the number {asked}: " + "; ".join(f"{what} (ask with \"{ask}\")" for ask, what in found), EXIT_USAGE, tool=TOOL)
+
+
+_US_DAY = re.compile(rf"\b({'|'.join(list(_law.MONTHS)[:12])}) (\d{{1,2}}), ?(\d{{4}})\b", re.I)
+
+
+def _us_days(text: str) -> list[str]:
+    """The days written as May 8, 2009, in their order, as YYYY-MM-DD."""
+    return [f"{m[3]}-{_law.MONTHS[m[1].lower()]:02d}-{int(m[2]):02d}" for m in _US_DAY.finditer(text)]
+
+
+def _joined(text: str) -> str:
+    return re.sub(r"[\s\u00a0]+", "", text).upper()
 
 
 def lines_of(root: Any) -> list[str]:

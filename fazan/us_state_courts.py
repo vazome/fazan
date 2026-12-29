@@ -1,6 +1,6 @@
 """Decisions of the appeal courts of single US states, each from the site of its courts: rows of `fazan law courts search|text us-il ...`.
 
-New York stands in `courts`, since its reporter gives web pages. The courts here give PDFs. `us_lower` reads them, and each state adds how its
+New York stands in `us_ny_courts`, since its reporter gives web pages. The courts here give PDFs. `us_lower` reads them, and each state adds how its
 judges open an opinion: a heading before each opinion says whose it is, and `doubts` reads these headings.
 
 A list names the day on which an opinion was put on the site, which can be a day later, so the day of decision is the one printed in the opinion.

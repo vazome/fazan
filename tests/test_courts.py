@@ -12,7 +12,7 @@ from unittest import mock
 
 import httpx
 
-from fazan import const_courts, courts, doubts, evidence, law, recheck, sources
+from fazan import const_courts, courts, doubts, evidence, hk_courts, jp_courts, law, recheck, se_courts, sources, us_ny_courts, wipo_panels
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE
 from tests.test_es_sources import EsCase
 
@@ -87,10 +87,10 @@ class TestSweden(CourtCase):
 
     def test_the_administrative_court_speaks_first_and_the_courts_below_last(self) -> None:
         lines = ["Bakgrund", "1. En drake fastnade.", "I avgörandet deltog justitieråden A och B (skiljaktig).", "Justitierådet B var skiljaktig och anförde följande.", "Nej.", "Kammarrätten i Granköping (2019-01-02, C):", "Draken är fri."]
-        self.assertEqual(courts._se_speakers(lines, "HFD"), [courts.OWN, *lines[:3], courts.SEPARATE, *lines[3:5], courts.BELOW, *lines[5:]])
-        self.assertEqual(courts._se_speakers([*lines[:3], *lines[5:]], "HFD"), [courts.OWN, *lines[:3], courts.BELOW, *lines[5:]])
+        self.assertEqual(se_courts._se_speakers(lines, "HFD"), [const_courts.OWN, *lines[:3], const_courts.SEPARATE, *lines[3:5], const_courts.BELOW, *lines[5:]])
+        self.assertEqual(se_courts._se_speakers([*lines[:3], *lines[5:]], "HFD"), [const_courts.OWN, *lines[:3], const_courts.BELOW, *lines[5:]])
         older = ["Länsrätten yttrade: nej.", "Regeringsrätten (2005-10-19, A, B) yttrade: ja."]
-        self.assertEqual(courts._se_speakers(older, "REGR"), [courts.BELOW, older[0], courts.OWN, older[1]])
+        self.assertEqual(se_courts._se_speakers(older, "REGR"), [const_courts.BELOW, older[0], const_courts.OWN, older[1]])
 
     def test_a_report_that_does_not_tell_who_speaks_says_so(self) -> None:
         body = "<p>Förbundet menar att draken är fri.</p><p>Arbetsdomstolen finner att draken är bunden vid snöret.</p>"
@@ -137,7 +137,7 @@ class TestHongKong(CourtCase):
     def page(self, body: str, title: str = "FACV91/2024 KITE v. STRING") -> httpx.Response:
         return httpx.Response(200, headers={"content-type": "text/html;charset=UTF-8"}, text=f'<html><head><title>{title}</title></head><body><form name="search_body"><table><tr><td>{body}</td></tr></table></form></body></html>')
 
-    def site(self, body: str, known: tuple[str, ...] = ("[2024] HKCFA 901", courts.HK_EXAMPLE), **more: str) -> Any:
+    def site(self, body: str, known: tuple[str, ...] = ("[2024] HKCFA 901", hk_courts.HK_EXAMPLE), **more: str) -> Any:
         def answer(request: httpx.Request) -> httpx.Response:
             if "jud_search_ncn" not in request.url.path:
                 return self.page(body, **more)
@@ -174,7 +174,7 @@ class TestHongKong(CourtCase):
             (["Date of Reasons for Judgment: | 9 May 2020"], "2020-05-09"), (["聆訊日期: | 2018年8月3日", "判案書日期: | 2019年1月14日"], "2019-01-14"), (["Date of Hearing and Judgment: 4 May 2020"], "2020-05-04"),
         ):
             with self.subTest(lines):
-                self.assertEqual(courts._hk_day(lines), day)
+                self.assertEqual(hk_courts._hk_day(lines), day)
 
     def test_what_does_not_prove_itself_is_not_saved(self) -> None:
         whole = self.BODY.format("")
@@ -395,8 +395,8 @@ class TestCzechAdministrativeCourt(CourtCase):
 
 class TestShared(unittest.TestCase):
     def test_the_checker_knows_the_headings(self) -> None:
-        self.assertTrue(all(doubts._by_party(h) and not doubts._by_court(h) for h in (courts.BELOW, courts.UNMARKED, courts.SEPARATE)))
-        self.assertTrue(doubts._by_court(courts.OWN) and not doubts._by_party(courts.OWN))
+        self.assertTrue(all(doubts._by_party(h) and not doubts._by_court(h) for h in (const_courts.BELOW, const_courts.UNMARKED, const_courts.SEPARATE)))
+        self.assertTrue(doubts._by_court(const_courts.OWN) and not doubts._by_party(const_courts.OWN))
 
     def test_find_knows_the_numbers(self) -> None:
         for number, use in (
@@ -617,8 +617,8 @@ class TestWipoPanels(CourtCase):
 
     def test_sections_of_other_decisions(self) -> None:
         older = ["1. The Parties", "2. The Domain Name", "3. History", "4. Facts", "5. Relevant Provisions", "6. Parties’ Contentions", "6.1 The kite is ours.", "7. Findings", "7.1 No."]
-        self.assertEqual(courts._wipo_speakers(older), [*older[:5], courts.BELOW, *older[5:7], courts.OWN, *older[7:]])
-        self.assertEqual(courts._wipo_speakers(["Kite v. String", "The panel says no."])[0], courts.UNMARKED)
+        self.assertEqual(wipo_panels._wipo_speakers(older), [*older[:5], const_courts.BELOW, *older[5:7], const_courts.OWN, *older[7:]])
+        self.assertEqual(wipo_panels._wipo_speakers(["Kite v. String", "The panel says no."])[0], const_courts.UNMARKED)
 
     def test_a_case_without_a_decision(self) -> None:
         for more, code in (({"known": False}, EXIT_NOT_FOUND), ({"day": ""}, EXIT_NOT_FOUND), ({"text": httpx.Response(404, text="<html>Page Not Found</html>")}, EXIT_UPSTREAM), ({"text": httpx.Response(200, text="<html><body>Case No. D2024-9002</body></html>")}, EXIT_NOT_FOUND)):
@@ -673,9 +673,9 @@ class TestNewYork(CourtCase):
 
     def test_the_line_of_the_votes(self) -> None:
         for line in ("Chief Judge Wind and Judges Gale and Breeze concur. Judge Rope dissents in an opinion.", "Wind, J.P., Gale and Rope, JJ., concur.", "WIND, J.P., GALE, BREEZE and ROPE, JJ., concur.", "Concur—Wind, J.P., Gale, Rope, JJ."):
-            self.assertTrue(courts._NY_VOTE.match(line), line)
+            self.assertTrue(us_ny_courts._NY_VOTE.match(line), line)
         for line in ("I dissent and vote to reverse.", "Judge Wind and the majority concur in a rule that nobody asked for.", "Other courts concur in this view."):
-            self.assertFalse(courts._NY_VOTE.match(line), line)
+            self.assertFalse(us_ny_courts._NY_VOTE.match(line), line)
 
     def test_an_opinion_that_will_not_be_printed_and_a_dissent_that_was_not_found(self) -> None:
         _, rows, err = self.ask("2024 NY Slip Op 90123", self.page(number="2024 NY Slip Op 90123(U)", state="This opinion is uncorrected and will not be published in the printed Official Reports.", dissent="Rope writes:"))
@@ -742,18 +742,18 @@ class TestJapan(CourtCase):
 
     def test_lines_and_readings(self) -> None:
         cut = "凧は風のある日に糸を持つ者がこれを揚げるときにその者に属すると解されるのであり前記２"
-        self.assertEqual(courts._jp_paragraphs(f"{cut}\n(1)\nのとおり 購 われた凧についても同じである。\nあ\n３\n\n次の点\n"), [f"{cut}(1)のとおり購われた凧についても同じである。", "あ", "３ 次の点"])
-        self.assertEqual(courts._jp_paragraphs(f"{cut}\nあがな\n\n号の凧も同じである。"), [f"{cut}号の凧も同じである。"])
+        self.assertEqual(jp_courts._jp_paragraphs(f"{cut}\n(1)\nのとおり 購 われた凧についても同じである。\nあ\n３\n\n次の点\n"), [f"{cut}(1)のとおり購われた凧についても同じである。", "あ", "３ 次の点"])
+        self.assertEqual(jp_courts._jp_paragraphs(f"{cut}\nあがな\n\n号の凧も同じである。"), [f"{cut}号の凧も同じである。"])
         told = ["２ 原審は、次のとおり判断した。", "(1) 凧は風に属する。", "３ 凧は糸に属する。"]
-        self.assertEqual(courts._jp_speakers(told), [courts.BELOW, *told[:2], courts.OWN, told[2]])
+        self.assertEqual(jp_courts._jp_speakers(told), [const_courts.BELOW, *told[:2], const_courts.OWN, told[2]])
 
     def test_the_reasons_of_the_court_below_are_not_those_of_the_court(self) -> None:
         """What follows "judged as follows" can stand in paragraphs without a number, and hold a "however" of its own."""
         below = ["２ 原審は、上記事実関係の下において、要旨次のとおり判断し、上告人の請求を棄却した。", "凧は風に属する。", "しかし、糸の長い凧は別である。", "したがって、本件の凧は誰のものでもない。"]
         for own in (["３ しかしながら、原審の上記判断は是認することができない。", "凧は糸に属する。"], ["しかしながら、原審の右判断は是認することができない。", "凧は糸に属する。"], ["３ 凧は糸に属する。"]):
-            self.assertEqual(courts._jp_speakers([*below, *own]), [courts.BELOW, *below, courts.OWN, *own])
+            self.assertEqual(jp_courts._jp_speakers([*below, *own]), [const_courts.BELOW, *below, const_courts.OWN, *own])
         inner = ["(2) 原審は、次のとおり判断した。", "ア 凧は風に属する。", "風は公のものである。", "(3) 凧は糸に属する。"]
-        self.assertEqual(courts._jp_speakers(inner), [courts.BELOW, *inner[:3], courts.OWN, inner[3]])
+        self.assertEqual(jp_courts._jp_speakers(inner), [const_courts.BELOW, *inner[:3], const_courts.OWN, inner[3]])
 
     def test_what_is_not_the_decision_asked_for(self) -> None:
         for more, code in (({"rows": 0}, EXIT_NOT_FOUND), ({"rows": 2}, EXIT_USAGE), ({"number": "令和6(受)902"}, EXIT_NOT_FOUND), ({"iso": "2024-12-10"}, EXIT_NOT_FOUND), ({"court": "東京高等裁判所"}, EXIT_NOT_FOUND), ({"pdf": b"<html>"}, EXIT_UPSTREAM), ({"text": self.TEXT.replace("９０１", "９０２")}, EXIT_NOT_FOUND), ({"asked": "令和6(ヘ)901"}, EXIT_USAGE)):
