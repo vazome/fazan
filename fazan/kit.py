@@ -190,6 +190,10 @@ def _country(said: str) -> str:
         raise SystemExit(EXIT_OK)
     code = next((c.code for c in PLACES.values() if low in (c.code, c.name.lower())), "")
     if not code:
+        from fazan.sources import place_code
+
+        code = place_code(said)  # Holland, NRW, Zurich
+    if not code:
         import difflib
 
         names = {c.code: c.code for c in PLACES.values()} | {c.name.lower(): c.code for c in PLACES.values()}

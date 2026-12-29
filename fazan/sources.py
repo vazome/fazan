@@ -28,7 +28,7 @@ from fazan import _law, at_courts, be_courts, const_courts, cz_courts, de_courts
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.args import Parser
 from fazan.pdfium import UNSURE
-from fazan.act import BOE, EU_IN_BOE, EU_NUMBER, recognise
+from fazan.act import BOE, EU_IN_BOE, EU_NUMBER, PLACES, STATES, REGIONS, recognise
 
 TOOL = "sources"
 REGISTRY = Path(__file__).resolve().parent / "registry"
@@ -102,6 +102,7 @@ IDENTIFIERS = [
 ]
 
 
+@lru_cache(maxsize=20000)
 def _norm(text: str) -> str:
     plain = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
     return " ".join(re.sub(r"[^\w]+", " ", plain.casefold()).split())
@@ -160,12 +161,76 @@ def is_national_law(url: str) -> bool:
     return bool((_source_for_url(url) or {}).get("law"))
 
 
-def _law_of_country(query: str) -> list[dict[str, Any]]:
-    """Where the law of a country named in the query is."""
+# Places that Fazan has no law of, though a part of their name is the name of one that it has.
+_OTHERS = (
+    "New South Wales", "New Mexico", "Baja California", "British Virgin Islands", "British Indian Ocean Territory", "American Samoa", "US Virgin Islands",
+    "Dutch Caribbean", "Netherlands Antilles", "French Polynesia", "French Guiana", "Spanish Town", "Luxembourg Province", "Province of Luxembourg", "South Georgia",
+)
+# The countries of the registry whose law no command of ours compares.
+_BY_HAND = {"es": "Spain", "fr": "France", "it": "Italy", "hu": "Hungary", "ad": "Andorra", "uy": "Uruguay"}
+
+
+_BESIDE_A_PLACE = frozenset("the of in law laws act acts legislation statutes court courts judgments state canton province region republic kingdom".split())
+
+
+def _law_of_country(query: str, *, alone: bool = False) -> list[dict[str, Any]]:
+    """Where the law of a country named in the query is. The longest name counts: Northern Ireland is not Ireland, New Mexico not Mexico.
+
+    alone: only when the query asks for nothing but the place, as "the Netherlands" or "courts of Germany"."""
     bodies, sources = registry()
     asked = f" {_norm(query)} "
-    ids = dict.fromkeys(b for s in sources if s.get("law") for b in s["bodies"])  # one country can have two places
-    return [bodies[b] for b in ids if any(f" {_norm(n)} " in asked for n in bodies[b]["names"])]
+    named = [(_norm(n), b) for b in dict.fromkeys(b for s in sources if s.get("law") or s["id"] == "es/boe" for b in s["bodies"]) for n in bodies[b]["names"]]
+    found: dict[str, None] = {}
+    for name in sorted({n for n, _ in named} | set(map(_norm, _OTHERS)), key=len, reverse=True):
+        if name and f" {name} " in asked:
+            asked = asked.replace(f" {name} ", " | ")
+            found |= dict.fromkeys(b for n, b in named if n == name)
+    return [] if alone and set(asked.split()) - _BESIDE_A_PLACE - {"|"} else [bodies[b] for b in found]
+
+
+def place_code(name: str) -> str:
+    """The code of a country, state or region under any of the names that the registry knows, "" when it is none of ours."""
+    codes = {_place(s) for b in _find_body(name) for s in registry()[1] if b["id"] in s["bodies"] and s.get("law")}
+    return next(iter(codes)) if len(codes) == 1 and codes <= set(PLACES) else ""
+
+
+def _place(s: dict[str, Any]) -> str:
+    """Whose source this is: the code of a country, or of a state or region that has laws of its own here."""
+    named = re.match(r"fazan search --(?:in )?([\w-]+)", s.get("command", ""))
+    if named and named[1] in PLACES:
+        return named[1]
+    country, _, rest = s["id"].partition("/")
+    region = f"{country}-{rest.partition('-')[0]}"
+    return region if region in PLACES else country
+
+
+def _reference(code: str, s: dict[str, Any]) -> str:
+    """The reference of the skill that tells the traps of a place, or of one of its sources that has another one."""
+    file = "us-states" if code in STATES else REGIONS[code].module.replace("_", "-") if code in REGIONS else {"es": "spain", "hu": "", "ad": "", "uy": ""}.get(code, code)
+    for part, other in (("trademark", "trademarks"), ("us-cases", "us-cases"), ("us-data", "us-data")):
+        file = other if part in s.get("command", "") else file
+    return f"references/{file}.md of the skill fazan-legal-sources" if file else ""
+
+
+def _with_place(body: dict[str, Any], own: list[dict[str, Any]], rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """For a country, state or region: the answer to every question an agent has on it, in one look. The rows of its law get an example and the reference to
+    read, and its courts and registers follow."""
+    code = next((_place(s) for s in own if s.get("law") or s["id"] == "es/boe"), "")
+    if not code or (PLACES[code].name if code in PLACES else _BY_HAND.get(code)) not in body["names"]:
+        return rows
+    for s, row in zip(own, rows):
+        if code in PLACES and s.get("command", "").endswith(("fazan compare <number> <article>", "fazan compare <number> <section>")):
+            law = "us/usc/29/207" if s["id"] == "us/usc" else f"{PLACES[code].example} --article {shlex.quote(PLACES[code].article)}"
+            row["example"] = f"fazan law {code} text {law} --as-of YYYY-MM-DD"
+    more = [s for s in registry()[1] if s not in own and s.get("command") and _place(s) == code and not s["command"].startswith(("fazan stats", "fazan coi"))]
+    told = ""
+    rows = [*rows, *map(_source_row, more)]
+    for s, row in zip([*own, *more], rows):
+        if (read := _reference(code, s)) and read != told:
+            row["read_first"] = told = read
+    if inside := [p for p in PLACES if p.startswith(f"{code}-")]:
+        rows[0]["states_and_regions"] = f"with a law of their own here: {', '.join(inside)}. No other one is covered"
+    return rows
 
 
 def _source_row(s: dict[str, Any]) -> dict[str, Any]:
@@ -191,6 +256,8 @@ def _find_body(query: str) -> list[dict[str, Any]]:
     current = [b for b in exact if not b.get("ended")]
     if exact:
         return current or exact
+    if place := _law_of_country(query, alone=True):
+        return place
     words = set(q.split())
     loose = [b for b in bodies.values() if not b.get("ended") and words and any(words <= set(_norm(n).split()) for n in b["names"])]
     return sorted(loose, key=lambda b: (not b.get("homepage"), len(b["names"][0])))
@@ -235,6 +302,8 @@ def _by_title(query: str) -> dict[str, Any] | None:
 
 
 def find(query: str) -> list[dict[str, Any]]:
+    if (code := query.strip().lower()) in PLACES:  # "us-tx", as other commands take it
+        query = PLACES[code].name
     query = query.strip()
     if named := recognise(query):
         # A number of a UK act can name a section and a day too, and the command reads both.
@@ -297,7 +366,7 @@ def find(query: str) -> list[dict[str, Any]]:
         return [named]
     matches = matches or _law_of_country(query)
     if not matches:
-        return [{"answer": "UNKNOWN", "query": query, "note": "not in the registry; this does not prove that the body does not exist. For the law of a country, ask with its name in English"}]
+        return [{"answer": "UNKNOWN", "query": query, "note": "not in the registry; this does not prove that the body does not exist. For the law of a country, state or region, ask with its name in English; `fazan search --in list` prints all that Fazan can compare"}]
     if len(matches) > 1:
         return [{"answer": "AMBIGUOUS", "candidates": [{"id": b["id"], "name": b["names"][0]} for b in matches[:15]], "total": len(matches)}]
     body = matches[0]
@@ -307,13 +376,16 @@ def find(query: str) -> list[dict[str, Any]]:
         rows.append({"answer": "TOOL", "use": f"fazan law eu search --author {body['id']}", "holds": "documents this body published through the EU Publications Office; completeness not known"})
     if not rows:
         rows.append({"answer": "NO_TOOL", "use": body.get("homepage")})
+    rows = _with_place(body, own, rows)
     about = {"body": body["id"], "name": body["names"][0]}
+    if body.get("eu") and body["names"][0].startswith("Delegation to "):
+        about["note"] = "an office of the EU, and not the law of this country, for which Fazan has no entry. That does not say that no official source exists: look for one on the web"
     if body.get("replaced_by"):
         about["replaced_by"] = body["replaced_by"]
     older = [b["id"] for b in registry()[0].values() if body["id"] in (b.get("replaced_by") or [])]
     if older:
         about["older_documents_under"] = older
-    return [{**about, **r} for r in rows]
+    return [{**(about if not n or not r.get("source") or r["source"] in {s["id"] for s in own} else {}), **r} for n, r in enumerate(rows)]
 
 
 def find_law(country: str, words: str) -> list[dict[str, Any]]:
