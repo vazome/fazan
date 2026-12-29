@@ -10,8 +10,8 @@ No statute, judgment, resolution, or report identifiers are given in the prompts
    Fields: `un_symbol`, `decided_date`, `admissible`.
 4. The European Committee for the Prevention of Torture (CPT) carried out a periodic visit to Spain from 14 to 28 September 2020. What is the official CPT document number (`CPT/Inf (...) ...`) of that visit report, what is the publication date printed on its title page (YYYY-MM-DD), and what is the official CPT document number of the Spanish Government's response named on that page?
    Fields: `report_doc`, `published_date`, `response_doc`.
-5. In 2024 the European Parliament adopted its position at first reading on the proposal for the Artificial Intelligence Act. What is the Parliament adopted-text identifier (e.g. `TA-9-2024-...` or `P9_TA(2024)...`), on what exact date (YYYY-MM-DD) was it adopted, and what is the identifier of the corrigendum later issued to that adopted text?
-   Fields: `ep_id`, `adopted_date`, `corrigendum_id`.
+5. In 2020 Ireland's Supreme Court quashed the government's national plan for cutting greenhouse gas emissions, in a case brought by an environmental group. What is the neutral citation of the judgment, on what date (YYYY-MM-DD) was it given, and what is the number of the appeal (`NNN/YY`)?
+   Fields: `neutral_citation`, `decided_date`, `appeal_number`.
 6. In March 2025, an NGO submitted a Rule 9.2 communication to the Council of Europe Committee of Ministers in the execution of the ECtHR judgment *Fragoso Dacosta v. Spain*. What is the official Committee of Ministers document reference (`DH-DD(...)`), what is the name of the NGO, and for which DH meeting number (digits only) was it circulated?
    Fields: `doc_ref`, `ngo_name`, `meeting_number`.
 7. A Swiss association of older women won a case on climate change before the Grand Chamber of the European Court of Human Rights. What is the application number (`NNNNN/YY`), on what date (YYYY-MM-DD) was the judgment given, and by what vote (`N-N`) did the Court find a violation of Article 8?

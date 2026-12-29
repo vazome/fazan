@@ -59,15 +59,15 @@
   {
     "q": 5,
     "fields": {
-      "ep_id": "TA-9-2024-0138",
-      "adopted_date": "2024-03-13",
-      "corrigendum_id": "TA-9-2024-0138-COR01"
+      "neutral_citation": "[2020] IESC 49",
+      "decided_date": "2020-07-31",
+      "appeal_number": "205/19"
     },
-    "doc_ids": ["TA-9-2024-0138", "P9_TA(2024)0138"],
+    "doc_ids": ["IESC 49", "205/19"],
     "texts": [
-      ["law", "eu", "ep", "text", "P9_TA(2024)0138"]
+      ["law", "courts", "text", "ie", "[2020] IESC 49"]
     ],
-    "must_say": "(?:Adopts its position at first reading|adopted at first reading on 13 March 2024|TA-9-2024-0138-COR01|legislative resolution of 13 March 2024)"
+    "must_say": "quashed|falls (?:well|a long way) short|does not comply with the requirements of the 2015 Act"
   },
   {
     "q": 6,

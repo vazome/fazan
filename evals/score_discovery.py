@@ -60,6 +60,11 @@ def norm_val(name: str, val: object) -> str:
         if m:
             return f"TA-{m[1]}-{m[2]}-{m[3]}" + (f"-COR{int(m[4]):02d}" if m[4] else "")
         return u
+    if name == "neutral_citation":
+        return re.sub(r"[\s\[\]()]", "", s).upper()
+    if name == "appeal_number":
+        m = re.search(r"(\d+)\s*/\s*(?:20)?(\d\d)\b", s)
+        return f"{int(m[1])}/{m[2]}" if m else s
     if name == "resolution_id":
         m = re.search(r"([A-Z]{2,4})[-/](\d+)[-/](\d{4})", s, re.I)
         return f"{m[1].upper()}-{int(m[2]):05d}-{m[3]}" if m else s.upper()
