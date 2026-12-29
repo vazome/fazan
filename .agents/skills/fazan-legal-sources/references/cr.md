@@ -8,7 +8,7 @@ fazan compare cr/23655 67
 fazan law cr text cr/8045 --article "94 bis" --as-of 2022-01-15
 ```
 
-- **The number** is the one of the record in SINALEVI: `cr/23655` is Ley 7527. It stands in the address as `param1=23655`. The number of a law is not enough, because decrees have numbers of their own.
+- **The number** is the one of the record in SINALEVI: `cr/23655` is Ley 7527. It appears in the address as `param1=23655`. The number of a law is not enough, because decrees have numbers of their own.
 - **A provision** is `67`, `"94 bis"` or `"transitorio 2"`.
 - **Is it official?** The act in La Gaceta counts. SINALEVI is the state's consolidated text.
 

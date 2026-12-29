@@ -10,7 +10,7 @@ fazan law fi text fi/1995/481 --article 27 --as-of 20190301
 
 - **The number** is `fi/`, the year, then the number: act 55/2001 is `fi/2001/55`. In old years several acts share a number, and Finlex adds one: the Criminal Code is `fi/1889/39-001`. The address of the act on finlex.fi works too.
 - **A provision** is `27`, `"2 a"`, or `7:2` for chapter 7, section 2. `"7 luvun 2 §"` works too. When each chapter counts from 1, the tool asks for the chapter. A `momentti` gives the whole section. An annex is `"liite 1"`.
-- **Search** goes by the words as they stand in the title, with their endings: `vuokrauksesta` stands in a title, `vuokraus` does not. Acts in force come first.
+- **Search** goes by the words as they appear in the title, with their endings: `vuokrauksesta` appears in a title, `vuokraus` does not. Acts in force come first.
 - **Pace:** one request every one and a half seconds. A comparison takes about ten seconds.
 
 ## How a date is found

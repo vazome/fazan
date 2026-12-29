@@ -28,7 +28,7 @@ Today's text is that of uscode.house.gov, which names the last public law in it.
 - **"no edition shows ...":** the section changed twice around that day. Read the laws named.
 - **"amounts of money are adjusted":** the text prints old amounts. The notes name the document with those of each year.
 - **"Transferred", "Renumbered":** the words live on under another number, which the notes name. **"Omitted"** does not mean repealed.
-- **"court rulings are not shown here"** stands in every comparison.
+- **"court rulings are not shown here"** appears in every comparison.
 
 ## Rules and notes
 
@@ -45,7 +45,7 @@ The Code of Federal Regulations, section by section, as it stood on each day sin
 
 ## What stops you, and why
 
-- **"court rulings are not shown here"** stands in every comparison. eCFR goes on printing a rule that a court has struck down or suspended, sometimes for years, without a mark. Look for rulings on the section, or say that you did not, with the link of the open point.
+- **"court rulings are not shown here"** appears in every comparison. eCFR goes on printing a rule that a court has struck down or suspended, sometimes for years, without a mark. Look for rulings on the section, or say that you did not, with the link of the open point.
 - **"speaks of a court":** a later rule carries out or mentions a judgment. Read it before you rely on the words printed before it.
 - **"cannot show":** the record begins on 2017-01-03. The comparison names the printed yearly edition for that year, which shows one day only.
 - **"NOT IN THE TEXT":** eCFR does not put every temporary or emergency change into the words: it can only link to it. Open the rule named and quote the change from there.
@@ -107,7 +107,7 @@ fazan law us-courts search "loper bright"
 
 - **What there is:** volumes 2 to 587 of the United States Reports (1791 to 2018) from GovInfo, and the cases since October 2018 from supremecourt.gov. The newest cases have no page yet: ask with the docket number.
 - **Not here:** order lists, briefs, and denials of certiorari without an opinion. No list, and no hit, does not show that there is no decision.
-- **"NOT KNOWN: ... reversed, vacated or overruled"** stands in every result. No official source tells it. Say it in the answer, and send the reader to a citator or a law library.
+- **"NOT KNOWN: ... reversed, vacated or overruled"** appears in every result. No official source tells it. Say it in the answer, and send the reader to a citator or a law library.
 - **Whose words:** each opinion stands under a heading with its author. The syllabus is written by the Reporter of Decisions and is no part of the opinion: never quote it as the Court. `check` warns when an answer gives the Court words from a dissent, a concurrence, a plurality or the syllabus. "Two opinions on one page" and "Speaker not told" mean that you have to look in the PDF.
 - **`print`** tells which print was saved. A slip opinion and a preliminary print can still be corrected: name the print and the day you read it.
 - **`decision_date`** is the day the case itself prints. The data of GovInfo is sometimes wrong, and the year in its titles is that of the term. Empty means that no day could be read: look in the PDF.

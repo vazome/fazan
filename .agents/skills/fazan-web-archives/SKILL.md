@@ -1,6 +1,6 @@
 ---
 name: fazan-web-archives
-description: Internet-history and web-archive research using Wayback Machine CDX, raw id_ capture replay, Arquivo.pt, and citation preservation. Load when verifying what a webpage, policy, or document said on a past date, recovering deleted pages, or archiving live evidence URLs. Not for earlier wordings of a law, which fazan-legal-sources takes from the official source, or for private or login-only pages.
+description: Internet-history and web-archive research using Wayback Machine CDX, raw archived-page replay, Arquivo.pt, and citation preservation. Load when checking what a webpage, policy, or document said on a past date, recovering deleted pages, or archiving live evidence URLs. Not for earlier wordings of a law, which fazan-legal-sources takes from the official source, or for private or login-only pages.
 license: MIT
 metadata:
   source: https://github.com/vazome/fazan
@@ -35,7 +35,7 @@ Run archive commands via `fazan archive --help` from the active study folder (`s
 - **Do not** bypass `fazan archive` with your own parallel requests to `web.archive.org`.
 - Avoid `timetravel.mementoweb.org` (offline) and scripted scraping of `archive.ph` (anti-bot gated—check `https://archive.ph/newest/<url>` manually or via `agent-browser` only if Wayback + Arquivo.pt have no capture).
 
-## 3. Verification & Citation Standards
+## 3. Checking & Citation Standards
 - Record **both** the original URL and the exact timestamped Wayback/Arquivo.pt citation URL (`citation_url`) plus SHA-256 hash from the CLI JSON output.
-- Verify capture timestamps against claimed publication dates (an archive timestamp proves the content existed *no later than* that date, not when it was first posted).
+- Check capture timestamps against claimed publication dates (an archive timestamp proves the content existed *no later than* that date, not when it was first posted).
 - For JavaScript-rendered archived pages where raw `id_` HTML is an empty shell, open `https://web.archive.org/web/<ts>if_/<url>` with `agent-browser` first (if it cannot reach or capture the page, the skill `fazan-legal-sources` says what to do with a page that blocks you).

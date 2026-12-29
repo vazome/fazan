@@ -1,6 +1,6 @@
 # Fazan benchmark results
 
-Opus 5.6 found the same 12 official documents with and without Fazan. With it, that took 3 min 26 s instead of 7 min 25 s. On questions about the law on a given date, Opus was already right every time, and Fazan only made it dearer.
+Opus 5.6 found the same 12 official documents with and without Fazan. With it, that took 3 min 26 s instead of 7 min 25 s. On questions about the law on a given date, Opus was already right every time, and Fazan only made it cost more.
 
 On 26 December 2026 we gave 43 questions with known answers to seven models, each once with Fazan and once without. A question counts only when three things are right: the facts asked for, the official document, and a quotation that stands word for word in that document. A program did the scoring. Both sides could search the web.
 

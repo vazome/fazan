@@ -31,5 +31,5 @@ fazan law us-data rows 3h2n-5cm9 --portal data.cityofnewyork.us --where bin=1234
 Each field has its own line, `column: value`, as the source writes it. Quote from the number of the record on, so that the words can belong to one row only: "notice_number: 501 building: K-77 status: CLOSED". `[...]` can skip fields of the same row, with at least 20 characters on each side.
 
 - `check` blocks a value from another row, a changed digit, and a value cut off inside (`12` for `12.50`).
-- It cannot see that you stopped after the first words of a longer value, or that the same field stands in several rows. Quote a status to its end.
+- It cannot see that you stopped after the first words of a longer value, or that the same field appears in several rows. Quote a status to its end.
 - `[no value]` means that the row has nothing in that field.

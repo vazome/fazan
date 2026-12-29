@@ -58,13 +58,13 @@ Copy it, and tick a step only when it is done:
 ## 2. Find the law
 
 - `fazan search <words in the title>`, `fazan search --eu 2019/771`, `fazan law hudoc search "<words>" --lang ALL`, `fazan sources find "<body, number, URL or act>"`. The skill `fazan-legal-sources` has the rest.
-- Never answer from memory or an old file: law changes. Search also for **new** acts and official instructions around the dates of the case (`fazan law boe search "<words>" --from YYYYMMDD`). An instruction may stand only in the gazette: look at `fazan law boe sumario YYYYMMDD` for the few days around a start date and search the web for its title. After ten days of gazettes in one case the command stops (`--more` goes on).
+- Never answer from memory or an old file: law changes. Search also for **new** acts and official instructions around the dates of the case (`fazan law boe search "<words>" --from YYYY-MM-DD`). An instruction may appear only in the gazette: look at `fazan law boe sumario YYYY-MM-DD` for the few days around a start date and search the web for its title. After ten days of gazettes in one case the command stops (`--more` goes on).
 - **Look at each level:** EU law with direct effect can displace the Spanish article you found. The Constitution and the Convention bind Spain; the EU Charter binds the EU, and Spain where it carries out EU law.
 - A page that cannot be read: the skill `fazan-legal-sources` says what to do with a page that blocks you. Never answer from a summary.
 
 ## 3. Compare the dates
 
-`fazan compare` takes several laws, each followed by its articles (EU law: `--lang ENG`, `SPA` or `FRA`). Ask for everything in one call, and only for provisions you may use; an act that BOE has not consolidated (many instructions and orders) is compared whole, with no article. For several articles it prints a table of the results first. What does not fit on the screen is named under `NOT SHOWN` and stands in `compared.txt`, at the line given in the table: read it there. It saves one file per article and prints the words on each date (for a later wording, only what changed), the link to cite, and:
+`fazan compare` takes several laws, each followed by its articles (EU law: `--lang ENG`, `SPA` or `FRA`). Ask for everything in one call, and only for provisions you may use; an act that BOE has not consolidated (many instructions and orders) is compared whole, with no article. For several articles it prints a table of the results first. What does not fit on the screen is named under `NOT SHOWN` and is in `compared.txt`, at the line given in the table: read it there. It saves one file per article and prints the words on each date (for a later wording, only what changed), the link to cite, and:
 
 - **SAME WORDING:** the same words on every date. This does not say that the rule applied: read the notes, and add the date of an earlier offence, contract or application that can decide.
 - **DOUBT:** the printed words may not be the law (BOE's text is out of date, or a court suspended or annulled part). Read the open point below it before you rely on them.

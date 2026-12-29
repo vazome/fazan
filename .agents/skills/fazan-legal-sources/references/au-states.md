@@ -23,7 +23,7 @@ fazan compare au-sa/a/residential-tenancies-act-1995 80
 
 ## What stops you, and why
 
-- **"court rulings, federal law, changes that another law makes ..."** stands in every comparison. Look, or say that you did not, with the link of the open point.
+- **"court rulings, federal law, changes that another law makes ..."** appears in every comparison. Look, or say that you did not, with the link of the open point.
 - **"only as a converted PDF":** the words of that day exist, but not by section. Open the address and read by eye.
 - **"the texts of the site begin on ...":** the act is older than its first text there. What was in force before is not known.
 - **"the site says of this version":** a note of the site. It can tell of another law that changed how this one worked without touching its words, as in 2020 to 2022. Read that law.
@@ -34,7 +34,7 @@ fazan compare au-sa/a/residential-tenancies-act-1995 80
 
 ## Queensland
 
-- A section that has not started is marked by the site and shown as NOT YET IN FORCE. A subsection that has not started stands in a note under the section, not in its text.
+- A section that has not started is marked by the site and shown as NOT YET IN FORCE. A subsection that has not started is in a note under the section, not in its text.
 - The rules on older cases are mostly in the act itself, in chapters near its end, one for each amending act.
 - The site has a bot check. If the tool says that no usable answer came, open the page yourself. Do not try again and again.
 

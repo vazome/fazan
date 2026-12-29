@@ -33,7 +33,7 @@ When a subject moves to another minister, the next edition writes the new title 
 - **"the law is over":** the day on which the site calls a law historic can lie before or after its real end. Find the act that repealed it.
 - **"a note of ... speaks of the start of these words":** an edition also prints words that have not started, with a note under the section. Read the note.
 - **"changed that act later":** the act that changes the section was itself changed before or after its start. Read both.
-- **"Udelades":** the edition leaves the section out, often the one on the start of the law. It stands in the law as it was made.
+- **"Udelades":** the edition leaves the section out, often the one on the start of the law. It is in the law as it was made.
 
 ## Rules
 

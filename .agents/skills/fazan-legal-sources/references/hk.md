@@ -14,7 +14,7 @@ fazan law hk text hk/486 --article 64 --as-of 20200101
 
 ## What stops you, and why
 
-- **"do not hold the ordinances that amend others"** stands in every comparison. Such an ordinance can say that older cases keep the old words. The open point names it with its address. Ask the person to open it and look for transitional, savings and application provisions, or say that nobody did.
+- **"do not hold the ordinances that amend others"** appears in every comparison. Such an ordinance can say that older cases keep the old words. The open point names it with its address. Ask the person to open it and look for transitional, savings and application provisions, or say that nobody did.
 - **Rules that are printed** come from the law itself: many ordinances keep the transitional provisions of a change in a section or schedule at their end. If none is printed, that does not mean there is none.
 - **"the editors of e-Legislation say ..."**: a note says to which cases or tax years a change applies. A note is not the law. It names the section to read.
 - **"left out by the publisher as spent"**: the words were taken out of the print because they had done their work. That is no repeal. An older version can still have them.

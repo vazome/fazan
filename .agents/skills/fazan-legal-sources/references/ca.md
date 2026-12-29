@@ -22,7 +22,7 @@ The department publishes a file for each act on GitHub. Its site for readers ref
 
 ## What stops you, and why
 
-- **"court rulings, provincial law and the changes of the last weeks are not shown here"** stands in every comparison. A section that a court has struck down stays in the text without a mark. Look for rulings, or say that you did not, with the link of the open point.
+- **"court rulings, provincial law and the changes of the last weeks are not shown here"** appears in every comparison. A section that a court has struck down stays in the text without a mark. Look for rulings, or say that you did not, with the link of the open point.
 - **"the department keeps no older file":** the section changed after your day, and the files begin in February 2021. The page of the section shows earlier versions to people: ask the user to open it.
 - **"tells of a change ... whose words it does not keep":** the section changed twice between two files. The same page shows both.
 - **"it can have been made for the past":** a later file dates a change before your day, and the file of that time did not have it.

@@ -34,7 +34,7 @@ A provision is `49`, `49.1` or `"Schedule 1"`. `49(2)` gives the whole section. 
 `ca-mb/r119` + `29.1`. The number is the chapter of the C.C.S.M. in small letters; chapter R119.5 is `ca-mb/r119-5`.
 
 - The site keeps the whole text of each period from about 2009 on. For an earlier day the answer is "not proven".
-- **"does not show a change that was made later for the past"** stands in every comparison. The end of each act that changed the section says whether it reaches back: look, or say that you did not.
+- **"does not show a change that was made later for the past"** appears in every comparison. The end of each act that changed the section says whether it reaches back: look, or say that you did not.
 - A definition ends with its French word in brackets, as on the page.
 - Regulations and repealed acts are not read.
 

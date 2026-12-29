@@ -2,7 +2,7 @@
 
 ## EU law or national law? Look here before you search
 
-EU law often sets only a limit or a minimum, and the answer stands in national law. For the UK, open the UK reference named in SKILL.md. For another country than Spain: `fazan sources find "<country>"`; no command compares those laws by date.
+EU law often sets only a limit or a minimum, and the answer is in national law. Check SKILL.md for countries, regions, and US states with a `fazan law` command; for any other jurisdiction, run `fazan sources find "<country>"`.
 
 | Question | EU law | National law decides |
 |---|---|---|
@@ -16,8 +16,8 @@ EU law often sets only a limit or a minimum, and the answer stands in national l
 ## Commands and traps
 - **Never scrape `eur-lex.europa.eu` directly** (returns HTTP 202 AWS WAF challenge). Use EUR-Lex links as **citation URLs only**; fetch all content from EU Publications Office **CELLAR** via `fazan law eu`:
   - `fazan law eu search "<terms>" [--lang ENG|SPA] [--sector 3|6|all]` (sector `3` = legislation, `6` = CJEU case law)
-  - `fazan law eu versions <CELEX> [--as-of YYYYMMDD]` (lists consolidated versions via `cdm:act_consolidated_based_on_resource_legal`)
-  - `fazan law eu text <CELEX> [--lang ENG|SPA] [--as-of YYYYMMDD] [--out ./sources]`
+  - `fazan law eu versions <CELEX> [--as-of YYYY-MM-DD]` (lists consolidated versions via `cdm:act_consolidated_based_on_resource_legal`)
+  - `fazan law eu text <CELEX> [--lang ENG|SPA] [--as-of YYYY-MM-DD] [--out ./sources]`
   - **Version label:** `version_or_as_of: base_act_as_published` is the act without later amendments, never the consolidated law. Use `--as-of` for the law on a date; it also overrides the date inside a consolidated CELEX. `act_status` comes from CELLAR's dates for the act: treat it as a lead and check the final provisions for transitional rules and dates of application.
   - **Changes that no text holds:** some amended acts have no consolidated text. `text --as-of` then warns `NOT THE WORDING OF` and names the amending acts (`unmerged_changes`): read them and quote the one that made the change.
   - **Corrigenda:** the text never includes corrigenda, except those a consolidated text lists itself (`listed_in_text`). Read every one named in the stderr warning, the header or `corrigenda` that exists in your language before citing a date or wording: `fazan law eu text "32016R0679R(02)"` (quote the brackets). Others have changed the date an act applies from.

@@ -19,7 +19,7 @@ cd studies/headphones
 
 ### 2. Find the statute
 
-`fazan search` searches Spanish legislation titles (add `--eu` for EU law or `--uk` for UK law). The right act is rarely the first result — pick it by title. Here it is `BOE-A-2007-20555`, the Spanish Consumer Protection Act (*Ley General para la Defensa de los Consumidores y Usuarios*).
+`fazan search` searches Spanish law titles by default. Add `--eu` for EU law, or `--in COUNTRY` for other countries, US states, and regions (e.g. `--in uk`, `--in de`, `--in us-ny`). The right act is rarely the first result — pick it by title. Here it is `BOE-A-2007-20555`, the Spanish Consumer Protection Act (*Ley General para la Defensa de los Consumidores y Usuarios*).
 
 ```bash
 fazan search Defensa de los Consumidores
@@ -52,7 +52,7 @@ fazan check
 ```console
 QUOTATIONS MATCH: 1 in answer.md, through 1 links
 Law checked for: purchase 2026-08-20, delivery 2026-08-24
-Support for the conclusions: NOT CHECKED BY PROGRAM. Read each quotation against the sentence it stands in.
+Support for the conclusions: NOT CHECKED BY PROGRAM. Read each quotation against the sentence it appears in.
 ```
 
 To see the checker block an error, change `catorce` to `quince`, run `fazan check` again, and then change it back:
@@ -77,9 +77,11 @@ cd studies/consumer-rule
 fazan law boe text BOE-A-2007-20555 --article 102
 ```
 
-### Search EU or UK law
+For another country, US state, or region, replace `boe` with its code (for example `fazan law uk text ukpga/2015/15 --article 9`).
 
-Use `fazan search --eu <words>` or `fazan search --uk <words>`. Then pass the CELEX number (such as `32019L0771`) or UK act path (`ukpga/2015/15`) to `fazan compare` the same way as a BOE ID.
+### Search other countries, the EU, or the UK
+
+Use `fazan search --eu <words>` for EU law, `fazan search --uk <words>` for UK law, or `fazan search --in COUNTRY <words>` for any other supported country, US state, or region (`fazan search --in list` shows all codes). Then pass the act ID (such as `32019L0771`, `ukpga/2015/15`, or `us-ny/RPP`) to `fazan compare` the same way as a BOE ID.
 
 ### Cite transitional rules or open points
 
@@ -128,7 +130,7 @@ fazan search --in ca-on "residential tenancies"
 fazan compare ca-on/06r17 48.1
 ```
 
-Much law is not made by the country: rents in Canada and Australia, building rules in Austria and Germany, taxes in Switzerland. The code of a region is that of its country with a short name behind it, such as `ca-on` for Ontario or `ch-zh` for Zürich. `fazan search --in x WORDS` with a code that does not exist prints all of them.
+Much law is not made by the country: rents in Canada and Australia, building rules in Austria and Germany, taxes in Switzerland. The code of a region is that of its country with a short name behind it, such as `ca-on` for Ontario or `ch-zh` for Zürich. Run `fazan search --in list` to see all country, US state, and region codes.
 
 ### Read a law where only today's text is official
 
@@ -152,7 +154,7 @@ fazan recheck
 
 ### Configure optional API keys
 
-Statutes and court judgments need no keys. Optional sources — such as trademark registers and Wayback Machine Save Page Now — require free accounts with their providers.
+Most statutes and court judgments need no keys. Free keys are needed for trademark registers, New York statutes, searching lower US federal courts, US Census and BEA figures, higher daily limits at the US BLS, and saving web pages to the Wayback Machine.
 
 1. Run `fazan doctor` to see which environment variables are already set and where to request any missing ones.
 2. Supply the environment variables however you already manage secrets (1Password, Bitwarden, a system keychain, or your shell). Fazan never writes keys to disk or prints them.
@@ -205,7 +207,7 @@ Statutes and court judgments need no keys. Optional sources — such as trademar
 | `fazan coi` | Country-of-origin reports (ecoi.net) |
 | `fazan law open-data` | Data sets in the open data portals of the EU, of countries and of some regions: search, show, save one file |
 | `fazan law treaty` | Whether a state is bound by a Hague convention or a UN treaty, and since when |
-| `fazan stats` | Official figures: Eurostat, INE, UNHCR, World Bank, OECD, IMF, ILO, ECB, Bank of England, ONS (UK), BLS (US), Banco de España, Bundesbank, US Federal Reserve, and the offices of 13 more countries. `rate` gives the interest rate of one day (`ecb`, `boe`, `bde`, `bundesbank`, `fed`), and `ecb fx` the exchange rate |
+| `fazan stats` | Official figures: Eurostat, INE, UNHCR, World Bank, OECD, IMF, ILO, UNdata, UN SDG, ECB, Bank of England, ONS (UK), BLS, US Census and BEA (US), Banco de España, Bundesbank, US Federal Reserve, the offices of 13 more countries, and DBnomics (unofficial copies of ~90 offices). Use `<bank> rate` for one day's interest rate (`ecb`, `boe`, `bde`, `bundesbank`, `fed`), and `ecb fx` for euro exchange rates |
 | `fazan archive` | Historical web captures (Wayback Machine, Arquivo.pt) |
 | `fazan pdf-extract` | Extract text and tables from PDFs. `wind[¬]mill` in a text: a line of the page ends there, and nothing tells whether the word has a hyphen |
 | `fazan evidence` | Run the quote checker outside a case folder |

@@ -13,7 +13,7 @@ fazan law au text au/F2009L02356 --article "Schedule 3.1" --as-of 20240101
 
 ## What stops you, and why
 
-- **"court rulings, changes that another law makes without altering this text ..."** stands in every comparison. Another law can change how a section works without a trace in its words. Look, or say that you did not, with the link of the open point.
+- **"court rulings, changes that another law makes without altering this text ..."** appears in every comparison. Another law can change how a section works without a trace in its words. Look, or say that you did not, with the link of the open point.
 - **"the register has no text of that time":** the register lists the version and has no file. This is common before 1997 and happens later for some weeks or months. The words of the version before are not taken for that day.
 - **"does not mark where a section begins":** mostly acts as made before 1996. Open the page and read by eye.
 - **"in the act since ..., and in force from ...":** the register dates an act from the assent. Its sections often start later. The tool reads the start from the notes at the end of the act, or from section 2.
