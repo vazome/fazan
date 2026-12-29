@@ -246,6 +246,7 @@ def _se_search(q: Query) -> Found:
 
 HK = "https://legalref.judiciary.hk/lrs/common/"
 HK_COURT = "Judiciary of Hong Kong"
+HK_SHOWN = 10  # results on a page
 HK_EXAMPLE = "[2024] HKCFA 1"
 HK_CITATION = r"\[\d{4}\] ?HK(?:CFA|CA|CFI|CT|DC|FC|LT|LDT|LAB|MAGC|MC|CRC|SCT|OAT|LAT) ?\d{1,5}"
 HK_ADDRESS = r"//legalref\.judiciary\.hk/lrs//?common/(?:ju|search)/\w+\.jsp\?(?:[^#\s]*&)?DIS=(\d{1,7})(?!\d)"
@@ -347,8 +348,6 @@ def _hk_read(ref: tuple[str, str]) -> Decision:
 
 
 def _hk_search(q: Query) -> Found:
-    if q.first or q.last:
-        die("the search of the Judiciary of Hong Kong is not asked by days here: leave out --from and --to, and look at the day of each result", EXIT_USAGE, tool=TOOL)
     # Counted on 27 December 2026: 11 finds the words as one phrase, with quotes or without; 1 finds each of the words, in all its forms.
     phrase = q.words.startswith('"') and len(_parts(q.words)) == 1
     if '"' in q.words and not phrase:
@@ -369,15 +368,16 @@ def _hk_search(q: Query) -> Found:
         rows.append({
             "id": " ".join(a.text_content().split()), "decision_date": f"{day[3]}-{day[2]}-{day[1]}", "title": cells[2], "citation_url": f"{HK}ju/ju_frame.jsp?DIS={dis[1]}&currpage=T", "ask": f"DIS={dis[1]}",  # type: ignore[index]
         })
-    if not count or len(rows) != min(int(count[1]), 10):
+    if not count or len(rows) != min(int(count[1]), HK_SHOWN):
         _unread(HK_COURT, page.url, f"{count[1] if count else 'no'} results, {len(rows)} rows")
-    return Found(rows[: q.limit], int(count[1]), "those that fit best first", "the first 10 at most")  # type: ignore[index]
+    return Found(rows[: q.limit], int(count[1]), "those that fit best first", f"the first {HK_SHOWN} at most")  # type: ignore[index]
 
 
 # ---------------- Estonia ----------------
 
 EE = "https://rikos.rik.ee/"
 EE_COURT = "Supreme Court of Estonia"
+EE_SHOWN = 25  # results asked for
 EE_NUMBER = r"(?:[1-5]-\d\d-\d{1,6}(?:/\d{1,4})?|3-[1-7]-\d-\d{1,3}-\d\d)"
 EE_ADDRESS = rf"//(?:rikos\.rik\.ee|(?:www\.)?riigikohus\.ee)/\S*[?&]asjaNr=({EE_NUMBER})(?![\d/-])(?:&(?:amp;)?failObjektId=(\d+))?"
 _EE_FORMS = r"(kohtuotsus|(?:kohtu|eri)?määrus|otsus)"
@@ -409,7 +409,7 @@ def _ee_rows(page: Page) -> tuple[list[dict[str, str]], int]:
         day = re.fullmatch(r"(\d\d)\.(\d\d)\.(\d{4})", cells[0])
         if day and re.fullmatch(EE_NUMBER, cells[1]):
             rows.append({"id": cells[1], "decision_date": f"{day[3]}-{day[2]}-{day[1]}", "title": cells[2], "citation_url": f"{EE}?{urlencode({'asjaNr': cells[1]})}", "ask": cells[1]})
-    if not count or not rows and count[1] != "0" or count[1] == "0" and "ei andud tulemusi" not in told or len(rows) != min(int(count[1]), 25):
+    if not count or not rows and count[1] != "0" or count[1] == "0" and "ei andud tulemusi" not in told or len(rows) != min(int(count[1]), EE_SHOWN):
         _unread(EE_COURT, page.url, f"{count[1] if count else 'no'} results, {len(rows)} rows")
     return rows, int(count[1])  # type: ignore[index]
 
@@ -477,12 +477,12 @@ def _ee_search(q: Query) -> Found:
     if "*" in q.words:
         die("the search of the Supreme Court of Estonia takes no *: write the word in the form you look for", EXIT_USAGE, tool=TOOL)
     page = _ee_get({
-        "tekst": q.words.replace('"', ""), "otsuseKpalgus": _day_first(q.first, "."), "otsuseKpLopp": _day_first(q.last, "."), "pageSize": 25, "kuvadaVaartus": "Pealkiri", "sortVaartus": "LahendiKuulutamiseAeg", "sortAsc": "false",
+        "tekst": q.words.replace('"', ""), "otsuseKpalgus": _day_first(q.first, "."), "otsuseKpLopp": _day_first(q.last, "."), "pageSize": EE_SHOWN, "kuvadaVaartus": "Pealkiri", "sortVaartus": "LahendiKuulutamiseAeg", "sortAsc": "false",
     })
     rows, total = _ee_rows(page)
     if any(q.first and r["decision_date"].replace("-", "") < q.first or q.last and r["decision_date"].replace("-", "") > q.last for r in rows):
         _unread(EE_COURT, page.url, "decisions of other days than those asked for")
-    return Found(rows[: q.limit], total, "the newest first", "the first 25 at most")
+    return Found(rows[: q.limit], total, "the newest first", f"the first {EE_SHOWN} at most")
 
 
 # ---------------- Czechia: Supreme Court ----------------
@@ -601,6 +601,7 @@ def _cz_search(q: Query) -> Found:
 
 NSS = "https://vyhledavac.nssoud.cz/"
 NSS_COURT = "Supreme Administrative Court of Czechia"
+NSS_SHOWN = 40  # results on a page
 NSS_NUMBER = r"(?:\d{1,3} )?(?:AS|ADS|AFS|AZS|AO|ANS|APS|APRK|APRN|ARS|AVS|KSS|KSZ|KSEO|NAD|NA|KOMP|KONF|VOL|PST|A|AF|AD|AZ|CA|T)(?: |-)\d{1,5}/\d{4}(?: ?- ?\d{1,5})?"
 NSS_ECLI = r"ECLI:CZ:(?:NSS|KS[A-Z]{2}|MSPH):\d{4}:(?:\d{1,3}\.)?[A-Z]{1,5}\.\d{1,5}\.\d{4}\.\d{1,5}"
 NSS_ADDRESS = r"//vyhledavac\.nssoud\.cz/Dokument(?:Detail/Index|Original/(?:Index|Html|Text))/(\d{1,8})(?!\d)"
@@ -631,7 +632,7 @@ def _nss_get(path: str) -> Page:
 
 
 def _nss_find(asked: dict[str, str]) -> tuple[list[dict[str, str]], int]:
-    """One page of results, 40 at most. asked: the technical name of a field of the search form, and what to write there."""
+    """One page of results. asked: the technical name of a field of the search form, and what to write there."""
     page = _nss_get("")
     form = next((f for f in page.doc.xpath("//form") if f.xpath('.//input[contains(@name, "vyhledavaciSekce")]')), None)
     if form is None:
@@ -659,7 +660,7 @@ def _nss_find(asked: dict[str, str]) -> tuple[list[dict[str, str]], int]:
             _unread(NSS_COURT, final, "a row without its day")
         d = cells[at]  # type: ignore[index]
         rows.append({"page": number, "day": f"{d[6:]}-{d[3:5]}-{d[:2]}", "name": re.sub(r"\s*-\s*", " - ", cells[at + 1]), "court": cells[at + 2], "form": cells[at + 3], "result": cells[at + 4]})  # type: ignore[operator]
-    if len(rows) != min(total, 40):
+    if len(rows) != min(total, NSS_SHOWN):
         _unread(NSS_COURT, final, f"{total} results, {len(rows)} rows")
     return rows, total
 
@@ -722,12 +723,10 @@ def _nss_read(ref: tuple[str, tuple[str, ...]]) -> Decision:
 
 
 def _nss_search(q: Query) -> Found:
-    if q.first or q.last:
-        die(f"the search of the {NSS_COURT} is not asked by days here: leave out --from and --to, and look at the day of each result", EXIT_USAGE, tool=TOOL)
     rows, total = _nss_find({"textDokumentu": q.words})
     return Found(
         [{"id": r["name"], "decision_date": r["day"], "title": ", ".join(filter(None, (r["form"], r["result"]))), "court_of": r["court"], "citation_url": f"{NSS}DokumentDetail/Index/{r['page']}", "ask": f"ID={r['page']}"} for r in rows[: q.limit]],
-        total, "the newest first", "the first 40 at most; the regional courts are in the list too, and senat NSS stands for the Supreme Administrative Court",
+        total, "the newest first", f"the first {NSS_SHOWN} at most; the regional courts are in the list too, and senat NSS stands for the Supreme Administrative Court",
     )
 
 
@@ -900,8 +899,6 @@ def _bia_read(ref: tuple[int, int]) -> Decision:
 
 
 def _bia_search(q: Query) -> Found:
-    if q.first or q.last:
-        die("the lists of the Justice Department give only the year of a decision: leave out --from and --to", EXIT_USAGE, tool=TOOL)
     if "*" in q.words:
         die("this search takes no *: write the beginning of the word, which is enough", EXIT_USAGE, tool=TOOL)
     words = [re.compile(rf"(?<!\w){re.escape(p.strip(chr(34)))}", re.I) for p in _parts(q.words)]
@@ -1025,10 +1022,6 @@ def _be_read(ref: tuple[str, str]) -> Decision:
     )
 
 
-def _be_search(q: Query) -> Found:
-    die("Juportal asks for a confirmation that you are no robot before it searches, so Fazan does not search there: ask the user to search at https://juportal.be/zoekmachine/zoekformulier, and read the decision here by its ECLI", EXIT_USAGE, tool=TOOL)
-
-
 # ---------------- WIPO: domain name disputes ----------------
 
 WIPO = "https://www.wipo.int/amc/en/domains/"
@@ -1111,8 +1104,6 @@ def _wipo_read(number: str) -> Decision:
 
 
 def _wipo_search(q: Query) -> Found:
-    if q.first or q.last:
-        die("the search of WIPO takes no days: leave out --from and --to, and look at the day of each result", EXIT_USAGE, tool=TOOL)
     status, page, _ = _wipo_get(f"search/fulltext_decisions.jsp?{urlencode({'q': q.words, 'rows': q.limit})}")
     told = " ".join(page.doc.text_content().split()) if page.doc is not None else ""
     if status != 200 or "Full Text Search on WIPO Panel Decisions" not in told:
@@ -1213,14 +1204,11 @@ def _ny_read(ref: tuple[str, str]) -> Decision:
     )
 
 
-def _ny_search(q: Query) -> Found:
-    die("the search of the New York reports asks for a check that only a person can pass, so Fazan does not search there: ask the user to search at https://www.nycourts.gov/reporter/, and read the decision here by its number, such as 2020 NY Slip Op 00999", EXIT_USAGE, tool=TOOL)
-
-
 # ---------------- Japan ----------------
 
 JP = "https://www.courts.go.jp/hanrei/"
 JP_COURT = "Supreme Court of Japan"
+JP_SHOWN = 30  # results on a page
 JP_NUMBER = r"(?:昭和|平成|令和) ?(?:元|\d{1,2}) ?年? ?[(（][^()（）\d\s]{1,3}[)）] ?第? ?\d{1,5} ?号?"
 JP_ADDRESS = r"//(?:www\.)?courts\.go\.jp/(?:hanrei/\d+/detail2\b|app/hanrei_jp/detail2\?id=\d+|assets/hanrei/hanrei-pdf-\d+\.pdf)"
 JP_NOTE = note("courts.go.jp")
@@ -1422,7 +1410,7 @@ def _jp_search(q: Query) -> Found:
     rows, total = _jp_rows(options)
     if any(q.first and r["decision_date"].replace("-", "") < q.first or q.last and r["decision_date"].replace("-", "") > q.last for r in rows):
         _unread(JP_COURT, JP, "decisions of other days than those asked for")
-    return Found(rows[: q.limit], total, "the newest first", "the first 30 at most")
+    return Found(rows[: q.limit], total, "the newest first", f"the first {JP_SHOWN} at most")
 
 
 COURTS = {
@@ -1435,11 +1423,13 @@ COURTS = {
         "Judiciary of Hong Kong", "English", "not said: published by the Judiciary",
         "Judiciary of the Hong Kong SAR, Legal Reference System (https://legalref.judiciary.hk)", "For private study and research; ask the Judiciary before you use judgments commercially", HK_EXAMPLE, _hk_parse, _hk_read, _hk_search,
         "one phrase in quotes is found as it stands; of words without quotes, one is enough, in any of its forms",
+        undated="the search of the Judiciary of Hong Kong is not asked by days here: leave out --from and --to, and look at the day of each result", most=HK_SHOWN,
     ),
     "ee": Court(
         "Riigikohus (Estonia)", "Estonian", "not said: published by the court",
         "Riigikohus (https://www.riigikohus.ee)", "No terms found; court decisions are free of copyright in Estonia", "3-2-1-25-10", _ee_parse, _ee_read, _ee_search,
         "the words stand in the ruling in this order, one after the other, as in a phrase: search with one word or two",
+        most=EE_SHOWN,
     ),
     "cz": Court(
         "Nejvyšší soud (Czechia)", "Czech", "not said: published by the court",
@@ -1450,26 +1440,31 @@ COURTS = {
         "Nejvyšší správní soud (Czechia)", "Czech", "not said: published by the court",
         "Nejvyšší správní soud (https://www.nssoud.cz)", "No terms found; official works are free of copyright in Czechia", "5 As 194/2014 - 45", _nss_parse, _nss_read, _nss_search,
         "the words are in the decision, and other forms of a word count too",
+        undated=f"the search of the {NSS_COURT} is not asked by days here: leave out --from and --to, and look at the day of each result", most=NSS_SHOWN,
     ),
     "us-bia": Court(
         "Board of Immigration Appeals and Attorney General (United States)", "English", "not said: published by the US Justice Department",
         "US Department of Justice, Executive Office for Immigration Review (https://www.justice.gov/eoir)", "A work of the US government: free to use", "24 I&N Dec. 824", _bia_parse, _bia_read, _bia_search,
         "the words are in the name or in the summary that the list of the Justice Department gives, not in the decision itself",
+        undated="the lists of the Justice Department give only the year of a decision: leave out --from and --to",
     ),
     "be": Court(
         "Juportal (Belgium)", "Dutch, French or German", "not said: published by the courts and the Belgian justice ministry",
-        "Juportal, FPS Justice, Belgium (https://juportal.be)", "Decisions are free of copyright in Belgium", "ECLI:BE:CASS:2020:ARR.20200109.1N.1", _be_parse, _be_read, _be_search,
+        "Juportal, FPS Justice, Belgium (https://juportal.be)", "Decisions are free of copyright in Belgium", "ECLI:BE:CASS:2020:ARR.20200109.1N.1", _be_parse, _be_read, None,
         "no search here, only reading by ECLI, or by number for the Constitutional Court (1/2024): the site asks for a person before it searches",
+        by_hand="Juportal asks for a confirmation that you are no robot before it searches, so Fazan does not search there: ask the user to search at https://juportal.be/zoekmachine/zoekformulier, and read the decision here by its ECLI",
     ),
     "wipo": Court(
         "WIPO domain name panels (UDRP)", "English, or that of the case", "not said: published by WIPO",
         "WIPO Arbitration and Mediation Center (https://www.wipo.int/amc/en/domains/)", "CC BY 4.0 unless a text says otherwise: name WIPO, and say what you changed", "D2000-0003", _wipo_parse, _wipo_read, _wipo_search,
         "the words are in the decision, and other forms of a word can count too; a phrase stands in quotes",
+        undated="the search of WIPO takes no days: leave out --from and --to, and look at the day of each result",
     ),
     "us-ny": Court(
         "Courts of the State of New York", "English", "not said: published by the State Reporter; the printed Official Reports count",
-        "New York State Law Reporting Bureau (https://www.nycourts.gov/reporter/)", "Published under section 431 of the Judiciary Law; no terms of reuse found", "2020 NY Slip Op 00999", _ny_parse, _ny_read, _ny_search,
+        "New York State Law Reporting Bureau (https://www.nycourts.gov/reporter/)", "Published under section 431 of the Judiciary Law; no terms of reuse found", "2020 NY Slip Op 00999", _ny_parse, _ny_read, None,
         "no search here, only reading by slip opinion number: the site asks for a person before it searches",
+        by_hand="the search of the New York reports asks for a check that only a person can pass, so Fazan does not search there: ask the user to search at https://www.nycourts.gov/reporter/, and read the decision here by its number, such as 2020 NY Slip Op 00999",
     ),
     **us_state_courts.COURTS,
     **ie_courts.COURTS,
@@ -1477,9 +1472,10 @@ COURTS = {
         "Supreme Court of Japan", "Japanese", "not said: published by the court, with names replaced",
         "Courts in Japan (https://www.courts.go.jp/hanrei/)", "Judgments are free of copyright in Japan; the site asks that its content is not changed", "平成24(受)2280", _jp_parse, _jp_read, _jp_search,
         "one word or two, in Japanese, and both are in the decision",
+        most=JP_SHOWN,
     ),
 }
 
 
 def add_parser(top: Any) -> None:
-    register(top, "courts", "", COURTS, "Decisions of courts and tribunals", {"days": " (not for hk, cz-admin, us-bia, be, wipo, us-ny, us-sd and us-me)", "limit": "; hk shows 10 at most, us-sd 20, ie 20, ee 25, jp 30, cz-admin 40"})
+    register(top, "courts", "", COURTS, "Decisions of courts and tribunals")

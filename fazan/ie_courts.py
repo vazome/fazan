@@ -22,6 +22,7 @@ from fazan.pdfium import Cuts
 
 IE = "https://judgments.courts.ie/judgments"
 IE_COURT = "courts of Ireland"
+IE_SHOWN = 20  # results on a page
 _CODES = {
     "IESCDET": "Supreme Court", "IESC": "Supreme Court", "IECA": "Court of Appeal", "IECCA": "Court of Criminal Appeal", "IEHC": "High Court", "IECCC": "Central Criminal Court", "IECC": "Circuit Court", "IEDC": "District Court",
 }
@@ -122,7 +123,7 @@ def _ie_get(url: str) -> Page:
 
 
 def _rows(asked: dict[str, str]) -> tuple[list[dict[str, str]], int]:
-    """(the first 20 results, how many there are)."""
+    """(the first page of results, how many there are)."""
     page = _ie_get(f"{IE}?{urlencode(asked)}")
     count, listed = _said(page.doc, '//*[@id="result-count"]').replace(",", ""), page.doc.xpath('//ul[@id="judgments-list"]/li')
     if count == "0" and not listed and re.search(r"No results match your (?:filters|search)\.", page.doc.text_content()):
@@ -142,7 +143,7 @@ def _rows(asked: dict[str, str]) -> tuple[list[dict[str, str]], int]:
             "id": cited[1] if cited else f"page {link[1]}", "decision_date": day, "title": _said(li, './/a[contains(@class, "card-title")]'), "court_of": court[1], "judges": judges[1] if judges else "",  # type: ignore[index]
             "type": _said(li, './/*[contains(@class, "courts-result-card__type")]'), "citation_url": url, "ask": cited[1] if cited else url,
         })
-    if not count.isdigit() or not rows or len(rows) != min(int(count), 20):
+    if not count.isdigit() or not rows or len(rows) != min(int(count), IE_SHOWN):
         _unread(IE_COURT, page.url, f"{count or 'no'} results, {len(rows)} rows")
     return rows, int(count)
 
@@ -449,7 +450,7 @@ def _ie_search(q: Query) -> Found:
     rows, total = _rows({**({"neutralCitation": words.upper()} if by_number else {"q": q.words}), **days})
     if any(q.first and r["decision_date"].replace("-", "") < q.first or q.last and r["decision_date"].replace("-", "") > q.last for r in rows):
         _unread(IE_COURT, IE, "decisions of other days than those asked for")
-    return Found(rows[: q.limit], total, "in the order of the site", "the first 20 at most: use more words, a phrase, or --from and --to")
+    return Found(rows[: q.limit], total, "in the order of the site", f"the first {IE_SHOWN} at most: use more words, a phrase, or --from and --to")
 
 
 COURTS = {
@@ -458,5 +459,6 @@ COURTS = {
         "Courts Service of Ireland (https://www.courts.ie)", "Judgments may be reproduced free of charge when the Courts Service is named as the source and an extract is called one; the Courts Service reserves the right to block automated agents",
         "[2021] IESC 12", _ie_parse, _ie_read, _ie_search,
         "all the words are in the decision or in what the site tells of it; a phrase stands in quotes, and so does a number, such as '\"[2021] IESC 12\"' or a record number",
+        most=IE_SHOWN,
     ),
 }

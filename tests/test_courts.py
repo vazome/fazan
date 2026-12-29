@@ -1,14 +1,18 @@
 """Offline tests for fazan/courts.py, on small invented decisions in the form of each court's site."""
 from __future__ import annotations
 
+import contextlib
+from dataclasses import replace
+import io
 import json
 from typing import Any
 from unittest import mock
 import unittest
+from unittest import mock
 
 import httpx
 
-from fazan import courts, doubts, evidence, recheck, sources
+from fazan import const_courts, courts, doubts, evidence, law, recheck, sources
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE
 from tests.test_es_sources import EsCase
 
@@ -771,3 +775,59 @@ class TestJapan(CourtCase):
         self.assertEqual(self.find("凧 糸 風", self.site())[0], EXIT_USAGE)
         self.assertEqual(self.find("凧", lambda request: httpx.Response(200, text="<html><body>Sorry</body></html>"))[0], EXIT_UPSTREAM)
         self.assertIn("courts text jp", sources.find("平成24年(受)第2280号")[0]["use"])
+
+
+class TestWhatASearchCannotDo(EsCase):
+    """The row of a court says it once, and both the refusals and the help come from there."""
+
+    TABLES = {"courts": courts.COURTS, "const-courts": const_courts.COURTS}
+
+    def help_of(self, table: str) -> str:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.dict("os.environ", {"COLUMNS": "10000"}), self.assertRaises(SystemExit):
+            law.build_parser().parse_args([table, "search", "--help"])
+        return out.getvalue()
+
+    def search(self, table: str, code: str, *more: str) -> tuple[int, str]:
+        found, _, err = self.run_cli([table, "search", code, "kite", *more], lambda request: httpx.Response(500, text="broken"))
+        return found, err
+
+    def test_who_is_searched_by_hand_and_who_without_days(self) -> None:
+        self.assertEqual([code for code, c in courts.COURTS.items() if c.search is None], ["be", "us-ny", "us-me"])
+        self.assertEqual([code for code, c in courts.COURTS.items() if c.undated], ["hk", "cz-admin", "us-bia", "wipo", "us-sd"])
+        self.assertEqual([code for code, c in const_courts.COURTS.items() if c.search is None or c.undated], ["fr"])
+
+    def test_the_request_is_refused_before_the_site_is_asked(self) -> None:
+        for table, held in self.TABLES.items():
+            for code, court in held.items():
+                with self.subTest(code):
+                    self.assertEqual(court.search is None, bool(court.by_hand))
+                    self.assertFalse(court.by_hand and court.undated, "a court that is not searched has no days to refuse")
+                    found, err = self.search(table, code)
+                    self.assertEqual((found, bool(self.requests)), (EXIT_USAGE, False) if court.by_hand else (EXIT_UPSTREAM, True), err)
+                    self.assertIn(court.by_hand, err)
+                    found, err = self.search(table, code, "--from", "20240101", "--to", "20241231")
+                    refused = court.by_hand or court.undated
+                    self.assertEqual((found, bool(self.requests)), (EXIT_USAGE, False) if refused else (EXIT_UPSTREAM, True), err)
+                    self.assertIn(refused, err)
+
+    def test_the_help_says_the_same(self) -> None:
+        said = self.help_of("courts")
+        self.assertIn("be, us-ny and us-me cannot be searched here", said)
+        self.assertEqual(said.count("(not for hk, cz-admin, us-bia, wipo and us-sd)"), 2)
+        self.assertIn("hk shows 10 at most, ie 20, us-sd 20, ee 25, jp 30, cz-admin 40", said)
+        said = self.help_of("const-courts")
+        self.assertNotIn("cannot be searched", said)
+        self.assertEqual(said.count("(not for fr)"), 2)
+        self.assertIn("pt shows 10 at most, fr 20", said)
+
+    def test_no_court_is_asked_for_more_than_it_shows(self) -> None:
+        for table, held in self.TABLES.items():
+            for code, court in held.items():
+                if court.search is None:
+                    continue
+                asked: list[int] = []
+                row = replace(court, search=lambda q: asked.append(q.limit) or const_courts.Found([], 0, ""))
+                with self.subTest(code), mock.patch.dict(held, {code: row}):
+                    self.search(table, code, "--limit", "80")
+                    self.assertEqual(asked, [court.most])
