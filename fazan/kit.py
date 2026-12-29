@@ -133,24 +133,72 @@ def cmd_new(a: argparse.Namespace) -> None:
         print("LOOK AT THIS: this folder has its own git settings. Make sure that git does not publish your case")
     else:
         (folder / ".gitignore").write_text("*\n", encoding="utf-8")
-    print("Next: " + (f"cd {folder}, " if folder != Path(".") else "") + "find your law with `fazan search WORDS`, then " + ("`fazan law boe text ID --article N`" if a.general else "`fazan compare ID ARTICLE`"))
+    print("Next: " + (f"cd {folder}, " if folder != Path(".") else "") + "find your law with `fazan search WORDS` (add `--eu` or `--in COUNTRY`), then " + ("`fazan law <source> text ID --article N` (for Spain: `fazan law boe text ID --article N`)" if a.general else "`fazan compare ID ARTICLE`"))
 
 
 # ---------------- search and compare ----------------
 
 
 _KIND_WORDS = {"ley", "real", "decreto", "orden", "para", "sobre", "como", "desde", "entre", "según"}
+_REGION_COUNTRIES = {"at": "Austria", "au": "Australia", "ca": "Canada", "ch": "Switzerland", "de": "Germany"}
 
 
-def _countries() -> str:
-    return ", ".join(f"{c.name} ({c.code})" for c in COUNTRIES.values()) + f"; US states: {', '.join(STATES)}" + (f"; regions: {', '.join(f'{r.name} ({r.code})' for r in REGIONS.values())}" if REGIONS else "")
+def _places_table() -> str:
+    import textwrap
+
+    def columns(items: list[tuple[str, str]], width: int = 24) -> list[str]:
+        rows = [f"{code:<6} {name}" for code, name in items]
+        cols = 3
+        per = (len(rows) + cols - 1) // cols
+        out = []
+        for i in range(per):
+            cells = [rows[j] for j in range(i, len(rows), per)]
+            out.append("  " + "".join(f"{c:<{width}}" for c in cells[:-1]) + cells[-1])
+        return out
+
+    countries = sorted((c.code, c.name) for c in COUNTRIES.values())
+    states = sorted((s.code, s.name) for s in STATES.values())
+    by_group: dict[str, list[tuple[str, str]]] = {}
+    for r in REGIONS.values():
+        by_group.setdefault(r.code.partition("-")[0], []).append((r.code, r.name))
+    region_lines = []
+    for pfx in sorted(by_group):
+        entries = sorted(by_group[pfx])
+        label = _REGION_COUNTRIES.get(pfx, pfx.upper())
+        listed = ", ".join(f"{code} ({name})" for code, name in entries)
+        region_lines += textwrap.wrap(f"{label} ({len(entries)}): {listed}", 100, initial_indent="  ", subsequent_indent="    ", break_on_hyphens=False)
+
+    return "\n".join([
+        f"Countries ({len(countries)}, plus Spain by default and EU with --eu):",
+        *columns(countries),
+        "",
+        f"US states ({len(states)}):",
+        *columns(states, width=29),
+        "",
+        f"Regions ({len(REGIONS)}):",
+        *region_lines,
+        "",
+        "For any other jurisdiction: fazan sources find COUNTRY",
+    ])
 
 
 def _country(said: str) -> str:
-    """The code of a country given by its code or its name."""
-    code = next((c.code for c in PLACES.values() if said.lower() in (c.code, c.name.lower())), "")
+    """The code of a country, US state, or region given by its code or name (or `list` to print them all)."""
+    low = said.strip().lower()
+    if low == "list":
+        print(_places_table())
+        raise SystemExit(EXIT_OK)
+    code = next((c.code for c in PLACES.values() if low in (c.code, c.name.lower())), "")
     if not code:
-        raise argparse.ArgumentTypeError(f"{said!r}: this works for {_countries()}. For any other country: `fazan sources find {said}`")
+        import difflib
+
+        names = {c.code: c.code for c in PLACES.values()} | {c.name.lower(): c.code for c in PLACES.values()}
+        near = difflib.get_close_matches(low, list(names), 1)
+        hint = f" Did you mean '{names[near[0]]}' ({PLACES[names[near[0]]].name})?" if near else ""
+        raise argparse.ArgumentTypeError(
+            f"{said!r} is not a known country, US state, or region code here.{hint} "
+            f"Run `fazan search --in list` to see all {len(PLACES)} codes, or `fazan sources find {said}` for any other jurisdiction."
+        )
     return code
 
 
@@ -200,7 +248,7 @@ def cmd_search(a: argparse.Namespace) -> None:
     if run.code not in (EXIT_OK, EXIT_NOT_FOUND):
         print("The search did not work, so this does not say whether such a law exists.", file=sys.stderr)
     elif not rows:
-        print("Try fewer words, or words of the official title" + ("." if a.eu else f" in {PLACES[a.country].language}." if a.country else f" in Spanish. This searches the law of Spain only: `fazan search --eu WORDS` for EU law, `fazan search --in COUNTRY WORDS` for {_countries()}, `fazan sources find COUNTRY` for any other."), file=sys.stderr)
+        print("Try fewer words, or words of the official title" + ("." if a.eu else f" in {PLACES[a.country].language}." if a.country else " in Spanish. This searches the law of Spain only: add `--eu` for EU law, `--in COUNTRY` for other countries, US states, and regions (`fazan search --in list` shows all codes), or `fazan sources find COUNTRY` for any other jurisdiction."), file=sys.stderr)
     raise SystemExit(run.code or (EXIT_OK if rows else EXIT_NOT_FOUND))
 
 
@@ -215,7 +263,14 @@ def _requests(words: list[str]) -> list[tuple[str, str | None]]:
         elif EU_IN_BOE.fullmatch(word):  # also behind another law, where it would be taken for an article
             die(f"{word} {EU_NUMBER}", EXIT_USAGE, tool=TOOL)
         elif not asked:
-            die(f"{word!r} is not the number of a law, such as BOE-A-2007-20555 (Spain), 32019L0771 (EU) or {', '.join(f'{c.example} ({c.name})' for c in COUNTRIES.values())}, or of a US state or a region of another country, such as {next(iter(STATES.values())).example}. Find it with `fazan search WORDS`, with --eu or --in COUNTRY before the words for the others. Other countries cannot be compared: see `fazan sources find COUNTRY`", EXIT_USAGE, tool=TOOL)
+            die(
+                f"{word!r} is not the number of a law Fazan recognises. Examples: BOE-A-2007-20555 (Spain), "
+                "32019L0771 (EU), ukpga/2015/15 (UK), de/bgb (Germany), us-ny/RPP (New York), ca-on/06r17 (Ontario). "
+                "Find the right number with `fazan search WORDS` (add `--eu` or `--in COUNTRY`; `fazan search --in list` shows all codes). "
+                "For other countries: `fazan sources find COUNTRY`",
+                EXIT_USAGE,
+                tool=TOOL,
+            )
         else:
             asked[-1][1].extend(part.strip() for part in word.split(",") if part.strip())
     return list(dict.fromkeys((act, article) for act, articles in asked for article in articles or [None]))
@@ -356,7 +411,7 @@ def cmd_compare(a: argparse.Namespace) -> None:
     folder = Path(a.case)
     events, general = read_case(folder)
     if general:
-        die("this is a general question, without dates to compare: use `fazan law boe text ID --article N` or `fazan law eu text CELEX --as-of TODAY`", EXIT_USAGE, tool=TOOL)
+        die("this is a general question without case dates, so there is nothing to compare. Fetch today's text with `fazan law <source> text ID --article N` (e.g. `fazan law boe text ...`, `fazan law eu text ... --as-of TODAY`, or `fazan law uk text ...`).", EXIT_USAGE, tool=TOOL)
     asked = _requests(a.what)
     dates = [part for name, day in events.items() for part in ("--event", f"{name}={_iso_date(day)}")]
 
@@ -462,7 +517,7 @@ def cmd_check(a: argparse.Namespace) -> None:
     print("Law checked for: " + (f"{'today' if report['law_of'] in (None, _today8()) else _iso_date(report['law_of']) + ', when the oldest text was downloaded'} (general question)" if general else ", ".join(f"{n} {_iso_date(d)}" for n, d in events.items())))
     for file in report["dates_not_checked"]:
         print(f"DATES NOT CHECKED: {file} is the law of another country. Only its words were compared, and they may not be the law on your dates, or may be repealed: read its notes, and the version of each date if the site has it")
-    print("Support for the conclusions: NOT CHECKED BY PROGRAM. Read each quotation against the sentence it stands in.")
+    print("Support for the conclusions: NOT CHECKED BY PROGRAM. Read each quotation against the sentence it appears in.")
     if rev["present"] and rev["ok"]:
         disclosed = f"; {rev['findings']} finding(s) disclosed" if rev["findings"] else "; 0 findings"
         print(f"Second reader: {rpath.name} on file ({rev['summary']}{disclosed}; matches {answer.name} {rev['answer_sha256'][:12]})")
@@ -488,7 +543,7 @@ def cmd_recheck(a: argparse.Namespace) -> None:
 
     run = _http.call_command(["evidence", "recheck", answer.name], lambda: recheck.cmd_recheck(argparse.Namespace(target=str(answer))))
     for row in run.records:
-        more = "; ".join(str(x) for x in [*(row.get("changes") or []), row.get("why")] if x)
+        more = "; ".join(re.sub(r"`fazan evidence verify [^`]*`", "`fazan check`", str(x)) for x in [*(row.get("changes") or []), row.get("why")] if x)
         print(f"{row['state'].replace('_', ' ').upper()}: {row['file']}" + (f": {more}" if more else ""))
     for line in run.said:
         print(re.sub(r"`fazan evidence verify [^`]*`", "`fazan check`", line), file=sys.stderr)
@@ -529,7 +584,7 @@ def _main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True, metavar="{new,search,compare,deadline,check,review,recheck,setup,doctor}")
     ap.add_argument("--version", action="version", version=f"fazan {version('fazan')}")
     p = sub.add_parser("new", help="Make the folder of a case, with its dates")
-    p.add_argument("folder")
+    p.add_argument("folder", help="folder to create for the case, e.g. studies/my-case")
     p.add_argument("dates", nargs="*", metavar="name=YYYY-MM-DD", help="every dated fact, such as delivered=2026-08-24; asked for when left out")
     p.add_argument("--general", action="store_true", help="a question about today's law, without a case")
     p.set_defaults(fn=cmd_new)
@@ -537,7 +592,7 @@ def _main() -> None:
     p.add_argument("words", nargs="+")
     which = p.add_mutually_exclusive_group()
     which.add_argument("--eu", action="store_true")
-    which.add_argument("--in", dest="country", type=_country, metavar="COUNTRY", help=f"code or name: {_countries()}")
+    which.add_argument("--in", dest="country", type=_country, metavar="COUNTRY", help="country, US state, or region code or name (e.g. uk, de, us-ny, ca-on). Run `fazan search --in list` to see all codes.")
     which.add_argument("--uk", dest="country", action="store_const", const="uk", help="the same as --in uk")
     p.set_defaults(fn=cmd_search)
     p = sub.add_parser("compare", help="The wording of articles on every date of the case, the rules that decide between them, and what is still open")

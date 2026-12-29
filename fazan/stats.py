@@ -1,7 +1,7 @@
-"""stats - Official statistics: international bodies, central banks and national offices, and the interest rate of a day.
+"""Official statistics from international bodies, central banks, and national offices, plus daily interest and exchange rates.
 
-Writes full CSV files to --out (default ./sources) and prints one compact JSON provenance
-line to stdout. Validates response bodies to prevent silent empty/global-total errors.
+Writes CSV files to --out (default: ./sources) and prints one JSON record per saved file.
+Checks downloaded answers so empty tables or unintended global totals do not pass silently.
 """
 from __future__ import annotations
 
@@ -398,10 +398,10 @@ def cmd_ine_table(a: argparse.Namespace) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     ap = Parser(prog="fazan stats", description=__doc__)
-    top = ap.add_subparsers(dest="source", required=True)
+    top = ap.add_subparsers(dest="source", required=True, metavar="SOURCE")
 
     # UNHCR
-    p = top.add_parser("unhcr", help="UNHCR Refugee Data Finder (validates ISO3 -> UNHCR country codes)")
+    p = top.add_parser("unhcr", help="UNHCR Refugee Data Finder (asylum and refugee figures)")
     p.add_argument("what", choices=["applications", "decisions", "population"], metavar="TABLE", help="applications: people who asked for asylum; decisions: how many were granted or refused; population: refugees and others who live there")
     p.add_argument("--coa", metavar="COUNTRY", help="country of asylum, where they are or asked: ESP, FRA, or several with commas")
     p.add_argument("--coo", metavar="COUNTRY", help="country of origin, where they come from: SYR, COL, or several with commas")
@@ -412,15 +412,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(fn=cmd_unhcr)
 
     # Eurostat
-    eu = top.add_parser("eurostat", help="Eurostat SDMX 3.0 CSV & cached TOC search")
+    eu = top.add_parser("eurostat", help="Eurostat: search the catalogue and download tables as CSV")
     es = eu.add_subparsers(dest="cmd", required=True)
 
-    p = es.add_parser("search", help="Search Eurostat dataset catalog (cached 24h)")
+    p = es.add_parser("search", help="Search the Eurostat dataset catalogue")
     p.add_argument("query")
     p.add_argument("--limit", type=int, default=25)
     p.set_defaults(fn=cmd_eurostat_search)
 
-    p = es.add_parser("data", help="Fetch Eurostat dataset as SDMX 3.0 CSV")
+    p = es.add_parser("data", help="Download a Eurostat dataset as CSV")
     p.add_argument("code", help="Dataset code, e.g. prc_hpi_q")
     p.add_argument("--filter", action="append", help="Dimension filter DIM=VAL[,VAL] (repeatable)")
     p.add_argument("--since", help="Start period, e.g. 2020 or 2020-01")

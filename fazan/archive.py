@@ -1,7 +1,6 @@
-"""archive - Web archive CLI (Wayback Machine CDX, raw id_ replay, Arquivo.pt, Save Page Now).
+"""Look up past versions of web pages in the Wayback Machine and Arquivo.pt, and save a live public page.
 
-Enforces a process-safe file-locked rate limit on web.archive.org (~23 req/min,
->=60s backoff on HTTP 429) so parallel subagents do not trigger IP firewall bans.
+Waits between requests so the Wayback Machine does not block your connection.
 """
 from __future__ import annotations
 
@@ -273,7 +272,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap = Parser(prog="fazan archive", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p = sub.add_parser("cdx", help="Query Wayback Machine CDX index (rate-limited, capped)")
+    p = sub.add_parser("cdx", help="List past captures of a URL in the Wayback Machine")
     p.add_argument("pattern", help="URL or prefix pattern, e.g. 'boe.es/*' or exact URL")
     p.add_argument("--subdomains", action="store_true")
     p.add_argument("--from", dest="frm", help="Start timestamp YYYY or YYYYMMDD")
@@ -287,22 +286,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=cmd_cdx)
 
-    p = sub.add_parser("fetch", help="Download original archived capture via Wayback id_ replay")
-    p.add_argument("url")
+    p = sub.add_parser("fetch", help="Download an exact archived copy of a page from the Wayback Machine")
+    p.add_argument("url", help="Web address to fetch")
     p.add_argument("timestamp", nargs="?", help="Full (YYYYMMDDhhmmss) or partial timestamp; omit for latest")
     p.add_argument("--extract-text", action="store_true", help="Also extract clean Markdown text for HTML captures")
     p.add_argument("--no-wait", action="store_true")
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=cmd_fetch)
 
-    p = sub.add_parser("arquivo", help="Query Arquivo.pt CDX index for archived snapshots")
-    p.add_argument("url")
+    p = sub.add_parser("arquivo", help="List past captures of a URL in Arquivo.pt")
+    p.add_argument("url", help="Web address to look up")
     p.add_argument("--limit", type=int, default=50)
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=cmd_arquivo)
 
-    p = sub.add_parser("save", help="Save a public URL via authenticated Wayback Save Page Now")
-    p.add_argument("url")
+    p = sub.add_parser("save", help="Save a live public page to the Wayback Machine (needs a free Internet Archive key)")
+    p.add_argument("url", help="Public web address to save")
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=cmd_save)
 

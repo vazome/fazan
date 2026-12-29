@@ -206,6 +206,17 @@ class BeaTest(KeyCase):
         self.assertEqual(r["rows"], 1)
         self.assertEqual(self.data(rows, "--filter", "Frequency=A", "--line", "7", "--since", "2025", "--until", "2025")[0], _http.EXIT_NOT_FOUND)
 
+    def test_search_distinguishes_unknown_and_tableless_datasets(self) -> None:
+        code, records, err = self.run_stats({}, "bea", "search", "gdp", "--dataset", "FAKE")
+        self.assertEqual((code, records), (_http.EXIT_USAGE, []))
+        self.assertIn("'FAKE' is not a BEA dataset", err)
+        self.assertNotIn("dims FAKE", err)
+
+        code, records, err = self.run_stats({}, "bea", "search", "gdp", "--dataset", "ITA")
+        self.assertEqual((code, records), (_http.EXIT_USAGE, []))
+        self.assertIn("ITA has no tables to search", err)
+        self.assertIn("fazan stats bea dims ITA", err)
+
     def test_regional_table(self) -> None:
         params = {"Parameter": [{"ParameterName": n, "ParameterIsRequiredFlag": f} for n, f in (("GeoFips", "1"), ("LineCode", "1"), ("TableName", "1"), ("Year", "0"))]}
         def ask(rows: list, *argv: str):

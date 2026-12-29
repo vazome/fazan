@@ -130,10 +130,10 @@ def _instructions(plugin: bool = False) -> Iterator[Finding]:
 def _keys() -> Iterator[Finding]:
     """Which optional keys are set, never what their values are."""
     wanted = [(o.register, o.keys, o.get_key) for o in trademark.OFFICES.values() if o.keys]
-    wanted.append(("Wayback Machine Save Page Now", ARCHIVE_KEYS, "https://archive.org/account/s3.php"))
+    wanted.append(("Wayback Machine Save Page Now", ARCHIVE_KEYS, "Free Internet Archive account: https://archive.org/account/s3.php"))
     wanted.append(("Search of US federal courts (GovInfo)", (us_lower.KEY,), us_lower.GET_KEY))
     wanted.append(("Laws of New York (Open Legislation)", (us_states_ny.KEY,), us_states_ny.GET_KEY))
-    wanted.append(("More US labour statistics a day (BLS)", (stats_national.BLS_KEY,), stats_national.BLS_GET_KEY))
+    wanted.append(("More US labour statistics a day (BLS)", (stats_national.BLS_KEY,), f"Free (raises the daily limit from 25 to 500 requests): {stats_national.BLS_GET_KEY}"))
     wanted.append(("Figures of the US Census Bureau", (stats_census.KEY,), stats_census.GET_KEY))
     wanted.append(("US national accounts (BEA)", (stats_bea.KEY,), stats_bea.GET_KEY))
     for use, names, how in wanted:

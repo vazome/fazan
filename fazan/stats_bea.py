@@ -24,6 +24,9 @@ TABLES = {"nipa": "TableName", "niunderlyingdetail": "TableName", "fixedassets":
           "inputoutput": "TableID"}  # what the dataset calls its table; the others have none
 SEARCHED = "NIPA,Regional,GDPbyIndustry"
 DATASETS = "NIPA, NIUnderlyingDetail, FixedAssets, Regional, GDPbyIndustry, UnderlyingGDPbyIndustry, InputOutput, ITA, IIP, MNE, IntlServTrade, IntlServSTA"
+KNOWN_DATASETS = [d.strip() for d in DATASETS.split(",")]
+TABLE_DATASETS = [d for d in KNOWN_DATASETS if d.lower() in TABLES]
+OTHER_DATASETS = [d for d in KNOWN_DATASETS if d.lower() not in TABLES]
 ROMAN = {"I": 1, "II": 2, "III": 3, "IV": 4}
 
 
@@ -96,7 +99,17 @@ def cmd_search(a: argparse.Namespace) -> None:
     query, found, count = " ".join(a.query), [], 0
     for dataset in words(a.dataset, "--dataset"):
         if dataset.lower() not in TABLES:
-            stop(f"{dataset} has no tables to search: `fazan stats bea dims {dataset}` shows what it takes. With tables: {', '.join(TABLES)}", EXIT_USAGE)
+            if dataset.lower() not in {d.lower() for d in KNOWN_DATASETS}:
+                stop(
+                    f"{dataset!r} is not a BEA dataset. Datasets with tables to search: {', '.join(TABLE_DATASETS)}. "
+                    f"Other datasets (use `dims` and `data`): {', '.join(OTHER_DATASETS)}",
+                    EXIT_USAGE,
+                )
+            stop(
+                f"{dataset} has no tables to search. Run `fazan stats bea dims {dataset}` to see its filters, "
+                f"or search one of: {', '.join(TABLE_DATASETS)}",
+                EXIT_USAGE,
+            )
         rows = _values(dataset, TABLES[dataset.lower()], {})
         count += len(rows)
         found += [{"table": f"{dataset}/{code}", "title": title} for code, title in rows if matches(query, code, title)]
@@ -161,7 +174,7 @@ def cmd_data(a: argparse.Namespace) -> None:
         stop(f"{dataset} also needs {', '.join(gone)}: add --filter {gone[0]}=VALUE; `fazan stats bea dims {a.table} --dim {gone[0]}` lists the values", EXIT_USAGE)
     years = range(int(a.since), int(a.until or date.today().year) + 1)
     if not years:
-        stop(f"--since {a.since} is still to come", EXIT_USAGE)
+        stop(f"--since {a.since} is in the future: pick a year up to this year", EXIT_USAGE)
     found, got = ask("GetData", DatasetName=dataset, **asked, **{by_low["year"]: ",".join(map(str, years))})
     rows = _list(found.get("Data"))
     if not all(isinstance(r, dict) and "DataValue" in r for r in rows):
@@ -233,7 +246,7 @@ def add_parsers(top: Any) -> None:
     p.add_argument("--limit", type=limit_arg, default=40)
     p.set_defaults(fn=cmd_dims)
     p = sub.add_parser("data", help="Figures of one table as CSV", description=NOTICE)
-    p.add_argument("table", help="DATASET/TABLE as `search` prints it, e.g. NIPA/T10101 (growth of real GDP); a dataset without tables alone, e.g. ITA")
+    p.add_argument("table", help="DATASET/TABLE as `search` prints it, e.g. NIPA/T10101 (growth of real GDP), or a dataset name alone when it has no tables, e.g. ITA")
     p.add_argument("--filter", action="append", help="NAME=VALUE[,VALUE], e.g. Frequency=A or GeoFips=06000 (repeatable)")
     p.add_argument("--line", help="Only these lines of a national accounts table, e.g. 1")
     p.add_argument("--since", required=True, type=year_arg, help="First year")

@@ -1,9 +1,9 @@
-"""evidence - Verifies a Markdown answer directly against stored official texts, and rechecks those sources later.
+"""Check a Markdown answer against saved official texts, and recheck those sources later.
 
-No `claims.json` is needed. The answer itself cites stored files with ordinary Markdown links:
+Cite saved files with ordinary Markdown links:
   [Article 15](sources/32019L0771_ENG_asof_20250311.md#delivery)
   [Transitional rule](sources/32016R0679_applicable_d5520af9.md#rule)
-  [Unresolved judgment](sources/32016R0679_applicable_d5520af9.md#gap-1a2b3c)
+  [Open point](sources/32016R0679_applicable_d5520af9.md#gap-1a2b3c)
 
 Commands:
   fazan evidence verify answer.md --event delivery=2025-03-11 [--event complaint=2025-04-08]

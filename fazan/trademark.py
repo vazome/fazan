@@ -72,7 +72,7 @@ OFFICES = {
     ),
     "tmview": Office(
         "TMview, EUIPO's copy of the registers of the EU countries and its own", "the countries each mark names", "https://www.tmdn.org/tmview/", ("EUIPO_CLIENT_ID", "EUIPO_CLIENT_SECRET"),
-        'The app of --office eu, subscribed to "TMview Search" too: https://dev.euipo.europa.eu (free; EUIPO asks for proof of identity and approves each request)',
+        'Use the same EUIPO app (https://dev.euipo.europa.eu) and also subscribe it to "TMview Search" (free; EUIPO asks for proof of identity and approves each request)',
     ),
     "es": Office(
         "Spanish trademark register (OEPM)", "Spain", "https://consultas2.oepm.es/LocalizadorWeb/", ("OEPM_USER", "OEPM_PASSWORD"),
@@ -84,7 +84,7 @@ OFFICES = {
     ),
     "us": Office(
         "US trademark register (USPTO)", "United States", "https://tmsearch.uspto.gov/", ("USPTO_API_KEY",),
-        "It must be a key for TSDR, which USPTO gives to people with a USPTO.gov account (free). We have no checked address of the page for it: ask teas@uspto.gov. The key of its Open Data Portal is another one",
+        "Needs a free TSDR key (with a USPTO.gov account). We have no checked address for the key page (USPTO's old page returns 404): email teas@uspto.gov to ask where to get one. A key from USPTO's Open Data Portal will not work here",
     ),
     "uk": Office("UK trademark register (UK IPO)", "United Kingdom", "https://www.gov.uk/search-for-trademark"),
     "wipo": Office("WIPO Global Brand Database", "the offices it lists", "https://branddb.wipo.int/"),
@@ -120,10 +120,16 @@ def _open(office: str) -> None:
 def _keys(office: str) -> list[str]:
     o = OFFICES[office]
     if not o.keys:
-        die(f"{o.register}: not read by this tool. {BY_HAND[office]}. {_by_hand(office)}", EXIT_UPSTREAM, tool=TOOL)
+        die(f"{o.register}: not read by this tool. {BY_HAND[office]}.\n  {_by_hand(office)}", EXIT_UPSTREAM, tool=TOOL)
     keys = [os.environ.get(k, "").strip() for k in o.keys]
     if not all(keys):
-        die(f"{o.register}: nothing was looked up, because {' and '.join(o.keys)} must be set. {o.get_key}. {_by_hand(office)}", EXIT_CREDS, tool=TOOL)
+        die(
+            f"{o.register}: nothing was looked up — set {' and '.join(o.keys)}.\n"
+            f"  Get a key: {o.get_key}.\n"
+            f"  {_by_hand(office)}",
+            EXIT_CREDS,
+            tool=TOOL,
+        )
     # An HTTP library that rejects a header quotes it in its error, so a damaged key must not get that far.
     if not all(k.isprintable() and (office in ("es", "inpi") or k.isascii()) for k in keys):
         die(f"{' or '.join(o.keys)} holds characters that no key has: copy it again", EXIT_CREDS, tool=TOOL)
@@ -673,8 +679,8 @@ def add_parser(top: Any) -> None:
         "search", help="Marks in ONE register whose text contains, or is exactly, a name",
         description=f"Marks in one register whose text contains, or is exactly, a name. Nothing found does not show that the name can be used. {NOT_CHECKED}. {about}",
     )
-    p.add_argument("name")
-    p.add_argument("--office", required=True, choices=list(OFFICES), help="The register to read: eu EUIPO, tmview EUIPO's copy of the registers of the EU countries, es OEPM, inpi France with its copies of the EU and WIPO marks; us, uk and wipo: by hand")
+    p.add_argument("name", help="trademark name to search for")
+    p.add_argument("--office", required=True, choices=list(OFFICES), help="Register to search: eu (EUIPO), tmview (EU national registers via EUIPO), es (Spain, OEPM), inpi (France, plus copies of EU and WIPO marks). For us, uk, and wipo, search by hand (--open opens the page)")
     p.add_argument("--match", default="contains", choices=["contains", "exact"], help="How the text of the mark is compared, without regard to capitals, spaces and hyphens (es: as OEPM does it); no office here offers programs a search for similar names")
     p.add_argument("--origin", type=str.upper, choices=TMVIEW_FROM, metavar="OFFICE", help=f"tmview: only the marks of one office ({', '.join(TMVIEW_FROM)}); BX is Belgium, the Netherlands and Luxembourg, EM is EUIPO")
     p.add_argument("--limit", type=int, default=20, help=f"Most rows shown, up to {MAX_ROWS}")
@@ -682,7 +688,7 @@ def add_parser(top: Any) -> None:
     p.set_defaults(fn=cmd_search)
     p = tm.add_parser("text", help="Save one record by its number: the office's own file and its text", description=f"Save one record by its number: the office's own file and its text. {about}")
     p.add_argument("number", help="eu: 018000001 or W01000001; es: M1000001 (M, N, R or H before the digits); inpi: FR, EU or WO and the number; tmview: ES500000001000001, as its search shows it; us: serial number of 8 digits, or registration number")
-    p.add_argument("--office", required=True, choices=list(OFFICES))
+    p.add_argument("--office", required=True, choices=list(OFFICES), help="Register to read: eu, tmview, es, inpi, us. For uk and wipo, open by hand (--open)")
     p.add_argument("--lang", default="en", help="eu and tmview: language of the goods and services, 2 letters; without that language EUIPO gives the first language of the application")
     p.add_argument("--out", default="./sources")
     p.add_argument("--open", action="store_true", help=open_help)
