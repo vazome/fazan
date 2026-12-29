@@ -153,6 +153,17 @@ def run(out: Path, model: str, fazan: bool, name: str, prompt: str) -> None:
     print(folder.parent.name, name, json.dumps(row), flush=True)
 
 
+def answers_of(folder: Path, prompt: str) -> list[dict]:
+    """The answers of one session. One that counted its questions from 1 again, as the example in the prompt does, gets their real numbers."""
+    file = folder / "work/answers.json"
+    found = json.loads(file.read_text(encoding="utf-8")) if file.exists() else []
+    asked = [int(n) for n in re.findall(r"^(\d+)\. ", prompt, re.M)]
+    if asked[0] != 1 and [a.get("q") for a in found] == list(range(1, len(asked) + 1)):
+        print(f"{folder.parent.name} {folder.name}: numbered from 1, read as {asked[0]} to {asked[-1]}")
+        found = [{**a, "q": q} for a, q in zip(found, asked)]
+    return found
+
+
 def collect(out: Path) -> None:
     sys.path.insert(0, str(ROOT))
     from evals import score, score_discovery
@@ -160,13 +171,14 @@ def collect(out: Path) -> None:
     results, scores = ROOT / "evals/results", {}
     results.mkdir(exist_ok=True)
     for test, scorer, commands in (("dated", score, [c for k in score.KEY for r in k["rules"] for c in r["texts"]]), ("find", score_discovery, [c for k in score_discovery.KEY for c in k["texts"]])):
-        names = [n for n, _ in batches() if n.startswith(test)]
+        prompts = {n: p for n, p in batches() if n.startswith(test)}
+        names = list(prompts)
         commands = sorted({tuple(c) for c in commands})
         with ThreadPoolExecutor(4) as pool:
             texts = dict(zip(commands, pool.map(scorer.official_text, commands)))
         for side in sorted(p for p in out.iterdir() if all((p / n / "result.json").exists() for n in names)):
             runs = [json.loads((side / n / "result.json").read_text()) for n in names]
-            answers = [a for n in names if (side / n / "work/answers.json").exists() for a in json.loads((side / n / "work/answers.json").read_text(encoding="utf-8"))]
+            answers = [a for n in names for a in answers_of(side / n, prompts[n])]
             (results / f"{test}-{side.name}.json").write_text(json.dumps(answers, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
             by_q = {a["q"]: a for a in answers}
             rows = [scorer.score(k, by_q.get(k["q"], {}), texts) for k in scorer.KEY]
