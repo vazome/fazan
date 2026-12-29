@@ -3898,5 +3898,65 @@ class Connecticut(StateCase):
         self.stops(EXIT_UPSTREAM, self.search, "hay")
 
 
+class StateHelpAndErrors(unittest.TestCase):
+    def help_of(self, *argv: str) -> str:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as stopped:
+            law.build_parser().parse_args([*argv, "--help"])
+        self.assertEqual(stopped.exception.code, 0)
+        return out.getvalue()
+
+    def err_of(self, *argv: str) -> tuple[object, str]:
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            try:
+                a = law.build_parser().parse_args(list(argv))
+                a.fn(a)
+            except SystemExit as stopped:
+                return stopped.code, err.getvalue()
+        raise AssertionError("expected exit")
+
+    def test_state_alias_help_uses_own_state_and_ny_names_key(self) -> None:
+        ny_top = self.help_of("us-ny")
+        self.assertIn("usage: fazan law us-ny", ny_top)
+        self.assertIn("New York", ny_top)
+        self.assertIn("NYSENATE_API_KEY", ny_top)
+        ny_text = self.help_of("us-ny", "text")
+        self.assertIn("us-ny/RPP/235-B", ny_text)
+        self.assertIn("NYSENATE_API_KEY", ny_text)
+        self.assertNotIn("us-tx", ny_text)
+        ca_text = self.help_of("us-ca", "text")
+        self.assertIn("us-ca/CIV/1950.5", ca_text)
+        self.assertNotIn("us-tx", ca_text)
+        self.assertNotIn("NYSENATE_API_KEY", ca_text)
+        shared = self.help_of("us-states", "text")
+        self.assertIn("Use the state code in place of us-states", shared)
+        self.assertIn("NYSENATE_API_KEY", shared)
+
+    def test_state_errors_talk_about_the_state_asked_for(self) -> None:
+        code, err = self.err_of("us-ny", "text", "foo")
+        self.assertEqual(code, EXIT_USAGE)
+        self.assertIn("New York", err)
+        self.assertIn("us-ny/RPP/235-B", err)
+        self.assertIn("fazan search --in us-ny WORDS", err)
+        self.assertIn("NYSENATE_API_KEY", err)
+        self.assertNotIn("Texas", err)
+        code, err = self.err_of("us-ca", "text", "foo")
+        self.assertEqual(code, EXIT_USAGE)
+        self.assertIn("California", err)
+        self.assertIn("us-ca/CIV/1950.5", err)
+        self.assertIn("fazan search --in us-ca WORDS", err)
+        self.assertNotIn("Texas", err)
+        code, err = self.err_of("us-ny", "text", "us-ny/RRP/1")
+        self.assertEqual(code, EXIT_USAGE)
+        self.assertIn("RPP (Real Property Law)", err)
+        self.assertIn("NYSENATE_API_KEY", err)
+        self.assertLess(len(err), 500)
+        code, err = self.err_of("us-ny", "text", "us-tx/PR/92.019")
+        self.assertEqual(code, EXIT_USAGE)
+        self.assertIn("law of Texas", err)
+        self.assertIn("fazan law us-tx", err)
+
+
 if __name__ == "__main__":
     unittest.main()

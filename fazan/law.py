@@ -18,7 +18,7 @@ from fazan.args import Parser
 from fazan.act import COUNTRIES, REGIONS
 
 _COURTS = ("hudoc", "icj", "efta-court", "courts", "const-courts", "at-courts", "de-courts", "fr-courts", "nl-courts", "uk-tribunals", "us-courts", "us-cases")
-_REGIONS = ("at-states", "au-qld", "au-states", "ca-provinces", "ch-cantons", "ch-ge", "de-laender", "de-by")
+_REGIONS = ("at-states", "au-states", "ca-provinces", "ch-cantons", "ch-ge", "de-laender", "de-by")
 
 
 def _grouped_help(ap: argparse.ArgumentParser, top: argparse._SubParsersAction) -> str:
@@ -71,8 +71,8 @@ def build_parser(kind: type[argparse.ArgumentParser] = Parser) -> argparse.Argum
     p.add_argument("query")
     p.add_argument("--field", default="titulo", choices=["titulo", "texto"])
     p.add_argument("--raw", action="store_true", help="Pass BOE query_string syntax verbatim")
-    p.add_argument("--from", dest="frm", help="Publication date >= YYYY-MM-DD (or YYYYMMDD)")
-    p.add_argument("--to", help="Publication date <= YYYY-MM-DD (or YYYYMMDD)")
+    p.add_argument("--from", dest="frm", metavar="YYYY-MM-DD", help="Publication date >= YYYY-MM-DD (or YYYYMMDD)")
+    p.add_argument("--to", metavar="YYYY-MM-DD", help="Publication date <= YYYY-MM-DD (or YYYYMMDD)")
     p.add_argument("--limit", type=int, default=20)
     p.set_defaults(fn=boe.cmd_boe_search)
 

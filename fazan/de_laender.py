@@ -754,7 +754,7 @@ def _missing(law: Law, article: str, read: Iterable[Wording]) -> None:
 
 def cmd_search(a: argparse.Namespace) -> None:
     if a.source not in STATES:
-        _law.which("German state", GERMANY)
+        _law.which("de-laender", "German state", GERMANY)
     state, query = STATES[a.source], _flat(a.query)
     if not re.search(r"\w", query):
         die("write one or more words of the title", EXIT_USAGE, tool=TOOL)
@@ -910,7 +910,7 @@ def add_parser(top: Any) -> None:
     p = sub.add_parser("text", help="A provision, or a whole law, as it stood on a day")
     p.add_argument("id", help="de-sn/1779 (the code of the state and the number of the act on its site), or the address of the act")
     p.add_argument("--article", help='6, "§ 42a", "Artikel 14"')
-    p.add_argument("--as-of", help="YYYYMMDD (default: today)")
+    p.add_argument("--as-of", help="YYYY-MM-DD or YYYYMMDD (default: today)")
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=cmd_text)
     p = applicable.add_parser(sub, "Which wording applied to a case: compares dated events and prints the rules on the start of the changes", comparison)

@@ -158,11 +158,26 @@ class Wording:
         return "\n\n".join(out)
 
 
-def _book(asked: str) -> Book:
+def _book(asked: str, source: str = "") -> Book:
     found = recognise(asked)
     if found is None or found.source not in READERS:
-        known = " or ".join(REGIONS[code].example for code in READERS)
-        die(f"{asked!r} is not the number of a law of an Australian state: write it as {known}. Find it with `fazan search --in au-qld WORDS`", EXIT_USAGE, tool=TOOL)
+        if source in READERS:
+            r = REGIONS[source]
+            die(
+                f"{asked!r} is not a {r.name} law number: write it as {r.example}, or give its address on the site. "
+                f"Find it with `fazan search --in {r.code} WORDS`",
+                EXIT_USAGE,
+                tool=TOOL,
+            )
+        known = ", ".join(f"{REGIONS[code].example} ({REGIONS[code].name})" for code in READERS)
+        die(
+            f"{asked!r} is not the number of a law of an Australian state or territory known here: write {known}. "
+            "Find it with `fazan search --in STATE WORDS` (`fazan search --in list` shows all codes)",
+            EXIT_USAGE,
+            tool=TOOL,
+        )
+    if source in READERS and found.source != source:
+        die(f"{asked} is a law of {REGIONS[found.source].name}: use `fazan law {found.source}`", EXIT_USAGE, tool=TOOL)
     return importlib.import_module(f"fazan.{READERS[found.source]}").Book(found.source, found.id)
 
 
@@ -352,7 +367,7 @@ def _article(a: argparse.Namespace) -> str:
 def cmd_search(a: argparse.Namespace) -> None:
     code = a.source
     if code not in READERS:
-        _law.which("state", AUSTRALIA)
+        _law.which("au-states", "Australian state or territory", AUSTRALIA, plural="Australian states and territories")
     words = re.findall(r"[^\W_]+", a.query)
     if not [w for w in words if w.lower() not in ("and", "or", "not")]:
         die("write one or more words of the title", EXIT_USAGE, tool=TOOL)
@@ -371,7 +386,7 @@ def _said(file: File) -> list[str]:
 def cmd_text(a: argparse.Namespace) -> None:
     dated = re.search(r"/(\d{4}-\d\d-\d\d)/", a.id)  # the day in an address counts
     day = _law.day_asked(a.as_of or (dated[1] if dated else None))
-    book = _book(a.id)
+    book = _book(a.id, getattr(a, "source", ""))
     article = _article(a)
     gaps = [LIMITS]
     if article:
@@ -563,7 +578,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
 
 def add_parser(top: Any) -> None:
     named = ", ".join(REGIONS[code].name for code in READERS)
-    p = top.add_parser("au-states", aliases=list(READERS), help=f"Laws of the Australian states: {named}. Use the code of the state in place of au-states. No federal law (au) and no court rulings")
+    p = top.add_parser("au-states", aliases=list(READERS), help=f"Laws of Australian states and territories: {named}. Use the code of the state or territory in place of au-states. No federal law (au) and no court rulings")
     sub = p.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("search", help="Find laws by words of their title")
     p.add_argument("query")
@@ -572,7 +587,7 @@ def add_parser(top: Any) -> None:
     p = sub.add_parser("text", help="A section or a whole law as it stood on a day")
     p.add_argument("id", help="au-qld/act-2008-073, or its address on the site")
     p.add_argument("--article", help='57A, "Schedule 1", "Schedule 1 section 302"')
-    p.add_argument("--as-of", help="YYYYMMDD (default: today)")
+    p.add_argument("--as-of", help="YYYY-MM-DD or YYYYMMDD (default: today)")
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=cmd_text)
     p = applicable.add_parser(sub, "Which wording applied to a case: compares dated events and prints the rules on older cases", comparison)

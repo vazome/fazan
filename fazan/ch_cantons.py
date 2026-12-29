@@ -474,7 +474,7 @@ def find_laws(canton: str, query: str, lang: str = "de") -> list[dict[str, str]]
 
 def cmd_search(a: argparse.Namespace) -> None:
     if a.source not in CANTONS:
-        _law.which("canton", SWITZERLAND)
+        _law.which("ch-cantons", "Swiss canton", SWITZERLAND)
     canton, query = CANTONS[a.source], _flat(a.query)
     if not re.search(r"\w", query):
         die("write one or more words of the title", EXIT_USAGE, tool=TOOL)
@@ -664,7 +664,7 @@ def add_parser(top: Any) -> None:
     p = sub.add_parser("text", help="A provision, or a whole law, as it stood on a day")
     p.add_argument("id", help="ch-be/661.11 (the code of the canton and the number in its collection), or the address of the law")
     p.add_argument("--article", help='20, "§ 62ter", T1-1')
-    p.add_argument("--as-of", help="YYYYMMDD (default: today)")
+    p.add_argument("--as-of", help="YYYY-MM-DD or YYYYMMDD (default: today)")
     p.add_argument("--lang", choices=list(LANGUAGES), help="default: the one of the address, or German")
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=cmd_text)
