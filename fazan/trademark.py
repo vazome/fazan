@@ -72,7 +72,7 @@ OFFICES = {
     ),
     "us": Office(
         "US trademark register (USPTO)", "United States", "https://tmsearch.uspto.gov/", ("USPTO_API_KEY",),
-        "Ask for a TSDR key with a USPTO.gov account (free): https://account.uspto.gov/api-manager/",
+        "USPTO gives a TSDR key to people with a USPTO.gov account (free), but its page for keys was not found on 29 December 2026: ask teas@uspto.gov where it is now. The key of its Open Data Portal is another one",
     ),
     "uk": Office("UK trademark register (UK IPO)", "United Kingdom", "https://www.gov.uk/search-for-trademark"),
     "wipo": Office("WIPO Global Brand Database", "the offices it lists", "https://branddb.wipo.int/"),

@@ -7,7 +7,7 @@
 | EUIPO: EU trademarks and international marks designating the EU | `eu` | yes | yes | `EUIPO_CLIENT_ID`, `EUIPO_CLIENT_SECRET` (`https://dev.euipo.europa.eu`; requires identity proof) |
 | OEPM: Spain | `es` | yes | yes | `OEPM_USER`, `OEPM_PASSWORD` (OEPM web service form, "LOCALIZADOR MARCAS") |
 | INPI: France, plus copies of EU and WIPO international marks **in force** | `inpi` | yes (all three at once) | yes | `INPI_USERNAME`, `INPI_PASSWORD` (`https://data.inpi.fr`, then API access to "Marques"; password is set via the email link INPI sends) |
-| USPTO: United States | `us` | manual (`https://tmsearch.uspto.gov/`) | yes, by 8-digit serial number | `USPTO_API_KEY` (`https://account.uspto.gov/api-manager/`) |
+| USPTO: United States | `us` | manual (`https://tmsearch.uspto.gov/`) | yes, by 8-digit serial number | `USPTO_API_KEY` (a TSDR key; USPTO's page for it was not found on 29 December 2026, so without a key open the record by hand on `https://tsdr.uspto.gov/`) |
 | UK IPO: United Kingdom | `uk` | in a browser (`https://www.gov.uk/search-for-trademark`) | in a browser | none (no service for programs) |
 | WIPO Global Brand Database | `wipo` | manual (`https://branddb.wipo.int/`) | manual | none (terms forbid automated queries; international marks in force are also available via `inpi`) |
 

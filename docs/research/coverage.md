@@ -275,20 +275,20 @@ Left out: the WHO, whose terms allow its data only for public health purposes, a
 
 ## Sources that need a key or an account
 
-Checked on 27 December 2026. Keys stay with you: Fazan reads them from environment variables, and `fazan doctor` lists the names. Never post a key.
+Checked on 27 December 2026, and again on 29 December for EUIPO, USPTO, Chile, New Zealand, FRED and Find Case Law. Keys stay with you: Fazan reads them from environment variables, and `fazan doctor` lists the names. Never post a key.
 
 | Source | What it opens | Where to get the key | Status in Fazan |
 |---|---|---|---|
-| [EUIPO](https://euipo.europa.eu/eSearch/) (EU) | EU trademarks | [Developer portal](https://dev.euipo.europa.eu/), free. It asks for proof of identity | command ready, not yet tried with a key |
+| [EUIPO](https://euipo.europa.eu/eSearch/) (EU) | EU trademarks | Free. First an app in the [sandbox](https://dev-sandbox.euipo.europa.eu/), then one in the [developer portal](https://dev.euipo.europa.eu/), which asks for a copy of an identity card or passport | command ready, not yet tried with a key |
 | [OEPM](https://consultas2.oepm.es/LocalizadorWeb/) (Spain) | Spanish trademarks | [Web services of the OEPM](https://www.oepm.es/es/sobre-OEPM/servicios-al-ciudadano/servicios-gratuitos/Servicios-web-de-la-OEPM/acceso-a-servicios-web/), free | command ready, not yet tried with a key |
 | [INPI](https://data.inpi.fr/) (France) | French trademarks, and EU and WIPO marks in force | [Account, then API access](https://data.inpi.fr/espace_personnel/acces), free | command ready, not yet tried with a key |
-| [USPTO](https://tsdr.uspto.gov/) (US) | one US trademark record | [API manager](https://account.uspto.gov/api-manager/), free | command ready, not yet tried with a key |
+| [USPTO](https://tsdr.uspto.gov/) (US) | one US trademark record | not known: on 29 December 2026 the page for keys, `account.uspto.gov/api-manager`, was not found (404), though the service still names it | command ready, not yet tried with a key |
 | [GovInfo](https://www.govinfo.gov/) (US) | search of the lower federal courts | [api.data.gov](https://api.data.gov/signup/), free, comes at once | command ready. Reading a decision needs no key |
 | [Wayback Machine](https://web.archive.org/) | saving a page today | [Internet Archive](https://archive.org/account/s3.php), free account | command ready. Reading old copies needs no key |
 | [BLS](https://www.bls.gov/data/) (US) | more figures for each question | [Registration](https://data.bls.gov/registrationEngine/), free | works without a key, 25 questions a day. With `BLS_API_KEY` 500, not yet tried with a key |
 | [Légifrance](https://www.legifrance.gouv.fr/) (France) | French law by date | [PISTE](https://piste.gouv.fr/registration), free ([about the API](https://www.data.gouv.fr/dataservices/legifrance)) | not built: needs a key to test |
 | [New York State Senate](https://legislation.nysenate.gov/) (US) | New York law by date | [Open Legislation](https://legislation.nysenate.gov/), free | not built: needs a key to test |
-| [Ley Chile](https://www.bcn.cl/leychile/) (Chile) | Chilean law | [Web service](https://www.bcn.cl/leychile/consulta/legislacion_abierta_web_service) | not built: needs a key to test |
+| [Ley Chile](https://www.bcn.cl/leychile/) (Chile) | Chilean law | [Request form](https://www.bcn.cl/leychile/privado/admin/api/solicitud), free, 500 requests a day ([conditions](https://www.bcn.cl/leychile/api/condiciones-de-uso)) | not built: needs a key to test |
 | [New Zealand Legislation](https://www.legislation.govt.nz/) | New Zealand law | [By email to contact@pco.govt.nz](https://www.legislation.govt.nz/learn-more/legislation-data/api-terms-of-use/) | not built: needs a key to test |
 | [Korean law](https://open.law.go.kr/) | Korean law | [open.law.go.kr](https://open.law.go.kr/), with a registered address | not built: needs a key to test |
 | [PISRS](https://pisrs.si/) (Slovenia) | Slovenian law | permission of the government's legislation office | not built: needs the permission |
@@ -297,14 +297,14 @@ Checked on 27 December 2026. Keys stay with you: Fazan reads them from environme
 | [data.gov.in](https://www.data.gov.in/) (India) | open data of India | [Login, then register](https://www.data.gov.in/help) | not built: needs a key to test |
 | [US Census](https://www.census.gov/data.html) | US census data | [Key signup](https://api.census.gov/data/key_signup.html), free | not built: needs a key |
 | [BEA](https://www.bea.gov/data) (US) | US national accounts | [Signup](https://apps.bea.gov/API/signup/), free | not built: needs a key |
-| [FRED](https://fred.stlouisfed.org/) (US) | US and other economic series | [API keys](https://fredaccount.stlouisfed.org/apikeys), with an account | not built: needs a key |
+| [FRED](https://fred.stlouisfed.org/) (US) | US and other economic series | Official approval of the Federal Reserve Bank of St. Louis: its [terms](https://fred.stlouisfed.org/legal/) forbid to store the data or to use the API to develop software | not built: needs official approval |
 | [EIA](https://www.eia.gov/) (US) | US energy figures | [Registration](https://www.eia.gov/opendata/register.php) | not built: needs a key |
 | [e-Stat](https://www.e-stat.go.jp/en) (Japan) | Japanese statistics | [Registration](https://www.e-stat.go.jp/en/mypage/user/preregister) | not built: needs an account |
 | [KOSIS](https://kosis.kr/eng/) (South Korea) | Korean statistics | [Open API](https://kosis.kr/openapi/), with an account | not built: needs a key |
 | [INEGI](https://www.inegi.org.mx/) (Mexico) | Mexican indicators | [Token by email](https://www.inegi.org.mx/app/desarrolladores/generatoken/Usuarios/token_Verify) | not built: needs a key |
 | [Local Data Bank](https://api.stat.gov.pl/Home/BdlApi) (Poland) | Polish local figures | [About the API](https://api.stat.gov.pl/Home/BdlApi), free | not built: works without a key, with lower limits |
 | [Central bank](https://evds3.tcmb.gov.tr/) and [TurkStat](https://veriportali.tuik.gov.tr/en) (Turkey) | Turkish figures | not found yet | not built: we do not know yet if a key is needed |
-| [Find Case Law](https://caselaw.nationalarchives.gov.uk/) (UK) | a command for UK judgments | [Licence of The National Archives](https://caselaw.nationalarchives.gov.uk/apply-for-a-licence), free | single judgments open in a browser |
+| [Find Case Law](https://caselaw.nationalarchives.gov.uk/) (UK) | a command for UK judgments | No key: the [API](https://nationalarchives.github.io/ds-find-caselaw-docs/public) is open. A free [licence](https://caselaw.nationalarchives.gov.uk/when-you-need-permission) is needed for bulk work and for services built with AI | not built: to ask The National Archives if one judgment for one question, read by an AI assistant, needs the licence. Until then single judgments open in a browser |
 
 ## Not possible now, and why
 
@@ -329,6 +329,6 @@ Checked on 27 December 2026. Keys stay with you: Fazan reads them from environme
 | South Africa: [acts as passed](https://www.gov.za/documents/acts), [acts of the Department of Justice](https://www.justice.gov.za/legislation/acts/acts_full.html) | the terms allow copies for reference that is not commercial, but nothing official proves the wording of a day. The government site has the acts as passed, and for the amended text of the act we opened it sends readers to SAFLII. The department has amended texts of its own acts only. Of 16 opened on 28 December 2026, most were prints of the publisher Juta from 2009, 2012 or 2025, many with the start of each change, and one said up to which gazette it was complete. That one, a file of May 2025 for the Domestic Violence Act, ends in April 2023 and lacks an amending act of 2023 that the government site lists | an official text that says up to which day it is complete |
 | [Norway, Lovdata](https://lovdata.no/) | earlier wordings are a paid service. Today's acts and central regulations are free files under NLOD 2.0, and `fazan law no` reads them | a subscription, for earlier wordings |
 | [Bulgaria](https://dv.parliament.bg/), [Greece](https://www.et.gr/) | only the gazette is free | - |
-| [UK Find Case Law](https://caselaw.nationalarchives.gov.uk/) | no command: the licence lets anybody read, search and download single judgments, and asks a licence for AI that works through many or for services built with it. One judgment at a time in a browser | a free licence from The National Archives |
+| [UK Find Case Law](https://caselaw.nationalarchives.gov.uk/) | no command: the licence lets anybody read, search and download single judgments, and asks a licence for AI that works through many or for services built with it. Its [API](https://nationalarchives.github.io/ds-find-caselaw-docs/public) is open without a key. One judgment at a time in a browser | an answer from The National Archives, or its free licence |
 | [Spanish CENDOJ](https://www.poderjudicial.es/search/indexAN.jsp) | no command: refuses programs, and the terms forbid bulk download. One judgment at a time in a browser | - |
 | [CNMC](https://www.cnmc.es/), [International Criminal Court](https://www.icc-cpi.int/) | their sites refuse AI agents or programs | the publisher |
