@@ -209,7 +209,8 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
     if not versions and (unmerged := eu._eu_amending(celex, _law._iso_date(max(days.values())))):
         gaps[f"CELLAR has no consolidated text of {celex}, so the wording shown is the first one, without what these acts changed: {', '.join(unmerged)}. Quote the act that made the change"] = True
     earlier = {r["c"]: r["entry"][:10].replace("-", "") for r in changing if r.get("earlier")}
-    sources, rules, delayed = [], [], False
+    sources, rules = [], []
+    starts, in_other_words = {}, {}
     rule_acts = [celex, *(r["c"] for r in changing)]
     if len(rule_acts) > 1:
         with ThreadPoolExecutor(min(4, len(rule_acts))) as pool:
@@ -217,30 +218,30 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
     else:
         fetched_rules = [(act, _eu_rules(act, lang, days=days.values(), changing=act != celex)) for act in rule_acts]
     for act, (passages, problems, in_english) in fetched_rules:
-        waits = applicable.starts_later(passages + in_english, first, earlier.get(act, act_start)) if act == celex or act in earlier else False
+        waits = applicable.starts_later(passages + in_english, first, earlier.get(act, act_start), "eu") if act == celex or act in earlier else False
         if act in earlier and not problems and not waits:
             notes.append(f"{act} amended this act on {_law._iso_date(earlier[act])}, before the first event; its own articles were read and none names a later date")
             continue
         gaps |= problems
-        # A date that the patterns miss in Spanish or French can stand in the English text.
-        delayed = delayed or waits or any(first < d for rule in in_english for d in applicable.rule_dates(rule))
+        starts |= {act: earlier.get(act, act_start)} if act == celex or act in earlier else {}
+        in_other_words |= {act: in_english}  # a date that the patterns miss in Spanish or French can stand in the English text
         sources.append({"id": act, "rules": len(passages)})
         rules += [f"## {act}", "", *(p + "\n" for p in passages)]
-    # A corrected date is printed beside the wrong one, so both count here.
-    later = [d for rule in rules for d in applicable.rule_dates(rule) if first < d]
     return Comparison(
         act=celex,
         article=a.article,
         title=f"{celex}" + (f", Article {a.article}" if a.article else ""),
         body=[*body, RULES, "", *rules],
         act_status=statuses,
-        differs=len(wordings) > 1 or bool(later) or delayed,
+        differs=len(wordings) > 1,
         changing_acts=sources,
         gaps=gaps,
         source_url=eu.CELLAR_CELEX + celex,
         citation_url=eu._eurlex_url(celex, lang),
         notes=notes,
         doubts=doubts,
+        act_starts=starts,
+        unprinted=in_other_words,
         own={"lang": lang},
         # Its open points tell of a search that failed or a rule that was not recognised: "no rule found" would then say too much.
         any_gap_forbids_same=True,

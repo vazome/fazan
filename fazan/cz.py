@@ -930,9 +930,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     changing, unread = gazette_rules(book, near, first)
     gaps |= unread
     rules = [(act, list(own.values())), *((o, held) for o, held in changing if o.path != act.path)]
-    said = "\n".join(line for _, held in rules for u in held for line in u.lines)
-    # A rule that names a day after the first event can still send the case to the older words, however equal they are.
-    later_rule = bool(near) and any(first < d for d in applicable.rule_dates(said))
     newest = found[last]
     page = page_of(act, newest.version, next(iter(newest.units), None))
     return applicable.Comparison(
@@ -941,7 +938,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{act.title} ({act.citation}), {label}",
         body=[*body, RULES, "", *(line for law, held in rules if held for line in (f"## {law.id}: {law.title}", "", *(_printed(u) + "\n" for u in held)))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({w.plain for _, w in read_ones}) > 1 or later_rule,
+        differs=len({w.plain for _, w in read_ones}) > 1,
         changing_acts=[{"id": law.id, "rules": len(held)} for law, held in rules if held],
         gaps=gaps,
         source_url=texts[0].version.data if texts else ELI + act.path,

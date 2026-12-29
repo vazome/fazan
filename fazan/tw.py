@@ -728,8 +728,12 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     if changes and not (_holds(_named(told), key) or any(plus(changes[-1].made, -75) <= d <= changes[-1].made for d in days_in(told))):
         gaps[f"no article of this act says which cases the changes of this provision cover. Some acts have a separate one for that: look for {law.title}施行法 with `fazan search --in tw`"] = False
     pid = "-".join(map(str, key))
-    pieces = [p for _, w in rules for p in re.split("[;。]", _flat("".join(w.lines)))]
-    later = any(first < d <= last for p in pieces if not _named(p) or _holds(_named(p), key) for d in days_in(p))
+
+
+    def mine(rule: str) -> str:
+        """The clauses of a rule without those that name other articles only: one closing article gives the start of every change of the act."""
+        return "。".join(p for p in re.split("[;。]", _flat(rule)) if not _named(p) or _holds(_named(p), key))
+
     used = max((w.text for w in found.values()), default=-1)
     return applicable.Comparison(
         act=law.id,
@@ -737,13 +741,15 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{law.title}, 第 {pid} 條",
         body=[*body, RULES, "", *([f"## {law.id}: {law.title}", ""] if rules else []), *(part for k, w in rules for part in (_printed(k, w), ""))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({(w.state, re.sub(r"\s", "", "".join(w.lines)), w.struck) for w in found.values()}) > 1 or later,
+        differs=len({(w.state, re.sub(r"\s", "", "".join(w.lines)), w.struck) for w in found.values()}) > 1,
         changing_acts=[{"id": law.id, "rules": len(rules)}] if rules else [],
         gaps=gaps,
         source_url=law.text(used).url if used >= 0 else law.url,
         citation_url=law.link,
         notes=[*notes, *(f"the history on the site names this change: {cut(r.said, 400)}" for r in changes)],
         recent=[law.id] if changes else [],
+        rule_days=tuple(d for _, w in rules for d in days_in(mine("".join(w.lines)))),
+        counts=mine,
         own={"official": True},
     )
 

@@ -912,8 +912,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         gaps[f"the words differ between the dates, and {NAME} does not note under {label} which act changed them: open the older text and look"] = False
     coming = {(what, d) for w in read for n in w.provision.notes for what, d, printed in n.parts() if d > last and not printed}
     ahead = [v for v in law.now.versions if v.begins > last]
-    printed = [line for texts in rules.texts.values() for text in texts for line in text.splitlines() if not line.startswith((">", "#"))]
-    later = any(first < d for line in printed for d in applicable.rule_dates(line))
     newest = read[-1] if read else None
     page = newest.page if newest else law.now
     return applicable.Comparison(
@@ -922,7 +920,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{law.now.title}, {label}",
         body=[*body, RULES, "", *(part for act, texts in rules.texts.items() for part in (f"## {act}: {rules.titles[act]}", "", *(t + "\n" for t in texts)))],
         act_status={name: found[day][0].state for name, day in days.items()},
-        differs=len(plains) > 1 or later and any(first < d for d in begins),
+        differs=len(plains) > 1,
         changing_acts=[{"id": act, "rules": len(texts)} for act, texts in rules.texts.items()],
         gaps=gaps,
         source_url=page.url,

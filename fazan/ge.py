@@ -706,7 +706,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     changes = {c.name: c for w in found.values() if w.article for c in w.article.changes if c.made > plus(first, months=-36)}
     recent = sorted(changes.values(), key=lambda c: c.made, reverse=True)
     rules: dict[str, list[str]] = {}
-    texts: list[str] = []
     for c in recent[:MAX_ACTS]:
         try:
             passages = act.rules_of(c)
@@ -719,7 +718,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         start = reader.start(c)
         mark = f"in force since {start.sure}" if start.sure <= last else "CHECK: its start is not certain here"
         rules[c.act or c.name.replace(" ", "-")] = [f"{heading(f'{r.pid} — {r.label}' + (f': {r.title}' if r.title else ''), [mark])}\n" + "\n".join(r.lines) for r in passages[:MAX_RULES]]
-        texts += [line for r in passages[:MAX_RULES] for line in r.lines]
     if recent[MAX_ACTS:]:
         gaps[f"these acts changed this article too, and their rules on older cases were not read: {', '.join(c.name for c in recent[MAX_ACTS:])}"] = False
     try:
@@ -739,7 +737,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{act.title}, {label}",
         body=[*body, RULES, "", *(part for name, passages in rules.items() for part in (f"## {name}: {act.title if name == act.id else 'an act that changed this law'}", "", *(p + "\n" for p in passages)))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({(w.state, w.article.words if w.article and w.lines else "") for w in found.values()}) > 1 or any(first < d <= last for line in texts for d in applicable.rule_dates(line)),
+        differs=len({(w.state, w.article.words if w.article and w.lines else "") for w in found.values()}) > 1,
         changing_acts=[{"id": name, "rules": len(passages)} for name, passages in rules.items()],
         gaps=gaps,
         source_url=text.url if text else act.link,

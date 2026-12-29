@@ -104,6 +104,20 @@ class NordrheinWestfalen(State):
         self.site[NW + V2] = nrw("01.01.2022", section("§ 4", "Meldung", f"(1) {OLD}"), others=(("01.03.2016", V1),))
         self.assertEqual(self.compare("2020-05-01")[0]["decision"], "same")
 
+    def test_a_rule_that_names_a_later_day_in_numbers_or_in_a_young_act(self) -> None:
+        for since, said, decision in (
+            ("01.03.2016", "Für ältere Verträge gilt § 4 erst ab dem 01.07.2025.", "choose"),  # the act was changed on 1 January 2022
+            ("01.03.2016", "Für ältere Verträge gilt § 4 seit dem 01.07.2022.", "same"),
+            ("01.01.2022", "Für ältere Verträge gilt § 4 erst ab dem 1. Juli 2025.", "choose"),  # no act has changed it
+            ("01.01.2022", "Für ältere Verträge gilt § 4 erst ab dem 1. 7. 2025.", "choose"),
+        ):
+            young = since == "01.01.2022"
+            self.site[NW + V2] = nrw(
+                "01.01.2022", section("§ 4", "Meldung", f"(1) {NEW}", foot="" if young else FOOT) + section("§ 20", "Übergangsvorschriften", said), others=() if young else (("01.03.2016", V1),),
+                history="In Kraft getreten am 1. Januar 2022 (GV. NRW. S. 1)." if young else HISTORY)
+            record, _ = self.compare("2023-05-01")
+            self.assertEqual((record["decision"], record["rules_found"]), (decision, 1), (since, said))
+
     def test_repealed_inserted_and_missing_provisions(self) -> None:
         record, saved = self.compare("2020-05-01", article="§ 5")
         self.assertEqual((record["act_status"]["day1"], record["act_status"]["today"], record["decision"]), ("in_force", "not_in_force", "choose"))

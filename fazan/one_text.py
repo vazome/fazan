@@ -161,11 +161,6 @@ def _stale(law: Law, day: str) -> dict[str, bool]:
     return {f"the file of the source is of {_law._iso_date(law.current)}: a change that started after that day is not in it": old.days > law.late}
 
 
-def _rule_dates(words: str) -> list[str]:
-    """The dates of a rule, also those that Turkish law writes in numbers: 1/7/2012."""
-    return [*applicable.rule_dates(words), *(f"{y}{int(m):02d}{int(d):02d}" for d, m, y in re.findall(r"(?<![\d/])(\d{1,2})/(\d{1,2})/(\d{4})(?![\d/])", words))]
-
-
 def _printed(code: str, p: Provision, w: Wording) -> str:
     source = PLACES[code].hosts[0].removeprefix(".")
     lines = w.lines or ((UNREAD,) if w.state == "unknown" else (NO_WORDS,))
@@ -260,7 +255,7 @@ def _comparison(a: argparse.Namespace, days: dict[str, str], code: str, read: Re
         title=f"{law.title}, {label}",
         body=[*body, RULES, "", *rules],
         act_status={name: next((w.state for w in found[day] if w.state != "in_force"), "in_force") for name, day in days.items()},
-        differs=len({tuple((w.state, w.lines) for w in ws) for ws in found.values()}) > 1 or any(d > first for _, _, lines in law.rules for d in _rule_dates(" ".join(lines))),
+        differs=len({tuple((w.state, w.lines) for w in ws) for ws in found.values()}) > 1,
         changing_acts=[{"id": act, "rules": sum(one == act for one, _, _ in law.rules)} for act in dict.fromkeys(act for act, _, _ in law.rules)],
         gaps=gaps,
         source_url=law.url,

@@ -774,7 +774,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         notes.append(f"{other.title} ({other.id}) says for each book of the Civil Code which older facts it covers. Only its articles that name this provision are below")
     gaps |= rules.gaps
     printed_rules = [part for act, title in rules.titles.items() for part in (f"## {act}: {title}", "", *(t + "\n" for t in rules.texts[act]))]
-    later = any(first < d for ts in rules.texts.values() for t in ts for d in applicable.rule_dates("\n".join(x for x in t.splitlines() if not x.startswith((">", "#")))))
     shown = max(held_nodes, key=lambda w: w.version.order, default=None) if held_nodes else None
     label = _full(law, _label(shown.node)) if shown else next((_full(law, c.label) for _, c in reversed(law.called(name))), article)
     return applicable.Comparison(
@@ -783,7 +782,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{law.title}, {label}",
         body=[*body, RULES, "", *printed_rules],
         act_status={event: found[day][0].state for event, day in days.items()},
-        differs=len({"\n".join(w.plain for w in ws) for ws in found.values()}) > 1 or later and changed,
+        differs=len({"\n".join(w.plain for w in ws) for ws in found.values()}) > 1,
         changing_acts=[{"id": act, "rules": len(rules.texts[act])} for act in rules.titles],
         gaps=gaps,
         source_url=REPOSITORY + law.address(newest),

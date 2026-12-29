@@ -891,7 +891,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         own = [e for e in newest.entries if not e.holds(number) and any(_RULE.search(x) for x in e.lines)][-MAX_OWN:]
         if own:
             rules[act.id] = [x for e in own for x in (heading(f"{_pid(e.ids[0])} — {_label(e.ids[0])}", []), *(newest.cuts.shown(" ".join(_SIGN.sub(" ", line).split())) for line in e.lines), "")]
-    later = any(first < d for held in rules.values() for d in applicable.rule_dates(" ".join(held[1:])))
     shown = found[last].text or newest
     return applicable.Comparison(
         act=act.id,
@@ -899,7 +898,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{act.title}, {_label(number)}",
         body=[*body, RULES, "", *(line for one, held in rules.items() for line in (f"## {one}", "", *held, ""))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({(w.state, w.lines) for w in found.values()}) > 1 or later,
+        differs=len({(w.state, w.lines) for w in found.values()}) > 1,
         changing_acts=[{"id": one, "rules": sum(x.startswith("### ") for x in held)} for one, held in rules.items()],
         gaps=gaps,
         source_url=shown.url if shown else f"{API}DU/{act.number}",

@@ -269,7 +269,7 @@ def _comparison(place: Place, a: argparse.Namespace, days: dict[str, str]) -> ap
         title=f"{act.title}, {label if len(label) < 120 else a.article}",
         body=[*body, RULES, "", *(line for b, held in rules for line in (f"## {b.id}: {b.name}", "", *(part for u in held for part in (_printed(place, u, []), ""))))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len(plains) > 1 or any(first < day for b, held in rules for u in held for day in applicable.rule_dates(" ".join(u.lines)) if b.id == act.id or first < b.day),
+        differs=len(plains) > 1,
         changing_acts=[{"id": b.id, "rules": len(held)} for b, held in rules],
         gaps=gaps,
         source_url=end.text.url if end else act.link,

@@ -357,10 +357,10 @@ class _Rules:
     gaps: dict[str, bool] = field(default_factory=dict)  # True: a text could not be read
     notes: list[str] = field(default_factory=list)
     courts: list[_Courts] = field(default_factory=list)
-    later_start: bool = False
+    starts: dict[str, str] = field(default_factory=dict)  # act -> the day it began, where BOE gives one
 
-    def add(self, act: str, title: str, passages: list[str], first: str, act_start: str = "") -> None:
-        self.later_start = self.later_start or applicable.starts_later(passages, first, act_start)
+    def add(self, act: str, title: str, passages: list[str], act_start: str = "") -> None:
+        self.starts |= {act: act_start} if act_start else {}
         for heading in (p.partition("\n")[0] for p in passages):
             if "CHECK:" in heading or "no effective date" in heading:
                 self.gaps[f"BOE's dates of a rule of {act} are uncertain, and another wording of it may apply: {heading.removeprefix('### ')}. Read it at https://www.boe.es/buscar/act.php?id={act}"] = False
@@ -390,7 +390,7 @@ class _Rules:
                 self.sources.append({"id": act, "rules": None})
                 continue
             (title, rules, listed, root), later = got
-            self.add(act, title, [text for _, text in rules], min(days.values()))
+            self.add(act, title, [text for _, text in rules])
             self.notes += _only_listed(act, article, listed)
             self.add_courts(act, later, root, {bid for bid, _ in rules})
 
@@ -406,7 +406,6 @@ class _Rules:
 
 def _as_published(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
     """Fallback for BOE acts without a consolidated text (new decrees, treaty ratifications, judgments)."""
-    first = min(days.values())
     status_code, xml_bytes, _, url = cached_get(
         boe.BOE_DIARIO_XML,
         params={"id": a.id},
@@ -455,7 +454,7 @@ def _as_published(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
     rules = _Rules()
     names = _names([a.article or ""])
     own, listed = _boe_diario_rules_from_text(full_text, names)
-    rules.add(a.id, dmeta["titulo"], _with_start(own, dmeta), first, dmeta.get("fecha_vigencia") or "")
+    rules.add(a.id, dmeta["titulo"], _with_start(own, dmeta), dmeta.get("fecha_vigencia") or "")
     rules.notes += _only_listed(a.id, a.article or "one article", listed)
     rules.add_courts(a.id, later, None, set())
     doubts = _court_doubt(rules.courts[0], a.article)
@@ -468,8 +467,9 @@ def _as_published(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
         title=dmeta["titulo"] + (f", {a.article}" if a.article else ""),
         body=body,
         act_status=status,
-        differs=differs or rules.later_start,
+        differs=differs,
         changing_acts=rules.sources,
+        act_starts=rules.starts,
         gaps=gaps | rules.gaps | dict.fromkeys(court_gaps, False),
         source_url=url,
         citation_url=dmeta["url_eli"] or f"https://www.boe.es/diario_boe/txt.php?id={a.id}",
@@ -609,7 +609,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
     # BOE can write the number of an article in words in its title; the one asked for is then a number.
     names = _names(str(blk.get("titulo") or "") for blk in chosen) or _names((article or "").split(","))
     own, listed = _boe_rule_blocks(root, days.values(), names, compared)
-    rules.add(a.id, meta.get("titulo") or a.id, [text for _, text in own], first, meta.get("fecha_vigencia") or "")
+    rules.add(a.id, meta.get("titulo") or a.id, [text for _, text in own], meta.get("fecha_vigencia") or "")
     rules.notes += _only_listed(a.id, article, listed)
     rules.add_courts(a.id, later, root, compared | {bid for bid, _ in own})
     rulings = rules.courts[0].keys
@@ -623,8 +623,9 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
         title=f"{meta.get('titulo') or a.id}, {article}",
         body=body,
         act_status=status,
-        differs=differs or rules.later_start,
+        differs=differs,
         changing_acts=rules.sources,
+        act_starts=rules.starts,
         gaps=gaps | rules.gaps | dict.fromkeys(court_gaps, False),
         source_url=url,
         citation_url=meta.get("url_eli") or f"https://www.boe.es/buscar/act.php?id={a.id}",

@@ -234,7 +234,7 @@ class Uk(unittest.TestCase):
         self.assertNotIn("older version", self.check(said, "2021-01-01"))
         manifest = Path(str(record["path"])).parent / "manifest.jsonl"
         manifest = manifest if manifest.is_absolute() else self.dir / "sources/manifest.jsonl"
-        manifest.write_text(manifest.read_text().replace('"edition": 7', '"edition": 6'))
+        manifest.write_text(re.sub(r'"edition": \d+', '"edition": 7', manifest.read_text()))
         self.assertIn("older version", self.check(said, "2021-01-01"))
 
     def test_a_repeal_in_one_nation_only_is_an_open_point(self) -> None:

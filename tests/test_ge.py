@@ -104,6 +104,13 @@ class Georgia(CountryCase):
         self.assertEqual([a["id"] for a in record["changing_acts"]], ["ge/990002", self.act])
         self.assertNotIn("პრეზიდენტი", text, "the signature is no part of the law")
 
+    def test_a_rule_of_the_law_itself_that_names_a_later_day(self) -> None:
+        self.assertEqual(self.compare("2023-02-01")[0]["decision"], "same")
+        for day, decision in (("2025 წლის 1 იანვრამდე", "choose"), ("01.01.2025", "choose"), ("2028 წლის 1 იანვრამდე", "choose"), ("2017 წლის 1 იანვრამდე", "same")):
+            self.versions[-1] = (self.versions[-1][0], article("4", "საფასური", NEW, notes=(SECOND,)) + article("8", "გარდამავალი დებულებები", f"ძველ გემებზე ვრცელდება წინა საფასური {day}."))
+            self.publish()
+            self.assertEqual(self.compare("2023-02-01")[0]["decision"], decision, day)
+
     def test_an_answer_needs_the_right_words_and_the_right_date(self) -> None:
         days = ("2015-08-01", "2016-02-01")
         file = self.file(self.compare(*days)[0])

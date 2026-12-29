@@ -882,7 +882,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         ruled += [f"## {act}", "", *(x for u in units for x in (heading(f"{u.pid} — {u.label}{f': {u.title}' if u.title else ''}", []), *u.lines, *(f"{source}{w}" for w, _ in u.notes), ""))]
     known = [w for w in found.values() if not w.unread]
     label = next((u.label for w in reversed(found.values()) for u in w.units), article)
-    said = " ".join(line for units in rules.values() for u in units for line in u.lines)
     newest = texts[0] if texts else None
     return applicable.Comparison(
         act=law.id,
@@ -890,7 +889,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{law.title} ({law.region.name}), {label}",
         body=[*body, RULES, "", *ruled],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({w.plain for w in known}) > 1 or bool(near) and any(first < d for d in applicable.rule_dates(said)),
+        differs=len({w.plain for w in known}) > 1,
         changing_acts=[{"id": act, "rules": len(units)} for act, units in rules.items()],
         gaps=gaps,
         source_url=newest.text.url if newest else law.link,

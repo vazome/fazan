@@ -22,7 +22,6 @@ from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, now_iso, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
-from fazan.us import us_dates
 
 TOOL = "law"
 # Everything is read from these two addresses: this is why the records can call it official, whatever else GitHub holds.
@@ -739,8 +738,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     read = [w for w in found.values() if w.state == "in_force"]
     if any(x.unit.since == y.unit.since and x.plain != y.plain for x in read for y in read):
         gaps["the words are not the same on every date, though the files give no day for a change: the editors can have corrected them"] = False
-    texts = [passage.partition("\n")[2] for passages in rules.values() for passage in passages]
-    later = applicable.starts_later(texts, first, "") or any(first < d for told in texts for d in us_dates(told))  # "January 1, 2024" in English
     notes = [f"the department says that the act is up to date to {_iso(book.covered)}; the file it wrote last is current to {_iso(book.newest.current)}"]
     notes += _coming(book, key)
     if makers:
@@ -754,7 +751,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{book.newest.title}, {label}",
         body=[*body, RULES, "", *printed],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({(w.state, w.plain) for w in found.values()}) > 1 or later,
+        differs=len({(w.state, w.plain) for w in found.values()}) > 1,
         changing_acts=[{"id": maker, "rules": len(passages)} for maker, passages in rules.items()],
         gaps=gaps,
         source_url=source.url,

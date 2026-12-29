@@ -921,7 +921,6 @@ def compared(a: argparse.Namespace, days: dict[str, str], law: Law) -> applicabl
     notes = [n for at, n in enumerate(notes) if n.partition(": ")[2] not in {m.partition(": ")[2] for m in notes[:at]}]
     notes += [_no_change(c, norms[-1].label) for c in changing or [] if not c.open]
     rule_lines = [line for _, lines in rules for line in [*lines, ""]]
-    later = any(first < d for line in rule_lines if not line.startswith((">", "#")) for d in applicable.rule_dates(line))
     newest = found[max(found)][0]
     return applicable.Comparison(
         act=law.id,
@@ -929,7 +928,7 @@ def compared(a: argparse.Namespace, days: dict[str, str], law: Law) -> applicabl
         title=f"{norms[-1].title}, {norms[-1].name}",
         body=[*body, RULES, "", *([f"## {law.id}: {law.title}", "", *rule_lines] if rules else [])],
         act_status={name: found[day][0].state for name, day in days.items()},
-        differs=len(set(plains.values())) > 1 or later and any(first < n.begins <= last for n in norms),
+        differs=len(set(plains.values())) > 1,
         changing_acts=[{"id": law.id, "rules": len(rules)}] if rules else [],
         gaps=gaps,
         source_url=newest.page.url if newest.page else newest.norm.xml or law.page,

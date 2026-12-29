@@ -24,7 +24,6 @@ from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT,
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
 from fazan.regions import CANADA, REGIONS, Region
-from fazan.us import us_dates
 
 TOOL = "law"
 READERS = {"ca-on": "ca_provinces_on", "ca-bc": "ca_provinces_bc", "ca-mb": "ca_provinces_mb"}
@@ -479,14 +478,12 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
 
     rules: list[str] = []
     acts: list[dict[str, Any]] = []
-    texts: list[str] = []
 
     def add(act: str, name: str, about: str, units: list[Unit]) -> None:
         acts.append({"id": act, "rules": len(units[:MAX_RULES])})
         rules.extend([f"## {act}: {name}", "", *([f"{note('Fazan')}{about}", ""] if about else [])])
         for n, u in enumerate(units[:MAX_RULES], 1):
             rules.extend([heading(f"{act.replace('/', '-')}-{n} — {u.name} of {name}" + (f": {u.title}" if u.title else ""), []), *u.lines, ""])
-            texts.append(" ".join(u.lines))
 
     own = [u for u in law.units if _TRANSITION.search(u.title) and u.pid != key and u.lines and not (u.waiting or u.gone or u.left_out)]
     if mine := [u for u in own if _speaks_of(u, key)]:
@@ -516,7 +513,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{law.title}, {unit.name}",
         body=[*body, RULES, "", *rules],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({w.plain for w in found.values()}) > 1 or any(first < d for told in texts for d in (*us_dates(told), *applicable.rule_dates(told))),
+        differs=len({w.plain for w in found.values()}) > 1,
         changing_acts=acts,
         gaps=gaps,
         source_url=newest.page.url if newest and newest.page else law.today.url,

@@ -123,6 +123,30 @@ def dates_in(text: str) -> list[str]:
     return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)} | estonian | czech | slovak | latvian | polish | georgian | armenian | japanese.dates(text))
 
 
+_US_MONTHS = "January February March April May June July August September October November December".split()
+_US_DATE = re.compile(rf"\b({'|'.join(f'{m[:3]}(?:{m[3:]}|t?\\.)' if m != 'May' else m for m in _US_MONTHS)})\s+(\d{{1,2}}),\s+(\d{{4}})\b")
+_NUMERIC = re.compile(r"(?<![\d./-])(\d{1,2})(?:\. ?(\d{1,2})\. ?|/(\d{1,2})/|-(\d{1,2})-)(\d{4})(?![\d/-])")
+
+
+def us_dates(text: str) -> list[str]:
+    """Dates written the American way, as YYYYMMDD."""
+    return sorted({f"{y}{next(n for n, name in enumerate(_US_MONTHS, 1) if name[:3] == m[:3]):02d}{int(d):02d}" for m, d, y in _US_DATE.findall(text)})
+
+
+def numeric_dates(text: str, *, day_first: bool) -> list[str]:
+    """Dates in numbers, such as 01.07.2025, 1. 7. 2025, 1/7/2025 and 1-7-2025, as YYYYMMDD. When nothing says that the day comes
+    first, as in North America, both dates that the numbers can mean are given: neither is guessed."""
+    out = set()
+    for a, *b, year in _NUMERIC.findall(text):
+        one, two = int(a), int("".join(b))
+        for day, month in {(one, two)} if day_first else {(one, two), (two, one)}:
+            try:
+                out.add(date(int(year), month, day).strftime("%Y%m%d"))
+            except ValueError:
+                continue
+    return sorted(out)
+
+
 def _check_date8(val: str | None, flag: str) -> str | None:
     if val is None:
         return None

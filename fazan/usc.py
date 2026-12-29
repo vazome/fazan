@@ -682,14 +682,14 @@ def _follow(s: Section, entries: list[Entry], read: dict[tuple[str, str], Page |
     return list(dict.fromkeys(out))
 
 
-def _rules(s: Section, first: str, last: str) -> tuple[list[str], list[dict[str, Any]], bool]:
-    """(the notes that say when the changes of the case start and for whom, the laws with how many rules, whether one names a later day)."""
+def _rules(s: Section, first: str, last: str) -> tuple[list[str], list[dict[str, Any]], tuple[str, ...]]:
+    """(the notes that say when the changes of the case start and for whom, the laws with how many rules, the days on which they start)."""
     laws = {law: day for p in reversed(s.pages) for law, day in p.laws.items()}
     recent = str(int(first) - applicable.RECENT)
     out: list[str] = []
     acts: list[dict[str, Any]] = []
     linked: dict[tuple[str, str], Page | None] = {}
-    later = False
+    starts: list[str] = []
     for law, enacted in sorted(laws.items(), key=lambda x: x[1]):
         start = s.start(law, enacted)
         if enacted > last or start.last <= recent:
@@ -700,7 +700,7 @@ def _rules(s: Section, first: str, last: str) -> tuple[list[str], list[dict[str,
         # The same note, printed by both sites with other dashes and quotation marks.
         entries = list({_plain([e.title, e.text]): e for e in reversed(entries)}.values())[::-1]
         entries += _follow(s, entries, linked)
-        later |= any(d > first for d in (*start.days, *(d for e in more if _spares(e) for d in _start([e], enacted).days)))
+        starts += [*start.days, *(d for e in more if _spares(e) for d in _start([e], enacted).days)]
         name = f"PL-{law}" if "-" in law else f"act-{law}"
         rules = [e for e in entries if e.quoted]
         out += [f"## {name}: {_told(law)}, enacted {_law._iso_date(enacted)}", ""]
@@ -714,7 +714,7 @@ def _rules(s: Section, first: str, last: str) -> tuple[list[str], list[dict[str,
             out.append(f"{OUR_NOTE}no note in the Code says when this change starts. A law that says nothing starts on the day it was enacted")
         out.append("")
         acts.append({"id": name, "rules": len(rules)})
-    return out, acts, later
+    return out, acts, tuple(starts)
 
 
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
@@ -777,7 +777,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         if last > s.now.through:
             gaps[_beyond(s, last)] = False
         notes.append(f"the text of today holds the laws up to Pub. L. {s.now.last_law[0]}-{s.now.last_law[1]} of {_law._iso_date(s.now.through)}")
-    rules, acts, later = _rules(s, first, last)
+    rules, acts, starts = _rules(s, first, last)
     head = next((w.page.head for w in reversed(found.values()) if w.page), "")
     return applicable.Comparison(
         act=s.act,
@@ -785,13 +785,14 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{s.title} U.S.C.{': ' + re.sub(r'^[^.]*[.] *', '', head).strip('[] ')[:150] if head else ''}, {s.label}",
         body=[*body, RULES, "", *rules],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({(w.state, w.plain) for w in found.values()}) > 1 or later,
+        differs=len({(w.state, w.plain) for w in found.values()}) > 1,
         changing_acts=acts,
         gaps=gaps,
         source_url=next((w.page.url for w in reversed(found.values()) if w.page), s.cited),
         citation_url=s.cited,
         notes=notes,
         recent=[x["id"] for x in acts],
+        rule_days=starts,
     )
 
 

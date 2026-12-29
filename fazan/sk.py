@@ -852,16 +852,13 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         if not enders:
             gaps["Slov-Lex does not name the act that repealed this one: look for its transitional provisions"] = False
 
-    said = "\n".join(line for law in rules for u in law.rules for line in (u.title, *u.lines))
-    # A rule that names a day after the first event can still send the case to the older words, however equal they are.
-    later_rule = bool(changed) and any(first < d <= last for d in applicable.rule_dates(said))
     return applicable.Comparison(
         act=act.id,
         article=label,
         title=f"{title}, {label}",
         body=[*body, RULES, "", *(line for law in rules if law.rules for line in (f"## {law.id}: {law.title}", "", *(_printed(u) + "\n" for u in law.rules)))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({w.plain for w in read_ones.values()}) > 1 or later_rule,
+        differs=len({w.plain for w in read_ones.values()}) > 1,
         changing_acts=[{"id": law.id, "rules": len(law.rules)} for law in rules if law.rules],
         gaps=gaps,
         source_url=newest.url,

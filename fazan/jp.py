@@ -740,7 +740,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     differs = len({w.plain for w in found.values()}) > 1
     rules = _rules(law, wanted, first, last, _changes(law, wanted, found))
     gaps |= rules.gaps
-    printed = [line for texts in rules.texts.values() for t in texts for line in t.splitlines() if not line.startswith("#")]
     newest = next((w for _, w in sorted(found.items(), reverse=True) if w.text), None)
     label = next((w.provision.label for _, w in sorted(found.items(), reverse=True) if w.provision), wanted.label)
     page = newest.text.version.page if newest else f"{WEB}{law.law}"
@@ -750,7 +749,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{law.title}, {label}",
         body=[*body, RULES, "", *(part for act, texts in rules.texts.items() for part in (f"## {act}: {rules.titles[act]}", "", *(t + "\n" for t in texts)))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=differs or any(first < d <= last for line in printed for d in applicable.rule_dates(line)),
+        differs=differs,
         changing_acts=[{"id": act, "rules": len(texts)} for act, texts in rules.texts.items()],
         gaps=gaps,
         source_url=newest.text.url if newest else f"{API}/law_revisions/{law.law}",

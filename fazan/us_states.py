@@ -390,7 +390,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     read, left = _to_read(law, named, first, last)
     rules: list[str] = []
     acts: list[dict[str, Any]] = []
-    texts: list[str] = []
     closed: list[Change] = []
     for c in read:
         words = law.act_text(c) if c.text else None
@@ -407,7 +406,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         rules += [f"## {c.key}: {c.name}", "", f"{OUR_NOTE}{c.when}; {c.page}", ""]
         for number, words in told[:MAX_RULES]:
             rules += [heading(f"{c.key}-s{number} — {law.piece} {number} of {c.name}", []), law.as_printed(words), ""]
-            texts.append(words)
     if closed:
         gaps[f"these acts changed {law.label}, and what they say about older cases could not be read here: {'; '.join(map(_where, closed))}. Open them and look for a section on their application"] = False
     if left:
@@ -422,7 +420,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{law.cite}",
         body=[*body, RULES, "", *rules],
         act_status={name: found[day][0].state for name, day in days.items()},
-        differs=len({"\n".join(w.plain for w in ws) for ws in found.values()}) > 1 or any(d > first for words in texts for d in us_dates(words)),
+        differs=len({"\n".join(w.plain for w in ws) for ws in found.values()}) > 1,
         changing_acts=acts,
         gaps=gaps,
         source_url=newest.page.url if newest else law.link,

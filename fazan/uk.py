@@ -559,17 +559,15 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     titles, texts, unread = _rules(places)
     gaps |= unread
     rules = [part for law, title in titles for part in (f"## {law}: {title}", "", *(t + "\n" for t in texts[law]))]
-    later = any(first < d for ts in texts.values() for t in ts for d in applicable.rule_dates("\n".join(x for x in t.splitlines() if not x.startswith((">", "#")))))
     statuses = {name: found[day][0].state for name, day in days.items()}
     differs = len({"\n".join(w.plain for w in ws) for ws in found.values()}) > 1
-    changed = any(n.kind in ("F", "I") and n.date > first for n in all_notes)
     return applicable.Comparison(
         act=act,
         article=_label(path),
         title=f"{page.title}, {_label(path)}",
         body=[*body, RULES, "", *rules],
         act_status=statuses,
-        differs=differs or later and changed,
+        differs=differs,
         changing_acts=[{"id": law, "rules": len(texts[law])} for law, _ in titles],
         gaps=gaps,
         source_url=page.url,

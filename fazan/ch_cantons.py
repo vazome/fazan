@@ -632,7 +632,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         notes.append(f"{LANGUAGES[law.lang]} text. The act also exists in {' and '.join(others)}, and the words of the languages can differ: `fazan law {law.canton.code} text {law.id} --article {article} --lang {next(x for x in law.spoken if x != law.lang)}`")
     known = {day: w for day, w in found.items() if not w.unread}
     label = next((u.label for w in reversed(found.values()) for u in w.units), article)
-    said = " ".join(line for u in printed for line in u.lines)
     newest = next((w for w in texts if w.version), None)
     url = law.text(newest.version)[1] if newest and newest.version else law.page()
     source = note(HOSTS[law.canton.code].removeprefix("www."))
@@ -643,7 +642,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{law.title} ({law.canton.name}), {label}",
         body=[*body, RULES, "", *([f"## {law.id}: {law.title}", "", *ruled] if printed else [])],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({w.plain for w in known.values()}) > 1 or bool(near) and any(first < d for d in applicable.rule_dates(said)),
+        differs=len({w.plain for w in known.values()}) > 1,
         changing_acts=[{"id": law.id, "rules": len(printed[:MAX_RULES])}] if printed else [],
         gaps=gaps,
         source_url=url,

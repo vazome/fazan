@@ -540,7 +540,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         if starts:
             rules["start"] = ("when the act started", starts, 0)
     printed = [line for act, (title, passages, _) in rules.items() for line in (f"## {act}: {title}", "", *("\n".join([p, ""]) for p in passages))]
-    texts = [p.partition("\n")[2] for _, passages, count in rules.values() if count for p in passages[-count:]]
 
     now = _law._today8()
     notes = [f"a change of the act is to come on {_iso(v.start)}" for v in book.versions if v.start > now][:4]
@@ -559,7 +558,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{book.title}, {label}",
         body=[*body, RULES, "", *printed],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=differs or any(d > first for t in texts for d in applicable.rule_dates(t)),
+        differs=differs,
         changing_acts=[{"id": act, "rules": rules[act][2]} for act in rules if act != "start"] + [{"id": f"{book.code}/{m}", "rules": None} for m in order if f"{book.code}/{m}" not in rules],
         gaps=gaps,
         source_url=held.url if isinstance(held, File) else book.page(),

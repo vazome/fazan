@@ -826,14 +826,13 @@ def _compared(book: Book, article: str, days: dict[str, str]) -> applicable.Comp
         notes.append("general rules on repealed and amended provisions: Interpretation and General Clauses Ordinance, hk/1, section 23")
     version = next((w.version for w in reversed(found.values()) if w.version), None)
     held = book.files.get(version.name) if version else None
-    texts = ["\n".join(u.lines) for u in rules]
     return applicable.Comparison(
         act=book.id,
         article=name[1],
         title=f"{book.title} (Cap. {book.number}), {name[1]}",
         body=[*body, RULES, "", *([f"## {book.id}: the law itself", ""] if rules else []), *("\n".join([heading(u.headed, []), *u.lines, *u.notes, ""]) for u in rules)],
         act_status={n: found[day].state for n, day in days.items()},
-        differs=differs or applicable.starts_later(texts, first, ""),
+        differs=differs,
         changing_acts=[{"id": book.id, "rules": len(rules)}] if rules else [],
         gaps=gaps,
         source_url=held.url if held else f"{DATA}hkel_list_c_all_en.xml",

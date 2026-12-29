@@ -142,6 +142,12 @@ class CostaRica(CountryCase):
         self.assertIn("a) Por hora.\nb) Por día.", text)
         self.assertNotIn("Principios", text)
 
+    def test_a_transitional_article_that_names_a_later_day(self) -> None:
+        for said, decision in (("los contratos vigentes seguirán la ley anterior hasta el 1 de enero de 2025", "choose"), ("los contratos vigentes seguirán la ley anterior hasta el 01/01/2025", "choose"), ("se aplicará desde el 1 de enero de 2005", "same")):
+            self.text(13, page(3, 3, 13, (1, "1", ONE), (2, "2", LAST_TWO), (1, "1 Transitorio", f"<p>TRANSITORIO I.- {said}.</p>")))
+            record, _ = self.compare("2024-01-01", article="1")
+            self.assertEqual((record["decision"], record["rules_found"]), (decision, 1), said)
+
     def test_judgments_are_told(self) -> None:
         self.cases(("00195", "Anulado parcialmente"), ("01633", "Norma no afectada"))
         told = " ".join(self.compare("2021-01-01", article="1")[0]["gaps"])

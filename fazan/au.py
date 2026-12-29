@@ -997,7 +997,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
             break
         rules[maker.id], more = _maker_rules(maker, laws.get(maker.number) or laws.get(maker.id), book, files, key)
         gaps |= more
-    texts = [p.partition("\n")[2] for passages in rules.values() for p in passages or []]
     titles = {number: "the act itself", **{r.id: r.name for r in order}}
     printed = [line for maker, passages in rules.items() if passages for line in (f"## au/{maker}: {titles[maker]}", "", *("\n".join([p, ""]) for p in passages))]
 
@@ -1018,7 +1017,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{book.title}, {some.label}",
         body=[*body, RULES, "", *printed],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=differs or applicable.starts_later(texts, first, ""),
+        differs=differs,
         changing_acts=[{"id": f"au/{maker}", "rules": None if passages is None else len(passages)} for maker, passages in rules.items()],
         gaps=gaps,
         source_url=held.url if held else f"{API}versions?$filter=titleId eq '{number}'",
