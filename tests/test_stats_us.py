@@ -229,16 +229,27 @@ class BeaTest(KeyCase):
         self.assertEqual(ask([row("06000", "1")], "--filter", "GeoFips=06000", "--filter", "LineCode=3")[0], _http.EXIT_UPSTREAM)
 
     def test_regional_table_with_two_lines(self) -> None:
+        """The BEA refuses LineCode=1,2 (its error 41), so Fazan sends a request for each line."""
         params = {"Parameter": [{"ParameterName": n, "ParameterIsRequiredFlag": f} for n, f in (("GeoFips", "1"), ("LineCode", "1"), ("TableName", "1"), ("Year", "0"))]}
-        def ask(*lines: str):
-            rows = [{"Code": f"SAINC1-{n}", "GeoFips": "06000", "GeoName": "X", "TimePeriod": "2024", "CL_UNIT": "Dollars", "UNIT_MULT": "0", "DataValue": "5"} for n in lines]
-            return self.data({"PublicTable": "SAINC1 Invented", "Data": rows}, "--filter", "GeoFips=06000", "--filter", "LineCode=1,2", "--since", "2024", "--until", "2024", params=params, table="Regional/SAINC1")
-        _, (r,), _ = ask("1", "2")
-        self.assertEqual((r["complete"], r["rows"]), (True, 2))
-        _, (r,), _ = ask("1")
+        def answer(line: str, *sent: str) -> dict:
+            rows = [{"Code": f"SAINC1-{n}", "GeoFips": "06000", "GeoName": "X", "TimePeriod": "2024", "CL_UNIT": f"Unit {n}", "UNIT_MULT": "0", "DataValue": n} for n in sent]
+            return {"BEAAPI": {"Results": {"PublicTable": "SAINC1 Invented", "Data": rows, "Notes": [{"NoteRef": "0", "NoteText": "For all"}, {"NoteRef": line, "NoteText": f"Note {line}"}]}}}
+        refused = {"BEAAPI": {"Results": {"Error": {"APIErrorCode": "41", "APIErrorDescription": "Multiple parameter values were supplied"}}}}
+        def ask(one: object, two: object, lines: str = "1,2"):
+            answers = {"GetParameterList": {"BEAAPI": {"Results": params}}, "LineCode=1,2": refused, "LineCode=1%2C2": refused, "LineCode=1&": one, "LineCode=2&": two}
+            return self.run_stats(answers, "bea", "data", "Regional/SAINC1", "--out", self.out, "--filter", "GeoFips=06000", "--filter", f"LineCode={lines}", "--since", "2024", "--until", "2024")
+        code, (r,), err = ask(answer("1", "1"), answer("2", "2"))
+        self.assertEqual((code, r["complete"], r["rows"], r["unit"], r["bea_notes"]), (0, True, 2, "Unit 1; Unit 2", ["For all", "Note 1", "Note 2"]), err)
+        self.assertEqual([u.split("LineCode=")[1][:2] for u in r["source_urls"]], ["1&", "2&"])
+        self.assertNotIn(KEY, str(r))
+        _, (r,), _ = ask(answer("1", "1"), answer("2"))
         self.assertFalse(r["complete"])
         self.assertIn("SAINC1-2", " ".join(r["notes"]))
-        self.assertEqual(ask("1", "2", "3")[0], _http.EXIT_UPSTREAM)
+        self.assertEqual(ask(answer("1", "1"), answer("2", "3"))[0], _http.EXIT_UPSTREAM)  # another line than the one asked for
+        code, records, err = ask(answer("1", "1"), (503, "busy"))
+        self.assertEqual((code, records), (_http.EXIT_UPSTREAM, []))  # half an answer is not saved
+        self.assertIn("asking for line 2", err)
+        self.assertEqual(ask({}, {}, "1,ALL")[0], _http.EXIT_USAGE)
 
     def test_periods_and_lists(self) -> None:
         for r, want in (({"TimePeriod": "2025M7"}, "2025-07"), ({"TimePeriod": "2025Q3"}, "2025-Q3"), ({"Year": "2025", "Quarter": "IV"}, "2025-Q4"), ({"Year": "2025", "Quarter": "2025"}, "2025"), ({"Year": "2025"}, "2025")):
