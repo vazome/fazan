@@ -159,7 +159,9 @@ Country = Callable[[argparse.Namespace, dict[str, str]], Comparison]
 def compare(a: argparse.Namespace, country: Country) -> None:
     events = parse_events(a.event)
     days = {**events, "today": _law._today8()}
-    _save(a.out, events, days, replace(country(a, days), first=min(days.values())))
+    found = country(a, days)
+    ahead = {f"{told}. The words shown for it are those known now": True for day in events.values() if (told := _law.to_come(day))}
+    _save(a.out, events, days, replace(found, first=min(days.values()), gaps=found.gaps | ahead))
 
 
 def add_parser(sub: Any, about: str, country: Country) -> argparse.ArgumentParser:

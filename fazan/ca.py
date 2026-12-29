@@ -641,8 +641,7 @@ def cmd_text(a: argparse.Namespace) -> None:
     dated = re.search(r"-(\d{8})\.html", a.id)  # the day in an address counts
     today = _law._today8()
     asked = _law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of")
-    if asked and asked > today:
-        die(f"{_iso(asked)} is still to come: the files show past days only", EXIT_USAGE, tool=TOOL)
+    _law.refuse_to_come(asked or today)
     book = Book(act)
     day = asked or min(today, book.covered)
     if said:

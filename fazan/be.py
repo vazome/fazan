@@ -483,7 +483,7 @@ def _request(a: argparse.Namespace) -> tuple[Act, str, str]:
 
 def cmd_text(a: argparse.Namespace) -> None:
     act, article, place = _request(a)
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of)
     state = act.status(day)[0]
     if state in ("not_published", "not_yet_in_force"):
         die(f"{act.id} was not in force on {_law._iso_date(day)}: it starts on {_law._iso_date(act.start) if act.start else 'a day Justel does not give'}", EXIT_NOT_FOUND, tool=TOOL)

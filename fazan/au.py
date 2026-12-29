@@ -859,10 +859,7 @@ def _downloaded(stamp: str) -> str:
 def cmd_text(a: argparse.Namespace) -> None:
     number = _named(a)
     dated = re.search(r"/(\d{4}-\d\d-\d\d)(?:/|$)", a.id)  # the day in an address counts
-    today = _law._today8()
-    day = _law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of") or today
-    if day > today:
-        die(f"{_iso(day)} is still to come: a later act can change what the register expects", EXIT_USAGE, tool=TOOL)
+    day = _law.day_asked(a.as_of or (dated[1] if dated else None))
     book = Book(number)
     if a.article:
         key, some = book.find(a.article, [day])
@@ -939,8 +936,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     for day, w in found.items():
         if w.why:
             gaps[w.why] = True
-        if day > today:
-            gaps[f"{_iso(day)} is still to come: the words shown for it are what the register expects now, and a later act can change them"] = True
         if w.state == "in_force" and (told := book.file(w.version).left_out(key)):
             gaps[told] = False
         if w.state == "in_force" and w.version.lacks:

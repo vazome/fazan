@@ -318,15 +318,9 @@ def cmd_search(a: argparse.Namespace) -> None:
         emit(r)
 
 
-def _past(day: str, today: str) -> None:
-    if day > today:
-        die(f"{_law._iso_date(day)} is still to come: nobody can say yet what the law will be", EXIT_USAGE, tool=TOOL)
-
-
 def cmd_text(a: argparse.Namespace) -> None:
     law = _asked(a)
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
-    _past(day, _law._today8())
+    day = _law.day_asked(a.as_of)
     found = law.read([day])[day]
     if why := next((w.unread for w in found if w.unread), ""):
         die(f"{law.cite}: {why}", EXIT_UPSTREAM, tool=TOOL)
@@ -369,7 +363,7 @@ def _where(c: Change) -> str:
 
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
     law = _asked(a)
-    _past(max(days.values()), days["today"])
+    _law.refuse_to_come(max(days.values()))
     names = {day: [n for n, d in days.items() if d == day] for day in sorted(set(days.values()))}
     found = law.read(list(names))
     first, last = min(names), max(names)

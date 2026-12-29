@@ -470,11 +470,6 @@ def _wanted(law: _Law, article: str) -> tuple[str, str]:
 # ---------------- commands ----------------
 
 
-def _past(day: str) -> None:
-    if day > _law._today8():
-        die(f"{_iso(day)} is still to come: nobody can say yet what the law will be", EXIT_USAGE, tool=TOOL)
-
-
 def _court_gaps(law: _Law, pid: str) -> dict[str, bool]:
     told = _rulings(law.number, law.now.version, pid)
     return {f"SINALEVI lists judgments of the Constitutional Chamber that touch this article, and the text can still print what they annulled: {'; '.join(told[-6:])}. Read them": False} if told else {}
@@ -485,8 +480,7 @@ def _head(law: _Law) -> str:
 
 
 def cmd_text(a: argparse.Namespace) -> None:
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
-    _past(day)
+    day = _law.day_asked(a.as_of)
     law = _open(a.id)
     if a.article:
         chosen = [_wanted(law, a.article)]
@@ -559,7 +553,7 @@ def _rules(law: _Law, changes: list[_Act]) -> tuple[list[str], list[dict[str, An
 
 
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
-    _past(max(days.values()))
+    _law.refuse_to_come(max(days.values()))
     law = _open(a.id)
     if not a.article:
         die(f"which article? For example `fazan compare {law.id} 67`", EXIT_USAGE, tool=TOOL)

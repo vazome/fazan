@@ -686,7 +686,7 @@ def _missing(act: Act, article: str, read_ones: Iterable[Wording]) -> None:
 def cmd_text(a: argparse.Namespace) -> None:
     act, article = _request(a)
     dated = re.search(r"/(\d{8})(?=(?:\.html)?(?:[#?]|$))", a.id)  # the day in an address counts
-    day = _law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of or (dated[1] if dated else None))
     found = act.wording(article, day)
     if found.unread:
         die(f"{act.id}: {found.unread}. This does not say that the act was not in force", EXIT_UPSTREAM, tool=TOOL)

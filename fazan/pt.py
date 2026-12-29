@@ -710,7 +710,7 @@ def _partly_later(law: Law, name: str = "") -> str:
 
 def cmd_text(a: argparse.Namespace) -> None:
     law = _request(a)
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of)
     state, _ = law.status(day)
     if state in ("not_published", "not_yet_in_force"):
         die(f"{law.id} was not in force on {_law._iso_date(day)}: it was published on {_law._iso_date(law.published)}" + (f" and starts on {_law._iso_date(law.starts)}" if law.starts else ""), EXIT_NOT_FOUND, tool=TOOL)

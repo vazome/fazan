@@ -146,7 +146,7 @@ class Ee(CountryCase):
         self.docs[SECOND]["row"]["kehtivus"]["lopp"] = "2027-01-31"
         self.docs[SECOND]["xml"] = self.docs[SECOND]["xml"].replace(b"</kehtivuseAlgus>", b"</kehtivuseAlgus><kehtivuseLopp>2027-01-31</kehtivuseLopp>")
         self.add("120112026003", chapter("TASUD", para("4", "Sildumistasu", lg("Tasu on sada eurot."))), "2027-02-01")
-        self.assertTrue(any("starts in the future" in g for g in self.text("4", "2027-03-01")[0]["gaps"]))
+        self.assertTrue(any("starts in the future" in g for g in self.compare("2027-03-01")[0]["gaps"]))
         self.assertEqual(self.text("4", TODAY)[0]["gaps"], [])
 
     def test_not_yet_repealed_and_before_the_act(self) -> None:

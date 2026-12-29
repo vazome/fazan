@@ -665,7 +665,7 @@ def _never(law: Law, article: str) -> None:
 
 def cmd_text(a: argparse.Namespace) -> None:
     dated = re.search(r"[?&]g=(\d{4}-\d\d-\d\d)", a.id) or re.search(r"BWBR\d{7}/(\d{4}-\d\d-\d\d)", a.id)  # the date in an address counts
-    day = _law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of or (dated[1] if dated else None))
     law, article = _request(a)
     version, certain = law.on(day)
     if article:

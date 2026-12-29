@@ -814,7 +814,7 @@ def _missing(book: Book, article: str, read_ones: Iterable[Wording]) -> None:
 def cmd_text(a: argparse.Namespace) -> None:
     act, article = _request(a)
     dated = re.search(r"/(\d{4}-\d\d-\d\d)(?=[/#?]|$)", a.id)  # the day in an address counts
-    day = _law._check_date8(a.as_of or (dated[1] if dated and dated[1] > "0001" else None), "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of or (dated[1] if dated and dated[1] > "0001" else None))
     book = Book(act)
     if day < book.versions[0].begins:
         die(f"{act.id} was not published yet on {_law._iso_date(day)}: that was on {_law._iso_date(book.versions[0].begins)}", EXIT_NOT_FOUND, tool=TOOL)

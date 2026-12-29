@@ -739,9 +739,8 @@ def _request(a: argparse.Namespace) -> tuple[Law, str]:
 
 
 def _past(law: Law, day: str) -> None:
-    if day > _law._today8():
-        coming = next((v.begins for v in law.versions if v.begins > _law._today8()), "")
-        die(f"{_law._iso_date(day)} is still to come: nobody can say yet what the law will be" + (f". The source announces a text from {_law._iso_date(coming)}: {law.link}" if coming else ""), EXIT_USAGE, tool=TOOL)
+    coming = next((v.begins for v in law.versions if v.begins > _law._today8()), "")
+    _law.refuse_to_come(day, f". The source announces a text from {_law._iso_date(coming)}: {law.link}" if coming else "")
 
 
 def _missing(law: Law, article: str, read: Iterable[Wording]) -> None:

@@ -718,10 +718,7 @@ def _all_of(book: Book, day: str) -> list[Wording]:
 def cmd_text(a: argparse.Namespace) -> None:
     number, inner = _asked(a)
     dated = re.search(r"@(\d{4}-\d\d-\d\d)", a.id)  # the day in an address counts
-    today = _law._today8()
-    day = _law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of") or today
-    if day > today:
-        die(f"{_iso(day)} is still to come: the data have no text for it", EXIT_USAGE, tool=TOOL)
+    day = _law.day_asked(a.as_of or (dated[1] if dated else None))
     _with_book(number, lambda book: _save_text(a, book, a.article or inner, day))
 
 
@@ -771,8 +768,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     number, inner = _asked(a)
     if not a.article and not inner:
         die(f"which section? For example `fazan compare hk/{number} 1` or `fazan compare hk/{number} \"Schedule 1\"`", EXIT_USAGE, tool=TOOL)
-    if late := [d for d in days.values() if d > days["today"]]:
-        die(f"{_iso(late[0])} is still to come: the data have no text for it", EXIT_USAGE, tool=TOOL)
+    _law.refuse_to_come(max(days.values()))
     return _with_book(number, lambda book: _compared(book, a.article or inner, days))
 
 

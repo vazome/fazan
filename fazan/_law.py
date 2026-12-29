@@ -160,6 +160,22 @@ def _check_date8(val: str | None, flag: str) -> str | None:
     return clean
 
 
+def to_come(day: str, more: str = "") -> str:
+    """Why nobody can give the law of this day yet, "" for today and every day before it."""
+    return f"{_iso_date(day)} is still to come: nobody can say yet what the law will be{more}" if day > _today8() else ""
+
+
+def refuse_to_come(day: str, more: str = "") -> str:
+    if told := to_come(day, more):
+        die(told, EXIT_USAGE, tool=TOOL)
+    return day
+
+
+def day_asked(given: str | None, flag: str = "--as-of") -> str:
+    """The day for which a text of the law is asked: today when none is given, and never one still to come, for which any source would give today's words."""
+    return refuse_to_come(_check_date8(given, flag) or _today8())
+
+
 def _iso_date(date8: str) -> str:
     return f"{date8[:4]}-{date8[4:6]}-{date8[6:8]}"
 

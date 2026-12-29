@@ -641,7 +641,7 @@ def cmd_search(a: argparse.Namespace) -> None:
 
 def cmd_text(a: argparse.Namespace) -> None:
     act = _request(a)
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of)
     number = asked_number(a.article) if a.article else ""
     if a.article:
         found = [wording(act, number, day)]

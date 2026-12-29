@@ -625,11 +625,6 @@ def _printed(pid: str, label: str, w: Wording) -> str:
     return "\n".join([heading(f"{pid} — {label}{title}", [w.mark]), *(w.lines or ((UNREAD,) if w.unread else (NOTHING,))), *([""] if notes else []), *(NOTE + n for n in notes)])
 
 
-def _past(day: str) -> None:
-    if day > _law._today8():
-        die(f"{_law._iso_date(day)} is still to come: nobody can say yet what the law will be", EXIT_USAGE, tool=TOOL)
-
-
 def _label(act: Law, pid: str, found: Iterable[Wording]) -> str:
     """The name of the article. Ends the run when no version read has it."""
     for w in found:
@@ -646,8 +641,7 @@ def _label(act: Law, pid: str, found: Iterable[Wording]) -> str:
 
 
 def cmd_text(a: argparse.Namespace) -> None:
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
-    _past(day)
+    day = _law.day_asked(a.as_of)
     act, pid = _opened(a)
     reader = Reader(act)
     held = max((n for n, d in enumerate(act.days) if d <= day), default=0)
@@ -686,7 +680,7 @@ def cmd_text(a: argparse.Namespace) -> None:
 
 
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
-    _past(max(days.values()))
+    _law.refuse_to_come(max(days.values()))
     act, pid = _opened(a)
     if not pid:
         die(f"which article? For example `fazan compare {act.id} 24`", EXIT_USAGE, tool=TOOL)

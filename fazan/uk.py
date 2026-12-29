@@ -431,7 +431,7 @@ def _provision_of(act: str, path: str, article: str | None, day: str) -> tuple[s
 def cmd_text(a: argparse.Namespace) -> None:
     act, path = _request(a)
     dated = re.search(r"/(\d{4}-\d\d-\d\d)(?:/|$)", a.id)  # the date in an address counts
-    day = _law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of or (dated[1] if dated else None))
     if path or a.article:
         path, found = _provision_of(act, path, a.article, day)
         page = found[0].page

@@ -414,7 +414,7 @@ def _pending(changes: list[Change], version: Version, day: str, key: str) -> lis
 def cmd_text(a: argparse.Namespace) -> None:
     act, article = _request(a)
     dated = re.search(r"/(\d{8})(?=[/#]|$)", a.id)  # the day and the language of an address count
-    day = _law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of or (dated[1] if dated else None))
     if spoken := re.search(r"/(de|fr|it)/?(?=#|$)", a.id):
         a.lang = a.lang or spoken[1]
     a.lang = a.lang or "de"

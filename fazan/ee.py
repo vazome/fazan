@@ -667,7 +667,7 @@ def _request(a: argparse.Namespace) -> tuple[Law, str]:
 
 def cmd_text(a: argparse.Namespace) -> None:
     law, number = _request(a)
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of)
     missing: list[str] | None = []  # a version holds every change in force: the gazette publishes it with the act that makes the change
     if law.asked.as_published:
         doc, missing = law.asked, None

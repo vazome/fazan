@@ -849,11 +849,6 @@ def _absent(act: Act, number: str, found: Iterable[Wording]) -> None:
 # ---------------- commands ----------------
 
 
-def _past(day: str) -> None:
-    if day > _law._today8():
-        die(f"{_iso(day)} is still to come: nobody can say yet what the law will be", EXIT_USAGE, tool=TOOL)
-
-
 def _rulings(act: Act, since: str) -> dict[str, bool]:
     late = [a for a in sorted(act.related("Orzeczenie TK"), key=_key) if _key(a)[0] >= int(since[:4])]
     return {f"judgments of the Constitutional Tribunal are linked to {act.id} since {since[:4]}, and it was not looked up which articles they are about: {_acts(late)}": False} if late else {}
@@ -864,7 +859,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     if not a.article:
         die(f"which article? For example `fazan compare {act.id} 25`", EXIT_USAGE, tool=TOOL)
     number = asked_number(a.article)
-    _past(max(days.values()))
+    _law.refuse_to_come(max(days.values()))
     found = {day: wording(act, number, day) for day in sorted(set(days.values()))}
     _absent(act, number, found.values())
     first, last = min(found), max(found)
@@ -927,8 +922,7 @@ def cmd_search(a: argparse.Namespace) -> None:
 
 def cmd_text(a: argparse.Namespace) -> None:
     act = _act(a.id)
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
-    _past(day)
+    day = _law.day_asked(a.as_of)
     if a.article:
         numbers = [asked_number(a.article)]
     else:

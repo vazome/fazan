@@ -174,19 +174,13 @@ def _printed(code: str, p: Provision, w: Wording) -> str:
 Read = Callable[[str, "str | None"], Law]  # (what was asked, --article) -> the act, with only the provision asked for when there is one
 
 
-def _past(day: str) -> None:
-    if day > _law._today8():
-        die(f"{_law._iso_date(day)} is still to come: nobody can say yet what the law will be", EXIT_USAGE, tool=TOOL)
-
-
 def _twice(law: Law) -> dict[str, bool]:
     same = law.provisions
     return {f"{law.id} has {len(same)} texts with the number {same[0].label}, in different parts of it: say which one is about your case": False} if len(same) > 1 else {}
 
 
 def _text(a: argparse.Namespace, code: str, read: Read) -> None:
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
-    _past(day)
+    day = _law.day_asked(a.as_of)
     law = read(a.id, a.article)
     label = law.provisions[0].label if law.one else ""
     found = [(p, on(law, p, day)) for p in law.provisions]
@@ -221,7 +215,7 @@ def _text(a: argparse.Namespace, code: str, read: Read) -> None:
 
 
 def _comparison(a: argparse.Namespace, days: dict[str, str], code: str, read: Read) -> applicable.Comparison:
-    _past(max(days.values()))
+    _law.refuse_to_come(max(days.values()))
     law = read(a.id, a.article)
     if not law.one:
         die(f"which provision? For example `fazan compare {law.id} {PLACES[code].article}`", EXIT_USAGE, tool=TOOL)

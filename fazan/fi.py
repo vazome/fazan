@@ -422,7 +422,7 @@ def _request(a: argparse.Namespace) -> tuple[Act, str]:
 
 def cmd_text(a: argparse.Namespace) -> None:
     act, article = _request(a)
-    day, today = _law._check_date8(a.as_of, "--as-of") or _law._today8(), _law._today8()
+    day, today = _law.day_asked(a.as_of), _law._today8()
     state, mark = act.status(day)
     if state in ("not_published", "not_yet_in_force", "not_in_force"):
         die(f"{act.id} was not in force on {_law._iso_date(day)}: {mark.partition(': ')[2]}. For its words name a day on which it was", EXIT_NOT_FOUND, tool=TOOL)

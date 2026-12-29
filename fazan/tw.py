@@ -542,11 +542,6 @@ def _request(a: argparse.Namespace) -> tuple[Law, Key | None]:
     return Law(named.id.removeprefix("tw/")), _wanted(said) if said else None
 
 
-def _past(day: str) -> None:
-    if day > _law._today8():
-        die(f"{_law._iso_date(day)} is still to come: nobody can say yet what the law will be", EXIT_USAGE, tool=TOOL)
-
-
 def _known(law: Law, key: Key, found: Iterable[Wording]) -> None:
     """Ends the run when the act never had this article."""
     if any(w.lines or w.unread or w.text >= 0 for w in found):
@@ -596,8 +591,7 @@ def cmd_search(a: argparse.Namespace) -> None:
 
 
 def cmd_text(a: argparse.Namespace) -> None:
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
-    _past(day)
+    day = _law.day_asked(a.as_of)
     law, key = _request(a)
     if key:
         keys = [key]
@@ -693,7 +687,7 @@ def _rules(law: Law, key: Key, first: str, last: str) -> tuple[list[tuple[Key, W
 
 
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
-    _past(max(days.values()))
+    _law.refuse_to_come(max(days.values()))
     law, key = _request(a)
     if not key:
         die(f"which article? For example `fazan compare {law.id} 24`, or 9-1 for 第九條之一", EXIT_USAGE, tool=TOOL)

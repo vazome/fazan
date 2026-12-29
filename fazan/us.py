@@ -471,10 +471,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         return usc.cmd_text(a)
     place, said = _named(a)
     dated = re.search(r"/on/(\d{4}-\d\d-\d\d)/", a.id)  # the date in an address counts
-    today = _law._today8()
-    day = _law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of") or today
-    if day > today:
-        die(f"{_law._iso_date(day)} is still to come: eCFR shows past days only", EXIT_USAGE, tool=TOOL)
+    day = _law.day_asked(a.as_of or (dated[1] if dated else None))
     covered = _covered(place.title)
     shown = min(day, covered)
     if said:
@@ -556,7 +553,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     place, said = _named(a)
     if not said:
         die(f"which section? For example `fazan compare {place.act} {place.part}.1` or `fazan compare {place.act} \"appendix A\"`", EXIT_USAGE, tool=TOOL)
-    covered, today = _covered(place.title), days["today"]
+    covered = _covered(place.title)
     place, versions = _provision(place, said)
     gaps: dict[str, bool] = {COURTS: False}
     names = {day: [n for n, d in days.items() if d == day] for day in sorted(set(days.values()))}
@@ -567,8 +564,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
             found[day] = _without_words(place.name, place.kind, "unknown", f"CHECK: eCFR has nothing from before {FIRST}")
             gaps[_before(place, day)] = True
             continue
-        if day > today:
-            gaps[f"{_law._iso_date(day)} is still to come: the words shown for it are those of today"] = True
         now = next((v for v in reversed(versions) if v.day <= min(day, covered)), None)
         if now not in read:
             read[now] = _on(place, versions, min(day, covered))

@@ -724,7 +724,7 @@ def cmd_text(a: argparse.Namespace) -> None:
 
 
 def save_text(a: argparse.Namespace, law: Law) -> None:
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of)
     gaps: list[str] = []
     if a.article:
         norms = _wordings(law, a.article)

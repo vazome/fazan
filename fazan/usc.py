@@ -620,10 +620,7 @@ def _beyond(s: Section, day: str) -> str:
 
 
 def cmd_text(a: argparse.Namespace) -> None:
-    today = _law._today8()
-    day = _law._check_date8(a.as_of, "--as-of") or today
-    if day > today:
-        die(f"{_law._iso_date(day)} is still to come: the US Code shows past days only", EXIT_USAGE, tool=TOOL)
+    day = _law.day_asked(a.as_of)
     s = _named(a)
     _exists(s, [day])
     w = s.on(day)
@@ -725,8 +722,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     gaps: dict[str, bool] = {COURTS: False}
     found: dict[str, Wording] = {}
     for day in names:
-        if day > today:
-            gaps[f"{_law._iso_date(day)} is still to come: the words shown for it are those of today"] = True
         found[day] = s.on(min(day, today))
     first, last = min(names), max(names)
     # A page read for one day can tell more about another, so each day is asked again with all of them.

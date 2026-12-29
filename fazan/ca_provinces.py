@@ -378,11 +378,6 @@ def ranked(rows: Iterable[dict[str, str]], query: str) -> list[dict[str, str]]:
     return sorted(held, key=lambda r: (bool(re.fullmatch(r"\w\w-\w\w/\d{6}", r["id"])), len(r["title"]), r["title"]))
 
 
-def _past(day: str) -> None:
-    if day > _law._today8():
-        die(f"{_law._iso_date(day)} is still to come: nobody can say yet what the law will be", EXIT_USAGE, tool=TOOL)
-
-
 def _late(law: Law) -> str:
     return f"the publisher has worked in the changes up to {_law._iso_date(law.covered)}; later ones are not known here"
 
@@ -400,7 +395,7 @@ def _missing(law: Law, key: str) -> None:
 
 def cmd_text(a: argparse.Namespace) -> None:
     asked = _law._check_date8(a.as_of, "--as-of")
-    _past(asked or _law._today8())
+    _law.refuse_to_come(asked or _law._today8())
     law, key = _asked(a)
     day = asked or min(_law._today8(), law.covered)
     if key:
@@ -454,7 +449,7 @@ def _speaks_of(unit: Unit, key: str) -> bool:
 
 
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
-    _past(max(days.values()))
+    _law.refuse_to_come(max(days.values()))
     law, key = _asked(a)
     if not key:
         die(f"which section? For example `fazan compare {law.id} {law.region.article}`", EXIT_USAGE, tool=TOOL)

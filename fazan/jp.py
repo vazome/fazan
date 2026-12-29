@@ -535,10 +535,7 @@ def _in_a_file_name(name: str) -> str:
 
 def cmd_text(a: argparse.Namespace) -> None:
     law, wanted, dated = _request(a)
-    today = _law._today8()
-    day = _law._check_date8(a.as_of or dated or None, "--as-of") or today
-    if day > today:
-        die(f"{_law._iso_date(day)} lies ahead. e-Gov only estimates when coming changes start, so no text can be given as the law of that day", EXIT_USAGE, tool=TOOL)
+    day = _law.day_asked(a.as_of or dated or None)
     state, mark = law.status(day)
     version = law.at(day)
     if version is None:

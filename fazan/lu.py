@@ -594,7 +594,7 @@ def cmd_text(a: argparse.Namespace) -> None:
     book, article = _request(a)
     act = book.act
     dated = re.search(r"/(\d{8})(?=[/#]|$)", a.id)  # the day of an address counts
-    day = _law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of or (dated[1] if dated else None))
     if act.status(day)[0] in ("not_published", "not_yet_in_force"):
         die(f"{act.id} was not in force on {_law._iso_date(day)}: it starts on {_law._iso_date(act.starts)}", EXIT_NOT_FOUND, tool=TOOL)
     version, why = book.held(day)
