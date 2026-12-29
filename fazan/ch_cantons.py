@@ -252,8 +252,7 @@ class Law:
         self.canton, self.number, self.lang = canton, number, lang
         self.id = f"{canton.code}/{number}"
         self.site = f"https://{HOSTS[canton.code]}"
-        # The laws of the communes of Basel-Stadt have a space in their number: "RiE 440.100".
-        self.path = quote(number.replace("-", " ", 1) if canton.code == "ch-bs" else number, safe="")
+        self.path = _path(canton.code, number)
         self.read: dict[int, tuple[Text, str, str, bytes]] = {}
         self.data = self._get()
         spoken = [str(x["language"]["iso639_1_code"]) for x in self.data["selected_version"].get("available_languages") or []]
@@ -414,11 +413,17 @@ def _named(changes: Iterable[Change]) -> str:
     return "; ".join(listed[:MAX_NAMED]) + (f"; and {len(listed) - MAX_NAMED} more" if len(listed) > MAX_NAMED else "")
 
 
-def open_law(canton: Region, number: str, lang: str) -> Law:
-    if canton.code != "ch-zh":
-        return Law(canton, number, lang)
+def _apart(canton: str) -> Any:
+    """The module of a canton whose collection does not run on LexWork, with its own `Law`, `find_laws` and `asked`; None for the others."""
+    if canton != "ch-zh":
+        return None
     from fazan import ch_zh  # it builds on this module
-    return ch_zh.Law(canton, number, lang)
+    return ch_zh
+
+
+def open_law(canton: Region, number: str, lang: str) -> Law:
+    own = _apart(canton.code)
+    return (own.Law if own else Law)(canton, number, lang)
 
 
 HOSTS = {code: re.search(r"https://([\w.-]+)", r.credit)[1] for code, r in CANTONS.items()}
@@ -441,11 +446,15 @@ def _number(canton: str, systematic: str) -> str:
     return systematic.replace(" ", "-").replace("/", ".") if canton in ("ch-gl", "ch-bs") else systematic
 
 
+def _path(canton: str, number: str) -> str:
+    """A number of Fazan in an address of the site, which keeps the space of Basel-Stadt."""
+    return quote(number.replace("-", " ", 1) if canton == "ch-bs" else number, safe="")
+
+
 def find_laws(canton: str, query: str, lang: str = "de") -> list[dict[str, str]]:
     """Laws with these words in their title, those in force first."""
-    if canton == "ch-zh":
-        from fazan import ch_zh
-        return ch_zh.find_laws(query, lang)
+    if own := _apart(canton):
+        return own.find_laws(query, lang)
     url = f"https://{HOSTS[canton]}/api/{lang}/texts_of_law/lightweight_index"
     status, body, _, _ = cached_get(url, params={"show_abrogated": "true"}, headers={"Accept": "application/json"}, timeout=60.0, ttl_s=_law.FRESH_S, min_interval_s=1.0, tool=TOOL)
     data = _json(status, body, url)
@@ -456,7 +465,8 @@ def find_laws(canton: str, query: str, lang: str = "de") -> list[dict[str, str]]
     for r in (r for rows in data.values() for r in rows):
         title, over = _flat(str(r.get("title") or "")), bool(r.get("abrogated"))
         if all(w in title.lower() for w in words):
-            row = {"id": f"{canton}/{_number(canton, str(r['systematic_number']))}", "title": title, "citation_url": f"https://{HOSTS[canton]}/app/{lang}/texts_of_law/{quote(_number(canton, str(r['systematic_number'])) if canton == 'ch-gl' else str(r['systematic_number']), safe='')}"}
+            number = _number(canton, str(r["systematic_number"]))
+            row = {"id": f"{canton}/{number}", "title": title, "citation_url": f"https://{HOSTS[canton]}/app/{lang}/texts_of_law/{_path(canton, number)}"}
             exact = re.search(rf"(?<!\w){re.escape(query.lower())}(?!\w)", title.lower())
             out.append(((over, not exact, bool(re.match(r"(?:Voll\w+)?(?:verordnung|reglement|beschluss|ordonnance|règlement|arrêté)", title, re.I)), len(title)), {**row, **({"vigencia_agotada": "S"} if over else {})}))
     return [row for _, row in sorted(out, key=lambda o: o[0])]
@@ -485,8 +495,8 @@ def _request(a: argparse.Namespace) -> tuple[Law, str]:
     if a.source in CANTONS and found.source != a.source:
         die(f"{a.id} is a law of {CANTONS[found.source].name}: ask `fazan law {found.source}`", EXIT_USAGE, tool=TOOL)
     spoken = re.search(r"://[^/]+/(?:app|api)/(de|fr|it)/|/data/[^/]+/(de|fr|it)\b", a.id)
-    if found.source == "ch-zh" and a.article:  # it writes "§ 17 a" for what others print as § 17a, and has annexes in the same file
-        a.article = re.sub(r"^(\W*(?:art\w*\.?\s*)?\d+) ([a-z])(?![\w.])", r"\1\2", re.sub(r"^(anh[aä]nge?)\s+(\w+)$", r"\1-\2", a.article.strip(), flags=re.I), flags=re.I)
+    if a.article and (own := _apart(found.source)):
+        a.article = own.asked(a.article)
     lang = a.lang or (spoken[1] or spoken[2] if spoken else "de")
     return open_law(CANTONS[found.source], found.id.partition("/")[2], lang), a.article or ""
 
