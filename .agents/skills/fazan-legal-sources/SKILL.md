@@ -27,7 +27,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Spanish law | `fazan search <words>`, `fazan law boe text <BOE-ID> --as-of YYYY-MM-DD --article "10,66 ter"` | [spain.md](references/spain.md) |
 | Constitutional Court, Catalan law, data protection | `fazan law es tc\|dogc\|aepd search\|text` | [spain.md](references/spain.md) |
 | Supreme Court and other Spanish courts (CENDOJ) | open it yourself in a browser that the user sees, one judgment at a time | [spain.md](references/spain.md) |
-| EU law and EU Court | `fazan law eu search "<words>" [--sector 6]`, `fazan law eu text <CELEX> --as-of YYYY-MM-DD --lang ENG` | [eu.md](references/eu.md) |
+| EU law and EU Court | `fazan law eu search "<words>" [--sector 6]`, `fazan law eu text <CELEX> --article 15,16 --as-of YYYY-MM-DD --lang ENG` | [eu.md](references/eu.md) |
 | European Parliament, infringement procedures | `fazan law eu ep`, `fazan law eu infringements` | [eu.md](references/eu.md) |
 | UK acts and instruments | `fazan search --uk <words>`, `fazan law uk text ukpga/2015/15 --article 9 --as-of YYYY-MM-DD` | [uk.md](references/uk.md) |
 | UK tribunals (employment, benefits, tax, asylum support, rents) and CMA cases; no courts | `fazan law uk-tribunals search "<words>" [--kind KIND]`, `fazan law uk-tribunals text "[2023] UKUT 104 (AAC)"` | [uk.md](references/uk.md) |
@@ -55,6 +55,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 - **A `LEAD` is not evidence.** Its days and acts can be wrong or missing, and an old law can be absent. Use it to open the official text, and take every date from there. Search in the language of the law; if the full name finds nothing, try the abbreviation. The words go to GitHub's search: never put names or facts of the case in them.
 - `fazan law eu search --author EDPS` lists what an EU body published, newest first.
 - **For a case with dates**, `fazan compare` (skill `fazan-legal-research`) fetches the wording of every date at once. Use `fazan law ... text` for whole acts, judgments and general questions.
+- **`fazan law <source> text <number> --article "5,7"` prints the words of the articles**, their notes and marks, and the receipt of each file: no need to open the file. Then read its line `RULES ON TIME`: it names the transitional and final provisions that were not printed, and one of them can send your case to other words. `NOT SHOWN` gives the file and line of what was cut. For an article that is not there it lists the nearest names and chooses none.
 - **Read the last line of JSON, the receipt**, and the warnings above it. It names only `path`, `act_status`, number, date and address, and whatever is not as usual: an `act_status` other than `in_force`, and any other field, needs a look before you cite. `--json` prints the full record.
 - **Never scrape `eur-lex.europa.eu`** and never loop over search results of DOGC, CENDOJ, ecoi.net or AEPD: one document at a time, for a question.
 - **Exit codes:** `0` ok, `1` blocked or changed, `2` usage, `3` not found or no translation, `4` upstream or rate limit, `5` credentials needed, `6` an error in Fazan itself (say so; it tells nothing about the source).

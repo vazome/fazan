@@ -469,7 +469,7 @@ def cmd_compare(a: argparse.Namespace) -> None:
     asked = _requests(a.what)
     dates = [part for name, day in events.items() for part in ("--event", f"{name}={_iso_date(day)}")]
 
-    from fazan import _http, law
+    from fazan import _http, article as article_names, law
     from fazan.applicable import gap_id
 
     def one(request: tuple[str, str | None]) -> tuple[dict[str, Any] | None, list[str], int]:
@@ -478,7 +478,8 @@ def cmd_compare(a: argparse.Namespace) -> None:
         kind = recognise(act).source
         run = law.run([kind, "applicable", act, *(["--article", article] if article else []), *dates, *(["--lang", a.lang] if kind == "eu" else [])], out=folder / "sources")
         if run.code:
-            return None, [run.error, *(line for line in run.said if line != run.error)], run.code
+            near = article_names.nearest(kind, act, article, run, law.run)
+            return None, [run.error, *(line for line in run.said if line != run.error), *near], run.code
         record = {**run.records[-1]}
         record["path"] = f"sources/{Path(record['path']).name}"
         # Its open points are in the comparison already, and a wait for a site is over.

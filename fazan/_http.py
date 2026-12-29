@@ -79,6 +79,8 @@ class Call:
     error: str = ""  # why it failed
     command: list[str] = field(default_factory=list)  # for the record of a saved file
     no_cache: bool = False
+    echo: bool = False  # its warnings are printed too, as they come
+    offline: bool = False  # only pages that this run has fetched, or the cache holds: anything else ends the call
 
 
 class _Context(threading.local):
@@ -90,25 +92,27 @@ _CTX = _Context()
 
 
 @contextlib.contextmanager
-def capture_call(command: list[str], *, no_cache: bool = False) -> Iterator[Call]:
+def capture_call(command: list[str], *, no_cache: bool = False, echo: bool = False, offline: bool = False) -> Iterator[Call]:
     """Collect what this thread, and the workers it starts through with_ctx, would print."""
     prev = _CTX.call, _CTX.run_state
-    _CTX.call = call = Call(command=command, no_cache=no_cache)
+    _CTX.call = call = Call(command=command, no_cache=no_cache, echo=echo, offline=offline)
     try:
         yield call
     finally:
         _CTX.call, _CTX.run_state = prev
 
 
-def call_command(command: list[str], run: Callable[[], None], *, no_cache: bool = False) -> Call:
+def call_command(command: list[str], run: Callable[[], None], **how: bool) -> Call:
     """Run a command in this process: its records, everything it said, and the error that really ended it."""
-    with capture_call(command, no_cache=no_cache) as call:
+    with capture_call(command, **how) as call:
         try:
             run()
         except SystemExit as exc:
             call.code = exc.code if isinstance(exc.code, int) else EXIT_BLOCKED if exc.code else EXIT_OK
             if call.code:
                 call.error = exc.reason if isinstance(exc, Stop) else f"exit {call.code}"
+        except BrokenPipeError:  # the reader of the screen has gone, as after `| head`: no fault of ours
+            raise
         except Exception as exc:
             at = [f for f in traceback.extract_tb(exc.__traceback__) if Path(f.filename).parent == Path(__file__).parent][-1]
             call.code, call.error = EXIT_INTERNAL, f"{OWN_FAULT}: {type(exc).__name__}: {exc} ({Path(at.filename).name}:{at.lineno})"
@@ -147,7 +151,7 @@ class Stop(SystemExit):
 def _say(line: str) -> None:
     if _CTX.call:
         _CTX.call.said.append(line)
-    else:
+    if not _CTX.call or _CTX.call.echo:
         receipt.note(line)
         print(line, file=sys.stderr, flush=True)
 
@@ -849,6 +853,8 @@ def cached_get(
                     run_slot.append((hit, True))
                 return hit
 
+        if _CTX.call and _CTX.call.offline:
+            raise Stop(EXIT_UPSTREAM, f"not fetched yet: {without(url, tuple((secret or {}).values()))}")
         host = urlsplit(url).hostname or "default"
         last_err: str | None = None
         req_timeout = httpx.Timeout(timeout, connect=20.0)

@@ -27,7 +27,7 @@ fazan check                                                  # after writing ans
 Pick the route that fits what the user gave you:
 
 - **Dated case (default):** `fazan new` -> `search` -> `compare` -> `deadline` (for any time limit) -> write `answer.md` -> `check` (+ `review` and `check --require-review` when money, housing, a penalty, a court filing, or a deadline is at stake).
-- **General question (`--general`):** today's law without dated case facts (`fazan new topic --general`, then `fazan law ... text`).
+- **General question (`--general`):** today's law without dated case facts (`fazan new topic --general`, then `fazan law ... text <number> --article 5,7`, which prints the words and names the rules on time: read those that can touch the question).
 - **Audit an existing draft (`review-only`):** the user supplies a draft, letter, or legal note to check. Save their original untouched as `draft.md` (never silently rewrite it), run `fazan new` + `compare` + `deadline` for every rule and date it relies on, and write a sentence-by-sentence audit in `answer.md` (`supported` / `partly` / `wrong` / `no source`). Refer to draft sentences by number or paraphrase without double quotes or `>` (reserve quotation marks strictly for verbatim quotes from official sources; naming `draft.md` is allowed), then run `fazan check`.
 
 **Never silently drop a requested source, date, or check.** Disclosing a limit does not waive a check that could have been run.

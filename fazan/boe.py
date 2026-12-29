@@ -481,6 +481,9 @@ def _resolve_boe_articles(blocks: list[dict[str, Any]], spec: str, boe_id: str) 
                 for b, ntit in indexed
                 if norm in ntit
             ][:5]
+            if not hints and (kind := _DISP_PREFIX.get(dm[1]) if dm else next((name for name in _DISP_PREFIX.values() if norm.startswith(name[:-1])), None)):
+                hints = [f"{b.get('id')} ({b.get('titulo')})" for b, ntit in indexed if ntit.startswith(kind[:-1])]  # every one of its kind
+                hints = hints or [f"no {kind}, but {', '.join(str(b.get('titulo')) for b, ntit in indexed if ntit.startswith('disposicion')) or 'no disposiciones at all'}"]
             hint_s = f" Closest matches: {', '.join(hints)}" if hints else ""
             die(f"{boe_id} has no article {raw!r}.{hint_s or f' `fazan law boe index {boe_id}` lists its articles.'}", EXIT_NOT_FOUND, tool=TOOL)
         if len(matches) > 1:

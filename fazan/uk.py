@@ -476,6 +476,19 @@ def _rule_places(notes: Iterable[Note], first: str) -> list[tuple[str, str, str]
     return list(dict.fromkeys(place for _, place in sorted(out, key=lambda o: o[0])))
 
 
+def contents(act: str) -> list[tuple[str, str]]:
+    """(what --article takes, title) of every provision that the contents of an act name."""
+    found = split_reference(act)
+    page = _fetch(found[0], "contents") if found else None
+    out: dict[str, str] = {}
+    for item in [] if page is None else page.root.iter("{*}ContentsItem", "{*}ContentsSchedule"):
+        named = split_reference(item.get("IdURI", "").partition("/id/")[2])
+        title = item.find("{*}ContentsTitle")
+        if named and re.match(r"(?:section|article|regulation|rule|schedule)\b", named[1]):
+            out.setdefault(named[1].replace("/", " "), "" if title is None else " ".join("".join(title.itertext()).split()))
+    return list(out.items())
+
+
 def _own_rules(act: str) -> list[tuple[str, str, str]]:
     """The provisions of an act on its own start: an instrument says there to which contracts or cases it applies."""
     page = _fetch(act, "contents")

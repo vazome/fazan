@@ -77,6 +77,8 @@ cd studies/consumer-rule
 fazan law boe text BOE-A-2007-20555 --article 102
 ```
 
+It prints the words with the notes of the editors, and names the transitional and final provisions of the law that it did not print. Several articles go in one call: `--article "102,103"`.
+
 For another country, US state, or region, replace `boe` with its code (for example `fazan law uk text ukpga/2015/15 --article 9`).
 
 ### Search other countries, the EU, or the UK

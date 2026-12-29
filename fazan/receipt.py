@@ -85,7 +85,9 @@ def short(record: dict[str, Any]) -> dict[str, Any]:
     if _old(record):
         shown["retrieved_at"] = record["retrieved_at"]
     if "corrigenda" in shown and isinstance(shown["corrigenda"], list):
-        shown["corrigenda"] = [c for c in shown["corrigenda"] if not c.get("listed_in_text")]
+        shown["corrigenda"] = [c for c in shown["corrigenda"] if not c.get("listed_in_text") and not any(str(c.get("celex") or c.get("id")) in line for line in said)]
+        if not shown["corrigenda"]:
+            del shown["corrigenda"]
     told_here = {}
     if one_screen():
         told_here = {"warnings_above": [_begin(line, record) for line in dict.fromkeys(said)]} if said else {}

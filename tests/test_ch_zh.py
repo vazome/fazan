@@ -138,6 +138,7 @@ SEARCH = f"{ch_zh.SEARCH}?includeRepealedEnactments=on&referenceNumber=999.1"
 
 
 class Zurich(CountryCase):
+    not_alone = ("Übergangsbestimmung zur Änderung vom 7. Juni 2022",)
     module, act, article, place = ch_cantons, "ch-zh/999.1", "4", "ch-zh"
 
     def setUp(self) -> None:
