@@ -15,6 +15,7 @@ import html
 import io
 import json
 import re
+import textwrap
 from typing import Any, Callable, Iterable
 import unicodedata
 from urllib.parse import urlencode
@@ -74,6 +75,7 @@ class Court:
     by_hand: str = ""
     undated: str = ""  # why it cannot be asked by days
     most: int = MOST  # so many decisions it shows at most
+    most_of: str = ""  # when `most` counts something broader than decisions (e.g. mixed site pages)
 
 
 @dataclass(frozen=True)
@@ -624,6 +626,7 @@ COURTS = {
         "Conseil constitutionnel (https://www.conseil-constitutionnel.fr)", "Free to copy: name the site, the number and the day, and do not change the words", "2023-849 DC", _fr_parse, _fr_read, _fr_search,
         "all the words are on the page, and other forms of a word can count too; a phrase stands in quotes",
         undated="the search of the Conseil constitutionnel is not asked by days here: leave out --from and --to, and look at the day of each result", most=FR_SHOWN,
+        most_of="site pages (comments and other pages included)",
     ),
     "it": Court(
         "Corte costituzionale (Italy)", "Italian", "not said: open data of the court",
@@ -724,25 +727,71 @@ def _and(codes: list[str]) -> str:
     return " and ".join(filter(None, (", ".join(codes[:-1]), codes[-1])))
 
 
+def _court_entry(code: str, text: str) -> str:
+    return "\n".join(textwrap.wrap(f"{code:<10}{text}", 100, initial_indent="  ", subsequent_indent=" " * 12, break_on_hyphens=False))
+
+
+def _search_entry(code: str, c: Court) -> str:
+    limits: list[str] = []
+    if c.search is not None:
+        if c.undated:
+            limits.append("no --from/--to")
+        if c.most_of:
+            limits.append(f"only decisions among the first {c.most} {c.most_of}")
+        elif c.most < MOST:
+            limits.append(f"at most {c.most} results")
+    tail = ""
+    if limits:
+        joined = "; ".join(limits)
+        tail = f" {joined[0].upper()}{joined[1:]}."
+    return _court_entry(code, f"{c.name}: {c.about}.{tail}")
+
+
 def register(top: Any, name: str, prefix: str, courts: dict[str, Court], about: str) -> None:
     """The commands `fazan law <name> search|text` over a table of courts."""
     by_hand, undated = ([code for code, c in courts.items() if held(c)] for held in (lambda c: c.search is None, lambda c: c.undated))
     days = f" (not for {_and(undated)})" if undated else ""
-    first, *more = sorted((c.most, code) for code, c in courts.items() if c.most < MOST)
-    shown = f"; {first[1]} shows {first[0]} at most" + "".join(f", {code} {most}" for most, code in more)
-    names = "; ".join(f"{code} = {c.name}" for code, c in courts.items())
-    sub = top.add_parser(name, help=f"{about}, by words or by number ({', '.join(courts)})").add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("search", help="Find decisions by words in their text", description=f"Lists the first decisions that the site finds. {names}. " + " ".join(f"{code}: {c.about}." for code, c in courts.items()))
-    p.add_argument("country", choices=list(courts), help=f"{_and(by_hand)} cannot be searched here: a person has to search on the site, and `text` reads what was found" if by_hand else None)
+    capped = sorted((c.most, code, c) for code, c in courts.items() if c.most < MOST or c.most_of)
+    parts = [
+        f"{code} only decisions among its first {most} {c.most_of}"
+        if c.most_of
+        else (f"{code} shows {most} at most" if i == 0 else f"{code} {most}")
+        for i, (most, code, c) in enumerate(capped)
+    ]
+    shown = f"; {', '.join(parts)}" if parts else ""
+    search_lines = "\n".join(_search_entry(code, c) for code, c in courts.items())
+    text_lines = "\n".join(_court_entry(code, f"{c.name}: e.g. {c.example!r}") for code, c in courts.items())
+    sub = top.add_parser(
+        name,
+        help=f"{about}, by words or by number ({', '.join(courts)})",
+        description=f"{about} ({', '.join(courts)}). Run `fazan law {name} search --help` or `text --help` to see each court.",
+    ).add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser(
+        "search",
+        help="Find decisions by words in their text",
+        description=f"Lists the first decisions that the site finds.\n\nCourts:\n{search_lines}",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument(
+        "country",
+        choices=list(courts),
+        metavar="COURT",
+        help=f"Court code from the list above. {_and(by_hand)} cannot be searched here: search on the site and use `text` for what you find" if by_hand else "Court code from the list above",
+    )
     p.add_argument("query", help="words in the language of the court; a phrase, and what holds a sign, in quotes: '\"čl. 36\" soud'")
-    p.add_argument("--from", dest="frm", help=f"YYYYMMDD: decided on or after this day{days}")
-    p.add_argument("--to", help=f"YYYYMMDD: decided on or before this day{days}")
+    p.add_argument("--from", dest="frm", metavar="YYYY-MM-DD", help=f"YYYY-MM-DD (or YYYYMMDD): decided on or after this day{days}")
+    p.add_argument("--to", metavar="YYYY-MM-DD", help=f"YYYY-MM-DD (or YYYYMMDD): decided on or before this day{days}")
     p.add_argument("--limit", type=int, default=20, help=f"1 to {MOST} (default: 20){shown}")
     p.set_defaults(fn=cmd_search, table=courts, name=name)
-    p = sub.add_parser("text", help="Download one decision (the page of the court and its text)", description=f"Saves one decision, when its number, court and day can be read in it. {names}")
-    p.add_argument("country", choices=list(courts))
-    p.add_argument("id", help="the number as the court writes it, or its address there: " + ", ".join(f"{code} {c.example!r}" for code, c in courts.items()))
-    p.add_argument("--out", default="./sources")
+    p = sub.add_parser(
+        "text",
+        help="Download one decision (the page of the court and its text)",
+        description=f"Saves one decision, when its number, court and day can be read in it.\n\nCourts:\n{text_lines}",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument("country", choices=list(courts), metavar="COURT", help="Court code from the list above")
+    p.add_argument("id", help="Decision number as the court writes it (see examples above), or its address on the court's site")
+    p.add_argument("--out", default="./sources", help="Output directory (default: ./sources)")
     p.set_defaults(fn=cmd_text, table=courts, name=name, prefix=prefix)
 
 

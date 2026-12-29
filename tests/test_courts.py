@@ -5,6 +5,7 @@ import contextlib
 from dataclasses import replace
 import io
 import json
+import re
 from typing import Any
 from unittest import mock
 import unittest
@@ -781,10 +782,10 @@ class TestWhatASearchCannotDo(EsCase):
 
     TABLES = {"courts": courts.COURTS, "const-courts": const_courts.COURTS}
 
-    def help_of(self, table: str) -> str:
+    def help_of(self, table: str, cmd: str = "search", columns: int = 10000) -> str:
         out = io.StringIO()
-        with contextlib.redirect_stdout(out), mock.patch.dict("os.environ", {"COLUMNS": "10000"}), self.assertRaises(SystemExit):
-            law.build_parser().parse_args([table, "search", "--help"])
+        with contextlib.redirect_stdout(out), mock.patch.dict("os.environ", {"COLUMNS": str(columns)}), self.assertRaises(SystemExit):
+            law.build_parser().parse_args([table, cmd, "--help"])
         return out.getvalue()
 
     def search(self, table: str, code: str, *more: str) -> tuple[int, str]:
@@ -818,7 +819,19 @@ class TestWhatASearchCannotDo(EsCase):
         said = self.help_of("const-courts")
         self.assertNotIn("cannot be searched", said)
         self.assertEqual(said.count("(not for fr)"), 2)
-        self.assertIn("pt shows 10 at most, fr 20", said)
+        self.assertIn("pt shows 10 at most, fr only decisions among its first 20 site pages (comments and other pages included)", said)
+        self.assertIn("only decisions among the first 20 site pages (comments and other pages included)", " ".join(said.split()))
+
+    def test_help_entries_fit_100_columns(self) -> None:
+        for table, held in self.TABLES.items():
+            for cmd in ("search", "text"):
+                with self.subTest(table=table, cmd=cmd):
+                    said = self.help_of(table, cmd, columns=100)
+                    courts_block = said.split("\nCourts:\n", 1)[1].split("\n\npositional arguments:", 1)[0]
+                    for line in courts_block.splitlines():
+                        self.assertLessEqual(len(line), 100, line)
+                    for code in held:
+                        self.assertRegex(courts_block, rf"(?m)^  {re.escape(code)}\s+")
 
     def test_no_court_is_asked_for_more_than_it_shows(self) -> None:
         for table, held in self.TABLES.items():
