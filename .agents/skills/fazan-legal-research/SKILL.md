@@ -77,6 +77,8 @@ Check by hand what no program sees: silent repeal, and in penalty law a later mo
 
 ## 4. Look for what speaks against you
 
+**Before you write yes or no, look for an exception**, first in the other sentences of the same article, then in the articles near it and in newer acts: did one apply on that day, and since when? Tell the general rule and the exception apart. An exception whose conditions the facts do not meet does not count: say which condition is missing.
+
 Search for exceptions, contrary judgments and later amendments, Strasbourg in English and French. Only the operative part and the court's own reasoning count; a dissent, a party's argument, the judgment under appeal or an Advocate General's opinion does not.
 
 ## 5. Count deadlines and write the answer
