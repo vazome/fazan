@@ -5,7 +5,7 @@ import json
 import unittest
 from unittest import mock
 
-from fazan import au_states
+from fazan import au_states, au_states_xml
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE
 from fazan.act import recognise
 from fazan.applicable import gap_id
@@ -35,7 +35,7 @@ class States(CountryCase):
 
     @property
     def root(self) -> str:
-        return f"https://{au_states.SITES[self.place].host}/"
+        return f"https://{au_states_xml.SITES[self.place].host}/"
 
     def get(self, url: str, **how: object) -> tuple[int, bytes, dict[str, str], str]:
         status, body, headers, address = super().get(url, **how)
@@ -49,7 +49,7 @@ class States(CountryCase):
         number = number or self.number
         rows = [{"print.type": told("act.reprint"), "first.valid.date": a, **({"end.valid.date": b} if b else {})} for a, b in versions]
         record = {"id": told(number), "title": told("Jetties Act 2010"), "repealed": told("N"), "version.info": [{"print.type": told("act.new")}, *rows], **facts}
-        self.site[f"{self.root}projectdata?ds={au_states.SITES[self.place].contents}&expression=view/html/{status}{number}&subset=search"] = json.dumps(record).encode()
+        self.site[f"{self.root}projectdata?ds={au_states_xml.SITES[self.place].contents}&expression=view/html/{status}{number}&subset=search"] = json.dumps(record).encode()
 
     def titles(self, *rows: tuple[str, str], words: str, repealed: bool = False) -> None:
         """An answer of the index of titles: a single row comes without a list around it."""
@@ -61,14 +61,15 @@ class States(CountryCase):
         asked: list[str] = []
         with mock.patch.object(au_states, "cached_get", lambda url, **how: (asked.append(url + "?" + "&".join(f"{k}={v}" for k, v in how["params"].items())), (200, b'{"totalCount": 0}', {}, url))[1]):
             for limit in (30, 40):
-                au_states._titles(self.place, words.split(), limit, repealed=repealed)
+                au_states_xml._titles(self.place, words.split(), limit, repealed=repealed)
         return asked
 
     def stops(self, code: int, call: object, *args: str, **how: str) -> str:
-        with self.assertRaises(SystemExit) as stop, mock.patch.object(au_states, "die", side_effect=au_states.die) as die:
+        with self.assertRaises(SystemExit) as stop, mock.patch.object(au_states, "die", side_effect=au_states.die) as one, mock.patch.object(au_states_xml, "die", side_effect=au_states_xml.die) as two:
             call(*args, **how)  # type: ignore[operator]
-        self.assertEqual(stop.exception.code, code, die.call_args)
-        return str(die.call_args)
+        said = str(one.call_args or two.call_args)
+        self.assertEqual(stop.exception.code, code, said)
+        return said
 
     def gaps(self, record: dict[str, object]) -> str:
         """The open points besides the fixed one."""

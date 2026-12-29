@@ -407,7 +407,7 @@ def _next(day: str) -> str:
 # ---------------- search ----------------
 
 
-def search(asked: list[str]) -> list[dict[str, str]]:
+def search(code: str, asked: list[str], limit: int) -> list[dict[str, str]]:
     """Laws by the words of their titles, from the lists that the site keeps by first letter. Its own search refuses programs."""
     letters = list(dict.fromkeys(w[0].upper() for w in asked if w[0].isascii() and w[0].isalpha() and w.lower() not in ("and", "or", "not", "the", "of")))
     wanted = {_slug(w) for w in asked} - {"and", "or", "not", "the", "of"}
