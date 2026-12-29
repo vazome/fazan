@@ -169,6 +169,8 @@ class Malta(CountryCase):
         self.site[f"{mt.SITE}getpdf/v20221220"] = chapter(NEW, extra=(("p", "4A.* The lamp shall be white and shall be seen from a hundred metres in the dark."),), foot="*this article is not yet in force.")
         self.assertEqual(self.compare("2023-01-01", article="4A")[0]["decision"], "incomplete")
         self.assertNotEqual(self.compare("2023-01-01", article="3")[0]["decision"], "incomplete")
+        whole = self.run_law("text", ACT, "--as-of", "20230101")[1]  # the whole chapter marks that article and no other
+        self.assertEqual([line.partition(" — ")[0] for line in whole.splitlines() if "CHECK:" in line], ["### art-4A"])
         self.site[f"{mt.SITE}getpdf/v20221220"] = chapter(NEW, extra=(("p", "4A.* The lamp shall be white and shall be seen from a hundred metres in the dark."),), foot="*For the application of this article see article 9 of Act I of 2011.")
         self.assertIn("For the application of this article", " ".join(self.compare("2023-01-01", article="4A")[0]["gaps"]))
 

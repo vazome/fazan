@@ -21,6 +21,7 @@ TOOL = "law"
 NO_WORDS = "[no words on this date]"
 IMAGE = "[IMAGE: see the page]"
 NEVER = "99999999"  # a start that has no day yet
+ALONE = "CHECK: something about these words is open, ask for this provision alone"
 MAX_RULES = 6  # changing acts read for the rules of one comparison
 MAX_BETWEEN = 5  # versions between the dates of a case that are read for their notes
 
@@ -290,7 +291,7 @@ def _text(place: Place, a: argparse.Namespace) -> None:
         if version is None:
             die(f"{act.id}: {unread or f'{mark}. See {act.link}'}", EXIT_UPSTREAM if unread else EXIT_NOT_FOUND, tool=TOOL)
         label, gaps = "", list(version.text.doubts)
-        printed = "\n\n".join(_printed(place, u, _marks(act, u, version, day, 1)) for u in place.refine(act, version, list(version.text.units)))
+        printed = "\n\n".join(_printed(place, u, [*([ALONE] if u.doubt else []), *_marks(act, u, version, day, 1)]) for u in place.refine(act, version, list(version.text.units)))
     # A change that the text of today lacks is no fault of the text of an older day.
     lacks = act.missing if version is act.versions[-1] else {}
     told = [*act.limits, *gaps, *lacks]
