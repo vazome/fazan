@@ -162,7 +162,7 @@ def cmd_fx(a: argparse.Namespace) -> None:
 
 
 def add_parsers(top: Any) -> None:
-    sub = top.add_parser("tcmb", help="Central Bank of Türkiye: exchange rates, discount, advance and repo rate of a day").add_subparsers(dest="cmd", required=True)
+    sub = top.add_parser("tcmb", help="Central Bank of Türkiye: exchange and interest rates of a day").add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("rate", help="A rate of the Bank on a day. Turkish law works out interest from the discount and the advance rate")
     p.add_argument("--on", type=day_arg, required=True, help="Day, YYYY-MM-DD")
     p.add_argument("--rate", choices=list(RATES), default="discount", help="; ".join(f"{k}: {v[0]}" for k, v in RATES.items()))

@@ -165,7 +165,7 @@ def cmd_data(a: argparse.Namespace) -> None:
 
 
 def add_parsers(top: Any) -> None:
-    sub = top.add_parser("estat", help="Japan: main figures of its offices for the country, prefectures and cities (Statistics Dashboard)").add_subparsers(dest="cmd", required=True)
+    sub = top.add_parser("estat", help="Japan: main figures (Statistics Dashboard)").add_subparsers(dest="cmd", required=True)
     add_search(sub, "search", "Find a series by English words of its title").set_defaults(fn=cmd_search)
     p = sub.add_parser("regions", help="Numbers of prefectures, or of the cities of one prefecture")
     p.add_argument("query", nargs="*", help="Words of the name")

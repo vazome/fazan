@@ -119,7 +119,7 @@ def cmd_data(a: argparse.Namespace) -> None:
 
 
 def add_parsers(top: Any) -> None:
-    sub = top.add_parser("eia", help="US Energy Information Administration: prices and quantities of oil, fuels and natural gas").add_subparsers(dest="cmd", required=True)
+    sub = top.add_parser("eia", help="US prices of oil, fuels and natural gas (EIA)").add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("data", help="One series as CSV")
     p.add_argument("series", help="GROUP/CODE.FREQUENCY, e.g. PET/EMD_EPD2D_PTE_NUS_DPG.W (diesel at the pump, by week), PET/RBRTE.D (Brent), PET/RWTC.D (WTI), NG/RNGWHHD.D (Henry Hub). "
                    f"Codes stand in the addresses of the tables: {PETROLEUM} and {GAS}")

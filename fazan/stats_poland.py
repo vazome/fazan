@@ -196,7 +196,7 @@ def cmd_data(a: argparse.Namespace) -> None:
 
 
 def add_parsers(top: Any) -> None:
-    sub = top.add_parser("dbw", help="Statistics Poland: prices (also for indexation), wages, housing and more; at most 40 periods in one answer").add_subparsers(dest="cmd", required=True)
+    sub = top.add_parser("dbw", help="Statistics Poland: prices, also for indexation, and wages").add_subparsers(dest="cmd", required=True)
     add_search(sub, "search", "Find a table by English words of its title (list kept for a day)").set_defaults(fn=cmd_search)
     add_table_commands(sub, "305/16", cmd_dims, cmd_data)
     for name in ("dims", "data"):
