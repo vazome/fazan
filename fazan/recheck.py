@@ -17,7 +17,7 @@ from fazan import _law, passages
 from fazan._http import EXIT_BLOCKED, EXIT_INTERNAL, EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, NO_CACHE, OWN_FAULT, Call, die, emit, run_cache, with_ctx
 from fazan.eu_articles import article_lines
 from fazan.quotes import MIN_QUOTE, flat, in_note, locate, locate_all
-from fazan.stored import Problem, acts, jurisdiction, load_manifest, local_day, official, read_source
+from fazan.stored import Problem, acts, jurisdiction, load_manifest, local_day, may_lack, official, read_source
 
 TOOL = "evidence"
 _MODULES = {"law": "fazan.law", "coi": "fazan.coi", "sources": "fazan.sources", "archive": "fazan.archive", "stats": "fazan.stats"}
@@ -201,7 +201,9 @@ def _compare(record: dict[str, Any], quotes: list[str], old_body: str, folder: s
     listed = lambda r: [c["celex"] for c in r.get("corrigenda") or []]  # noqa: E731
     changes += [f"new corrigendum {c}" for c in listed(new) if c not in listed(record)]
     before, now = (r.get("unmerged_changes", []) for r in (record, new))  # None: the search for them failed
-    if now != before:
+    if may_lack(new):
+        changes += [f"this text may lack a change: {told}" for told in may_lack(new) if told not in may_lack(record)]
+    elif now != before:
         changes.append("the search for amendments failed this time; run the recheck again" if now is None else f"amendments this text does not hold: {before} -> {now}")
     if new.get("corrigenda", []) is None and record.get("corrigenda") is not None:
         changes.append("the search for corrigenda failed this time; run the recheck again")

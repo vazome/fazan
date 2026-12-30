@@ -112,10 +112,10 @@ class Australia(CountryCase):
 
     def stops(self, code: int, call: object, *args: str, **how: str) -> str:
         """What the program says when it ends with this code."""
-        with self.assertRaises(SystemExit) as stop, mock.patch.object(au, "die", side_effect=au.die) as die:
+        with self.assertRaises(SystemExit) as stop:
             call(*args, **how)  # type: ignore[operator]
-        self.assertEqual(stop.exception.code, code, die.call_args)
-        return str(die.call_args)
+        self.assertEqual(stop.exception.code, code, stop.exception.reason)  # type: ignore[attr-defined]
+        return stop.exception.reason  # type: ignore[attr-defined]
 
     def gaps(self, record: dict[str, object]) -> str:
         """The open points besides the fixed one."""

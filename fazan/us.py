@@ -28,6 +28,7 @@ VERSIONS = f"{SITE}api/versioner/v1/"
 REGISTER = "https://www.federalregister.gov/api/v1/documents.json"
 FIRST = "20170103"  # by this day the first inventory of every title was in; the dates of that inventory are not those of its wordings
 NOTE, REGISTER_NOTE, OUR_NOTE = note("eCFR"), note("Federal Register"), note("Fazan")
+us_dates = _law.us_dates
 COURTS = (
     "court rulings are not shown here: eCFR goes on printing a rule that a court has struck down or suspended, without any mark. "
     "Say in the answer whether you looked for rulings on this provision, and that statutes and state law were not compared here"
@@ -35,8 +36,6 @@ COURTS = (
 MAX_PAGES = 20  # of the list of versions of a part, 1000 each
 MAX_REGISTER = 3  # pages of documents that changed a part, 1000 each
 MAX_GUESSED = 3  # documents tied to a new wording by its day alone
-_MONTHS = "January February March April May June July August September October November December".split()
-_DATE = re.compile(rf"\b({'|'.join(f'{m[:3]}(?:{m[3:]}|t?\\.)' if m != 'May' else m for m in _MONTHS)})\s+(\d{{1,2}}),\s+(\d{{4}})\b")
 _CITE = re.compile(r"\b(\d{1,3}) FR (\d{1,6})\b")
 _COURT = re.compile(r"\b(?:courts?|vacat\w+|judgments?|enjoin\w*|injunction|struck down|set aside|remand\w*)\b", re.I)
 _INLINE = {"I", "E", "SU", "sup", "sub", "FR", "AC", "strong", "em", "b", "i", "u", "span", "br", "a", "FTREF", "img", "MATH"}
@@ -396,11 +395,6 @@ def _documents(place: Place, since: str) -> tuple[list[Document], dict[str, bool
     return out, {f"the Federal Register lists {total} rules on this part since {_law._iso_date(since)}, and only the newest {len(out)} were read": False}
 
 
-def us_dates(text: str) -> list[str]:
-    """Dates written the American way, as YYYYMMDD."""
-    return sorted({f"{y}{next(n for n, name in enumerate(_MONTHS, 1) if name[:3] == m[:3]):02d}{int(d):02d}" for m, d, y in _DATE.findall(text)})
-
-
 def _late(documents: list[Document], covered: str, day: str) -> list[str]:
     """Rules in force by a day that eCFR has not reached, published after the last day it covers."""
     return [
@@ -477,10 +471,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         return usc.cmd_text(a)
     place, said = _named(a)
     dated = re.search(r"/on/(\d{4}-\d\d-\d\d)/", a.id)  # the date in an address counts
-    today = _law._today8()
-    day = _law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of") or today
-    if day > today:
-        die(f"{_law._iso_date(day)} is still to come: eCFR shows past days only", EXIT_USAGE, tool=TOOL)
+    day = _law.day_asked(a.as_of or (dated[1] if dated else None))
     covered = _covered(place.title)
     shown = min(day, covered)
     if said:
@@ -562,7 +553,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     place, said = _named(a)
     if not said:
         die(f"which section? For example `fazan compare {place.act} {place.part}.1` or `fazan compare {place.act} \"appendix A\"`", EXIT_USAGE, tool=TOOL)
-    covered, today = _covered(place.title), days["today"]
+    covered = _covered(place.title)
     place, versions = _provision(place, said)
     gaps: dict[str, bool] = {COURTS: False}
     names = {day: [n for n, d in days.items() if d == day] for day in sorted(set(days.values()))}
@@ -573,8 +564,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
             found[day] = _without_words(place.name, place.kind, "unknown", f"CHECK: eCFR has nothing from before {FIRST}")
             gaps[_before(place, day)] = True
             continue
-        if day > today:
-            gaps[f"{_law._iso_date(day)} is still to come: the words shown for it are those of today"] = True
         now = next((v for v in reversed(versions) if v.day <= min(day, covered)), None)
         if now not in read:
             read[now] = _on(place, versions, min(day, covered))
@@ -622,7 +611,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
             continue
         why = f"named in the history or the links of {_label(place.name, place.kind)}" if sure else f"tied to the new wording by its day alone: it changed part {place.part}, and whether it changed {_label(place.name, place.kind)} is not told"
         rules += [f"## {d.number}: {d.title}", "", heading(f"dates-{d.number} — {d.cite}, {d.action.rstrip('.') or 'Rule'}, dates", []), d.dates, f"{REGISTER_NOTE}{why}; {d.url}", *([f"{REGISTER_NOTE}summary: {d.abstract}"] if d.abstract else []), ""]
-    later = any(day > first for d, _ in tied for day in us_dates(d.dates))
     notes = [f"eCFR has worked in the changes up to {_law._iso_date(covered)}" + ("" if late or unread else f", and no rule on part {place.part} started after that")] if last > covered else []
     notes += coming
     ruled = [d for d, _ in tied]
@@ -632,7 +620,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{_part_title(place, covered)}, {_label(place.name, place.kind)}",
         body=[*body, RULES, "", *rules],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({(w.state, w.plain) for w in found.values()}) > 1 or later or bool(apart),
+        differs=len({(w.state, w.plain) for w in found.values()}) > 1 or bool(apart),
         changing_acts=[{"id": d.number, "rules": int(bool(d.dates))} for d in ruled],
         gaps=gaps,
         source_url=next((w.page.url for w in reversed(found.values()) if w.page), place.cited),

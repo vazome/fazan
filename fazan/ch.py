@@ -414,7 +414,7 @@ def _pending(changes: list[Change], version: Version, day: str, key: str) -> lis
 def cmd_text(a: argparse.Namespace) -> None:
     act, article = _request(a)
     dated = re.search(r"/(\d{8})(?=[/#]|$)", a.id)  # the day and the language of an address count
-    day = _law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of or (dated[1] if dated else None))
     if spoken := re.search(r"/(de|fr|it)/?(?=#|$)", a.id):
         a.lang = a.lang or spoken[1]
     a.lang = a.lang or "de"
@@ -515,9 +515,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     gaps |= unread
     title = _title(act, a.lang)
     rules = [(act.id, title, [_printed(u, []) for u in own]), *gazette]
-    # A rule that names a day after the first event can still send the case to the older words, however equal they are.
-    said = [line for law, _, held in rules for part in held for line in part.splitlines() if not line.startswith((">", "#"))]
-    later_rule = bool(near) and any(first < d for d in applicable.rule_dates("\n".join(said)))
     page = book.page(found[last].version, next(iter(found[last].units), None))
     return applicable.Comparison(
         act=act.id,
@@ -525,7 +522,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{title}, {label}",
         body=[*body, RULES, "", *(line for law, name, held in rules if held for line in (f"## {law}: {name}", "", *(part + "\n" for part in held)))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({w.plain for _, w in read}) > 1 or later_rule,
+        differs=len({w.plain for _, w in read}) > 1,
         changing_acts=[{"id": law, "rules": len(held)} for law, _, held in rules if held],
         gaps=gaps,
         source_url=texts[0].url if texts else page,

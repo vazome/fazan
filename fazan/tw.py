@@ -21,6 +21,7 @@ from fazan.japanese import DIGITS, number
 from fazan.passages import RULES, SECTION, heading, note
 from fazan.quotes import cut
 from fazan.starts import NEVER, Start, on_day, plus, wide
+from fazan.stored import completeness
 
 TOOL = "law"
 SITE = "https://law.moj.gov.tw"
@@ -542,11 +543,6 @@ def _request(a: argparse.Namespace) -> tuple[Law, Key | None]:
     return Law(named.id.removeprefix("tw/")), _wanted(said) if said else None
 
 
-def _past(day: str) -> None:
-    if day > _law._today8():
-        die(f"{_law._iso_date(day)} is still to come: nobody can say yet what the law will be", EXIT_USAGE, tool=TOOL)
-
-
 def _known(law: Law, key: Key, found: Iterable[Wording]) -> None:
     """Ends the run when the act never had this article."""
     if any(w.lines or w.unread or w.text >= 0 for w in found):
@@ -596,8 +592,7 @@ def cmd_search(a: argparse.Namespace) -> None:
 
 
 def cmd_text(a: argparse.Namespace) -> None:
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
-    _past(day)
+    day = _law.day_asked(a.as_of)
     law, key = _request(a)
     if key:
         keys = [key]
@@ -639,7 +634,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         source_bytes=used.body,
         citation_url=law.link,
         version_or_as_of=day,
-        extra={"id": law.id, "jurisdiction": "tw", "official": True, "article": label or None, "act_status": state, "gaps": list(gaps), "unmerged_changes": None if any(_stale(law, day).values()) else []},
+        extra={"id": law.id, "jurisdiction": "tw", "official": True, "article": label or None, "act_status": state, "gaps": list(gaps), **completeness(may_lack=_stale(law, day), failed=any(_stale(law, day).values()))},
     )
 
 
@@ -693,7 +688,7 @@ def _rules(law: Law, key: Key, first: str, last: str) -> tuple[list[tuple[Key, W
 
 
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
-    _past(max(days.values()))
+    _law.refuse_to_come(max(days.values()))
     law, key = _request(a)
     if not key:
         die(f"which article? For example `fazan compare {law.id} 24`, or 9-1 for 第九條之一", EXIT_USAGE, tool=TOOL)
@@ -703,13 +698,9 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     found = {day: _ruled(law, key, day, w) for day, w in found.items()}
     by_words: dict[str, list[str]] = {}
     gaps: dict[str, bool] = {}
-    notes: list[str] = []
     for day, w in found.items():
         by_words.setdefault(_printed(key, w), []).append(day)
-        late = _stale(law, day)
-        if set(n for n, d in days.items() if d == day) == {"today"} and not any(late.values()):
-            notes, late = [*late], {}  # the site is always some days behind: this counts for a date of the case, not for today
-        gaps |= late | {g: False for g in w.open} | ({w.unread: True} if w.unread else {})
+        gaps |= _stale(law, day) | {g: False for g in w.open} | ({w.unread: True} if w.unread else {})
     body: list[str] = []
     for words, same in by_words.items():
         body += [*(f"{SECTION}{day} ({name})" for day in same for name, d in days.items() if d == day), "", words, ""]
@@ -728,8 +719,12 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     if changes and not (_holds(_named(told), key) or any(plus(changes[-1].made, -75) <= d <= changes[-1].made for d in days_in(told))):
         gaps[f"no article of this act says which cases the changes of this provision cover. Some acts have a separate one for that: look for {law.title}施行法 with `fazan search --in tw`"] = False
     pid = "-".join(map(str, key))
-    pieces = [p for _, w in rules for p in re.split("[;。]", _flat("".join(w.lines)))]
-    later = any(first < d <= last for p in pieces if not _named(p) or _holds(_named(p), key) for d in days_in(p))
+
+
+    def mine(rule: str) -> str:
+        """The clauses of a rule without those that name other articles only: one closing article gives the start of every change of the act."""
+        return "。".join(p for p in re.split("[;。]", _flat(rule)) if not _named(p) or _holds(_named(p), key))
+
     used = max((w.text for w in found.values()), default=-1)
     return applicable.Comparison(
         act=law.id,
@@ -737,13 +732,15 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{law.title}, 第 {pid} 條",
         body=[*body, RULES, "", *([f"## {law.id}: {law.title}", ""] if rules else []), *(part for k, w in rules for part in (_printed(k, w), ""))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({(w.state, re.sub(r"\s", "", "".join(w.lines)), w.struck) for w in found.values()}) > 1 or later,
+        differs=len({(w.state, re.sub(r"\s", "", "".join(w.lines)), w.struck) for w in found.values()}) > 1,
         changing_acts=[{"id": law.id, "rules": len(rules)}] if rules else [],
         gaps=gaps,
         source_url=law.text(used).url if used >= 0 else law.url,
         citation_url=law.link,
-        notes=[*notes, *(f"the history on the site names this change: {cut(r.said, 400)}" for r in changes)],
+        notes=[f"the history on the site names this change: {cut(r.said, 400)}" for r in changes],
         recent=[law.id] if changes else [],
+        rule_days=tuple(d for _, w in rules for d in days_in(mine("".join(w.lines)))),
+        counts=mine,
         own={"official": True},
     )
 

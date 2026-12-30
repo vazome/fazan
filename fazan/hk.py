@@ -23,6 +23,7 @@ from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, run_memo, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
+from fazan.stored import completeness
 
 TOOL = "law"
 DATA = "https://resource.data.one.gov.hk/doj/data/"
@@ -561,6 +562,10 @@ class Book:
             return self._unknown(held[-1], found[-1].name, day, f"the law changed during that day, at {began.hour[:2]}:{began.hour[2:4]}, and the words before and after are not the same")
         return found[-1]
 
+    def weekly(self, day: str) -> list[str]:
+        """What a day after the last list can lack."""
+        return [f"the data are of {_iso(self.updated)} and are made anew about once a week: a change that started later is not in them"] if day > self.updated else []
+
     def open_points(self, version: Version | None) -> dict[str, bool]:
         """What the lists leave open on a version."""
         out = {}
@@ -718,10 +723,7 @@ def _all_of(book: Book, day: str) -> list[Wording]:
 def cmd_text(a: argparse.Namespace) -> None:
     number, inner = _asked(a)
     dated = re.search(r"@(\d{4}-\d\d-\d\d)", a.id)  # the day in an address counts
-    today = _law._today8()
-    day = _law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of") or today
-    if day > today:
-        die(f"{_iso(day)} is still to come: the data have no text for it", EXIT_USAGE, tool=TOOL)
+    day = _law.day_asked(a.as_of or (dated[1] if dated else None))
     _with_book(number, lambda book: _save_text(a, book, a.article or inner, day))
 
 
@@ -738,7 +740,8 @@ def _save_text(a: argparse.Namespace, book: Book, article: str, day: str) -> Non
     file = book.files[version.name] if version else None
     state = one.state if one else "in_force" if any(w.state == "in_force" for w in found) else found[0].state
     points = book.open_points(version)
-    gaps = [LIMITS, *points, *dict.fromkeys(g for w in found for g in ((w.unread,) if w.unread else ()) + w.open)]
+    weekly = book.weekly(day)
+    gaps = [LIMITS, *points, *weekly, *dict.fromkeys(g for w in found for g in ((w.unread,) if w.unread else ()) + w.open)]
     for told in (*gaps[:6], *([f"{len(gaps) - 6} more open points stand at the head of the file"] if len(gaps) > 6 else []), *([] if state == "in_force" else [state.replace("_", " ").upper()])):
         info(f"WARNING: {book.id}: {told}", tool=TOOL)
     page = version.page if version else book.page
@@ -759,7 +762,7 @@ def _save_text(a: argparse.Namespace, book: Book, article: str, day: str) -> Non
         source_bytes=file.body if file else None,
         citation_url=page,
         version_or_as_of=day,
-        extra={"id": book.id, "jurisdiction": "hk", "official": True, "article": label, "act_status": state, "gaps": gaps, "unmerged_changes": None if points else []},
+        extra={"id": book.id, "jurisdiction": "hk", "official": True, "article": label, "act_status": state, "gaps": gaps, **completeness(may_lack=weekly, failed=bool(points))},
     )
 
 
@@ -771,8 +774,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     number, inner = _asked(a)
     if not a.article and not inner:
         die(f"which section? For example `fazan compare hk/{number} 1` or `fazan compare hk/{number} \"Schedule 1\"`", EXIT_USAGE, tool=TOOL)
-    if late := [d for d in days.values() if d > days["today"]]:
-        die(f"{_iso(late[0])} is still to come: the data have no text for it", EXIT_USAGE, tool=TOOL)
+    _law.refuse_to_come(max(days.values()))
     return _with_book(number, lambda book: _compared(book, a.article or inner, days))
 
 
@@ -818,7 +820,8 @@ def _compared(book: Book, article: str, days: dict[str, str]) -> applicable.Comp
         shown = [f"{u.label}{f' ({u.title})' if u.title else ''}" for u in beside]
         gaps[f"the law has more transitional or savings provisions, not printed here: {'; '.join(shown[:12])}{f' and {len(shown) - 12} more' if len(shown) > 12 else ''}. See whether one is about your case"] = False
 
-    notes = [f"the data are of {_iso(book.updated)} and are made anew about once a week: a change that started later is not in them"]
+    gaps |= dict.fromkeys(book.weekly(max(names)), False)
+    notes: list[str] = []
     titles = list(dict.fromkeys(w.unit.title for w in found.values() if w.unit and w.unit.title and w.state == "in_force"))
     if len(titles) > 1:
         notes.append(f"its heading changed too: {' / '.join(titles)}")
@@ -826,14 +829,13 @@ def _compared(book: Book, article: str, days: dict[str, str]) -> applicable.Comp
         notes.append("general rules on repealed and amended provisions: Interpretation and General Clauses Ordinance, hk/1, section 23")
     version = next((w.version for w in reversed(found.values()) if w.version), None)
     held = book.files.get(version.name) if version else None
-    texts = ["\n".join(u.lines) for u in rules]
     return applicable.Comparison(
         act=book.id,
         article=name[1],
         title=f"{book.title} (Cap. {book.number}), {name[1]}",
         body=[*body, RULES, "", *([f"## {book.id}: the law itself", ""] if rules else []), *("\n".join([heading(u.headed, []), *u.lines, *u.notes, ""]) for u in rules)],
         act_status={n: found[day].state for n, day in days.items()},
-        differs=differs or applicable.starts_later(texts, first, ""),
+        differs=differs,
         changing_acts=[{"id": book.id, "rules": len(rules)}] if rules else [],
         gaps=gaps,
         source_url=held.url if held else f"{DATA}hkel_list_c_all_en.xml",

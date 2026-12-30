@@ -431,7 +431,7 @@ def _provision_of(act: str, path: str, article: str | None, day: str) -> tuple[s
 def cmd_text(a: argparse.Namespace) -> None:
     act, path = _request(a)
     dated = re.search(r"/(\d{4}-\d\d-\d\d)(?:/|$)", a.id)  # the date in an address counts
-    day = _law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of or (dated[1] if dated else None))
     if path or a.article:
         path, found = _provision_of(act, path, a.article, day)
         page = found[0].page
@@ -559,17 +559,15 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     titles, texts, unread = _rules(places)
     gaps |= unread
     rules = [part for law, title in titles for part in (f"## {law}: {title}", "", *(t + "\n" for t in texts[law]))]
-    later = any(first < d for ts in texts.values() for t in ts for d in applicable.rule_dates("\n".join(x for x in t.splitlines() if not x.startswith((">", "#")))))
     statuses = {name: found[day][0].state for name, day in days.items()}
     differs = len({"\n".join(w.plain for w in ws) for ws in found.values()}) > 1
-    changed = any(n.kind in ("F", "I") and n.date > first for n in all_notes)
     return applicable.Comparison(
         act=act,
         article=_label(path),
         title=f"{page.title}, {_label(path)}",
         body=[*body, RULES, "", *rules],
         act_status=statuses,
-        differs=differs or later and changed,
+        differs=differs,
         changing_acts=[{"id": law, "rules": len(texts[law])} for law, _ in titles],
         gaps=gaps,
         source_url=page.url,

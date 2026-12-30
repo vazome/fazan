@@ -667,7 +667,7 @@ def _request(a: argparse.Namespace) -> tuple[Law, str]:
 
 def cmd_text(a: argparse.Namespace) -> None:
     law, number = _request(a)
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of)
     missing: list[str] | None = []  # a version holds every change in force: the gazette publishes it with the act that makes the change
     if law.asked.as_published:
         doc, missing = law.asked, None
@@ -903,8 +903,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     if len(plains) > 1 and len(documents) > 1 and not any(first < c.begins <= last for c in changed):
         gaps[f"the words differ between the dates, and {NAME} does not note beside {_label(number)} which act changed them: open the older text and look"] = False
     courts = list(dict.fromkeys(n for ws in found.values() for w in ws if w.provision for n in w.provision.notes if "Riigikohtu" in n))
-    printed = [line for texts in rules.texts.values() for text in texts for line in text.splitlines() if not line.startswith((">", "#"))]
-    later = any(first < d for line in printed for d in applicable.rule_dates(line))
     newest = next((w for day in sorted(found, reverse=True) for w in found[day] if w.document), None)
     label = newest.provision.label if newest and newest.provision else _label(number)
     page = f"{newest.document.page}#{newest.provision.block}" if newest and newest.document and newest.provision else law.asked.page
@@ -914,7 +912,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{law.title}, {label}",
         body=[*body, RULES, "", *(part for act, texts in rules.texts.items() for part in (f"## {act}: {rules.titles[act]}", "", *(t + "\n" for t in texts)))],
         act_status={name: found[day][0].state for name, day in days.items()},
-        differs=len(plains) > 1 or later and any(first < c.begins for c in changed),
+        differs=len(plains) > 1,
         changing_acts=[{"id": act, "rules": len(texts)} for act, texts in rules.texts.items()],
         gaps=gaps,
         source_url=newest.document.url if newest and newest.document else law.asked.url,

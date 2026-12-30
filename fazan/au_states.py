@@ -363,12 +363,6 @@ def cmd_search(a: argparse.Namespace) -> None:
         emit(row)
 
 
-def _past(day: str) -> str:
-    if day > _law._today8():
-        die(f"{_iso(day)} is still to come: a later act can change what the site expects", EXIT_USAGE, tool=TOOL)
-    return day
-
-
 def _said(file: File) -> list[str]:
     """Notes of the site that change how the text is to be read. What is still to start is told apart."""
     return [t for t in file.said if not t.startswith("Amendments not yet in force")]
@@ -376,7 +370,7 @@ def _said(file: File) -> list[str]:
 
 def cmd_text(a: argparse.Namespace) -> None:
     dated = re.search(r"/(\d{4}-\d\d-\d\d)/", a.id)  # the day in an address counts
-    day = _past(_law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of") or _law._today8())
+    day = _law.day_asked(a.as_of or (dated[1] if dated else None))
     book = _book(a.id)
     article = _article(a)
     gaps = [LIMITS]
@@ -486,7 +480,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     article = _article(a)
     if not article:
         die(f"which section? For example `fazan compare {a.id} 1` or `fazan compare {a.id} \"Schedule 1\"`", EXIT_USAGE, tool=TOOL)
-    _past(max(days.values()))
+    _law.refuse_to_come(max(days.values()))
     book = _book(a.id)
     names = {day: [n for n, d in days.items() if d == day] for day in sorted(set(days.values()))}
     key, some, also = book.find(article, names)
@@ -540,7 +534,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         if starts:
             rules["start"] = ("when the act started", starts, 0)
     printed = [line for act, (title, passages, _) in rules.items() for line in (f"## {act}: {title}", "", *("\n".join([p, ""]) for p in passages))]
-    texts = [p.partition("\n")[2] for _, passages, count in rules.values() if count for p in passages[-count:]]
 
     now = _law._today8()
     notes = [f"a change of the act is to come on {_iso(v.start)}" for v in book.versions if v.start > now][:4]
@@ -559,7 +552,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{book.title}, {label}",
         body=[*body, RULES, "", *printed],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=differs or any(d > first for t in texts for d in applicable.rule_dates(t)),
+        differs=differs,
         changing_acts=[{"id": act, "rules": rules[act][2]} for act in rules if act != "start"] + [{"id": f"{book.code}/{m}", "rules": None} for m in order if f"{book.code}/{m}" not in rules],
         gaps=gaps,
         source_url=held.url if isinstance(held, File) else book.page(),

@@ -710,7 +710,7 @@ def _partly_later(law: Law, name: str = "") -> str:
 
 def cmd_text(a: argparse.Namespace) -> None:
     law = _request(a)
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of)
     state, _ = law.status(day)
     if state in ("not_published", "not_yet_in_force"):
         die(f"{law.id} was not in force on {_law._iso_date(day)}: it was published on {_law._iso_date(law.published)}" + (f" and starts on {_law._iso_date(law.starts)}" if law.starts else ""), EXIT_NOT_FOUND, tool=TOOL)
@@ -793,8 +793,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     own = [u for u in state if u.is_article and u.key != unit.key and u.text and _FINAL.search(u.title) and (not u.area or re.search("transit", " ".join((u.title, *u.path[-1:])), re.I)) and (young or _names(u.text, unit.key[1]) and u.area == unit.area)]
     if own:
         rules.insert(0, (law.id, law.title, [_printed(u, [], u.text) for u in own]))
-    said = [line for _, _, held in rules for part in held for line in part.splitlines() if not line.startswith((">", "#"))]
-    later_rule = bool(near or ended) and any(first < d for d in applicable.rule_dates("\n".join(said)))
     notes = ["the consolidated text of Diário da República has no legal value: quote the act in the gazette when a word decides"]
     if later := sorted({c.starts for c in whole.changes if c.starts > days["today"]}):
         notes.append(f"this provision changes again from {_law._iso_date(later[0])}: that wording is not shown here")
@@ -804,7 +802,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{law.title}, {label}",
         body=[*body, RULES, "", *(line for name, by, held in rules for line in (f"## {name}: {by}", "", *(part + "\n" for part in held)))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({w.plain for w in read}) > 1 or later_rule,
+        differs=len({w.plain for w in read}) > 1,
         changing_acts=[{"id": name, "rules": len(held)} for name, _, held in rules],
         gaps=gaps,
         source_url=law.url,

@@ -488,7 +488,7 @@ def cmd_eu_text(a: argparse.Namespace) -> None:
     target_celex = a.celex.strip()
     if target_celex.upper().startswith("ECLI:"):
         target_celex = _eu_celex_of_ecli(target_celex.upper())
-    as_of = _check_date8(a.as_of, "--as-of")
+    as_of = _law.day_asked(a.as_of) if a.as_of else None
     iso_cutoff = _iso_date(as_of or _law._today8())
     consolidated = re.fullmatch(r"0\d{4}[A-Z].*-(\d{8})", target_celex)
     base_celex = _eu_base_celex(target_celex) if consolidated else target_celex

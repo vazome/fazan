@@ -594,7 +594,7 @@ def cmd_text(a: argparse.Namespace) -> None:
     book, article = _request(a)
     act = book.act
     dated = re.search(r"/(\d{8})(?=[/#]|$)", a.id)  # the day of an address counts
-    day = _law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of or (dated[1] if dated else None))
     if act.status(day)[0] in ("not_published", "not_yet_in_force"):
         die(f"{act.id} was not in force on {_law._iso_date(day)}: it starts on {_law._iso_date(act.starts)}", EXIT_NOT_FOUND, tool=TOOL)
     version, why = book.held(day)
@@ -718,8 +718,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     gaps |= unread
     title = book.title()
     rules = [(act.id, title, [_printed(u, []) for u in own.values()]), *others]
-    # A rule that names a day after the first event can still send the case to the older words, however equal they are.
-    said = "\n".join(line for _, _, held in rules for part in held for line in part.splitlines() if not line.startswith((">", "#")))
     page = book.page(found[last].version, next(iter(found[last].units), None))
     return applicable.Comparison(
         act=act.id,
@@ -727,7 +725,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{title}, {label}",
         body=[*body, RULES, "", *(line for law, name, held in rules if held for line in (f"## {law}: {name}", "", *(part + "\n" for part in held)))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({w.plain for _, w in read}) > 1 or bool(near) and any(first < d for d in applicable.rule_dates(said)),
+        differs=len({w.plain for _, w in read}) > 1,
         changing_acts=[{"id": law, "rules": len(held)} for law, _, held in rules if held],
         gaps=gaps,
         source_url=texts[0].url if texts else page,

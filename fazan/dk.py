@@ -829,7 +829,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         skipped = [i.number for i in law.items if i.edition and first < i.signed <= last and i.number not in law.docs]
         if skipped:
             gaps[f"these editions lie between the dates and were not read for their rules: {', '.join(f'dk/{n}' for n in skipped)}"] = False
-    later = any(first < d for units in rules.values() for u in units for d in applicable.rule_dates(" ".join(u.lines)) if not _ISLANDS.search(u.plain))
     shown = next((w.unit for w in reversed(found.values()) if w.unit), None) or Unit(_block(name), name)
     at_end = found[last].doc or law.newest
     return applicable.Comparison(
@@ -838,13 +837,14 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{law.title}, {shown.label}",
         body=[*body, RULES, "", *(line for act, units in rules.items() if units for line in (f"## dk/{act}: nr. {act.partition('/')[2]} of {act[:4]}", "", *(part for u in units for part in (_print(u, []), ""))))],
         act_status={event: found[day].state for event, day in days.items()},
-        differs=len({(w.state, w.words) for w in found.values()}) > 1 or later,
+        differs=len({(w.state, w.words) for w in found.values()}) > 1,
         changing_acts=[{"id": f"dk/{act}", "rules": len(units)} for act, units in rules.items() if units],
         gaps=gaps,
         source_url=at_end.url,
         citation_url=at_end.page,
         recent=[f"dk/{act}" for act, units in rules.items() if units and act != law.items[0].number],
         own={"official": True},
+        counts=lambda rule: "\n".join(line for line in rule.splitlines() if not _ISLANDS.search(line)),  # those islands have starts of their own
     )
 
 
@@ -898,7 +898,7 @@ def cmd_search(a: argparse.Namespace) -> None:
 
 def cmd_text(a: argparse.Namespace) -> None:
     law = _request(a)
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of)
     if a.article:
         name = asked_name(a.article)
         found = [(name, wording(law, name, day))]

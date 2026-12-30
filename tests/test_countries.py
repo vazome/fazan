@@ -5,6 +5,7 @@ import importlib
 from pathlib import Path
 import tomllib
 import unittest
+from unittest import mock
 
 from fazan import _law, kit, passages
 from fazan.act import COUNTRIES, PLACES, REGIONS, recognise
@@ -91,10 +92,12 @@ class Countries(unittest.TestCase):
         with self.assertRaisesRegex(Exception, "fazan sources find Atlantis"):
             kit._country("Atlantis")
 
-    def test_only_comparisons_of_corrected_countries_are_made_again(self) -> None:
-        """Before edition 7 these were called the same though the text lacked a change in force."""
-        again = {code for code in COUNTRIES if passages.edition(code) > passages.EDITION}
-        self.assertEqual(again, {"at", "be", "ch", "cz", "fi", "pt", "sk", "uk", "us"})
+    def test_comparisons_of_every_place_are_made_again(self) -> None:
+        """Up to edition 7 one was called the same though a printed rule named a day after the first date."""
+        for code in ("es", "eu", *COUNTRIES, "de-nw", "us-ny", "au-qld"):
+            self.assertGreaterEqual(passages.edition(code), 8, code)
+        with mock.patch.object(passages, "_AGAIN", frozenset({"ch"})):  # one place alone can be asked for once more
+            self.assertEqual((passages.edition("ch"), passages.edition("es")), (passages.EDITION + 1, passages.EDITION))
 
     def test_dates_in_the_languages_of_the_countries(self) -> None:
         for words, day in (("ab dem 1. Jänner 2020", "20200101"), ("met ingang van 1 maart 2015", "20150301"), ("a decorrere dal 1° giugno 2021", "20210601"), ("nach dem 31. Dezember 2018", "20181231"), ("a partir de 1 de março de 2020", "20200301"), ("até 31 de outubro de 2019", "20191031")):

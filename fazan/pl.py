@@ -20,7 +20,7 @@ import re
 from typing import Any, Iterable
 
 from fazan import _law, applicable, pdfium
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, Stop, cached_get, die, emit, info, safe_filename, write_artifact
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, Stop, cached_get, die, emit, info, now_iso, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
 
@@ -849,11 +849,6 @@ def _absent(act: Act, number: str, found: Iterable[Wording]) -> None:
 # ---------------- commands ----------------
 
 
-def _past(day: str) -> None:
-    if day > _law._today8():
-        die(f"{_iso(day)} is still to come: nobody can say yet what the law will be", EXIT_USAGE, tool=TOOL)
-
-
 def _rulings(act: Act, since: str) -> dict[str, bool]:
     late = [a for a in sorted(act.related("Orzeczenie TK"), key=_key) if _key(a)[0] >= int(since[:4])]
     return {f"judgments of the Constitutional Tribunal are linked to {act.id} since {since[:4]}, and it was not looked up which articles they are about: {_acts(late)}": False} if late else {}
@@ -864,7 +859,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     if not a.article:
         die(f"which article? For example `fazan compare {act.id} 25`", EXIT_USAGE, tool=TOOL)
     number = asked_number(a.article)
-    _past(max(days.values()))
+    _law.refuse_to_come(max(days.values()))
     found = {day: wording(act, number, day) for day in sorted(set(days.values()))}
     _absent(act, number, found.values())
     first, last = min(found), max(found)
@@ -891,7 +886,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         own = [e for e in newest.entries if not e.holds(number) and any(_RULE.search(x) for x in e.lines)][-MAX_OWN:]
         if own:
             rules[act.id] = [x for e in own for x in (heading(f"{_pid(e.ids[0])} — {_label(e.ids[0])}", []), *(newest.cuts.shown(" ".join(_SIGN.sub(" ", line).split())) for line in e.lines), "")]
-    later = any(first < d for held in rules.values() for d in applicable.rule_dates(" ".join(held[1:])))
     shown = found[last].text or newest
     return applicable.Comparison(
         act=act.id,
@@ -899,7 +893,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{act.title}, {_label(number)}",
         body=[*body, RULES, "", *(line for one, held in rules.items() for line in (f"## {one}", "", *held, ""))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({(w.state, w.lines) for w in found.values()}) > 1 or later,
+        differs=len({(w.state, w.lines) for w in found.values()}) > 1,
         changing_acts=[{"id": one, "rules": sum(x.startswith("### ") for x in held)} for one, held in rules.items()],
         gaps=gaps,
         source_url=shown.url if shown else f"{API}DU/{act.number}",
@@ -928,8 +922,7 @@ def cmd_search(a: argparse.Namespace) -> None:
 
 def cmd_text(a: argparse.Namespace) -> None:
     act = _act(a.id)
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
-    _past(day)
+    day = _law.day_asked(a.as_of)
     if a.article:
         numbers = [asked_number(a.article)]
     else:
@@ -958,7 +951,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         "\n".join([*head, "", "---", "", "\n\n".join(_printed(n, w) for n, w in found.items())]) + "\n",
         kind="law",
         source_url=text.url if text else f"{API}DU/{act.number}",
-        retrieved_at=text.retrieved if text else None,
+        retrieved_at=text.retrieved if text else now_iso(),
         source_bytes=text.body if text else None,
         citation_url=act.page,
         version_or_as_of=day,

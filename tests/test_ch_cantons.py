@@ -104,6 +104,14 @@ class Cantons(CountryCase):
         self.assertIn("not of 20230501", self.check(f'"{OLD}" [Art. 4]({self.file(record)}#day2). {rest}', *days))
         self.assertIn("not found word for word", self.check(f'"{OLD.replace("Boot", "Schiff")}" [Art. 4]({self.file(record)}#day1). {rest}', *days))
 
+    def test_a_rule_that_names_a_later_day_in_numbers_or_in_a_young_act(self) -> None:
+        first = version(2, "Aktuelle Version in Kraft seit: 01.01.2022 (Beschlussdatum: 07.06.2021)", act="vom 07.06.2021, in Kraft seit: 01.01.2022")
+        for young, day, decision in ((False, "01.07.2025", "choose"), (False, "01.07.2022", "same"), (True, "1. Juli 2025", "choose"), (True, "01.07.2025", "choose")):
+            text = page(article("4", "Meldung", NEW), FINAL, article("20", "Übergangsbestimmung", f"Für ältere Verträge gilt Artikel 4 ab dem {day}."), rows=table(("07.06.2021", "01.01.2022", "Erlass", "Erstfassung", "21-050")) if young else table(FIRST, CHANGED))
+            self.site[LAW] = law(first, text, original_dates_str=first["original_dates_str"]) if young else law(V2, text, (V1,))
+            record, _ = self.compare("2023-05-01")
+            self.assertEqual((record["decision"], record["rules_found"]), (decision, 1), (young, day))
+
     def test_the_text_of_a_day_can_be_quoted_for_that_day_only(self) -> None:
         record, saved = self.run_law("text", self.act, "--article", "Art. 4 Abs. 1", "--as-of", "20200501")
         self.assertEqual((record["act_status"], record["jurisdiction"], record["official"], record["version_or_as_of"]), ("in_force", "ch-be", True, "20200501"))

@@ -625,11 +625,6 @@ def _printed(pid: str, label: str, w: Wording) -> str:
     return "\n".join([heading(f"{pid} — {label}{title}", [w.mark]), *(w.lines or ((UNREAD,) if w.unread else (NOTHING,))), *([""] if notes else []), *(NOTE + n for n in notes)])
 
 
-def _past(day: str) -> None:
-    if day > _law._today8():
-        die(f"{_law._iso_date(day)} is still to come: nobody can say yet what the law will be", EXIT_USAGE, tool=TOOL)
-
-
 def _label(act: Law, pid: str, found: Iterable[Wording]) -> str:
     """The name of the article. Ends the run when no version read has it."""
     for w in found:
@@ -646,8 +641,7 @@ def _label(act: Law, pid: str, found: Iterable[Wording]) -> str:
 
 
 def cmd_text(a: argparse.Namespace) -> None:
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
-    _past(day)
+    day = _law.day_asked(a.as_of)
     act, pid = _opened(a)
     reader = Reader(act)
     held = max((n for n, d in enumerate(act.days) if d <= day), default=0)
@@ -686,7 +680,7 @@ def cmd_text(a: argparse.Namespace) -> None:
 
 
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
-    _past(max(days.values()))
+    _law.refuse_to_come(max(days.values()))
     act, pid = _opened(a)
     if not pid:
         die(f"which article? For example `fazan compare {act.id} 24`", EXIT_USAGE, tool=TOOL)
@@ -706,7 +700,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     changes = {c.name: c for w in found.values() if w.article for c in w.article.changes if c.made > plus(first, months=-36)}
     recent = sorted(changes.values(), key=lambda c: c.made, reverse=True)
     rules: dict[str, list[str]] = {}
-    texts: list[str] = []
     for c in recent[:MAX_ACTS]:
         try:
             passages = act.rules_of(c)
@@ -719,7 +712,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         start = reader.start(c)
         mark = f"in force since {start.sure}" if start.sure <= last else "CHECK: its start is not certain here"
         rules[c.act or c.name.replace(" ", "-")] = [f"{heading(f'{r.pid} — {r.label}' + (f': {r.title}' if r.title else ''), [mark])}\n" + "\n".join(r.lines) for r in passages[:MAX_RULES]]
-        texts += [line for r in passages[:MAX_RULES] for line in r.lines]
     if recent[MAX_ACTS:]:
         gaps[f"these acts changed this article too, and their rules on older cases were not read: {', '.join(c.name for c in recent[MAX_ACTS:])}"] = False
     try:
@@ -739,7 +731,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{act.title}, {label}",
         body=[*body, RULES, "", *(part for name, passages in rules.items() for part in (f"## {name}: {act.title if name == act.id else 'an act that changed this law'}", "", *(p + "\n" for p in passages)))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({(w.state, w.article.words if w.article and w.lines else "") for w in found.values()}) > 1 or any(first < d <= last for line in texts for d in applicable.rule_dates(line)),
+        differs=len({(w.state, w.article.words if w.article and w.lines else "") for w in found.values()}) > 1,
         changing_acts=[{"id": name, "rules": len(passages)} for name, passages in rules.items()],
         gaps=gaps,
         source_url=text.url if text else act.link,

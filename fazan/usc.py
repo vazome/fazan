@@ -23,6 +23,7 @@ from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, now_iso, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
+from fazan.stored import completeness
 from fazan.us import us_dates
 
 TOOL = "law"
@@ -620,28 +621,25 @@ def _beyond(s: Section, day: str) -> str:
 
 
 def cmd_text(a: argparse.Namespace) -> None:
-    today = _law._today8()
-    day = _law._check_date8(a.as_of, "--as-of") or today
-    if day > today:
-        die(f"{_law._iso_date(day)} is still to come: the US Code shows past days only", EXIT_USAGE, tool=TOOL)
+    day = _law.day_asked(a.as_of)
     s = _named(a)
     _exists(s, [day])
     w = s.on(day)
     if w.unread:
         die(w.unread, EXIT_UPSTREAM, tool=TOOL)
     page = w.page
-    missing: list[str] | None = []
+    missing: list[str] = []
+    beyond: list[str] = []
+    failed: dict[str, bool] = {}
     told: list[str] = []
     if page is s.now and s.now and not page.gone or s.now and day >= s.now.through:
-        changed, noted, since, unread = s.behind()
+        changed, noted, since, failed = s.behind()
         late = day >= since if since else False
         missing = changed if late else []
-        told += [f"NOT IN THIS TEXT: {m}" for m in missing] + [f"a new note belongs to this section, which can say to which cases a change applies: {n}" for n in noted if late] + list(unread)
-        if unread:
-            missing = None
-        elif day > s.now.through:
-            told.append(f"{_beyond(s, day)}. `fazan check` does not take this text for that day: use `fazan compare {s.act}/{s.number}`, where the open point can be told, or --as-of {s.now.through}")
-            missing = missing or None
+        told += [f"NOT IN THIS TEXT: {m}" for m in missing] + [f"a new note belongs to this section, which can say to which cases a change applies: {n}" for n in noted if late] + list(failed)
+        if not failed and day > s.now.through:
+            beyond = [_beyond(s, day)]
+            told += beyond
     told += _limits(page, day)
     if w.state != "in_force":
         told.append(re.search(r"\[(.*)\]", w.printed.splitlines()[0])[1])
@@ -661,7 +659,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         source_bytes=page.body if page else None,
         citation_url=s.cited,
         version_or_as_of=day,
-        extra={"id": s.act, "jurisdiction": "us", "official": True, "article": s.label, "act_status": w.state, "gaps": [COURTS, *told], "unmerged_changes": missing},
+        extra={"id": s.act, "jurisdiction": "us", "official": True, "article": s.label, "act_status": w.state, "gaps": [COURTS, *told], **completeness(missing, may_lack=beyond, failed=bool(failed))},
     )
 
 
@@ -682,14 +680,14 @@ def _follow(s: Section, entries: list[Entry], read: dict[tuple[str, str], Page |
     return list(dict.fromkeys(out))
 
 
-def _rules(s: Section, first: str, last: str) -> tuple[list[str], list[dict[str, Any]], bool]:
-    """(the notes that say when the changes of the case start and for whom, the laws with how many rules, whether one names a later day)."""
+def _rules(s: Section, first: str, last: str) -> tuple[list[str], list[dict[str, Any]], tuple[str, ...]]:
+    """(the notes that say when the changes of the case start and for whom, the laws with how many rules, the days on which they start)."""
     laws = {law: day for p in reversed(s.pages) for law, day in p.laws.items()}
     recent = str(int(first) - applicable.RECENT)
     out: list[str] = []
     acts: list[dict[str, Any]] = []
     linked: dict[tuple[str, str], Page | None] = {}
-    later = False
+    starts: list[str] = []
     for law, enacted in sorted(laws.items(), key=lambda x: x[1]):
         start = s.start(law, enacted)
         if enacted > last or start.last <= recent:
@@ -700,7 +698,7 @@ def _rules(s: Section, first: str, last: str) -> tuple[list[str], list[dict[str,
         # The same note, printed by both sites with other dashes and quotation marks.
         entries = list({_plain([e.title, e.text]): e for e in reversed(entries)}.values())[::-1]
         entries += _follow(s, entries, linked)
-        later |= any(d > first for d in (*start.days, *(d for e in more if _spares(e) for d in _start([e], enacted).days)))
+        starts += [*start.days, *(d for e in more if _spares(e) for d in _start([e], enacted).days)]
         name = f"PL-{law}" if "-" in law else f"act-{law}"
         rules = [e for e in entries if e.quoted]
         out += [f"## {name}: {_told(law)}, enacted {_law._iso_date(enacted)}", ""]
@@ -714,7 +712,7 @@ def _rules(s: Section, first: str, last: str) -> tuple[list[str], list[dict[str,
             out.append(f"{OUR_NOTE}no note in the Code says when this change starts. A law that says nothing starts on the day it was enacted")
         out.append("")
         acts.append({"id": name, "rules": len(rules)})
-    return out, acts, later
+    return out, acts, tuple(starts)
 
 
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
@@ -725,8 +723,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     gaps: dict[str, bool] = {COURTS: False}
     found: dict[str, Wording] = {}
     for day in names:
-        if day > today:
-            gaps[f"{_law._iso_date(day)} is still to come: the words shown for it are those of today"] = True
         found[day] = s.on(min(day, today))
     first, last = min(names), max(names)
     # A page read for one day can tell more about another, so each day is asked again with all of them.
@@ -777,7 +773,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         if last > s.now.through:
             gaps[_beyond(s, last)] = False
         notes.append(f"the text of today holds the laws up to Pub. L. {s.now.last_law[0]}-{s.now.last_law[1]} of {_law._iso_date(s.now.through)}")
-    rules, acts, later = _rules(s, first, last)
+    rules, acts, starts = _rules(s, first, last)
     head = next((w.page.head for w in reversed(found.values()) if w.page), "")
     return applicable.Comparison(
         act=s.act,
@@ -785,13 +781,14 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{s.title} U.S.C.{': ' + re.sub(r'^[^.]*[.] *', '', head).strip('[] ')[:150] if head else ''}, {s.label}",
         body=[*body, RULES, "", *rules],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({(w.state, w.plain) for w in found.values()}) > 1 or later,
+        differs=len({(w.state, w.plain) for w in found.values()}) > 1,
         changing_acts=acts,
         gaps=gaps,
         source_url=next((w.page.url for w in reversed(found.values()) if w.page), s.cited),
         citation_url=s.cited,
         notes=notes,
         recent=[x["id"] for x in acts],
+        rule_days=starts,
     )
 
 

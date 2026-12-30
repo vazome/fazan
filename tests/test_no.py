@@ -77,7 +77,7 @@ class Norway(CountryCase):
 
     def test_todays_words_with_what_the_source_says_of_their_dates(self) -> None:
         record, saved = self.run_law("text", self.act, "--article", "§ 1-2 (1)")
-        self.assertEqual((record["act_status"], record["jurisdiction"], record["official"], record["unmerged_changes"], record["article"]), ("in_force", "no", True, [], "§ 1-2"))
+        self.assertEqual((record["act_status"], record["jurisdiction"], record["official"], record["may_lack"], record["article"]), ("in_force", "no", True, ["the file of the source is of 2026-12-24: a change that started after that day is not in it"], "§ 1-2"))
         self.assertIn("### §1-2 — § 1-2: Pris [in force since 20210701]\n(1) Utleier skal oppgi samlet pris før avtalen inngås:\na. per time\nb. per døgn\n", saved)
         self.assertIn("> [lovdata.no note, not law] Endret ved lover 4 juni 2010 nr. 902", saved)
         self.assertIn("> [lovdata.no note, not law] footnote 1 Se egen forskrift.", saved)

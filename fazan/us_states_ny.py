@@ -363,23 +363,30 @@ class Section(Reader):
         """Why a change published soon after a day can already have been law on it, "" when none can."""
         date, today = _law._iso_date(day), _law._today8()
         until = min(_after(day, LATE), today)
-        turns = [on(text.text, d) for d in text.text.turns() if day < d <= until]  # changes that the text itself told in advance
+        turns = [(d, on(text.text, d)) for d in text.text.turns() if day < d <= until]  # changes that the text itself told in advance
         late = "The act can have been law before the source had it, so the words of this day are not proven"
-        if until > day and number not in self._contents(until) and not any(not t.lines and not t.doubt for t in turns) and not self._ends(text.text, day, until):
+        if until > day and number not in self._contents(until):
+            # An end that was told in advance explains it only when the section still stood on the day before.
+            end = min([d for d, t in turns if not t.lines and not t.doubt] + self._ends(text.text, day, until), default="")
+            gone = not end or number not in self._contents(max(day, _after(end, -1)))
+        else:
+            gone = False
+        if gone:
             return f"{self.cite} was still in the source on {date}, but not on {_law._iso_date(until)}. {late}. Look for the act at {self.link}"
         for p in (p for p in text.all if day < p <= until):
             later = self._text(number, p)
             then = on(later.text, day) if later else Shown((), (), "missing")
-            if then.doubt or then.plain != shown.plain and then.plain not in [t.plain for t in turns if not t.doubt]:
+            if then.doubt or then.plain != shown.plain and then.plain not in [t.plain for d, t in turns if d <= p and not t.doubt]:
                 return f"the source had these words of {self.cite} on {date}, but published others on {_law._iso_date(p)}, {(datetime.strptime(p, '%Y%m%d') - datetime.strptime(day, '%Y%m%d')).days} days later. {late}. Look for the act at {self.link}"
         return ""
 
     @staticmethod
-    def _ends(text: Marked, day: str, until: str) -> bool:
-        """Whether a mark on the whole text gives its end between two days."""
+    def _ends(text: Marked, day: str, until: str) -> list[str]:
+        """The days between two days that a mark on the whole text gives as its end."""
         blank = lambda lines: not any(line.strip() for line in lines)  # noqa: E731
         whole = [b for b in text.blocks if blank([*text.lines[: b.first[0]], text.lines[b.first[0]][: b.first[1]]]) and blank(line for n, line in enumerate(text.lines) if n > b.last and n not in text.marks)]
-        return any(day < us_dates(m[m.re.groups])[0] <= until for b in whole for n in b.notes if (m := _TO.fullmatch(n) or _BETWEEN.fullmatch(n)))
+        ends = [us_dates(m[m.re.groups])[0] for b in whole for n in b.notes if (m := _TO.fullmatch(n) or _BETWEEN.fullmatch(n))]
+        return [d for d in ends if day < d <= until]
 
     def _none(self, day: str) -> Wording:
         """The section did not stand in the law on this day: gone, or not there yet."""

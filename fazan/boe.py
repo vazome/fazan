@@ -738,7 +738,7 @@ def _write_boe_consolidated_artifact(
 def cmd_boe_text(a: argparse.Namespace) -> None:
     if a.block and a.article:
         die("Specify either --block or --article, not both", EXIT_USAGE, tool=TOOL)
-    as_of = _check_date8(a.as_of, "--as-of")
+    as_of = _law.day_asked(a.as_of) if a.as_of else None
     if as_of and a.all_versions:
         die("--all-versions prints every wording and cannot be combined with --as-of", EXIT_USAGE, tool=TOOL)
     if EU_IN_BOE.fullmatch(a.id):

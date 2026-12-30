@@ -22,7 +22,7 @@ from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, now_iso, safe_filename, write_artifact
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
-from fazan.us import us_dates
+from fazan.stored import completeness
 
 TOOL = "law"
 # Everything is read from these two addresses: this is why the records can call it official, whatever else GitHub holds.
@@ -35,6 +35,7 @@ KEPT_S = 30 * 86400  # a file under the number of its commit never changes
 MAX_PAGES = 5  # of the commits of a file, 100 each
 MAX_COMING = 8  # coming changes told in a comparison
 NOTE, OUR_NOTE = note("Justice Laws"), note("Fazan")
+BEHIND = 60  # days: a text of Canadian law is some weeks behind as a rule, and one that is older says nothing on the law of today
 LIMITS = (
     "court rulings, provincial law and the changes of the last weeks are not shown here: the text goes on printing words that a court has struck down, without any mark, "
     "and the department brings its files up to date some weeks late. Say in the answer whether you looked for rulings and newer changes"
@@ -642,8 +643,7 @@ def cmd_text(a: argparse.Namespace) -> None:
     dated = re.search(r"-(\d{8})\.html", a.id)  # the day in an address counts
     today = _law._today8()
     asked = _law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of")
-    if asked and asked > today:
-        die(f"{_iso(asked)} is still to come: the files show past days only", EXIT_USAGE, tool=TOOL)
+    _law.refuse_to_come(asked or today)
     book = Book(act)
     day = asked or min(today, book.covered)
     if said:
@@ -677,7 +677,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         source_bytes=file.body,
         citation_url=page,
         version_or_as_of=day,
-        extra={"id": act.id, "jurisdiction": "ca", "official": True, "article": unit.named(act.lang) if unit else None, "text_language": act.lang, "act_status": state, "gaps": [LIMITS, *gaps], "unmerged_changes": missing},
+        extra={"id": act.id, "jurisdiction": "ca", "official": True, "article": unit.named(act.lang) if unit else None, "text_language": act.lang, "act_status": state, "gaps": [LIMITS, *gaps], **completeness(may_lack=[late] if day > book.covered else [], failed=_law.days_between(book.covered, day) > BEHIND)},
     )
 
 
@@ -724,7 +724,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         by_words.setdefault(w.printed, []).append(day)
         if w.state == "unknown":
             gaps[w.why] = True
-        if day > book.covered and names[day] != ["today"]:
+        if day > book.covered and (names[day] != ["today"] or _law.days_between(book.covered, day) > BEHIND):  # for today LIMITS tells it
             gaps[f"the files speak for days up to {_iso(book.covered)}: what {_iso(day)} says could not be read, and the words shown for it are the last ones known"] = True
     for words, same in by_words.items():
         body += [*(f"{SECTION}{day} ({name})" for day in same for name in names[day]), "", words, ""]
@@ -739,8 +739,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     read = [w for w in found.values() if w.state == "in_force"]
     if any(x.unit.since == y.unit.since and x.plain != y.plain for x in read for y in read):
         gaps["the words are not the same on every date, though the files give no day for a change: the editors can have corrected them"] = False
-    texts = [passage.partition("\n")[2] for passages in rules.values() for passage in passages]
-    later = applicable.starts_later(texts, first, "") or any(first < d for told in texts for d in us_dates(told))  # "January 1, 2024" in English
     notes = [f"the department says that the act is up to date to {_iso(book.covered)}; the file it wrote last is current to {_iso(book.newest.current)}"]
     notes += _coming(book, key)
     if makers:
@@ -754,7 +752,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{book.newest.title}, {label}",
         body=[*body, RULES, "", *printed],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({(w.state, w.plain) for w in found.values()}) > 1 or later,
+        differs=len({(w.state, w.plain) for w in found.values()}) > 1,
         changing_acts=[{"id": maker, "rules": len(passages)} for maker, passages in rules.items()],
         gaps=gaps,
         source_url=source.url,

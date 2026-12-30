@@ -552,7 +552,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     plains = {(w.state, w.plain) for w in found.values()}
     if len(plains) > 1 and not any(first < (day or f"{g[:4]}1231") for g, day in dated.items()) and not any(w.unread for w in found.values()) and {w.state for w in found.values()} == {"in_force"}:
         gaps["the words differ, and no footnote of Lilex names an act that changed them between these dates: look at the difference, and at the list of changes under \"LGBl/Materialien\" on the page"] = False
-    later = any(first < day for g, held in rules for u in held for day in applicable.rule_dates(" ".join(u.lines)) if g == act.number or first < dated.get(g, "") <= last)
     shown = next((w for w in reversed(found.values()) if w.units), None)
     label = " / ".join(dict.fromkeys(u.label for u in shown.units)) if shown and len(shown.units) < 4 else _name(a.article)[1]
     at_end = found[last]
@@ -562,7 +561,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{act.title}, {label}",
         body=[*body, RULES, "", *(line for g, held in rules for line in (f"## li/{g}: {_told(g)}", "", *(part for u in held for part in (_printed(u, []), ""))))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len(plains) > 1 or later,
+        differs=len(plains) > 1,
         changing_acts=[{"id": f"li/{g}", "rules": len(held)} for g, held in rules],
         gaps=gaps,
         source_url=act.text(at_end.version).url if at_end.version else act.page,
@@ -592,7 +591,7 @@ def cmd_search(a: argparse.Namespace) -> None:
 
 def cmd_text(a: argparse.Namespace) -> None:
     act = _request(a)
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of)
     if a.article:
         w = wording(act, a.article, day)
         _absent(act, a.article, [w])

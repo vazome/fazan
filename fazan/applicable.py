@@ -1,22 +1,22 @@
 """Which wording applied to a case: what `fazan law boe applicable`, `eu applicable` and `uk applicable` share.
 
 A country brings one function, (request, dates of the case) -> `Comparison`: the wordings on each date, the rules on when
-they start, notes, and what could not be read. Here the dates are read, the decision is made and the file is saved. Nothing
-picks the governing event: the official passage in the file says which one counts.
+they start, notes, and what could not be read. Here the dates are read, those in the rules too, the decision is made and the
+file is saved. Nothing picks the governing event: the official passage in the file says which one counts.
 """
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 import hashlib
 import re
-from typing import Any, Callable
+from typing import Any, Callable, Iterable, Iterator
 
-from fazan import _law
+from fazan import _law, passages
 from fazan._http import EXIT_USAGE, die, info, now_iso, safe_filename, write_artifact
 from fazan.passages import edition, is_note
-from fazan.stored import jurisdiction, official
+from fazan.stored import gap_id, jurisdiction, official
 
 _DEFERRED_DELAY = re.compile(
     r"(?:efectos|aplicable|de aplicación|exigible)[^.]{0,160}\b(?:a los|al|tras|expiraci[oó]n|transcurrid\w+|cabo de)\b[^.]{0,40}\b(?:mes|meses|años?)\b"
@@ -51,24 +51,21 @@ def parse_events(values: list[str]) -> dict[str, str]:
     return events
 
 
-def rule_dates(passage: str) -> list[str]:
-    """The dates in a rule, without those by which the Commission has to report."""
+def rule_dates(passage: str, place: str = "") -> list[str]:
+    """The dates in a rule of this place's law, also those in numbers, without those by which the Commission has to report."""
     # A full stop does not always end a sentence, but a date in the next one is then only read together with it.
-    return _law.dates_in(" ".join(s for s in re.split(r"(?<=[.;])\s+", " ".join(passage.split())) if not REPORTING.search(s)))
+    words = " ".join(s for s in re.split(r"(?<=[.;])\s+", " ".join(passage.split())) if not REPORTING.search(s))
+    return sorted({*_law.dates_in(words), *_law.us_dates(words), *_law.numeric_dates(words, day_first=bool(place) and place.partition("-")[0] not in ("us", "ca"))})
 
 
 # The gap of a comparison that needs a choice when no act read gives a rule to choose by: an answer then tells it instead of quoting one.
 NO_RULE = "the wording or the status is not the same on every date, and no rule in the acts read says which cases it covers. Say in the answer which date you take and why"
 
 
-def gap_id(text: str) -> str:
-    """The name under which an answer says how a gap was closed or told."""
-    return "gap-" + hashlib.sha256(text.encode()).hexdigest()[:6]
-
-
-def starts_later(passages: list[str], first: str, act_start: str) -> bool:
+def starts_later(rules: Iterable[str], first: str, act_start: str, place: str = "") -> bool:
     """Whether a rule names a date after the first event, or a delay that may still have been running then."""
-    if any(first < d for p in passages for d in rule_dates(p)):
+    rules = list(rules)
+    if any(first < d for p in rules for d in rule_dates(p, place)):
         return True
     # shortcut: a deferred-efficacy delay without a date counts for five years after the act began.
     # General entry-into-force delays ("entrará en vigor a los seis meses") are already reflected in act_start
@@ -76,7 +73,7 @@ def starts_later(passages: list[str], first: str, act_start: str) -> bool:
     young = bool(act_start) and int(first[:4]) - int(act_start[:4]) <= 5
     if not young:
         return False
-    for p in passages:
+    for p in rules:
         flat = " ".join(p.split())
         if _DEFERRED_DELAY.search(flat):
             return True
@@ -103,7 +100,7 @@ class Comparison:
     title: str
     body: list[str]  # the wordings under their dates, then the rules
     act_status: dict[str, str]  # date of the case -> in_force, not_in_force, ...
-    differs: bool  # the words are not the same on every date, or a rule sets a later start
+    differs: bool  # the words are not the same on every date. The dates in the rules are not for the country to judge: `decision` reads them
     changing_acts: list[dict[str, Any]]  # {"id": act, "rules": how many are printed, None when they could not be read}
     gaps: dict[str, bool]  # open point -> True when something could not be read, False when it is there for the reader to judge
     source_url: str
@@ -113,10 +110,32 @@ class Comparison:
     recent: list[str] | None = None  # acts that wrote the words of the first date shortly before it
     own: dict[str, Any] = field(default_factory=dict)  # what only this country records
     any_gap_forbids_same: bool = False  # for a country whose open points say that a rule was not looked for, not that one was found
+    first: str = ""  # the first date of the case, which `compare` sets. Without it every date in a rule counts as a later one
+    rule_days: tuple[str, ...] = ()  # starts that the country worked out, which no printed rule writes as a date
+    act_starts: dict[str, str] = field(default_factory=dict)  # act -> the day it began, where its rules can name a delay instead of a date
+    unprinted: dict[str, list[str]] = field(default_factory=dict)  # act -> rules read and not printed: the English text of an EU act
+    counts: Callable[[str], str] = str  # the words of a rule that can be about the case, for a source that prints others with them
 
     @property
     def rules_found(self) -> int:
         return sum(act["rules"] or 0 for act in self.changing_acts)
+
+    def _rules(self) -> Iterator[tuple[str, str]]:
+        """(act, words) of every rule read, without the notes of editors and the marks in the headings."""
+        body = "\n".join(self.body)
+        lines = body.splitlines()
+        for p in passages.read(body):
+            if p.rule:
+                name = p.heading.rpartition(" [")[0] if p.marks else p.heading
+                title = name.partition(" — ")[2].partition(": ")[2]  # "Prechodné ustanovenia k úpravám účinným od 1. januára 2020"
+                yield p.act, "\n".join([title, *(line for line in lines[p.start : p.end] if not (line.startswith("#") or is_note(line)))])
+        yield from ((act, words) for act, held in self.unprinted.items() for words in held)
+
+    @property
+    def later_rule(self) -> bool:
+        """Whether a rule names a day after the first date, whoever made it and whenever it began: it can still send the case to the older words, however equal they are."""
+        place = jurisdiction({"id": self.act})
+        return any(self.first < d for d in self.rule_days) or any(starts_later([self.counts(words)], self.first, self.act_starts.get(act, ""), place) for act, words in self._rules())
 
     @property
     def decision(self) -> str:
@@ -124,7 +143,7 @@ class Comparison:
         if any(self.gaps.values()):
             return "incomplete"
         # A repealed act can still govern an old case, and its successor a new one: never "same".
-        if self.differs or set(self.act_status.values()) != {"in_force"}:
+        if self.differs or self.later_rule or set(self.act_status.values()) != {"in_force"}:
             return "choose"
         return "incomplete" if self.gaps and self.any_gap_forbids_same else "same"
 
@@ -135,7 +154,9 @@ Country = Callable[[argparse.Namespace, dict[str, str]], Comparison]
 def compare(a: argparse.Namespace, country: Country) -> None:
     events = parse_events(a.event)
     days = {**events, "today": _law._today8()}
-    _save(a.out, events, days, country(a, days))
+    found = country(a, days)
+    ahead = {f"{told}. The words shown for it are those known now": True for day in events.values() if (told := _law.to_come(day))}
+    _save(a.out, events, days, replace(found, first=min(days.values()), gaps=found.gaps | ahead))
 
 
 def add_parser(sub: Any, about: str, country: Country) -> argparse.ArgumentParser:

@@ -247,11 +247,12 @@ def _changes(old: str, when: str, new: str) -> str:
 def _aside(p: Any, text: str, record: dict[str, Any]) -> bool:
     """Whether a rule is only named: one of the law's own that started before the case and gives no later date, or a final
     or additional provision of an amending act that neither sets a start nor names the law compared."""
-    from fazan._law import dates_in
+    from fazan.applicable import rule_dates
+    from fazan.stored import jurisdiction
 
     first = min(record["events"].values())
     if p.act == record["id"]:
-        return record["id"] not in (record.get("recent") or []) and "" < p.begins <= first and not any(d > first for d in dates_in(text))
+        return record["id"] not in (record.get("recent") or []) and "" < p.begins <= first and not any(d > first for d in rule_dates(text, jurisdiction(record)))
     if not re.match(r"### \S+ — Disposici[oó]n (?:final|adicional)", p.heading):
         return False
     year, number = re.fullmatch(r"BOE-[A-Z]-(\d{4})-(\d+)", record["id"]).groups() if record["id"].startswith("BOE") else ("", "")

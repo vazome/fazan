@@ -33,7 +33,7 @@ from fazan.eu_articles import INSERTED, LANGS, article_lines, article_name
 from fazan.quotes import DOGC_BIS, DOGC_HEADING, LINK, MIN_QUOTE, Superseded, Unit, beside, corrected_pairs, cut, flat, in_note, locate_all, named_files, not_corrected, parse_units, unread_links
 from fazan.recheck import cmd_recheck, standing
 from fazan.sources import is_national_law
-from fazan.stored import Problem, acts, changes_missing, day_of, jurisdiction, kind_of, load_manifest, official, read_source
+from fazan.stored import Problem, acts, changes_missing, day_of, jurisdiction, kind_of, load_manifest, may_lack, official, read_source
 
 TOOL = "evidence"
 MAX_AGE = 30  # days after which a download is no longer taken for today's law
@@ -71,9 +71,10 @@ def wording_covers(body: str, record: dict[str, Any], line: int | None, day: str
         return _publication_covers(record, day, compared)
     if (missing := changes_missing(record)) != [] and not compared:
         name = record.get("celex") or record.get("id")
-        if missing is None:
+        if missing is None and not may_lack(record):  # what it may lack is asked of the answer, in `_check_day`
             raise Problem(f"nothing shows whether {name} was amended after this text: the search for changes failed, or the file does not say. Fetch it again")
-        raise Problem(f"{name} was amended, and this text does not hold the changes: quote the act that made them ({'; '.join(missing)})")
+        if missing:
+            raise Problem(f"{name} was amended, and this text does not hold the changes: quote the act that made them ({'; '.join(missing)})")
     if law_of == "eu":
         if record.get("act_status") == "not_applicable" and "R(" in record["celex"]:
             return
@@ -493,7 +494,7 @@ class _Check:
         return out
 
     def tell_gaps(self, c: Citation) -> None:
-        recorded = {gap_id(g) for g in c.source.record.get("gaps") or []} if c.source.is_comparison else set()
+        recorded = {gap_id(g) for g in (c.source.record.get("gaps") or [] if c.source.is_comparison else may_lack(c.source.record))}
         for gap in c.gaps:
             if gap in recorded:
                 self.told_gaps.add((c.source.key, gap))
@@ -845,6 +846,9 @@ class _Check:
                 self.problem(rel, f"this act had not started on {_law._iso_date(day)}, and no rule was found that applies it to earlier facts: quote the law of that day, or cite this one for a later date such as `#today`")
         except Problem as exc:
             self.problem(rel, str(exc))
+        for gap in may_lack(source.record) if comparison is None else ():  # a comparison has these among its own gaps
+            if (source.key, gap_id(gap)) not in self.told_gaps:
+                self.problem(rel, f"{rel} may lack a change: {gap[:300]}. Say so in the answer, with a link to `{rel}#{gap_id(gap)}`")
         if comparison is not None:
             self.rest_on(comparison, over or comparison.record.get("decision") == "choose")
         if quote and line is not None:

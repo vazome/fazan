@@ -6,10 +6,10 @@ import hashlib
 import json
 from pathlib import Path
 import re
-from typing import Any
+from typing import Any, Iterable
 from urllib.parse import urlsplit
 
-from fazan._http import KINDS, MANIFEST, manifest_lock
+from fazan._http import KINDS, MANIFEST, info, manifest_lock
 from fazan.act import PLACES, numbers, recognise
 
 _JUDICIAL_TITLE = re.compile(
@@ -102,8 +102,37 @@ def official(record: dict[str, Any]) -> bool | None:
     return True if f".{host}".endswith(_OFFICIAL_HOSTS) else None
 
 
+def gap_id(text: str) -> str:
+    """The name under which an answer says how a gap was closed or told."""
+    return "gap-" + hashlib.sha256(text.encode()).hexdigest()[:6]
+
+
+def completeness(missing: Iterable[str] = (), *, may_lack: Iterable[str] = (), failed: bool = False) -> dict[str, Any]:
+    """What the record of a law text says on changes that its words do not hold, for `evidence` to read. One of four things:
+
+    nothing given: they were looked for and there are none. The text can be quoted.
+    missing: changes in force that the text does not hold. The act that made them has to be quoted.
+    may_lack: the publisher is some days behind, or a change is known without a day of its start. The answer has to tell each one, by its `gap_id`.
+    failed: the search for changes failed, or the source is behind more than it should be. The text has to be fetched again.
+
+    An older version of the program knows the first two and the last; it takes `may_lack` for the last, and blocks."""
+    missing, may_lack = list(dict.fromkeys(missing)), list(dict.fromkeys(may_lack))
+    if missing:
+        return {"unmerged_changes": missing}
+    if failed or not may_lack:
+        return {"unmerged_changes": None if failed else []}
+    for told in may_lack:
+        info(f"OPEN POINT to tell in the answer, with #{gap_id(told)} in a link to this file: {told}", tool="law")
+    return {"unmerged_changes": None, "may_lack": may_lack}
+
+
+def may_lack(record: dict[str, Any]) -> list[str]:
+    """The open points on newer changes that an answer has to tell when it quotes this text."""
+    return list(record.get("may_lack") or []) if changes_missing(record) is None else []
+
+
 def changes_missing(record: dict[str, Any]) -> list[str] | None:
-    """The changes that a text is known not to hold. None: nothing says whether it lacks any. BOE says it with the state of its
+    """The changes that a text is known not to hold. None: nothing says whether it lacks any, but `may_lack` can say why. BOE says it with the state of its
     text, which `evidence` tells, and older records left out an empty list."""
     says_nothing = "jurisdiction" in record and "estado_consolidacion" not in record
     return record.get("unmerged_changes", None if says_nothing else [])
@@ -118,6 +147,8 @@ def read_source(path: Path) -> tuple[str, dict[str, Any]]:
         raw = path.read_bytes()
     if record is None:
         raise Problem(f"{path} has no download record; fetch it with law, coi, sources, archive, stats or pdf-extract")
+    if "retrieved_at" in record and not record["retrieved_at"]:
+        raise Problem(f"the download record of {path} does not say when it was read: fetch it again")
     if hashlib.sha256(raw).hexdigest() != record["sha256"]:
         raise Problem(f"{path} was changed after the download")
     if path.suffix not in (".md", ".txt", ".csv", ".json", ".xml"):

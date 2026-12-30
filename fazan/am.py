@@ -559,12 +559,10 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     named = {k for w in found.values() if w.unit for k in w.unit.made_by}
     near = [c for c in act.now.history if c.key in named and recent < c.made <= last]
     rules: list[tuple[str, str, list[Unit]]] = []
-    later = False
     for c in near[:MAX_ACTS]:
         s = act.stages(c.act)
         if s.rules:
             rules.append((s.id, f"{c.number}, {_iso(c.made)}", list(s.rules)))
-            later = later or any(first < d for u in s.rules for d in applicable.rule_dates(" ".join(u.lines)))
         else:
             gaps[f"{c.told}, which changed the article, shows no closing rule that a program can read: open {s.page.url}"] = False
     if near[MAX_ACTS:]:
@@ -574,7 +572,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         own = [u for u in _closing(newest) if u.number != number] if newest else []
         if own:
             rules.append((act.id, "closing rules of the act itself", own))
-            later = later or any(first < d for u in own for d in applicable.rule_dates(" ".join(u.lines)))
     gaps |= dict.fromkeys(_ruled(act, number), False)
     shown = next((w.unit for w in reversed(found.values()) if w.unit), None) or Unit(number)
     at_end = found[last].page or act.now
@@ -584,7 +581,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{act.title}, {shown.label}",
         body=[*body, RULES, "", *(line for i, told, held in rules for line in (f"## {i}: {told}", "", *(part for u in held for part in (Wording("in_force", u).printed(""), ""))))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({(w.state, w.words) for w in found.values()}) > 1 or later,
+        differs=len({(w.state, w.words) for w in found.values()}) > 1,
         changing_acts=[{"id": i, "rules": len(held)} for i, _, held in rules],
         gaps=gaps,
         source_url=at_end.url,
@@ -644,7 +641,7 @@ def cmd_search(a: argparse.Namespace) -> None:
 
 def cmd_text(a: argparse.Namespace) -> None:
     act = _request(a)
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of)
     number = asked_number(a.article) if a.article else ""
     if a.article:
         found = [wording(act, number, day)]

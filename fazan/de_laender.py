@@ -739,9 +739,8 @@ def _request(a: argparse.Namespace) -> tuple[Law, str]:
 
 
 def _past(law: Law, day: str) -> None:
-    if day > _law._today8():
-        coming = next((v.begins for v in law.versions if v.begins > _law._today8()), "")
-        die(f"{_law._iso_date(day)} is still to come: nobody can say yet what the law will be" + (f". The source announces a text from {_law._iso_date(coming)}: {law.link}" if coming else ""), EXIT_USAGE, tool=TOOL)
+    coming = next((v.begins for v in law.versions if v.begins > _law._today8()), "")
+    _law.refuse_to_come(day, f". The source announces a text from {_law._iso_date(coming)}: {law.link}" if coming else "")
 
 
 def _missing(law: Law, article: str, read: Iterable[Wording]) -> None:
@@ -882,7 +881,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         ruled += [f"## {act}", "", *(x for u in units for x in (heading(f"{u.pid} — {u.label}{f': {u.title}' if u.title else ''}", []), *u.lines, *(f"{source}{w}" for w, _ in u.notes), ""))]
     known = [w for w in found.values() if not w.unread]
     label = next((u.label for w in reversed(found.values()) for u in w.units), article)
-    said = " ".join(line for units in rules.values() for u in units for line in u.lines)
     newest = texts[0] if texts else None
     return applicable.Comparison(
         act=law.id,
@@ -890,7 +888,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{law.title} ({law.region.name}), {label}",
         body=[*body, RULES, "", *ruled],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({w.plain for w in known}) > 1 or bool(near) and any(first < d for d in applicable.rule_dates(said)),
+        differs=len({w.plain for w in known}) > 1,
         changing_acts=[{"id": act, "rules": len(units)} for act, units in rules.items()],
         gaps=gaps,
         source_url=newest.text.url if newest else law.link,

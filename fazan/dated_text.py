@@ -15,6 +15,7 @@ from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, die, emit, info, now_iso, safe_filename, write_artifact
 from fazan.act import PLACES
 from fazan.passages import RULES, SECTION, heading, note
+from fazan.stored import completeness
 
 TOOL = "law"
 NO_WORDS = "[no words on this date]"
@@ -207,13 +208,8 @@ def _absent(place: Place, act: Act, article: str, found: Iterable[Wording]) -> N
     die(f"{act.id} ({act.title}) has no {article} in the versions of these dates: look at {act.link}", EXIT_NOT_FOUND, tool=TOOL)
 
 
-def _past(day: str) -> None:
-    if day > _law._today8():
-        die(f"{_iso(day)} is still to come: nobody can say yet what the law will be", EXIT_USAGE, tool=TOOL)
-
-
 def _comparison(place: Place, a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
-    _past(max(days.values()))
+    _law.refuse_to_come(max(days.values()))
     act = place.open(a.id)
     if not a.article:
         die(f"which provision? For example `fazan compare {PLACES[place.code].example} {PLACES[place.code].article}`", EXIT_USAGE, tool=TOOL)
@@ -269,7 +265,7 @@ def _comparison(place: Place, a: argparse.Namespace, days: dict[str, str]) -> ap
         title=f"{act.title}, {label if len(label) < 120 else a.article}",
         body=[*body, RULES, "", *(line for b, held in rules for line in (f"## {b.id}: {b.name}", "", *(part for u in held for part in (_printed(place, u, []), ""))))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len(plains) > 1 or any(first < day for b, held in rules for u in held for day in applicable.rule_dates(" ".join(u.lines)) if b.id == act.id or first < b.day),
+        differs=len(plains) > 1,
         changing_acts=[{"id": b.id, "rules": len(held)} for b, held in rules],
         gaps=gaps,
         source_url=end.text.url if end else act.link,
@@ -280,8 +276,7 @@ def _comparison(place: Place, a: argparse.Namespace, days: dict[str, str]) -> ap
 
 
 def _text(place: Place, a: argparse.Namespace) -> None:
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
-    _past(day)
+    day = _law.day_asked(a.as_of)
     act = place.open(a.id)
     if a.article:
         w = wording(place, act, a.article, day)
@@ -315,7 +310,7 @@ def _text(place: Place, a: argparse.Namespace) -> None:
         version_or_as_of=day,
         extra={
             "id": act.id, "jurisdiction": place.code, "official": True, "article": label or None, "act_status": state, "gaps": told,
-            "unmerged_changes": None if gaps else [m for m, certain in lacks.items() if certain],
+            **completeness([m for m, certain in lacks.items() if certain], may_lack=[m for m, certain in lacks.items() if not certain], failed=bool(gaps)),
         },
     )
 

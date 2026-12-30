@@ -86,7 +86,7 @@ class Ireland(CountryCase):
 
     def test_todays_words_without_the_signs_of_the_editors(self) -> None:
         record, saved = self.run_law("text", self.act, "--article", "s. 2(1)")
-        self.assertEqual((record["act_status"], record["jurisdiction"], record["official"], record["unmerged_changes"], record["article"]), ("in_force", "ie", True, [], "s. 2"))
+        self.assertEqual((record["act_status"], record["jurisdiction"], record["official"], record["may_lack"], record["article"]), ("in_force", "ie", True, ["the file of the source is of 2026-12-20: a change that started after that day is not in it"], "s. 2"))
         self.assertIn("### s2 — s. 2: Price. [in force since 20240701]\n2.—(1) The hirer shall state the full price before the contract is made:\n(a) per hour, or\n(b) per day.\n", saved)
         self.assertIn("note, not law] F1 Substituted (1.07.2024) by Bicycle Hire (Amendment) Act 2024 (7/2024)", saved)
         self.assertIn("Read the notes C2 under it", saved)

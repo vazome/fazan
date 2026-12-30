@@ -85,6 +85,14 @@ class Monaco(CountryCase):
         self.assertIn("blocked", self.check(ANSWER.format(OLD, file, 2) + rule, *days))
         self.assertIn("not found word for word", self.check(ANSWER.format(OLD.replace("casque", "gilet"), file, 1) + rule, *days))
 
+    def test_an_act_that_began_before_the_first_date_can_still_name_a_later_day(self) -> None:
+        self.assertEqual(self.compare("2021-01-01")[0]["decision"], "same")
+        for day in ("1er janvier 2023", "01/01/2023"):
+            self.site[CHANGE] = page(art("7", f"Les contrats en cours suivent l'ancien article 2 jusqu'au {day}."), name="Loi n° 1.950 du 2 mars 2020")
+            record, _ = self.compare("2021-01-01")
+            self.assertEqual((record["decision"], record["rules_found"]), ("choose", 1), day)
+            self.assertIn("#rule", self.check(ANSWER.format(NEW, self.file(record), 1), "2021-01-01"))
+
     def test_the_first_and_the_last_day_of_a_wording(self) -> None:
         for day, words in (("20200331", OLD), ("20200401", NEW)):
             self.assertIn(words, self.run_law("text", ACT, "--article", "art. 2", "--as-of", day)[1])

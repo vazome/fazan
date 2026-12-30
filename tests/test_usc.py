@@ -9,6 +9,7 @@ from unittest import mock
 from fazan import us, usc
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT
 from fazan.act import recognise
+from fazan.applicable import gap_id
 from fazan.passages import RULES
 from tests.country import CountryCase
 
@@ -110,8 +111,6 @@ class Usc(CountryCase):
         return " ".join(g for g in record["gaps"] if g != usc.COURTS and "laws signed after" not in g)
 
     def told(self, record: dict[str, object]) -> str:
-        from fazan.applicable import gap_id
-
         return " ".join(f"This was not looked into [open point]({self.file(record)}#{gap_id(g)})." for g in record["gaps"])
 
     # -- the wording on each date
@@ -287,8 +286,10 @@ class Usc(CountryCase):
         (self.dir / "sources").rename(self.dir / "old")
         record, _ = self.run_law("text", self.act, "--article", "77")
         self.assertIsNone(record["unmerged_changes"])
-        self.assertIn("--as-of 20261217", self.said)
-        self.assertIn("nothing shows whether", self.check(f'It says "{NEW}" [§ 77]({self.file(record)}#day1).', "2026-12-20"))
+        [late] = record["may_lack"]
+        self.assertIn("laws signed after 2026-12-17", late)
+        self.assertIn(gap_id(late), self.said)
+        self.assertIn("may lack a change", self.general(f'It says "{NEW}" [§ 77]({self.file(record)}).'))
         self.assertEqual(self.run_law("text", self.act, "--article", "77", "--as-of", "2026-12-17")[0]["unmerged_changes"], [])
         self.stops(EXIT_USAGE, self.run_law, "text", self.act, "--article", "77", "--as-of", "2027-02-01")
 

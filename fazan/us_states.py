@@ -30,6 +30,7 @@ from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT,
 from fazan.act import recognise
 from fazan.passages import RULES, SECTION, heading, note
 from fazan.pdfium import Cuts
+from fazan.stored import completeness
 from fazan.us import us_dates
 from fazan.us_states_table import REGULATIONS, STATES, State, written
 
@@ -318,15 +319,9 @@ def cmd_search(a: argparse.Namespace) -> None:
         emit(r)
 
 
-def _past(day: str, today: str) -> None:
-    if day > today:
-        die(f"{_law._iso_date(day)} is still to come: nobody can say yet what the law will be", EXIT_USAGE, tool=TOOL)
-
-
 def cmd_text(a: argparse.Namespace) -> None:
     law = _asked(a)
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
-    _past(day, _law._today8())
+    day = _law.day_asked(a.as_of)
     found = law.read([day])[day]
     if why := next((w.unread for w in found if w.unread), ""):
         die(f"{law.cite}: {why}", EXIT_UPSTREAM, tool=TOOL)
@@ -349,7 +344,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         source_bytes=page.body if page else None,
         citation_url=law.link,
         version_or_as_of=day,
-        extra={"id": law.id, "jurisdiction": law.state.code, "official": True, "article": law.label, "act_status": state, "gaps": gaps, "unmerged_changes": None if stale else []},
+        extra={"id": law.id, "jurisdiction": law.state.code, "official": True, "article": law.label, "act_status": state, "gaps": gaps, **completeness(may_lack=[stale] if stale else [])},
     )
 
 
@@ -369,7 +364,7 @@ def _where(c: Change) -> str:
 
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
     law = _asked(a)
-    _past(max(days.values()), days["today"])
+    _law.refuse_to_come(max(days.values()))
     names = {day: [n for n, d in days.items() if d == day] for day in sorted(set(days.values()))}
     found = law.read(list(names))
     first, last = min(names), max(names)
@@ -390,7 +385,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     read, left = _to_read(law, named, first, last)
     rules: list[str] = []
     acts: list[dict[str, Any]] = []
-    texts: list[str] = []
     closed: list[Change] = []
     for c in read:
         words = law.act_text(c) if c.text else None
@@ -407,7 +401,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         rules += [f"## {c.key}: {c.name}", "", f"{OUR_NOTE}{c.when}; {c.page}", ""]
         for number, words in told[:MAX_RULES]:
             rules += [heading(f"{c.key}-s{number} — {law.piece} {number} of {c.name}", []), law.as_printed(words), ""]
-            texts.append(words)
     if closed:
         gaps[f"these acts changed {law.label}, and what they say about older cases could not be read here: {'; '.join(map(_where, closed))}. Open them and look for a section on their application"] = False
     if left:
@@ -422,7 +415,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{law.cite}",
         body=[*body, RULES, "", *rules],
         act_status={name: found[day][0].state for name, day in days.items()},
-        differs=len({"\n".join(w.plain for w in ws) for ws in found.values()}) > 1 or any(d > first for words in texts for d in us_dates(words)),
+        differs=len({"\n".join(w.plain for w in ws) for ws in found.values()}) > 1,
         changing_acts=acts,
         gaps=gaps,
         source_url=newest.page.url if newest else law.link,

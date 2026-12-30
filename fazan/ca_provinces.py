@@ -22,9 +22,10 @@ from typing import Any, Iterable
 from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, now_iso, safe_filename, write_artifact
 from fazan.act import recognise
+from fazan.ca import BEHIND
 from fazan.passages import RULES, SECTION, heading, note
 from fazan.regions import CANADA, REGIONS, Region
-from fazan.us import us_dates
+from fazan.stored import completeness
 
 TOOL = "law"
 READERS = {"ca-on": "ca_provinces_on", "ca-bc": "ca_provinces_bc", "ca-mb": "ca_provinces_mb"}
@@ -379,11 +380,6 @@ def ranked(rows: Iterable[dict[str, str]], query: str) -> list[dict[str, str]]:
     return sorted(held, key=lambda r: (bool(re.fullmatch(r"\w\w-\w\w/\d{6}", r["id"])), len(r["title"]), r["title"]))
 
 
-def _past(day: str) -> None:
-    if day > _law._today8():
-        die(f"{_law._iso_date(day)} is still to come: nobody can say yet what the law will be", EXIT_USAGE, tool=TOOL)
-
-
 def _late(law: Law) -> str:
     return f"the publisher has worked in the changes up to {_law._iso_date(law.covered)}; later ones are not known here"
 
@@ -401,7 +397,7 @@ def _missing(law: Law, key: str) -> None:
 
 def cmd_text(a: argparse.Namespace) -> None:
     asked = _law._check_date8(a.as_of, "--as-of")
-    _past(asked or _law._today8())
+    _law.refuse_to_come(asked or _law._today8())
     law, key = _asked(a)
     day = asked or min(_law._today8(), law.covered)
     if key:
@@ -439,7 +435,7 @@ def cmd_text(a: argparse.Namespace) -> None:
         source_bytes=page.body,
         citation_url=law.link(key),
         version_or_as_of=day,
-        extra={"id": law.id, "jurisdiction": law.region.code, "official": True, "article": name or None, "act_status": state, "gaps": gaps, "unmerged_changes": None if day > law.covered else []},
+        extra={"id": law.id, "jurisdiction": law.region.code, "official": True, "article": name or None, "act_status": state, "gaps": gaps, **completeness(may_lack=[_late(law)] if day > law.covered else [], failed=_law.days_between(law.covered, day) > BEHIND)},
     )
 
 
@@ -455,7 +451,7 @@ def _speaks_of(unit: Unit, key: str) -> bool:
 
 
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Comparison:
-    _past(max(days.values()))
+    _law.refuse_to_come(max(days.values()))
     law, key = _asked(a)
     if not key:
         die(f"which section? For example `fazan compare {law.id} {law.region.article}`", EXIT_USAGE, tool=TOOL)
@@ -470,7 +466,9 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     groups: dict[str, list[str]] = {}
     for day, w in found.items():
         gaps |= {told: False for told in w.open} | ({w.unread: True} if w.unread else {})
-        if day > law.covered and names[day] != ["today"]:
+        if day > law.covered and names[day] == ["today"] and _law.days_between(law.covered, day) <= BEHIND:
+            gaps[_late(law)] = False
+        elif day > law.covered:
             gaps[f"{_late(law)}: what {_law._iso_date(day)} says could not be read, and the words shown for it are the last ones known"] = True
         # An edition starts anew when any section changes. The same words are printed once, with the day since when they are proven.
         groups.setdefault(w.plain + w.unread, []).append(day)
@@ -479,14 +477,12 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
 
     rules: list[str] = []
     acts: list[dict[str, Any]] = []
-    texts: list[str] = []
 
     def add(act: str, name: str, about: str, units: list[Unit]) -> None:
         acts.append({"id": act, "rules": len(units[:MAX_RULES])})
         rules.extend([f"## {act}: {name}", "", *([f"{note('Fazan')}{about}", ""] if about else [])])
         for n, u in enumerate(units[:MAX_RULES], 1):
             rules.extend([heading(f"{act.replace('/', '-')}-{n} — {u.name} of {name}" + (f": {u.title}" if u.title else ""), []), *u.lines, ""])
-            texts.append(" ".join(u.lines))
 
     own = [u for u in law.units if _TRANSITION.search(u.title) and u.pid != key and u.lines and not (u.waiting or u.gone or u.left_out)]
     if mine := [u for u in own if _speaks_of(u, key)]:
@@ -516,12 +512,12 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{law.title}, {unit.name}",
         body=[*body, RULES, "", *rules],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({w.plain for w in found.values()}) > 1 or any(first < d for told in texts for d in (*us_dates(told), *applicable.rule_dates(told))),
+        differs=len({w.plain for w in found.values()}) > 1,
         changing_acts=acts,
         gaps=gaps,
         source_url=newest.page.url if newest and newest.page else law.today.url,
         citation_url=law.link(key),
-        notes=[_late(law), *(f"enacted and not in force: {told}" for told in coming[:MAX_LISTED])],
+        notes=[*([_late(law)] if last <= law.covered else []), *(f"enacted and not in force: {told}" for told in coming[:MAX_LISTED])],
         recent=[act["id"] for act in acts],
         own={"official": True},  # the readers ask nothing but the publisher of the province; its credit says that a copy is not an official version
     )

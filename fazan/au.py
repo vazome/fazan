@@ -859,10 +859,7 @@ def _downloaded(stamp: str) -> str:
 def cmd_text(a: argparse.Namespace) -> None:
     number = _named(a)
     dated = re.search(r"/(\d{4}-\d\d-\d\d)(?:/|$)", a.id)  # the day in an address counts
-    today = _law._today8()
-    day = _law._check_date8(a.as_of or (dated[1] if dated else None), "--as-of") or today
-    if day > today:
-        die(f"{_iso(day)} is still to come: a later act can change what the register expects", EXIT_USAGE, tool=TOOL)
+    day = _law.day_asked(a.as_of or (dated[1] if dated else None))
     book = Book(number)
     if a.article:
         key, some = book.find(a.article, [day])
@@ -939,8 +936,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     for day, w in found.items():
         if w.why:
             gaps[w.why] = True
-        if day > today:
-            gaps[f"{_iso(day)} is still to come: the words shown for it are what the register expects now, and a later act can change them"] = True
         if w.state == "in_force" and (told := book.file(w.version).left_out(key)):
             gaps[told] = False
         if w.state == "in_force" and w.version.lacks:
@@ -997,7 +992,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
             break
         rules[maker.id], more = _maker_rules(maker, laws.get(maker.number) or laws.get(maker.id), book, files, key)
         gaps |= more
-    texts = [p.partition("\n")[2] for passages in rules.values() for p in passages or []]
     titles = {number: "the act itself", **{r.id: r.name for r in order}}
     printed = [line for maker, passages in rules.items() if passages for line in (f"## au/{maker}: {titles[maker]}", "", *("\n".join([p, ""]) for p in passages))]
 
@@ -1018,7 +1012,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{book.title}, {some.label}",
         body=[*body, RULES, "", *printed],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=differs or applicable.starts_later(texts, first, ""),
+        differs=differs,
         changing_acts=[{"id": f"au/{maker}", "rules": None if passages is None else len(passages)} for maker, passages in rules.items()],
         gaps=gaps,
         source_url=held.url if held else f"{API}versions?$filter=titleId eq '{number}'",

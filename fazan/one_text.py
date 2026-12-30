@@ -19,6 +19,7 @@ from fazan import _law, applicable
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, die, emit, info, safe_filename, write_artifact
 from fazan.act import PLACES
 from fazan.passages import RULES, SECTION, heading, note
+from fazan.stored import completeness
 
 TOOL = "law"
 OLD = 100000  # ten years, for YYYYMMDD
@@ -115,6 +116,10 @@ def _named(changes: Iterable[Change]) -> str:
     return "; ".join(map(str, listed[:MAX_NAMED])) + (f"; and {len(listed) - MAX_NAMED} more" if len(listed) > MAX_NAMED else "")
 
 
+def _undated(c: Change) -> str:
+    return f"a change was passed, and the source gives no day for its start: {c}. See whether it has started since"
+
+
 def _unknown(why: str) -> Wording:
     return Wording("unknown", "CHECK: the source does not prove the words of this date", unread=why)
 
@@ -149,7 +154,7 @@ def on(law: Law, p: Provision, day: str) -> Wording:
         told.append(f"the source gives no day for the start of {_named(undated)}. It is more than ten years older than {_law._iso_date(day)}, so it is taken as started: say so in the answer")
     if p.gone:
         return Wording("not_in_force", f"NOT IN FORCE on this date: repealed{f' from {since}' if since and not undated else ''}", open=tuple(told))
-    told += [f"a change was passed, and the source gives no day for its start: {c}. See whether it has started since" for c in p.coming if not c.starts and c.earliest <= day]
+    told += [_undated(c) for c in p.coming if not c.starts and c.earliest <= day]
     return Wording("in_force", f"text of the act on {day}" if undated or not since else f"in force since {since}", p.lines, open=tuple(told))
 
 
@@ -159,11 +164,6 @@ def _stale(law: Law, day: str) -> dict[str, bool]:
         return {}
     old = date.fromisoformat(_law._iso_date(day)) - date.fromisoformat(_law._iso_date(law.current))
     return {f"the file of the source is of {_law._iso_date(law.current)}: a change that started after that day is not in it": old.days > law.late}
-
-
-def _rule_dates(words: str) -> list[str]:
-    """The dates of a rule, also those that Turkish law writes in numbers: 1/7/2012."""
-    return [*applicable.rule_dates(words), *(f"{y}{int(m):02d}{int(d):02d}" for d, m, y in re.findall(r"(?<![\d/])(\d{1,2})/(\d{1,2})/(\d{4})(?![\d/])", words))]
 
 
 def _printed(code: str, p: Provision, w: Wording) -> str:
@@ -179,19 +179,13 @@ def _printed(code: str, p: Provision, w: Wording) -> str:
 Read = Callable[[str, "str | None"], Law]  # (what was asked, --article) -> the act, with only the provision asked for when there is one
 
 
-def _past(day: str) -> None:
-    if day > _law._today8():
-        die(f"{_law._iso_date(day)} is still to come: nobody can say yet what the law will be", EXIT_USAGE, tool=TOOL)
-
-
 def _twice(law: Law) -> dict[str, bool]:
     same = law.provisions
     return {f"{law.id} has {len(same)} texts with the number {same[0].label}, in different parts of it: say which one is about your case": False} if len(same) > 1 else {}
 
 
 def _text(a: argparse.Namespace, code: str, read: Read) -> None:
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
-    _past(day)
+    day = _law.day_asked(a.as_of)
     law = read(a.id, a.article)
     label = law.provisions[0].label if law.one else ""
     found = [(p, on(law, p, day)) for p in law.provisions]
@@ -204,6 +198,7 @@ def _text(a: argparse.Namespace, code: str, read: Read) -> None:
     states = {w.state for _, w in found}
     state = "in_force" if "in_force" in states else next(iter(sorted(states - {"unknown"})), "unknown")
     # A start that the source leaves open is a change nobody here can place: the text of a day is then not known to be whole.
+    undated = [_undated(c) for p, w in found if w.state == "in_force" for c in p.coming if not c.starts and c.earliest <= day]
     missing = [f"{c} is not in this text" for p in law.provisions for c in p.coming if c.starts and c.starts <= day]
     for told in (*gaps, *([] if state == "in_force" else [state.replace("_", " ").upper()])):
         info(f"WARNING: {law.id}: {told}", tool=TOOL)
@@ -220,13 +215,13 @@ def _text(a: argparse.Namespace, code: str, read: Read) -> None:
         version_or_as_of=day,
         extra={
             "id": law.id, "jurisdiction": code, "official": True, "article": label or None, "act_status": state, "gaps": list(gaps),
-            "unmerged_changes": None if any(_stale(law, day).values()) else list(dict.fromkeys(missing)),
+            **completeness(missing, may_lack=[*_stale(law, day), *undated], failed=any(_stale(law, day).values())),
         },
     )
 
 
 def _comparison(a: argparse.Namespace, days: dict[str, str], code: str, read: Read) -> applicable.Comparison:
-    _past(max(days.values()))
+    _law.refuse_to_come(max(days.values()))
     law = read(a.id, a.article)
     if not law.one:
         die(f"which provision? For example `fazan compare {law.id} {PLACES[code].article}`", EXIT_USAGE, tool=TOOL)
@@ -260,7 +255,7 @@ def _comparison(a: argparse.Namespace, days: dict[str, str], code: str, read: Re
         title=f"{law.title}, {label}",
         body=[*body, RULES, "", *rules],
         act_status={name: next((w.state for w in found[day] if w.state != "in_force"), "in_force") for name, day in days.items()},
-        differs=len({tuple((w.state, w.lines) for w in ws) for ws in found.values()}) > 1 or any(d > first for _, _, lines in law.rules for d in _rule_dates(" ".join(lines))),
+        differs=len({tuple((w.state, w.lines) for w in ws) for ws in found.values()}) > 1,
         changing_acts=[{"id": act, "rules": sum(one == act for one, _, _ in law.rules)} for act in dict.fromkeys(act for act, _, _ in law.rules)],
         gaps=gaps,
         source_url=law.url,

@@ -114,8 +114,8 @@ class Taiwan(CountryCase):
     def test_the_text_of_a_day_can_be_quoted_for_that_day(self) -> None:
         text, _ = self.run_law("text", self.act, "--article", "第四條第一項", "--as-of", "2020-02-01")
         self.assertEqual((text["jurisdiction"], text["official"], text["act_status"], text["unmerged_changes"], text["kind"]), ("tw", True, "in_force", [], "law"))
-        self.compare("2020-02-01")
-        self.assertEqual(self.check(f"「{NEW}」[第4條]({self.file(text)}#day1)。", "2020-02-01"), "passed ")
+        compared, _ = self.compare("2020-02-01")
+        self.assertEqual(self.check(f"「{NEW}」[第4條]({self.file(text)}#day1)。{self.told(compared)}", "2020-02-01"), "passed ")
         self.assertIn("blocked", self.check(f"「{NEW}」[第4條]({self.file(text)}#day1)。", "2015-02-01"))
 
     def test_the_whole_act_on_a_day(self) -> None:
@@ -127,12 +127,14 @@ class Taiwan(CountryCase):
         self.assertIn("### 5 — 第 5 條 [in force since 20000514]", text)
         record, text = self.run_law("text", self.act, "--as-of", "2020-02-01")
         self.assertIn(NEW, text)
-        self.compare("2020-02-01")
-        self.assertEqual(self.check(f"「{NEW}」[第4條]({self.file(record)}#day1)。", "2020-02-01"), "passed ")
+        compared, _ = self.compare("2020-02-01")
+        self.assertEqual(self.check(f"「{NEW}」[第4條]({self.file(record)}#day1)。{self.told(compared)}", "2020-02-01"), "passed ")
 
     def test_the_days_the_site_is_behind(self) -> None:
         late = "the site is complete up to 2026-12-18"
-        self.assertFalse(any(late in g for g in self.compare("2026-12-01")[0]["gaps"]), "a note, when only today is after it")
+        record, _ = self.compare("2026-12-01")
+        self.assertTrue(any(late in g for g in record["gaps"]), "today's words are printed too")
+        self.assertEqual(record["decision"], "same")
         self.assertTrue(any(late in g for g in self.compare("2026-12-20")[0]["gaps"]))
 
     # -- rulings of the Constitutional Court

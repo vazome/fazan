@@ -483,7 +483,7 @@ def _request(a: argparse.Namespace) -> tuple[Act, str, str]:
 
 def cmd_text(a: argparse.Namespace) -> None:
     act, article, place = _request(a)
-    day = _law._check_date8(a.as_of, "--as-of") or _law._today8()
+    day = _law.day_asked(a.as_of)
     state = act.status(day)[0]
     if state in ("not_published", "not_yet_in_force"):
         die(f"{act.id} was not in force on {_law._iso_date(day)}: it starts on {_law._iso_date(act.start) if act.start else 'a day Justel does not give'}", EXIT_NOT_FOUND, tool=TOOL)
@@ -588,8 +588,6 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     gaps |= unread
     rules += [r for r in changing if r[0] not in {x[0] for x in rules}]
     rules += [(f"be/{p.numac}", p.title, [_printed_rule(u) for u in _rules_of(p)]) for p in coming if any(f"be/{p.numac}" in m for m in missing)]
-    said = [line for _, _, held in rules for part in held for line in part.splitlines() if not line.startswith((">", "#"))]
-    later_rule = bool(near) and any(first < d for d in applicable.rule_dates("\n".join(said)))
     read = [w for w in found.values() if not w.unread]
     label = f"Art. {article}" + (f" ({place})" if place else "")
     return applicable.Comparison(
@@ -598,7 +596,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
         title=f"{act.now.title}, {label}",
         body=[*body, RULES, "", *(line for law, name, held in rules if held for line in (f"## {law}: {name}", "", *(part + "\n" for part in held)))],
         act_status={name: found[day].state for name, day in days.items()},
-        differs=len({w.plain for w in read}) > 1 or later_rule,
+        differs=len({w.plain for w in read}) > 1,
         changing_acts=[{"id": law, "rules": len(held)} for law, _, held in rules if held],
         gaps=gaps,
         source_url=act.now.url,
