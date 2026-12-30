@@ -2997,6 +2997,20 @@ command = "fazan stats tcmb rate --rate discount --on 2025-12-31"
 automation = "allowed"
 checked = 2026-12-30
 
+[[body]]
+id = "jp-stat"
+names = ["Statistics Bureau of Japan", "Statistics Dashboard of Japan", "e-Stat"]
+homepage = "https://www.stat.go.jp/english/"
+
+[[source]]
+id = "jp/dashboard"
+bodies = ["jp-stat"]
+url = "https://dashboard.e-stat.go.jp/en/"
+holds = "main figures of the Japanese offices for the country, prefectures and cities"
+command = "fazan stats estat search \"<words>\""
+automation = "allowed"
+checked = 2026-12-30
+
 # The Swiss cantons whose collections run on LexWork: one module reads them all.
 
 [[body]]
