@@ -213,6 +213,7 @@ class TestText(CourtCase):
         code, rows, err = self.ask("text", KITE, held=[doc(KITE, "10Ob999/30m", xml=xml)])
         self.assertEqual((code, "pictures" in rows[1]["not_read"], "a part of this decision" in err), (0, True, True))
 
+    @mock.patch("fazan._http.time.sleep", new=lambda seconds: None)  # the pause before a second try
     def test_missing_failing_and_unknown_are_told_apart(self) -> None:
         for asked, code in (
             ("99 Ob 999/99z", EXIT_NOT_FOUND), (KITE.replace("999", "998"), EXIT_NOT_FOUND), ("ECLI:AT:VFGH:2031:G1.2031", EXIT_NOT_FOUND),

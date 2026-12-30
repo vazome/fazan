@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Any
+from unittest import mock
 
 import httpx
 
@@ -384,6 +385,7 @@ class TestLaws(DocsCase):
         self.assertEqual((code, saved), (EXIT_NOT_FOUND, []))
         self.assertIn("It has 3: 1, 101", err)
 
+    @mock.patch("fazan._http.time.sleep", new=lambda seconds: None)  # the pause before a second try
     def test_the_number_must_be_the_one_asked_for(self) -> None:
         self.assertEqual(self.ask("text", "118-900", gpo=LINK_ERROR)[0], EXIT_NOT_FOUND)
         self.assertEqual(self.ask("text", "118-900", gpo=httpx.Response(503))[0], EXIT_UPSTREAM)

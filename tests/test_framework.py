@@ -832,6 +832,8 @@ class TestEvidence(Case):
             asked = ["law", name, "applicable", "32011L0083", "--event", "act=2024-01-01"]
             self.assertEqual(recheck.fresh_command({"retrieved_at": NOW, "command": asked}), asked)
             with mock.patch.object(applicable, "compare") as run:
+                law.build_parser.cache_clear()  # a menu built before knows the real one
+                self.addCleanup(law.build_parser.cache_clear)
                 self.assertEqual(recheck._fetch_again(asked, "out").code, 0)
             self.assertEqual((run.call_args[0][0].celex, run.call_args[1]["country"]), ("32011L0083", eu_applicable.comparison))
 
