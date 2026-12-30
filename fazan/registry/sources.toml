@@ -659,6 +659,11 @@ names = ["INPI", "Institut national de la propriété industrielle", "French tra
 homepage = "https://www.inpi.fr"
 
 [[body]]
+id = "gleif"
+names = ["GLEIF", "Global LEI Index", "Global Legal Entity Identifier Foundation", "LEI", "company identifier"]
+homepage = "https://www.gleif.org"
+
+[[body]]
 id = "euipo"
 names = ["EUIPO", "TMview", "EU trademark register", "European Union Intellectual Property Office trademarks", "Marca de la Unión Europea"]
 homepage = "https://www.euipo.europa.eu"
@@ -1164,6 +1169,15 @@ url = "https://www.oepm.es/es/"
 holds = "Spanish patents, trademarks and designs"
 automation = "allowed"
 checked = 2026-12-25
+
+[[source]]
+id = "world/lei"
+bodies = ["gleif"]
+url = "https://search.gleif.org/"
+command = "fazan law lei search \"<name>\" --country ES, then fazan law lei text <LEI>"
+holds = "today's record of companies, funds and other bodies that have an LEI: names, number in the national register, status, successor, parent companies. No law, no history. Most small companies have no LEI, so not found proves nothing; the national register is the source for legal questions"
+automation = "allowed"
+checked = 2026-12-30
 
 # Trademark registers. Terms and documents read on 25 December 2026.
 

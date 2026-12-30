@@ -26,6 +26,7 @@ A `robots.txt` alone does not close a source. It is written for crawlers, and Fa
 | [UN treaty bodies](https://juris.ohchr.org/) | find and read | `fazan law un` |
 | Trademark registers of the [EU](https://euipo.europa.eu/eSearch/), [Spain](https://consultas2.oepm.es/LocalizadorWeb/), [France](https://data.inpi.fr/marques/) and the [US](https://tsdr.uspto.gov/), and [TMview](https://www.tmdn.org/tmview/), the copy of those of the EU countries | find and read, with a free key | `fazan law trademark` |
 | [Records of US cities and states](https://dev.socrata.com/data/) (portals on Socrata) | find a set, read the rows of one building, case, licence or day; no law | `fazan law us-data` |
+| Companies with an LEI, in the [Global LEI Index](https://search.gleif.org/) of GLEIF | find by name, read today's record: register number, status, successor, parents; no law, no history. Tested on 30 December 2026 with 624 Santander names in Spain, a lapsed registration (Wirecard Technologies) and a merged bank (Banco Popular Español) | `fazan law lei` |
 | 3 more countries (Andorra, Italy, Uruguay), and France, by a title or number in an [open dataset](https://github.com/legalize-dev) | a lead to the official address | `fazan sources find COUNTRY --law` |
 
 ## Countries, ranked by use against effort and permission
