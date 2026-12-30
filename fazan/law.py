@@ -15,7 +15,7 @@ import textwrap
 
 from lxml import etree
 
-from fazan import article, at_courts, boe, boe_applicable, const_courts, courts, de_courts, eba_qa, efta_court, es_sources, eu, eu_applicable, eu_extra, fr_courts, fr_judicial, hudoc, icj, nl_courts, open_data, run_cli, trademark, treaty_status, uk_tribunals, un_law, us_cases, us_courts, us_data, us_docs, us_states
+from fazan import article, at_courts, boe, boe_applicable, const_courts, courts, de_courts, eba_qa, efta_court, es_sources, eu, eu_applicable, eu_extra, eu_links, fr_courts, fr_judicial, hudoc, icj, nl_courts, open_data, run_cli, trademark, treaty_status, uk_tribunals, un_law, us_cases, us_courts, us_data, us_docs, us_states
 from fazan._http import EXIT_UPSTREAM, EXIT_USAGE, Call, call_command, die
 from fazan.args import Parser
 from fazan.act import COUNTRIES, REGIONS
@@ -135,6 +135,7 @@ def build_parser(kind: type[argparse.ArgumentParser] = Parser) -> argparse.Argum
     p.set_defaults(fn=eu.cmd_eu_text)
 
     eu_applicable.add_parser(es)
+    eu_links.add_parsers(es)
     eu_extra.add_eu_parsers(es)
 
     # HUDOC

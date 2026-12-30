@@ -52,8 +52,11 @@ def _cellar_sparql(query: str, ttl_s: int = FRESH_S) -> tuple[list[str], list[di
         j = json.loads(body.decode("utf-8"))
     except ValueError as exc:
         die(f"CELLAR SPARQL invalid JSON: {exc}", EXIT_UPSTREAM, tool=TOOL)
-    cols = j.get("head", {}).get("vars", [])
-    rows = [{c: b.get(c, {}).get("value", "") for c in cols} for b in j.get("results", {}).get("bindings", [])]
+    try:  # an answer in another form must not look like "nothing found"
+        cols = j["head"]["vars"]
+        rows = [{c: b.get(c, {}).get("value", "") for c in cols} for b in j["results"]["bindings"]]
+    except (KeyError, TypeError, AttributeError):
+        die("CELLAR SPARQL answered in an unexpected form", EXIT_UPSTREAM, tool=TOOL)
     return cols, rows
 
 

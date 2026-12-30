@@ -17,6 +17,7 @@ A `robots.txt` alone does not close a source. It is written for crawlers, and Fa
 |---|---|---|
 | [Spain](https://www.boe.es/) (state law, and regional acts that the BOE consolidates) | compare by date | `fazan law boe` |
 | [European Union](https://eur-lex.europa.eu/) | compare by date | `fazan law eu` |
+| [National measures notified for EU directives](https://eur-lex.europa.eu/collection/n-law/mne.html) (27 states; the United Kingdom for older directives) | list only, no law text | `fazan law eu national`. From CELLAR, updated weekly. On 30 December 2026 the list for Directive 2019/771 had the same 94 acts of 27 states as the page on EUR-Lex. What a state did not report is missing |
 | [United Kingdom](https://www.legislation.gov.uk/) | compare by date | `fazan law uk` |
 | [Spanish Constitutional Court](https://hj.tribunalconstitucional.es/), [Catalan gazette](https://portaljuridic.gencat.cat/), [Spanish data protection agency](https://www.aepd.es/) | find and read | `fazan law es` |
 | [Court of Justice of the EU](https://infocuria.curia.europa.eu/), [European Parliament](https://data.europarl.europa.eu/), [Commission infringement cases](https://ec.europa.eu/implementing-eu-law/search-infringement-decisions/) | find and read | `fazan law eu` |
