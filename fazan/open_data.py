@@ -71,6 +71,8 @@ PORTALS = {
     "hk": Portal("Hong Kong, the entries in English", "ckan", "https://data.gov.hk/en-data", "https://data.gov.hk/en-data/dataset/{name}", "https://data.gov.hk/en/terms-and-conditions"),
     "cl": Portal("Chile", "ckan", "https://datos.gob.cl", "https://datos.gob.cl/dataset/{name}", "", ("es",)),
     "co": Portal("Colombia", "socrata", "https://www.datos.gov.co", "https://www.datos.gov.co/d/{id}", "https://herramientas.datos.gov.co/terminos", ("es",), finder="https://api.us.socrata.com/api/catalog/v1"),
+    # It wants an account for its interfaces for programs (오픈 API), and none for the files, which are read here.
+    "kr": Portal("South Korea, the sets with files", "korea", "https://www.data.go.kr", "https://www.data.go.kr/data/{id}/fileData.do", "https://www.data.go.kr/ugs/selectPortalPolicyView.do", ("ko",)),
     "uy": Portal("Uruguay", "ckan", "https://catalogodatos.gub.uy", "https://catalogodatos.gub.uy/dataset/{name}", "https://www.gub.uy/terminos-condiciones-uso", ("es",)),
     # Regions and cities: the code of the country, then the region as in ISO 3166-2, or the name of the city.
     "es-an": Portal("Spain, Andalusia", "ckan", "https://www.juntadeandalucia.es/datosabiertos/portal", "https://www.juntadeandalucia.es/datosabiertos/portal/dataset/{name}", "https://www.juntadeandalucia.es/informacion/legal.html", ("es",)),
@@ -83,6 +85,10 @@ PORTALS = {
     "au-nsw": Portal("Australia, New South Wales", "ckan", "https://data.nsw.gov.au/data", "https://data.nsw.gov.au/data/dataset/{name}", "https://www.nsw.gov.au/copyright"),
     "au-qld": Portal("Australia, Queensland", "ckan", "https://www.data.qld.gov.au", "https://www.data.qld.gov.au/dataset/{name}", "https://www.qld.gov.au/legal/copyright"),
     "au-vic": Portal("Australia, Victoria", "ckan", "https://discover.data.vic.gov.au", "https://discover.data.vic.gov.au/dataset/{name}", "https://www.data.vic.gov.au/copyright"),
+    # Brazil's own portal, dados.gov.br, wants an account. These are of single authorities, and their robots.txt asks for ten seconds.
+    "br-stj": Portal("Brazil, Superior Court of Justice (STJ)", "ckan", "https://dadosabertos.web.stj.jus.br", "https://dadosabertos.web.stj.jus.br/dataset/{name}", "https://bdjur.stj.jus.br/handle/2011/179190", ("pt",), pause=10.0),
+    "br-mg": Portal("Brazil, Minas Gerais", "ckan", "https://dados.mg.gov.br", "https://dados.mg.gov.br/dataset/{name}", "https://dados.mg.gov.br/about", ("pt",), pause=10.0),
+    "br-saopaulo": Portal("Brazil, city of São Paulo", "ckan", "https://dados.prefeitura.sp.gov.br", "https://dados.prefeitura.sp.gov.br/dataset/{name}", "", ("pt",), pause=10.0),
     # its robots.txt asks for ten seconds between two requests
     "us": Portal("United States", "us", "https://catalog.data.gov/api/v1", "https://catalog.data.gov/dataset/{id}", "https://data.gov/privacy-policy/", pause=10.0),
 }
@@ -171,18 +177,20 @@ def _dict(value: Any) -> dict[str, Any]:
 # ---------------- asking a portal ----------------
 
 
-def _ask(portal: Portal, path: str, params: dict[str, str] | None, *, ttl_s: int = FRESH_S, question: Any = None) -> tuple[int, Any]:
+def _ask(portal: Portal, path: str, params: dict[str, str] | None, *, ttl_s: int = FRESH_S, question: Any = None, web_page: bool = False) -> tuple[int, Any]:
     """(status, JSON or None). Anything but a clear answer or a clear 404 ends the run: an error page must not look like no result.
 
-    path can be a whole address, of the finder of the portal. question is sent as JSON, to a portal that wants it so."""
+    path can be a whole address, of the finder of the portal. question is sent as JSON, to a portal that wants it so. web_page: the answer is a page, given back as text."""
     url = path if path == portal.finder else f"{portal.api}/{path}"
     where = _host(url)
-    how: dict[str, Any] = {"headers": {"Accept": "application/json"}, "ttl_s": ttl_s, "min_interval_s": portal.pause, "tool": TOOL}
+    how: dict[str, Any] = {"headers": {"Accept": "text/html" if web_page else "application/json"}, "ttl_s": ttl_s, "min_interval_s": portal.pause, "tool": TOOL}
     status, body, _, final_url = cached_get(url, params=params, largest=MAX_ANSWER, **how) if question is None else cached_post_json(url, question, **how)
     if _host(final_url) != where:
         die(f"{where} sent us on to {final_url}, so its answer was not used", EXIT_UPSTREAM, tool=TOOL)
     if status not in (200, 404):
         die(f"{where} answered HTTP {status}: this says nothing about what the portal holds", EXIT_UPSTREAM, tool=TOOL)
+    if web_page:
+        return status, body.decode("utf-8", "replace")
     try:
         return status, json.loads(body)
     except ValueError:
@@ -532,9 +540,92 @@ def _socrata_one(portal: Portal, set_id: str) -> dict[str, Any] | None:
     return _socrata_set(portal, {**about, "what": about["what"] if about["what"] != WHAT_TABLE or about["has_rows"] else "table without rows to ask for"})
 
 
+# South Korea. The portal has no search for programs without an account, so its pages for people are read: they need none.
+
+
+def _korean_search(portal: Portal, words: str, limit: int, country: str, ttl_s: int) -> Found:
+    status, page = _ask(portal, "tcs/dss/selectDataSetList.do", {"dType": "FILE", "keyword": words, "perPage": str(limit), "currentPage": "1"}, ttl_s=ttl_s, web_page=True)
+    asked = {name: html.unescape(value) for name, value in re.findall(r'<input[^>]*\sid="detail-search-form-(keyword|d-type)"[^>]*\svalue="([^"]*)"', page)}
+    total = re.search(r"파일데이터\s*<span>\s*\(([\d,]+)건\)", page)
+    if status != 200 or not total or asked != {"keyword": words, "d-type": "FILE"}:
+        _broken(portal, "no list of sets for these words")
+    rows = []
+    for part in page.split('<div class="apply-result-item">')[1:]:
+        link = re.search(r'<a href="/data/(\d+)/fileData\.do">(.*?)</a>', part, re.S)
+        if not link:
+            if "검색 결과가 없습니다" in part:  # "no results", which has to agree with the number
+                continue
+            _broken(portal, "a set without its address")
+        told = {_text(k): _text(v) for k, v in re.findall(r"<strong>(.*?)</strong>(.*?)</li>", part, re.S)}
+        # The words that were found stand in marks, also inside of a word.
+        rows.append({"id": link[1], "title": re.sub(r"</?em>", "", link[2]), "publisher": told.get("제공기관")})  # type: ignore[index]
+    return _found(portal, int(total[1].replace(",", "")), rows, limit, lambda p, r: _korean_set(p, r, None))  # type: ignore[index]
+
+
+def _korean_set(portal: Portal, r: dict[str, Any], files: list[dict[str, Any]] | None) -> dict[str, Any]:
+    # The day of change is one of the entry: a set with figures up to 2020 can have one of 2025.
+    return {
+        "id": _text(r.get("id")), "name": _text(r.get("id")), "title": _text(r.get("title")), "publisher": _first(_text(r.get("publisher"))), "official": None, "updated": NOT_STATED, "published": _first(_day(r.get("published"))),
+        "entry_changed": _day(r.get("changed")), "period": "", "about": _text(r.get("about")), "licence": IN_SHOW if files is None else _licences(r["licence"], files), "files": files,
+    }
+
+
+def _korean_one(portal: Portal, set_id: str) -> dict[str, Any] | None:
+    if not re.fullmatch(r"[0-9]{1,12}", set_id):
+        die(f"{set_id!r} is not the id of a set in South Korea's portal: it looks like 15100054", EXIT_USAGE, tool=TOOL)
+    status, page = _ask(portal, f"data/{set_id}/fileData.do", None, web_page=True)
+    if status == 404 and "요청하신 페이지를 찾을 수 없습니다" in page:
+        return None
+    try:
+        told = _dict(json.loads(re.search(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', page, re.S)[1], strict=False))  # type: ignore[index]
+    except (TypeError, ValueError):
+        told = {}
+    if status != 200 or told.get("@type") != "Dataset":
+        _broken(portal, f"HTTP {status} for the set")
+    name, kind, licence = _text(told.get("alternateName")) or _text(told.get("name")), _text(told.get("encodingFormat")), _dict(told.get("license"))
+    files = []
+    for part, store, number in dict.fromkeys(re.findall(rf"fn_fileDataDown\(\s*'{set_id}',\s*'([^']+)',\s*'([^']*)',\s*'(\d*)'", page)):
+        address = f"{_KOREAN_FILE}?publicDataPk={set_id}&publicDataDetailPk={quote(part, safe=':')}&atchFileId={quote(store, safe='')}&fileDetailSn={number}&publicDataTyCode=PR0051"
+        files.append(_file(portal, own_id=part, name=name, kind=kind, address=address))
+    if not files and "fn_fileDataGoLink(" in page:  # the file, or the page that has it, is with the authority
+        link = re.search(r"<(?:strong|th)[^>]*>\s*URL\s*</(?:strong|th)>.*?(https?://[^\s<\"']+)", page, re.S)
+        files.append(_file(portal, own_id="", name=name, kind=kind, address=html.unescape(html.unescape(link[1])) if link else ""))
+    if not files:
+        _broken(portal, "a set without a file")
+    return _korean_set(portal, {
+        "id": _text(told.get("identifier")), "title": told.get("name"), "publisher": _dict(told.get("creator")).get("name"), "published": told.get("datePublished"), "changed": told.get("dateModified"),
+        "about": told.get("description"), "licence": _licence(licence.get("name"), licence.get("url")),
+    }, files)
+
+
+_KOREAN_FILE = "tcs/dss/selectFileDataDownload.do"
+
+
+def _korean_address(portal: Portal, url: str) -> str:
+    """Where the file of a set is today. The page of the portal asks these two questions too, before it sends a file."""
+    if not url.startswith(f"{portal.api}/{_KOREAN_FILE}?"):
+        return url
+    status, data = _ask(portal, url.removeprefix(f"{portal.api}/"), None, ttl_s=0)
+    store, number = _text(_dict(data).get("atchFileId")), _text(_dict(data).get("fileDetailSn"))
+    if status != 200 or _dict(data).get("status") is not True or not re.fullmatch(r"\w+", store) or not re.fullmatch(r"\d+", number):
+        _broken(portal, "no file for this set")
+    # After many files the portal wants to see a person. Its answer is asked for each time, and nothing but a clear no goes on.
+    status, body, _, _ = cached_get(
+        f"{portal.api}/cmm/cmm/check-limit.json", body=f"atchFileId={store}&fileDetailSn={number}".encode(), headers={"Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded"}, min_interval_s=portal.pause, tool=TOOL,
+    )
+    try:
+        free = status == 200 and _dict(json.loads(body)).get("needCaptcha") is False
+    except ValueError:
+        free = False
+    if not free:
+        die(f"{_host(portal.api)} wants a check for people before it sends more files, or did not say that it wants none: nothing was saved. Ask the user to open the page of the set", EXIT_UPSTREAM, tool=TOOL)
+    return f"{portal.api}/cmm/cmm/fileDownload.do?atchFileId={store}&fileDetailSn={number}"
+
+
 READERS = {
     "ckan": (_ckan_search, _ckan_one), "udata": (_udata_search, _udata_one), "hub": (_hub_search, _hub_one), "us": (_us_search, _us_one),
     "norway": (_norway_search, _norway_one), "sweden": (_swedish_search, _swedish_one), "socrata": (_socrata_search, _socrata_one),
+    "korea": (_korean_search, _korean_one),
 }
 
 
@@ -635,11 +726,14 @@ def cmd_show(a: argparse.Namespace) -> None:
         **_head(code, portal, s), published=s["published"], **({"entry_changed": s["entry_changed"]} if s["entry_changed"] else {}), **({"period": s["period"]} if s["period"] else {}),
         about=about if len(about) <= 600 else about[:600] + "…", files=len(s["files"]),
     )
-    for f in s["files"][:MAX_FILES]:
+    files = [f for f in s["files"] if all(w in f["name"].casefold() for w in a.named.casefold().split())]
+    if a.named:
+        info(f"{len(files)} of {len(s['files'])} files have {a.named!r} in their name", tool=TOOL)
+    for f in files[:MAX_FILES]:
         fault = foreign_fault(_https(f["url"])) if f["url"] else "the portal gives no address"
         _row(**{**f, "licence": f["licence"] or s["licence"]}, host=_host(f["url"]) or NOT_STATED, **({"not_opened": fault} if fault else {"fetch": f"fazan law open-data get {code} {_quoted(s['id'])} {_quoted(f['file'])}"}))
-    if len(s["files"]) > MAX_FILES:
-        info(f"{len(s['files']) - MAX_FILES} more files are not shown: see {_page(portal, s)}", tool=TOOL)
+    if len(files) > MAX_FILES:
+        info(f"{len(files) - MAX_FILES} more files are not shown: choose with --named, or see {_page(portal, s)}", tool=TOOL)
     if s["licence"] == NOT_STATED:
         info("no licence is stated, which does not mean that the set is free to use: ask its publisher", tool=TOOL)
     if s["official"] is False:
@@ -742,6 +836,8 @@ def cmd_get(a: argparse.Namespace) -> None:
     if address != f["url"]:
         info(f"the portal gives an address without encryption; asked for {address} instead", tool=TOOL)
     info(f"{portal.name}: the portal names a file on {_host(address)}, at most {a.max_mb} MB are read", tool=TOOL)
+    if portal.reader == "korea":
+        address = _korean_address(portal, address)
     body, headers, final_url = _download(address, portal, a.max_mb)
 
     sent_as = headers.get("content-type", "").split(";")[0].strip()
@@ -762,7 +858,11 @@ def cmd_get(a: argparse.Namespace) -> None:
             "file_id": f["file"], "file_name": f["name"], "format_stated": f["format"], "sent_as": sent_as or NOT_STATED, "set_updated": s["updated"], "file_updated": f["updated"],
         },
     )
-    info("this is data and no law. It is what the host sent today: the portal keeps no earlier versions", tool=TOOL)
+    try:
+        body.decode("utf-8" if ending in (".csv", ".txt", ".json", ".xml") else "latin-1")
+    except UnicodeDecodeError:
+        info("the letters of this file are not stored as UTF-8 but in an older way of the country: open it with that. `fazan check` finds only its figures and plain Latin letters", tool=TOOL)
+    info("this is data and no law. It is what the host sent today: most portals keep no earlier versions", tool=TOOL)
     if licence == NOT_STATED:
         info("no licence is stated, which does not mean that the file is free to use: ask its publisher", tool=TOOL)
     if s["official"] is False:
@@ -788,6 +888,7 @@ def add_parser(top: Any) -> None:
     p = group.add_parser("show", help="Publisher, licence, dates and files of one set")
     p.add_argument("portal", help=codes)
     p.add_argument("id", help="Id of the set, from `search`")
+    p.add_argument("--named", default="", metavar="WORDS", help=f"Only files with all these words in their name, for a set with many files (at most {MAX_FILES} are shown)")
     p.set_defaults(fn=cmd_show)
 
     p = group.add_parser("get", help="Save one file of a set with a record of where it came from", description=f"Save one file of a set, as its host sends it. It is not run and not unpacked.{care}")
