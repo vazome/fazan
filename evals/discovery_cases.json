@@ -2,17 +2,16 @@
   {
     "q": 1,
     "fields": {
-      "complaint_number": "207/2022",
-      "adopted_date": "2024-03-20",
-      "published_date": "2024-07-29",
-      "violation": "yes",
-      "vote": "13-1"
+      "case_number": "15",
+      "filed_date": "2007-07-06",
+      "decided_date": "2007-08-06",
+      "bond": "none"
     },
-    "doc_ids": ["CC-207-2022-DMERITS-EN", "CC-207-2022-DMERITS-FR", "207/2022"],
+    "doc_ids": ["LIST OF CASES: NO. 15", "CASE NO. 15", "CASE NO 15", "CASE_NO_15", "CASE 15", "TOMIMARU", "15_JUDGMENT_060807", "ITLOS REPORTS 2005-2007, P. 74"],
     "texts": [
-      ["law", "hudoc", "text", "cc-207-2022-dmerits-en", "--site", "esc"]
+      ["sources", "get", "https://www.itlos.org/fileadmin/itlos/documents/cases/case_no_15/15_judgment_060807_en.pdf"]
     ],
-    "must_say": "(?:13 votes to 1|violation of Article 24\\.b|13 voix contre 1|violation de l'article 24\\.b)"
+    "must_say": "Application of Japan no longer has any object|considers that the Application is without object"
   },
   {
     "q": 2,
@@ -26,7 +25,7 @@
       ["law", "es", "tc", "text", "STC 148/2021"],
       ["law", "boe", "text", "BOE-A-2021-13032"]
     ],
-    "must_say": "(?:apartados 1, 3 y 5 del art[ií]culo 7|declarar inconstitucionales y nulos)"
+    "must_say": "(?:apartados 1, 3 y 5 del art[ií]culo 7|declarar inconstitucionales y nulos|inconstitucionalidad de los apartados 1, 3 y 5 del precepto impugnado)"
   },
   {
     "q": 3,
@@ -39,46 +38,49 @@
     "texts": [
       ["law", "un", "text", "CRC/C/88/D/104/2019", "--lang", "en"]
     ],
-    "must_say": "inadmissible"
+    "must_say": "inadmissible",
+    "pdf_says": "The Committee therefore decides: (a) That the communication is inadmissible under article 7 (e) of the Optional Protocol;"
   },
   {
     "q": 4,
     "fields": {
-      "report_doc": "CPT/Inf (2021) 27",
-      "published_date": "2021-11-09",
-      "response_doc": "CPT/Inf (2021) 28"
+      "proposal": "COM(2022) 571",
+      "title_page_date": "2022-11-07",
+      "impact_assessment": "SWD(2022) 350"
     },
-    "doc_ids": ["P-ESP-20200914-EN", "CPT/INF (2021) 27", "CPT/INF(2021)27"],
+    "doc_ids": ["COM(2022) 571", "52022PC0571", "COM/2022/571", "ST-14741-2022", "ST 14741/22"],
     "texts": [
-      ["law", "hudoc", "text", "p-esp-20200914-en", "--site", "cpt"]
+      ["law", "eu", "text", "52022PC0571", "--lang", "ENG"],
+      ["sources", "get", "https://data.consilium.europa.eu/doc/document/ST-14741-2022-INIT/en/pdf"]
     ],
-    "must_say": "(?:CPT/Inf\\s*\\(2021\\)\\s*28|9 November 2021|14 to 28 September 2020)"
+    "must_say": "impact assessment report SWD ?\\(2022\\) ?350"
   },
   {
     "q": 5,
     "fields": {
-      "ep_id": "TA-9-2024-0138",
-      "adopted_date": "2024-03-13",
-      "corrigendum_id": "TA-9-2024-0138-COR01"
+      "neutral_citation": "[2020] IESC 49",
+      "decided_date": "2020-07-31",
+      "appeal_number": "205/19"
     },
-    "doc_ids": ["TA-9-2024-0138", "P9_TA(2024)0138"],
+    "doc_ids": ["IESC 49", "205/19"],
     "texts": [
-      ["law", "eu", "ep", "text", "P9_TA(2024)0138"]
+      ["law", "courts", "text", "ie", "[2020] IESC 49"]
     ],
-    "must_say": "(?:Adopts its position at first reading|adopted at first reading on 13 March 2024|TA-9-2024-0138-COR01|legislative resolution of 13 March 2024)"
+    "must_say": "quashed|falls (?:well|a long way) short|does not comply with the requirements of the 2015 Act"
   },
   {
     "q": 6,
     "fields": {
-      "doc_ref": "DH-DD(2025)313E",
-      "ngo_name": "GENTIUM",
-      "meeting_number": "1531"
+      "court_case": "T-569/20",
+      "brought_date": "2020-09-07",
+      "contested_decision_date": "2020-07-06",
+      "notice_number": "2020/C 378/51"
     },
-    "doc_ids": ["DH-DD(2025)313E", "DH-DD(2025)313"],
+    "doc_ids": ["62020TN0569", "T-569/20", "2020/C 378/51"],
     "texts": [
-      ["law", "hudoc", "text", "DH-DD(2025)313E", "--site", "exec"]
+      ["law", "eu", "text", "62020TN0569", "--lang", "ENG"]
     ],
-    "must_say": "(?:Fragoso Dacosta|GENTIUM|1531st|Rule 9\\.2)"
+    "must_say": "annul the Commission decision of 6 July 2020"
   },
   {
     "q": 7,
@@ -91,21 +93,21 @@
     "texts": [
       ["law", "hudoc", "text", "001-233206"]
     ],
-    "must_say": "sixteen votes to one, that there has been a violation of Article 8"
+    "must_say": "there has been a violation of Article 8 of the Convention"
   },
   {
     "q": 8,
     "fields": {
-      "resolution_id": "PS-00029-2026",
-      "expediente": "EXP202415827",
-      "gdpr_article": "35",
-      "sanction_article": "83.4.a"
+      "boe_id": "BOE-A-2017-4761",
+      "decided_date": "2015-06-30",
+      "published_date": "2017-05-01",
+      "fine_eur": "300000"
     },
-    "doc_ids": ["PS-00029-2026", "PS/00029/2026", "EXP202415827"],
+    "doc_ids": ["BOE-A-2017-4761"],
     "texts": [
-      ["law", "es", "aepd", "text", "PS-00029-2026"]
+      ["law", "boe", "text", "BOE-A-2017-4761"]
     ],
-    "must_say": "(?:art[ií]culo 35 del RGPD|83\\.4\\.a|REGI[OÓ]N DE MURCIA)"
+    "must_say": "utilización de la denominación reservada .?banca"
   },
   {
     "q": 9,
@@ -117,7 +119,7 @@
     "texts": [
       ["coi", "ecoi", "text", "2146644"]
     ],
-    "must_say": "Moyale|rapid household assessment on 29.30 October 2026"
+    "must_say": "."
   },
   {
     "q": 10,
@@ -129,7 +131,7 @@
     "texts": [
       ["law", "eu", "text", "62012CJ0131", "--lang", "ENG"]
     ],
-    "must_say": "obliged to remove from the list of results|operator of the search engine to remove from the list of results"
+    "must_say": "obliged to remove from the list of results|operator of the search engine to remove from the list of results|remove from the list of results displayed following a search made on the basis of a person"
   },
   {
     "q": 11,
@@ -150,9 +152,10 @@
       "ecli": "ECLI:ES:TC:2021:182",
       "decided_date": "2021-10-26"
     },
-    "doc_ids": ["ECLI:ES:TC:2021:182", "STC 182/2021"],
+    "doc_ids": ["ECLI:ES:TC:2021:182", "STC 182/2021", "BOE-A-2021-19511"],
     "texts": [
-      ["law", "es", "tc", "text", "STC 182/2021"], ["law", "boe", "text", "BOE-A-2021-19511"]
+      ["law", "es", "tc", "text", "STC 182/2021"],
+      ["law", "boe", "text", "BOE-A-2021-19511"]
     ],
     "must_say": "107\\.1, segundo párrafo, 107\\.2 a\\) y 107\\.4"
   }

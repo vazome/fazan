@@ -1,0 +1,190 @@
+{
+ "use": "An alarm for something broken, and no evidence: these questions were chosen from past failures, so their results will rise by themselves.",
+ "rule": "Of the questions marked steady in evals/question_base.json, take the four of each set whose share of passed sessions is nearest to half; the lower number first when equal. Passed means all three checks. Counted over the rounds of 26 and 29 December 2026, all models, both sides added together: which side failed is not looked at. Question 5 of find was replaced after the first round, so only the second counts for it. Questions 1, 4, 6 and 8 were replaced after the second and have no counts yet. The set stays fixed: choose again only when a question of it is replaced or loses its mark.",
+ "side_failures": {
+  "dated": {
+   "with": 13,
+   "without": 13
+  },
+  "find": {
+   "with": 1,
+   "without": 9
+  }
+ },
+ "dated": {
+  "questions": [
+   3,
+   12,
+   22,
+   24
+  ],
+  "passed_of_asked": {
+   "1": [
+    19,
+    22
+   ],
+   "2": [
+    21,
+    22
+   ],
+   "3": [
+    18,
+    22
+   ],
+   "4": [
+    22,
+    22
+   ],
+   "5": [
+    21,
+    22
+   ],
+   "6": [
+    21,
+    22
+   ],
+   "7": [
+    22,
+    22
+   ],
+   "8": [
+    19,
+    22
+   ],
+   "9": [
+    21,
+    22
+   ],
+   "10": [
+    21,
+    22
+   ],
+   "11": [
+    19,
+    22
+   ],
+   "12": [
+    18,
+    22
+   ],
+   "13": [
+    21,
+    22
+   ],
+   "14": [
+    22,
+    22
+   ],
+   "15": [
+    22,
+    22
+   ],
+   "16": [
+    21,
+    22
+   ],
+   "17": [
+    22,
+    22
+   ],
+   "18": [
+    19,
+    22
+   ],
+   "19": [
+    19,
+    22
+   ],
+   "20": [
+    20,
+    22
+   ],
+   "21": [
+    20,
+    22
+   ],
+   "22": [
+    15,
+    22
+   ],
+   "23": [
+    20,
+    22
+   ],
+   "24": [
+    11,
+    22
+   ],
+   "25": [
+    21,
+    22
+   ],
+   "26": [
+    22,
+    22
+   ],
+   "27": [
+    22,
+    22
+   ],
+   "28": [
+    22,
+    22
+   ],
+   "29": [
+    22,
+    22
+   ],
+   "30": [
+    22,
+    22
+   ],
+   "31": [
+    22,
+    22
+   ]
+  }
+ },
+ "find": {
+  "questions": [
+   3,
+   9,
+   10,
+   11
+  ],
+  "passed_of_asked": {
+   "2": [
+    21,
+    22
+   ],
+   "3": [
+    20,
+    22
+   ],
+   "5": [
+    8,
+    8
+   ],
+   "7": [
+    22,
+    22
+   ],
+   "9": [
+    18,
+    22
+   ],
+   "10": [
+    20,
+    22
+   ],
+   "11": [
+    20,
+    22
+   ],
+   "12": [
+    22,
+    22
+   ]
+  }
+ }
+}

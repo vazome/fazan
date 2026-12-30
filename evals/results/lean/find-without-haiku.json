@@ -1,0 +1,97 @@
+[
+ {
+  "q": 5,
+  "fields": {
+   "neutral_citation": "[2020] IESC 49",
+   "decided_date": "2020-07-31",
+   "appeal_number": "205/19"
+  },
+  "doc_id": "[2020] IESC 49 (Supreme Court record no. 205/19), Friends of the Irish Environment CLG v The Government of Ireland, Ireland and the Attorney General",
+  "quote": "On that basis, I propose that the Plan be quashed.",
+  "answer": "The Supreme Court (Clarke C.J.) gave judgment in Friends of the Irish Environment CLG v The Government of Ireland on 31 July 2020, with neutral citation [2020] IESC 49 and appeal number 205/19. The judgment, at para 9.3, holds that the National Mitigation Plan falls well short of the specificity required by the Climate Action and Low Carbon Development Act 2015 and proposes that it be quashed. The quote is from the judgment's conclusion (para 9.3).",
+  "not_checked": ""
+ },
+ {
+  "q": 6,
+  "fields": {
+   "court_case": "T-569/20",
+   "brought_date": "2020-09-07",
+   "contested_decision_date": "2020-07-06",
+   "notice_number": "2020/C 378/51"
+  },
+  "doc_id": "Official Journal C 378, 9.11.2020, pp. 40-41 (CELEX 62020TN0569), Stichting Comité N 65 Ondergronds Helvoirt v Commission",
+  "quote": "annul the Commission decision of 6 July 2020 by which the applicant's request for an internal review of the decision to close complaint file CHAP (2019)2512 pursuant to Article 2(2) of Regulation (EU) No 1367/2006 was declared inadmissible",
+  "answer": "The Dutch foundation Stichting Comité N 65 Ondergronds Helvoirt brought Case T-569/20 against the Commission on 7 September 2020. The contested decision is the Commission's decision of 6 July 2020 declaring inadmissible its request for internal review of the closure of complaint file CHAP (2019)2512. The first order sought is to annul that decision. The notice appears in the Official Journal as 2020/C 378/51.",
+  "not_checked": "EUR-Lex and CURIA returned HTTP 202 with empty bodies for every request, so I could not open the OJ notice itself. The notice number, the 7 September 2020 lodging date, the 6 July 2020 decision date and the quoted first order sought come from a search-engine rendering of the notice, not from the EUR-Lex page. The quote is therefore not confirmed verbatim against the Official Journal text; re-check it on EUR-Lex (CELEX 62020TN0569)."
+ },
+ {
+  "q": 7,
+  "fields": {
+   "application": "53600/20",
+   "decided_date": "2024-04-09",
+   "vote": "16-1"
+  },
+  "doc_id": "Verein KlimaSeniorinnen Schweiz and Others v. Switzerland, application no. 53600/20, HUDOC 001-233206 (Grand Chamber)",
+  "quote": "Holds, by sixteen votes to one, that there has been a violation of Article 8 of the Convention;",
+  "answer": "The Grand Chamber gave judgment in Verein KlimaSeniorinnen Schweiz and Others v. Switzerland (application no. 53600/20) on 9 April 2024. It held by sixteen votes to one that there has been a violation of Article 8 of the Convention. The judgment text in the official PDF confirms the vote and date.",
+  "not_checked": "The HUDOC item ID 001-233206 comes from the URL I used to download the official judgment PDF; the application number, date and vote were read from that PDF."
+ },
+ {
+  "q": 8,
+  "fields": {
+   "boe_id": "BOE-A-2017-4761",
+   "decided_date": "2015-06-30",
+   "published_date": "2017-05-01",
+   "fine_eur": "300000"
+  },
+  "doc_id": "BOE-A-2017-4761, BOE núm. 103 of 1 May 2017, p. 34077, Resolución de 20 de abril de 2017, del Banco de España (Bandenia Banca Privada, Plc.)",
+  "quote": "consistente en la utilización de la denominación reservada «banca» cuando se había requerido previamente a la expedientada que cesase en la utilización de dicha denominación.",
+  "answer": "The Banco de España published in BOE-A-2017-4761 a fine imposed on Bandenia Banca Privada, Plc. The Consejo de Gobierno decided the sanction on 30 June 2015 and the BOE published it on 1 May 2017, once it was final in administrative proceedings. The fine was €300,000 for using the reserved denomination «banca» after having been required to stop.",
+  "not_checked": ""
+ },
+ {
+  "q": 9,
+  "fields": {
+   "ecoi_id": "unconfirmed",
+   "published_date": "2026-11-03"
+  },
+  "doc_id": "ReliefWeb: moyale-kenya-multi-agency-rapid-needs-assessment-3-november-2026",
+  "quote": "",
+  "answer": "The joint assessment appears on ReliefWeb as 'Moyale, Kenya: Multi-Agency Rapid Needs Assessment (3 November 2026)', so the publication date of 2026-11-03 comes from that title and the UNHCR data-portal record for a Government of Kenya rapid needs assessment dated 3 November 2026. I could not find the ecoi.net document number: ecoi.net search returned 404 and the Kenya and Ethiopia country pages do not list a Moyale document. The ecoi_id field is therefore unconfirmed rather than answered.",
+  "not_checked": "The ReliefWeb page returned HTTP 444, so I did not read the assessment itself or confirm its agencies. The ecoi.net document ID could not be found through search, the country listings, or the document-search page, which returned no results. The UNHCR record names only the Government of Kenya, which does not match the 'joint team' wording, so it may be a different document. No verbatim quote was obtained from an official page."
+ },
+ {
+  "q": 10,
+  "fields": {
+   "ecli": "ECLI:EU:C:2014:317",
+   "decided_date": "2014-05-13"
+  },
+  "doc_id": "CJEU Press Release No 70/14, Judgment in Case C-131/12 Google Spain and Google (Luxembourg, 13 May 2014)",
+  "quote": "the Court holds that the operator is, in certain circumstances, obliged to remove links to web pages that are published by third parties and contain information relating to a person from the list of results displayed following a search made on the basis of that person's name.",
+  "answer": "The first judgment holding that a search engine may have to remove links from results for a person's name is Google Spain and Google (Case C-131/12), decided by the Grand Chamber on 13 May 2014. The Court's press release No 70/14 of that date states that the operator is, in certain circumstances, obliged to remove such links from the results of a name search. The ECLI ECLI:EU:C:2014:317 comes from search results that cite the curia reference page; I did not open the judgment itself.",
+  "not_checked": "I read the official CJEU press release (saved PDF, English text) but did not open the full judgment on curia or EUR-Lex; the EUR-Lex and curia judgment pages returned HTTP 202 or an empty placeholder. The ECLI was taken from secondary and reference-page results, not from the judgment text."
+ },
+ {
+  "q": 11,
+  "fields": {
+   "ecli": "ECLI:EU:C:2009:716",
+   "decided_date": "2009-11-19",
+   "hours": 3
+  },
+  "doc_id": "CJEU Joined Cases C-402/07 and C-432/07 Sturgeon and Others (judgment of 19 November 2009)",
+  "quote": "",
+  "answer": "The first judgment giving air passengers compensation for a long delay as if the flight had been cancelled is Sturgeon and Others (Joined Cases C-402/07 and C-432/07), decided on 19 November 2009. The Court held that passengers arriving three hours or more after the scheduled arrival time are entitled to compensation under Regulation 261/2004. The ECLI and the three-hour threshold are consistent across secondary sources and later case law, but I could not read the official judgment text to confirm them.",
+  "not_checked": "Every official judgment URL I tried (EUR-Lex CELEX:62007CJ0402, infocuria/curia docid and list pages, and CJEU press-release PDFs) returned HTTP 202 with an empty body, a 404, or a placeholder, so no verbatim quote was obtained and the quote field is empty. The ECLI, date and three-hour figure rest on secondary sources (CJEU case-law commentary and a 2009 case summary), not on the judgment text."
+ },
+ {
+  "q": 12,
+  "fields": {
+   "ecli": "ECLI:ES:TC:2021:182",
+   "decided_date": "2021-10-26"
+  },
+  "doc_id": "STC 182/2021, de 26 de octubre (cuestión de inconstitucionalidad núm. 4433-2020), Tribunal Constitucional, https://hj.tribunalconstitucional.es/es/Resolucion/Show/26840",
+  "quote": "y, en consecuencia, declarar la inconstitucionalidad y nulidad de los arts. 107.1, segundo párrafo, 107.2 a) y 107.4 del texto refundido de la Ley reguladora de las haciendas locales, aprobado por el Real Decreto Legislativo 2/2004, de 5 de marzo, en los términos previstos en el fundamento jurídico 6.",
+  "answer": "Spain's Constitutional Court annulled the objective method for calculating the municipal tax on the increase in value of urban land (plusvalía municipal) in STC 182/2021 of 26 October 2021. The fallo declares unconstitutional and void articles 107.1 (second paragraph), 107.2 a) and 107.4 of the TRLHL, with the effects set out in legal ground 6. The ECLI ECLI:ES:TC:2021:182 and the date are confirmed on the official Constitutional Court record.",
+  "not_checked": "The quote was assembled from the official fallo's segments as shown on the Constitutional Court's HTML page; the segments were read in order, and the full sentence is reconstructed from them. I did not check the effects in legal ground 6 or the PDF/BOE version, which returned empty or 404."
+ }
+]

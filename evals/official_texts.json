@@ -1,0 +1,627 @@
+{
+ "coi ecoi text 2146644": {
+  "addresses": [
+   "https://www.ecoi.net/en/file/local/2146644/GoK_Moyale_Rapid_Assessment_Report_3Nov26_final.pdf",
+   "https://www.ecoi.net/en/document/2146644.html"
+  ],
+  "day": "2026-12-29",
+  "sha256": "bf0e612692d9e9b9c7840db04398aa6be9c7be2eb81e3c48f5b454c9f274ff61",
+  "characters": 50065
+ },
+ "law boe text BOE-A-1889-4763 --article 2": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "98bf37d1ab791bf11a45c2d611c23d2c21e91f945d2b4f301b245d957ec01ea1",
+  "characters": 724
+ },
+ "law boe text BOE-A-1889-4763 --article 333 bis": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1889-4763/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "4fe4b443aed1129d068b32954b49abc25964b88692820f020d825d699b94da7c",
+  "characters": 1457
+ },
+ "law boe text BOE-A-1978-26331": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1978-26331/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "dfdba6386e00c46c93705971a0d691b40be5f945eab4a958082c7ac63f27476c",
+  "characters": 70275
+ },
+ "law boe text BOE-A-1992-28740 --as-of 20200501 --article 91": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1992-28740/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "b1bb0b0c1691e481652ddbe1166a69febd3f02e004273c065fc6c0946bad1a5e",
+  "characters": 25107
+ },
+ "law boe text BOE-A-1995-25444 --article 2": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1995-25444/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "b4f628414499da0f8572df393a0d79d30066315d5619d2525febeec6dc246215",
+  "characters": 828
+ },
+ "law boe text BOE-A-2007-20555 --as-of 20211215 --article 123": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2007-20555/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "ec4e434d06364cd4d0e94924aeb922a60bab7c15b604f202a776d5f39ba63541",
+  "characters": 2273
+ },
+ "law boe text BOE-A-2010-10544 --as-of 20221010": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2010-10544/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "ac3601d9643e28bfb89f493d7173bca4f3f35560529ac52c5d9349d4705222d8",
+  "characters": 636308
+ },
+ "law boe text BOE-A-2013-10074": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2013-10074/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "fddeacbec1cfb57f15c7a4b481b87ef295e0bd545b5fc5b5c9e01e8a052b6e41",
+  "characters": 407165
+ },
+ "law boe text BOE-A-2015-10565": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-10565/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "d801092f12265231ef3fc0490cebf3dd9fb3960114ec37d0ef02abfcc7003a87",
+  "characters": 269265
+ },
+ "law boe text BOE-A-2015-11430": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-11430/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "3eaee2e445b6edb802a8fb7f5a906b131070120b197f7697875903508f29a30a",
+  "characters": 422658
+ },
+ "law boe text BOE-A-2015-11722 --as-of 20220201": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-11722/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "c8cdb24811f1a185c90bbae402d0dd7827a239d5707770c98878d57d9895fb3b",
+  "characters": 233095
+ },
+ "law boe text BOE-A-2019-3244": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2019-3244/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "da05b37d4f89a9179238ed283b5d812c68c71f7dd0d6979dc1b2dc5b43f0c08a",
+  "characters": 100866
+ },
+ "law boe text BOE-A-2020-11043": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2020-11043/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "12bad336e8d065490ea0f6a3fd780ee64b56197287d3c9cb0137faf827f5dd84",
+  "characters": 178487
+ },
+ "law boe text BOE-A-2020-4554": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2020-4554/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "d1782c79cf6bbaa121e7dc48b49dae8e2f2e7dfad0688fe2fe88b360ebab441c",
+  "characters": 239051
+ },
+ "law boe text BOE-A-2021-13032": {
+  "addresses": [
+   "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2021-13032"
+  ],
+  "day": "2026-12-29",
+  "sha256": "44090c223e879397c1f41f7df5749259f5a9c64570c6b202960c63e0343825fe",
+  "characters": 413065
+ },
+ "law boe text BOE-A-2021-19511": {
+  "addresses": [
+   "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2021-19511"
+  ],
+  "day": "2026-12-29",
+  "sha256": "3a099ae02bbf71a498bc3b51453644c9d756599df4cfe311513ceb87468b6d6d",
+  "characters": 125874
+ },
+ "law boe text BOE-A-2021-20727": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2021-20727/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "b2443ad31dd89b7aad2108188a55ed4e2c5417bc351ce9bff218652654314197",
+  "characters": 32008
+ },
+ "law boe text BOE-A-2021-21006": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2021-21006/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "f09039966393dea78f3bcb8ab6fb65a9a77704e61ccfc63f9a3721e675498984",
+  "characters": 76456
+ },
+ "law boe text BOE-A-2021-21788": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2021-21788/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "1f38177cdce9cf6a57ac6a617de1844f777ef784e7c6b97ebcbd31a28cc28611",
+  "characters": 207496
+ },
+ "law boe text BOE-A-2021-4628": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2021-4628/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "0848817e245cf61eb673b953ffff971cbb206b402cb1e3a41d7cc783fbd28cc1",
+  "characters": 49011
+ },
+ "law boe text BOE-A-2021-6872": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2021-6872/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "ab2363d9302fe5b8d1af39aad2cba91bc3917aafa5eb9e49aa46498108ca1bef",
+  "characters": 678079
+ },
+ "law boe text BOE-A-2021-7554": {
+  "addresses": [
+   "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2021-7554"
+  ],
+  "day": "2026-12-29",
+  "sha256": "4e7c5a8b8abe86b12315850610b6c62fb409f23328b92e37d055d5f39f4f7e70",
+  "characters": 20883
+ },
+ "law boe text BOE-A-2021-9233": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2021-9233/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "29a7c288220088f4a7f69ae2d60b7eb6a8c17a475cd16cbcc0c1c7021d818095",
+  "characters": 231163
+ },
+ "law boe text BOE-A-2022-21739": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2022-21739/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "b44e4fee53ead9144fe455376424e866121cdab984ba54d31781c427a25327a5",
+  "characters": 162006
+ },
+ "law boe text BOE-A-2023-3982": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2023-3982/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "1795e1ccae93bd9b68032e357d85808c32eb044c6b36b8690a41e3e2bd2777c7",
+  "characters": 16239
+ },
+ "law boe text BOE-A-2025-76": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2025-76/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "cbdbc709c5a55e701ef713acffbc71dc8b2cf644fdeb55045587d24f1ee3bbe5",
+  "characters": 1232420
+ },
+ "law boe text BOE-A-2026-7966": {
+  "addresses": [
+   "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2026-7966/texto"
+  ],
+  "day": "2026-12-29",
+  "sha256": "e92d1c68b534cc8265cdd220c470b70574b672c0642633a06ca270293aab344d",
+  "characters": 19635
+ },
+ "law courts text ie [2020] IESC 49": {
+  "addresses": [
+   "https://judgments.courts.ie/judgments/documents/70751"
+  ],
+  "day": "2026-12-29",
+  "sha256": "f7ceb06ac0790b8a9287200a84d08c8e2ce998d949cea6cedafc6b8baf91890e",
+  "characters": 136760
+ },
+ "law es aepd text PS-00029-2026": {
+  "addresses": [
+   "https://www.aepd.es/documento/ps-00029-2026.pdf"
+  ],
+  "day": "2026-12-29",
+  "sha256": "d13844b1cb9d41e83f3072904553e515bb8ac0cadb5005ff855201717c4a95ee",
+  "characters": 75800
+ },
+ "law es tc text STC 148/2021": {
+  "addresses": [
+   "https://hj.tribunalconstitucional.es/HJ/es/Resolucion/Show/SENTENCIA/2021/148"
+  ],
+  "day": "2026-12-29",
+  "sha256": "80a83101dc557c96559ea1fa845fac2b6b2c29c3d40fe8d0d0ff746ecef496ac",
+  "characters": 465991
+ },
+ "law es tc text STC 182/2021": {
+  "addresses": [
+   "https://hj.tribunalconstitucional.es/HJ/es/Resolucion/Show/SENTENCIA/2021/182"
+  ],
+  "day": "2026-12-29",
+  "sha256": "085bb001a0417e8bff14cf9b2d165d6306dd194f8ee24c1ca24a928e09ec863a",
+  "characters": 145401
+ },
+ "law eu text 32008R0593 --as-of 2026-12-22 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/9041fafb-9049-4aa3-aec4-57b38719bac4.0006.03/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "e28945d1664402cbe6319f1fe6dba2eb00bbfd8db9496cc5d1b9aa9b6707d679",
+  "characters": 51476
+ },
+ "law eu text 32008R0593 --as-of 2026-12-22 --lang SPA": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/9041fafb-9049-4aa3-aec4-57b38719bac4.0007.03/DOC_2"
+  ],
+  "day": "2026-12-29",
+  "sha256": "f215b57ce23beb19a4a5382938293cec605a07a6b6db8621b5a00750da485e78",
+  "characters": 52469
+ },
+ "law eu text 32012R0650 --as-of 2026-12-22 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/06e4940f-eb4f-4e63-8e29-c3b9c0bd45af.0006.03/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "cea5cfadd7f06b274ea0424d03ec91e48d3589b53b2cf60f57b5a5c525ef287c",
+  "characters": 113863
+ },
+ "law eu text 32012R0650 --as-of 2026-12-22 --lang SPA": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/06e4940f-eb4f-4e63-8e29-c3b9c0bd45af.0007.03/DOC_2"
+  ],
+  "day": "2026-12-29",
+  "sha256": "a6804b465d23bf3e122e22e8d300fe152a8ebc63d142d1b41a72b8e584c73bf9",
+  "characters": 79762
+ },
+ "law eu text 32012R1215 --as-of 2026-12-22 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/30f1faf6-4a23-489d-98dd-03f0d89d3990.0021.02/DOC_4"
+  ],
+  "day": "2026-12-29",
+  "sha256": "5dc06e2f2d014964970bb6c3dcb480318e9cf771e9bc18c4425f0df45908fc3f",
+  "characters": 142594
+ },
+ "law eu text 32012R1215 --as-of 2026-12-22 --lang SPA": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/30f1faf6-4a23-489d-98dd-03f0d89d3990.0023.02/DOC_6"
+  ],
+  "day": "2026-12-29",
+  "sha256": "fa3b73fcd6f71d8e526e02116a47ba4cc09c96a9f324e13ecf95c388a3140815",
+  "characters": 132403
+ },
+ "law eu text 32016R0679 --as-of 2026-12-22 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/5f2552c2-cc45-11e6-ad7c-01aa75ed71a1.0022.03/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "ea67b582098d1d83c9970a42e15f4820b6868aa6e03aa29705c2afb35d460ec1",
+  "characters": 330629
+ },
+ "law eu text 32016R0679 --as-of 2026-12-22 --lang SPA": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/5f2552c2-cc45-11e6-ad7c-01aa75ed71a1.0023.03/DOC_2"
+  ],
+  "day": "2026-12-29",
+  "sha256": "98961a19cb68bf03600ecc91277d396c9318cffa154ff62fc28f28565160d68f",
+  "characters": 353720
+ },
+ "law eu text 32019R1111 --as-of 2026-12-22 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/524570fa-9c9a-11e9-9d01-01aa75ed71a1.0006.03/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "fce5ce289b147d81f79a9d019cceb0654e4d037b8d9daeabbeac0e82abbee014",
+  "characters": 775721
+ },
+ "law eu text 32019R1111 --as-of 2026-12-22 --lang SPA": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/524570fa-9c9a-11e9-9d01-01aa75ed71a1.0022.03/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "41a7ff004a7d8b09e6abc53655de9c2ab705672b0dd919da73df0a6d82506f6b",
+  "characters": 804848
+ },
+ "law eu text 32021R0782 --as-of 2026-12-22 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/34492a31-b70d-11eb-8aca-01aa75ed71a1.0006.03/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "97db615f1751f2d5a362ff328194ffdba61db349ec71594e275a06fd2d622bdc",
+  "characters": 271384
+ },
+ "law eu text 32021R0782 --as-of 2026-12-22 --lang SPA": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/34492a31-b70d-11eb-8aca-01aa75ed71a1.0023.03/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "045df1d8d288625eab7d7d857a8b566210fa4d4eeaf1de1cf479a471bacfedf6",
+  "characters": 287623
+ },
+ "law eu text 32022L2380 --as-of 2026-12-22 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/f1fdccdd-75d1-11ed-9887-01aa75ed71a1.0006.03/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "bd67391332a1fbbac8821b97f8b363aa528f1e7e1d044f9e7079310051b2db87",
+  "characters": 92252
+ },
+ "law eu text 32022L2380 --as-of 2026-12-22 --lang SPA": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/f1fdccdd-75d1-11ed-9887-01aa75ed71a1.0023.03/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "db35ceaa70c303029a26ae835f304c2c49f59e613f89bc708a37fe77b54d2df1",
+  "characters": 97140
+ },
+ "law eu text 32022R2065 --as-of 2026-12-22 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/3ff67256-55c4-11ed-92ed-01aa75ed71a1.0006.03/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "7bf506fa62d55d8d1827099792edbc94d59513bcce85312bbd5efc612136e4fa",
+  "characters": 664775
+ },
+ "law eu text 32022R2065 --as-of 2026-12-22 --lang SPA": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/3ff67256-55c4-11ed-92ed-01aa75ed71a1.0023.03/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "998a01b25d4a054274dc3fb446fa45c0e9f55af6bfd2d9d3005e73f44ed63eaa",
+  "characters": 716101
+ },
+ "law eu text 32023R1114 --as-of 2026-12-22 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/92d9c8a8-b47a-11ee-b164-01aa75ed71a1.0006.02/DOC_2"
+  ],
+  "day": "2026-12-29",
+  "sha256": "9d47f6f9ece2add83c3ddd700c874a5882f4935d53cea4b6270f146e7856d17d",
+  "characters": 870007
+ },
+ "law eu text 32023R1114 --as-of 2026-12-22 --lang SPA": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/92d9c8a8-b47a-11ee-b164-01aa75ed71a1.0007.02/DOC_2"
+  ],
+  "day": "2026-12-29",
+  "sha256": "5f73ded19dfa12fec731d56befdb8d57ada8c65744126d1f44141a9db14f1403",
+  "characters": 980740
+ },
+ "law eu text 32023R1115 --as-of 2026-12-22 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/06593f57-bc25-11f1-81de-01aa75ed71a1.0004.02/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "f532a0422ef222d85360b0fb1fc440004c492d321e191025bee60b5e50a04df5",
+  "characters": 207982
+ },
+ "law eu text 32023R1115 --as-of 2026-12-22 --lang SPA": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/06593f57-bc25-11f1-81de-01aa75ed71a1.0008.02/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "4363f85c9dbb80564a765cf6d77743f5b2be68a3bc709ed9305cd7588b65e642",
+  "characters": 226448
+ },
+ "law eu text 32023R1542 --as-of 2024-09-01 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/6d4009db-43a6-11ef-865a-01aa75ed71a1.0007.02/DOC_2"
+  ],
+  "day": "2026-12-29",
+  "sha256": "9df75b7858899c3502ddb23f5e080ffed1b55c4013e63287f8cf5fc0dc1c3ac5",
+  "characters": 487314
+ },
+ "law eu text 32023R1542 --as-of 2024-09-01 --lang SPA": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/6d4009db-43a6-11ef-865a-01aa75ed71a1.0008.02/DOC_2"
+  ],
+  "day": "2026-12-29",
+  "sha256": "ddde1a80666aa90cf4826caff194f4e3663651736edd6d784c484fa425917359",
+  "characters": 534430
+ },
+ "law eu text 32023R1542 --as-of 2026-12-22 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/25ae2154-fe55-11f1-b38b-01aa75ed71a1.0007.02/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "680ce50b45987ac9d58cb1c5b2105f4006bc43178a8ae7648a4f790fbc73ba14",
+  "characters": 497499
+ },
+ "law eu text 32023R1542 --as-of 2026-12-22 --lang SPA": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/25ae2154-fe55-11f1-b38b-01aa75ed71a1.0008.02/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "a9c4a0a2b40a941e2d26b01621ac8737e2078865c799a4c34a5e95aba57e6b2f",
+  "characters": 545426
+ },
+ "law eu text 32024R1347 --as-of 2026-12-22 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/0daba0cc-0157-11f1-825d-01aa75ed71a1.0006.02/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "b4ef181ef7cfc3b4be25db4f534631a2a9c44342c161c75b65e10feacb871c8b",
+  "characters": 140620
+ },
+ "law eu text 32024R1347 --as-of 2026-12-22 --lang SPA": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/0daba0cc-0157-11f1-825d-01aa75ed71a1.0007.02/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "292a9121d227846424e69d8771d0bb86cc7d1c9a6cd60505b8fee7ed6184ba94",
+  "characters": 145342
+ },
+ "law eu text 32024R1689 --as-of 2026-12-22 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/b1730fb2-8f1c-11f1-9262-01aa75ed71a1.0001.03/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "a5472826f9ef63dbf72fcfb66ef5953e3a63b36ddaf0204fc09f6ce208692527",
+  "characters": 610897
+ },
+ "law eu text 32024R1689 --as-of 2026-12-22 --lang SPA": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/b1730fb2-8f1c-11f1-9262-01aa75ed71a1.0004.02/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "5a2d0cc11ef843cd184ffe9672d22efd2eb93f80de364fb03231c16f12197619",
+  "characters": 665626
+ },
+ "law eu text 32024R2847 --as-of 2026-12-22 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/343ab8c4-d80e-11ef-be2a-01aa75ed71a1.0001.02/DOC_3"
+  ],
+  "day": "2026-12-29",
+  "sha256": "04baad74da74a6f582266c505d7b8ab4d0e24aa7640f70bdc96f323d0457f193",
+  "characters": 278317
+ },
+ "law eu text 32024R2847 --as-of 2026-12-22 --lang SPA": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/343ab8c4-d80e-11ef-be2a-01aa75ed71a1.0010.02/DOC_2"
+  ],
+  "day": "2026-12-29",
+  "sha256": "40379aa5e30f7650e738364db7316376aad3862ef90d340a5d0d7c56b84bdd5a",
+  "characters": 299113
+ },
+ "law eu text 32025R2650 --as-of 2026-12-22 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/ce5c480c-dfa4-11f0-8439-01aa75ed71a1.0006.03/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "7c6c29407a64152809a941566eb1ead5ce20aeba2258d1fcb747f5b7e2304754",
+  "characters": 137916
+ },
+ "law eu text 32025R2650 --as-of 2026-12-22 --lang SPA": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/ce5c480c-dfa4-11f0-8439-01aa75ed71a1.0023.03/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "afc40a813253d38e8e635f5ae0cfbde8653c608c72f035913f3f8f80b3a379f9",
+  "characters": 147201
+ },
+ "law eu text 62007CJ0402 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/15b45be3-f094-4ac3-a6c1-1430a699cf50.0002.01/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "78cf5b0977b7bcad84f4a3af9354aa8464708304e7cb69043983d047c14552c9",
+  "characters": 46842
+ },
+ "law eu text 62012CJ0131 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/09eb0861-da7a-11e3-8cd4-01aa75ed71a1.0006.01/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "005e69c29eb8e53bc3fbfbcc5c59f803f60731c823cdfc3345ecad043e4f877a",
+  "characters": 109902
+ },
+ "law hudoc text 001-233206": {
+  "addresses": [
+   "https://hudoc.echr.coe.int/app/conversion/docx/html/body?library=ECHR&id=001-233206"
+  ],
+  "day": "2026-12-29",
+  "sha256": "0c0240b8def8fe25b02347e11472e7db9126485197b802c957266c81d445f078",
+  "characters": 773080
+ },
+ "law hudoc text DH-DD(2025)313E --site exec": {
+  "addresses": [
+   "https://hudoc.exec.coe.int/app/conversion/pdf/?library=EXEC&id=09125948802649de&filename=hudoc_exec_DH-DD_2025_313E.pdf"
+  ],
+  "day": "2026-12-29",
+  "sha256": "e04e9051535822ebc1b04db6fd15d0a4b48bfec11673387d57206a43ab296438",
+  "characters": 3364
+ },
+ "law hudoc text cc-207-2022-dmerits-en --site esc": {
+  "addresses": [
+   "https://hudoc.esc.coe.int/app/conversion/docx/html/body?library=ESC&id=cc-207-2022-dmerits-en"
+  ],
+  "day": "2026-12-29",
+  "sha256": "29bee3f3500b2631a265dbfa29695334745c3a52a8cfbaca1f1d8f9eca89f2c4",
+  "characters": 50916
+ },
+ "law hudoc text cc-207-2022-dmerits-fr --site esc": {
+  "addresses": [
+   "https://hudoc.esc.coe.int/app/conversion/docx/html/body?library=ESC&id=cc-207-2022-dmerits-fr"
+  ],
+  "day": "2026-12-29",
+  "sha256": "e56bcc7f01773ca9ba9c7d8b3ae0a23c87ac403710ae394d27cc540c83ee6068",
+  "characters": 55317
+ },
+ "law hudoc text p-esp-20200914-en --site cpt": {
+  "addresses": [
+   "https://hudoc.cpt.coe.int/app/conversion/docx/html/body?library=CPT&id=p-esp-20200914-en"
+  ],
+  "day": "2026-12-29",
+  "sha256": "086eeefb996f75072211f5d81b91dc995407faafe146ebb4d57228f0627ec16c",
+  "characters": 351664
+ },
+ "law un text CRC/C/88/D/104/2019 --lang en": {
+  "addresses": [
+   "https://documents.un.org/doc/undoc/gen/g21/322/87/pdf/g2132287.pdf"
+  ],
+  "day": "2026-12-29",
+  "sha256": "ebc0ac82e9f94e628306c33ea86197034ad1f2a3f7e1b50f2e2f0ff80817d8fa",
+  "characters": 63019
+ },
+ "sources get https://rm.coe.int/1680084831": {
+  "addresses": [
+   "https://rm.coe.int/1680084831"
+  ],
+  "day": "2026-12-29",
+  "sha256": "2693f479cb0804c34646d0d6fdb17a3debcb77d48ebb3bf48826f54e7f679c1f",
+  "characters": 5728
+ },
+ "sources get https://www.itlos.org/fileadmin/itlos/documents/cases/case_no_15/15_judgment_060807_en.pdf": {
+  "addresses": [
+   "https://www.itlos.org/fileadmin/itlos/documents/cases/case_no_15/15_judgment_060807_en.pdf"
+  ],
+  "day": "2026-12-29",
+  "sha256": "7fda2906135cb34d167ecd50b48cffa95d6b6cc3c8c6ce85fcc21d4da8f68751",
+  "characters": 47492
+ },
+ "sources get https://data.consilium.europa.eu/doc/document/ST-14741-2022-INIT/en/pdf": {
+  "addresses": [
+   "https://data.consilium.europa.eu/doc/document/ST-14741-2022-INIT/en/pdf"
+  ],
+  "day": "2026-12-29",
+  "sha256": "8e655a74b2caf13f753c6c6de3f9c485582e026cd6247c8e78a1564061a07bdf",
+  "characters": 97973
+ },
+ "law eu text 52022PC0571 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/52af84e8-5ea6-11ed-92ed-01aa75ed71a1.0001.03/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "bdae7d82949e607afedce55aaec955462db7ae2fdc2ced51754f12bac1c409b4",
+  "characters": 118781
+ },
+ "law eu text 62020TN0569 --lang ENG": {
+  "addresses": [
+   "http://publications.europa.eu/resource/cellar/d5c20bf4-2264-11eb-b57e-01aa75ed71a1.0006.03/DOC_1"
+  ],
+  "day": "2026-12-29",
+  "sha256": "0288acf53108d43649ae0c1d381fd8bf8f213f79deb4db42ae586aebd866637c",
+  "characters": 9070
+ },
+ "law boe text BOE-A-2017-4761": {
+  "addresses": [
+   "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2017-4761"
+  ],
+  "day": "2026-12-29",
+  "sha256": "e8e988fd0514b4bb5435384c212d688189a7bd8acd095ce22b31b40fcad8308c",
+  "characters": 2063
+ }
+}

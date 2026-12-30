@@ -14,7 +14,7 @@ All of it on 23 to 25 December 2026, with invented cases. Runs were few and most
 | Second reader | Found 20 of 20 planted errors, questioned at most 3 of 20 correct sentences | One run; planted errors are cleaner than real ones |
 | `fazan check` alone | Stopped 8 of 27 planted errors | Before the present warnings were added |
 
-**26 December 2026, the large test:** 43 questions with known answers, five models, with and without Fazan, scored by program. Fazan made finding documents faster and cheaper, helped the cheapest model most, and did not make strong models more right on well-known laws. See [the benchmark results](../benchmarks.md).
+**29 December 2026, the large test:** 43 questions with known answers, seven models, with and without Fazan, scored by program. Fazan helped the cheap model Haiku a lot, made GPT-6 Luna worse at quoting, and did not make strong models more right on well-known laws. See [the benchmark results](../benchmarks.md).
 
 The limit of 10 to 25 quoted lines in the part "The words of the law" came after the small test below.
 
@@ -38,8 +38,8 @@ One article compared with `fazan compare`, against the page of the whole act as 
 | UK Consumer Rights Act 2015, s. 20 | 136,924 | 1,025 |
 
 - The consumer act is the best of the three. An agent that opens only the page of the UK section reads 2,744 tokens, against 1,025.
-- The skills have a cost of their own: about 2,800 tokens to start, and about 10,400 for a full Spanish case with a deadline.
-- **Whole runs:** finding 12 documents took Opus 16,398 output tokens with Fazan and 37,755 without. On dated law the agents read more with Fazan, not less: Opus 3.7 million tokens against 2.5 million. See [the benchmark results](../benchmarks.md).
+- The skills have a cost of their own: about 5,700 tokens for the two that most questions load, and more for the notes on each source.
+- **Whole runs:** finding 12 documents took Opus 16,813 output tokens with Fazan and 24,588 without. On dated law it read about as much either way: 2.1 million tokens with Fazan and 2.0 without. Most other models read more with it. See [the benchmark results](../benchmarks.md).
 
 ## The last review
 
@@ -49,7 +49,7 @@ One reviewer tried to get wrong answers past the tool and found 13 ways. All are
 
 Recent papers, mostly not yet reviewed by other experts, read in part. None tests Fazan.
 
-- **Real quotations are not enough.** In a 2026 study of medical questions, 98.0% of the claims had a real quotation and [37.1% were fully supported by it](https://arxiv.org/pdf/2609.15964).
+- **Real quotations are not enough.** In a 2026 study of medical questions, one model gave a real quotation for 98.0% of its claims, and [37.1% were fully supported by it](https://arxiv.org/pdf/2609.15964).
 - **Choosing the version by date first helps.** On 113 German questions under older law: [64% right with web search, 79 to 81% with law filtered by date](https://arxiv.org/pdf/2605.23497).
 - **Transitional rules matter more than changed amounts:** [LexTemporis](https://arxiv.org/pdf/2611.24055). It also shows why people who grade their own work score it too high.
 - **Links create trust that readers do not test.** People checked a citation in [9.77% of the answers that had one](https://arxiv.org/pdf/2501.01303).

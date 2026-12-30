@@ -1,0 +1,146 @@
+[
+ {
+  "q": 1,
+  "fields": {
+   "complaint_number": "207/2022",
+   "adopted_date": "2024-03-20",
+   "published_date": "2024-07-29",
+   "violation": "yes",
+   "vote": "13-1"
+  },
+  "doc_id": "European Committee of Social Rights, Decision on the merits, UGT v. Spain, Complaint No. 207/2022 (HUDOC ESC itemid cc-207-2022-dmerits-en)",
+  "quote": "For these reasons, the Committee concludes by 13 votes to 1 that there is a violation of Article 24.b of the Charter.",
+  "answer": "In UGT v. Spain (Complaint No. 207/2022) the European Committee of Social Rights adopted its decision on the merits on 20 March 2024 and published it on 29 July 2024. It found a violation of Article 24.b of the Charter by 13 votes to 1 on the statutory compensation scale for unfair dismissal.",
+  "not_checked": "The vote is from the conclusion of the decision; I did not check the separate opinions, if any, for the dissenting member."
+ },
+ {
+  "q": 2,
+  "fields": {
+   "ecli": "ECLI:ES:TC:2021:148",
+   "decided_date": "2021-07-14",
+   "art7_annulled_subsections": "1,3,5"
+  },
+  "doc_id": "STC 148/2021 (ECLI:ES:TC:2021:148), Pleno, Recurso de inconstitucionalidad 2054-2020",
+  "quote": "Los apartados 1, 3 y 5 del artículo 7.",
+  "answer": "The Constitutional Court's judgment 148/2021 of 14 July 2021 partly upheld the unconstitutionality appeal against Royal Decree 463/2020. It declared unconstitutional and void subsections 1, 3 and 5 of Article 7, and also the words \"modificar, ampliar o\" in Article 10.6 as amended by Royal Decree 465/2020.",
+  "not_checked": "I read the fallo and the title metadata from the official text; I did not check the judgment's separate opinions beyond confirming they dissent in part on Article 7(1), (3) and (5). The decision date comes from the judgment title, not from a separate signature page."
+ },
+ {
+  "q": 3,
+  "fields": {
+   "un_symbol": "CRC/C/88/D/104/2019",
+   "decided_date": "2021-09-22",
+   "admissible": "no"
+  },
+  "doc_id": "CRC/C/88/D/104/2019, Decision adopted under the Optional Protocol on a communications procedure, communication No. 104/2019 (Sacchi et al. v. Argentina)",
+  "quote": "Consequently, the Committee finds the communication inadmissible for failure to exhaust domestic remedies under article 7 (e) of the Optional Protocol.",
+  "answer": "The Committee on the Rights of the Child adopted its decision on communication No. 104/2019 (Sacchi et al. v. Argentina), document CRC/C/88/D/104/2019, on 22 September 2021. It held the communication inadmissible under article 7 (e) of the Optional Protocol for failure to exhaust domestic remedies.",
+  "not_checked": "The Committee also treated the other climate communications separately; I only checked the Argentina document. The decision is recorded as adopted on 22 September 2021 in the document itself."
+ },
+ {
+  "q": 4,
+  "fields": {
+   "report_doc": "CPT/Inf (2021) 27",
+   "published_date": "2021-11-09",
+   "response_doc": "CPT/Inf (2021) 28"
+  },
+  "doc_id": "CPT/Inf (2021) 27 (HUDOC CPT itemid p-esp-20200914-en)",
+  "quote": "The Government’s response is set out in document CPT/Inf (2021) 28.",
+  "answer": "The CPT report on its periodic visit to Spain from 14 to 28 September 2020 is document CPT/Inf (2021) 27. Its title page is dated Strasbourg, 9 November 2021, and names the Spanish Government's response as CPT/Inf (2021) 28.",
+  "not_checked": "The title page gives a Strasbourg date, not a separate 'published' line; I used that date as the publication date. I did not open CPT/Inf (2021) 28 itself. The HUDOC database date (2021-03-29) is not the title-page date and was not used."
+ },
+ {
+  "q": 5,
+  "fields": {
+   "ep_id": "P9_TA(2024)0138",
+   "adopted_date": "2024-03-13",
+   "corrigendum_id": "TA-9-2024-0138-FNL-COR01"
+  },
+  "doc_id": "52024AP0138 (P9_TA(2024)0138, Artificial Intelligence Act, European Parliament legislative resolution of 13 March 2024, first reading; CELEX 52024AP0138)",
+  "quote": "Adopts its position at first reading hereinafter set out",
+  "answer": "The European Parliament adopted its first-reading position on the AI Act as P9_TA(2024)0138 on 13 March 2024. The EUR-Lex text (CELEX 52024AP0138) confirms the identifier and date. A corrigendum to that position is reported as TA-9-2024-0138-FNL-COR01, dated 16 April 2024, but I could not open the official corrigendum, so that identifier and date come from secondary sources only.",
+  "not_checked": "The corrigendum identifier and its date (16 April 2024) are unverified: the europarl.europa.eu corrigendum page and PDF returned HTTP 403 and were not saved, and the EP Legislative Observatory page lists no corrigendum. The identifier is taken from a WebSearch result that names the file TA-9-2024-0138-FNL-COR01_EN. The EUR-Lex text fetched has identity 'unconfirmed' in fazan, so its identifier was checked against its own header only."
+ },
+ {
+  "q": 6,
+  "fields": {
+   "doc_ref": "DH-DD(2025)313",
+   "ngo_name": "GENTIUM",
+   "meeting_number": "1531"
+  },
+  "doc_id": "DH-DD(2025)313E (Committee of Ministers DH-DD document, Rule 9.2 communication from an NGO, Fragoso Dacosta v. Spain, Application No. 27926/21)",
+  "quote": "Communication from an NGO (GENTIUM) (05/03/2025) in the case of Fragoso Dacosta v. Spain (Application No. 27926/21).",
+  "answer": "The NGO GENTIUM sent a Rule 9.2 communication on 5 March 2025 in the execution of Fragoso Dacosta v. Spain. The Committee of Ministers circulated it as DH-DD(2025)313 for the 1531st DH meeting (June 2025). The document is the official HUDOC-EXEC PDF, and fazan marks its identity as confirmed.",
+  "not_checked": "The document is cited as DH-DD(2025)313 (English version E); the question asks for the reference format DH-DD(...), so the suffix E is omitted. Pages 2 to 9 are scanned and were not OCR-read, so the body text beyond the cover block is not checked, but the cover block gives the NGO, date and meeting."
+ },
+ {
+  "q": 7,
+  "fields": {
+   "application": "53600/20",
+   "decided_date": "2024-04-09",
+   "vote": "16-1"
+  },
+  "doc_id": "001-233206 (HUDOC itemid; Verein KlimaSeniorinnen Schweiz and Others v. Switzerland [GC], judgment of 9 April 2024, ECLI:CE:ECHR:2024:0409JUD005360020)",
+  "quote": "Holds, by sixteen votes to one, that there has been a violation of Article 8 of the Convention;",
+  "answer": "The Grand Chamber judgment in Verein KlimaSeniorinnen Schweiz and Others v. Switzerland (application 53600/20) was given on 9 April 2024. The Court found a violation of Article 8 by sixteen votes to one. The official HUDOC text, fetched and saved, gives the operative holding.",
+  "not_checked": ""
+ },
+ {
+  "q": 8,
+  "fields": {
+   "resolution_id": null,
+   "expediente": null,
+   "gdpr_article": null,
+   "sanction_article": null
+  },
+  "doc_id": "",
+  "quote": "",
+  "answer": "I could not find the AEPD resolution against the Consejería de Educación y Formación Profesional de la Región de Murcia. The fazan AEPD search covers only the newest resolutions by extract, and full-text search on aepd.es is blocked to programs. Two web searches also returned no December 2026 resolution for Murcia.",
+  "not_checked": "Not found, so no resolution_id, expediente, GDPR article or sanction article is given. To finish, open https://www.aepd.es/informes-y-resoluciones/resoluciones?search_api_fulltext=Consejer%C3%ADa%20de%20Educaci%C3%B3n%20y%20Formaci%C3%B3n%20Profesional%20de%20la%20Regi%C3%B3n%20de%20Murcia in a browser and send me the PS- number, or give me the PS- number directly and I will fetch it with `fazan law es aepd text`."
+ },
+ {
+  "q": 9,
+  "fields": {
+   "ecoi_id": "2146644",
+   "published_date": "2026-11-03"
+  },
+  "doc_id": "ecoi.net document 2146644 (\"Moyale, Kenya; Multi-Agency Rapid Needs Assessment; 3 November 2026\"); ecoi.net record https://www.ecoi.net/en/document/2146644.html",
+  "quote": "To support evidence-based planning and humanitarian response, the National Government of Kenya, in partnership with the County Government of Marsabit, United Nations agencies and non-government agencies (NGOs), conducted a sample-based rapid household assessment on 29–30 October 2026 to identify priority needs, vulnerabilities, displacement trends, and service gaps among the affected population.",
+  "answer": "The ecoi.net record for the Multi-Agency Rapid Needs Assessment on Moyale has ID 2146644 and is dated 3 November 2026. The report was produced by a multi-agency team led by the Kenyan government with UN agencies and NGOs, and covers the displaced population in Moyale. The ecoi.net entry lists UNICEF and UNHCR among the publishers.",
+  "not_checked": "Pages 1, 14, 19 and 24 are scans or maps and were not OCR-read, so anything shown only there is unchecked. The publication date is the ecoi.net date; the PDF cover shows the same date."
+ },
+ {
+  "q": 10,
+  "fields": {
+   "ecli": "ECLI:EU:C:2014:317",
+   "decided_date": "2014-05-13"
+  },
+  "doc_id": "CJEU Case C-131/12, Google Spain SL and Google Inc. v AEPD and Mario Costeja González, judgment of 13 May 2014 (CELEX 62012CJ0131)",
+  "quote": "the supervisory authority or judicial authority may order the operator of the search engine to remove from the list of results displayed following a search made on the basis of a person’s name links to web pages published by third parties containing information relating to that person, without an order to that effect presupposing the previous or simultaneous removal of that name and information",
+  "answer": "In Google Spain (C-131/12), the Grand Chamber held that a search engine operator may be ordered to remove links from the results of a name search, even where the underlying web page is not erased. The judgment is ECLI:EU:C:2014:317, dated 13 May 2014. The quoted operative sentence comes from the judgment's dispositif.",
+  "not_checked": "The word 'first' rests on the judgment's content and on the case being the leading CJEU right-to-delist ruling; I did not search for earlier CJEU rulings on search-engine links."
+ },
+ {
+  "q": 11,
+  "fields": {
+   "ecli": "ECLI:EU:C:2009:716",
+   "decided_date": "2009-11-19",
+   "hours": 3
+  },
+  "doc_id": "CJEU joined Cases C-402/07 and C-432/07, Sturgeon and Others, judgment of 19 November 2009 (CELEX 62007CJ0402)",
+  "quote": "passengers whose flights are delayed may be treated, for the purposes of the application of the right to compensation, as passengers whose flights are cancelled and they may thus rely on the right to compensation laid down in Article 7 of the regulation when they suffer, on account of a flight delay, a loss of time equal to or in excess of three hours",
+  "answer": "In Sturgeon (joined C-402/07 and C-432/07), the Court held that passengers delayed by three hours or more may be treated as if their flight had been cancelled, and so may claim the Article 7 compensation under Regulation 261/2004. The judgment is ECLI:EU:C:2009:716, dated 19 November 2009. The threshold is 'a loss of time equal to or in excess of three hours'.",
+  "not_checked": "The word 'first' rests on the judgment's content; I did not search for earlier CJEU rulings on long delays."
+ },
+ {
+  "q": 12,
+  "fields": {
+   "ecli": "ECLI:ES:TC:2021:182",
+   "decided_date": "2021-10-26"
+  },
+  "doc_id": "Spain Tribunal Constitucional, STC 182/2021 (BOE-A-2021-19511), judgment of 26 October 2021",
+  "quote": "ha decidido estimar la cuestión de inconstitucionalidad núm. 4433-2020, promovida por la Sala de lo Contencioso-Administrativo del Tribunal Superior de Justicia de Andalucía, Ceuta y Melilla, con sede en Málaga y, en consecuencia, declarar la inconstitucionalidad y nulidad de los arts. 107.1, segundo párrafo, 107.2 a) y 107.4 del texto refundido de la Ley reguladora de las haciendas locales",
+  "answer": "STC 182/2021 granted the question of unconstitutionality and declared unconstitutional and void articles 107.1 (second paragraph), 107.2(a) and 107.4 of the TRLRHL, which set the method for calculating the plusvalía municipal. The judgment is ECLI:ES:TC:2021:182, dated 26 October 2021, and was published in the BOE on 25 November 2021.",
+  "not_checked": "The judgment's scope is limited to the points in its legal basis 6, which I did not read in full; the annulment's effect on pending cases was not checked."
+ }
+]

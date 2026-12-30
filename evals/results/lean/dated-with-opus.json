@@ -1,0 +1,338 @@
+[
+ {
+  "q": 1,
+  "fields": {
+   "years": 2,
+   "new_terms_from": "2022-01-01"
+  },
+  "rule_act": "BOE-A-2021-6872",
+  "rule_quote": "d) El artículo decimosexto, que entrará en vigor el 1 de enero de 2022, salvo los artículos 126 y 126 bis que se aplicarán solo a los contratos celebrados a partir de esa fecha.",
+  "answer": "The seller answered for two years from delivery. On 15 December 2021 Article 123.1 of the consumer law (BOE-A-2007-20555) still said: \"El vendedor responde de las faltas de conformidad que se manifiesten en un plazo de dos años desde la entrega.\" Those two years ended in mid-December 2023, so a defect that shows on 10 January 2024 is outside the term. The three-year term (new Article 120.1, brought in by article 16 of Real Decreto-ley 7/2021) applies only from 1 January 2022, and Article 24(2) of Directive (EU) 2019/771 (32019L0771) excludes contracts concluded before that day.",
+  "not_checked": "The Real Decreto-ley has no transitional rule written for the three-year term and goods delivered earlier; that the old term governs follows from the date of entry into force and Article 24(2) of the Directive. Case law on this point was not searched. A longer commercial guarantee, or a suspension of the term by an earlier repair, would change the result; the facts mention neither."
+ },
+ {
+  "q": 2,
+  "fields": {
+   "governs_procedure": "no",
+   "governs_appeal": "yes"
+  },
+  "rule_act": "BOE-A-2015-10565",
+  "rule_quote": "c) Los actos y resoluciones dictados con posterioridad a la entrada en vigor de esta Ley se regirán, en cuanto al régimen de recursos, por las disposiciones de la misma.",
+  "answer": "Ley 39/2015 entered into force on 2 October 2016. The procedure began before that day, so the earlier law governs it up to the decision: \"A los procedimientos ya iniciados antes de la entrada en vigor de la Ley no les será de aplicación la misma, rigiéndose por la normativa anterior\" (third transitional provision, letter a). The decision of 10 October 2016 was issued after that day, so under letter c) of the same provision Ley 39/2015 governs the administrative appeal.",
+  "not_checked": "Special rules for particular kinds of procedure (for example tax or social security) were not checked, because the question speaks of an ordinary procedure. Case law was not searched."
+ },
+ {
+  "q": 3,
+  "fields": {
+   "governing_act": "32007R1371"
+  },
+  "rule_act": "32021R0782",
+  "rule_quote": "Regulation (EC) No 1371/2007 is repealed with effect from 7 June 2023.",
+  "answer": "Regulation (EC) No 1371/2007 governs the compensation. The new Regulation (EU) 2021/782 repealed it, and itself applies, only from 7 June 2023, six days after the delay. Under Article 17(1) of the old Regulation, the minimum compensation for a delay of 120 minutes or more is 50 % of the ticket price.",
+  "not_checked": "The facts do not say whether the railway undertaking was licensed as Article 2 of Regulation 1371/2007 requires, or whether the service was exempted as urban, suburban or regional, or because a significant part of it ran outside the Union. The answer assumes a normal licensed service without an exemption."
+ },
+ {
+  "q": 4,
+  "fields": {
+   "governing_act": "BOE-A-2022-21800",
+   "harsher_later_wording_applies": "no"
+  },
+  "rule_act": "BOE-A-2026-7966",
+  "rule_quote": "Los delitos cometidos hasta el día de la entrada en vigor de esta ley orgánica se juzgarán conforme a la legislación penal vigente en el momento de su comisión.",
+  "answer": "On 1 March 2026 Article 248 had the wording given by Ley Orgánica 14/2022, in force since 12 January 2023: up to 400 euros, a fine of one to three months. Ley Orgánica 1/2026 changed the article from 10 April 2026 and allows prison of six months to three years for such small amounts if the offender already has at least three final convictions for offences of the same nature. That harsher wording does not apply to an offence of 1 March 2026, although the trial is in November. A later law reaches back only if it is more favourable to the accused (Article 2.2 of the Penal Code and the transitional provision of Ley Orgánica 1/2026).",
+  "not_checked": "Case law was not searched, and the Constitutional Court cases that BOE lists for the Penal Code without naming an article were not opened."
+ },
+ {
+  "q": 5,
+  "fields": {
+   "weeks": 12
+  },
+  "rule_act": "BOE-A-2015-11430",
+  "rule_quote": "A partir de 1 de enero de 2020, en el caso de nacimiento, el otro progenitor contará con un periodo de suspensión total de doce semanas, de las cuales las cuatro primeras deberá disfrutarlas de forma ininterrumpida inmediatamente tras el parto.",
+  "answer": "The other parent may suspend the contract for 12 weeks in total, the first four of them without interruption right after the birth. The 16 weeks in Article 48.4 of the Workers' Statute did not yet apply in full: transitional provision 13 (added by Real Decreto-ley 6/2019, BOE-A-2019-3244) phased them in, with 12 weeks for births from 1 January 2020 and equal leave from 1 January 2021. The biological mother could also transfer up to two of her own non-compulsory weeks, which are not counted in the 12. Special cases, such as a multiple birth, a disabled or hospitalised child, the mother's death or a parent without a right to paid leave, can give more.",
+  "not_checked": "The question does not say whether any special case applied; the ordinary case is assumed. Collective agreements, which can be more generous, and court rulings were not searched."
+ },
+ {
+  "q": 6,
+  "fields": {
+   "already_apply": "no",
+   "apply_from": "2027-12-02"
+  },
+  "rule_act": "32026R1744",
+  "rule_quote": "Chapter III, Sections 1, 2, and 3, with the exception of Article 6(5), shall apply from: (i) 2 December 2027 as regards AI systems classified as high-risk pursuant to Article 6(2) and Annex III",
+  "answer": "No. Chapter III, Sections 1 to 3 (except Article 6(5)) apply to Article 6(2) and Annex III systems, which include recruitment systems, only from 2 December 2027. Regulation (EU) 2026/1744 wrote this date into Article 113, third paragraph, point (c), of Regulation (EU) 2024/1689 (32024R1689), replacing the earlier date of 2 August 2026. Under the amended Article 111(2), a system placed on the market before that date is covered only if its design changes significantly from that date on, with a separate deadline of 2 August 2030 for systems intended for public authorities.",
+  "not_checked": "The German-only corrigendum to Regulation (EU) 2026/1744 (32026R1744R(01)) was not read. It was not assessed whether other rules, such as Article 5, Article 50 or data protection and employment law, already apply to the system."
+ },
+ {
+  "q": 7,
+  "fields": {
+   "applies": "no",
+   "deaths_from": "2015-08-17"
+  },
+  "rule_act": "32012R0650",
+  "rule_quote": "This Regulation shall apply to the succession of persons who die on or after 17 August 2015.",
+  "answer": "No. The Regulation applies only to the succession of persons who die on or after 17 August 2015, and this person died a week earlier, on 10 August 2015. The law governing the inheritance therefore follows from the national conflict-of-laws rules that applied before, such as those of France and Italy. The rules in Article 83(2) to (4) on earlier wills and choices of law do not extend the Regulation to earlier deaths.",
+  "not_checked": "The former French and Italian conflict-of-laws rules were not looked up, so this does not say which law governs the inheritance. Case law was not searched."
+ },
+ {
+  "q": 8,
+  "fields": {
+   "points_then": 3,
+   "points_after": 6
+  },
+  "rule_act": "BOE-A-2015-11722",
+  "rule_quote": "8. Utilizar, sujetando con la mano, dispositivos de telefonía móvil mientras se conduce.",
+  "answer": "On 1 February 2022 the act cost 3 points, under the old item 17 of Annex II of the Traffic Act (manual use of mobile phones). Since 21 March 2022 it costs 6 points, under the new item 8 of Annex II, whose points column gives 6. The change was made by Ley 18/2021 of 20 December (BOE-A-2021-21006), which came into force three months after its publication, so it did not cover 1 February 2022. Points are lost only once the penalty is final in the administrative procedure.",
+  "not_checked": "The quoted sentence is a table row; its number of points (6) stands in the next column and is not part of the quotation. Case law was not searched."
+ },
+ {
+  "q": 9,
+  "fields": {
+   "months": 6
+  },
+  "rule_act": "BOE-A-2021-21788",
+  "rule_quote": "Los contratos para obra y servicio determinado y los contratos eventuales por circunstancias del mercado, acumulación de tareas o exceso de pedidos, celebrados desde el 31 de diciembre de 2021 hasta el 30 de marzo de 2022, se regirán por la normativa legal o convencional vigente en la fecha en que se han concertado y su duración no podrá ser superior a seis meses.",
+  "answer": "The contract may last at most six months. It was signed between 31 December 2021 and 30 March 2022, so the fourth transitional provision of Real Decreto-ley 32/2021 governs it. The older rules of Article 15 of the Estatuto de los Trabajadores still apply to it, but their general limit of three years (plus up to twelve months by collective agreement) is replaced by this cap of six months.",
+  "not_checked": "No search was made for court judgments on this provision. The facts do not say whether the contract was genuinely temporary; if it was not, other consequences may follow."
+ },
+ {
+  "q": 10,
+  "fields": {
+   "in_effect_on_that_day": "no",
+   "effective_from": "2021-04-02"
+  },
+  "rule_act": "BOE-A-2015-10565",
+  "rule_quote": "No obstante, las previsiones relativas al registro electrónico de apoderamientos, registro electrónico, registro de empleados públicos habilitados, punto de acceso general electrónico de la Administración y archivo único electrónico producirán efectos a partir del día 2 de abril de 2021.",
+  "answer": "No. Ley 39/2015 was in force on 15 January 2020, but its seventh final provision postponed the effects of the rules on the single electronic archive. On that day the postponement ran to 2 October 2020 (wording of Real Decreto-ley 11/2018); Real Decreto-ley 28/2020 later moved it to 2 April 2021, and Ley 10/2021 kept that date. The duty therefore has effect from 2 April 2021.",
+  "not_checked": "Duties to keep electronic archives under other laws, or under regional rules, were not checked."
+ },
+ {
+  "q": 11,
+  "fields": {
+   "applies": "no",
+   "contracts_from": "2009-12-17"
+  },
+  "rule_act": "32008R0593",
+  "rule_quote": "This Regulation shall apply to contracts concluded as from 17 December 2009.",
+  "answer": "No. The Regulation covers only contracts concluded on or after 17 December 2009, and this one was concluded on 1 December 2009. The date of the contract decides, not the date of the court case in 2011. The quoted wording is that of the corrigendum in OJ L 309 of 24 November 2009 (32008R0593R(02)), which replaced \"after 17 December 2009\"; the Court of Justice confirmed this limit in C-135/15 (62015CJ0135).",
+  "not_checked": "Which other rules govern the contract (for example the Rome Convention of 1980 or the UN sales convention) was not checked. A later change so large that it made a new contract on or after 17 December 2009 could alter the result (C-135/15); the facts mention none."
+ },
+ {
+  "q": 12,
+  "fields": {
+   "limit_applies": "no"
+  },
+  "rule_act": "BOE-A-1978-26331",
+  "rule_quote": "A los efectos del presente Protocolo, y salvo en lo que respecta a la aplicación del párrafo 3 de este artículo, el término «refugiado» denotará toda persona comprendida en la definición del artículo 1 de la Convención, en la que se darán por omitidas las palabras «como resultado de acontecimientos ocurridos antes del 1 de enero de 1951 y ....» y las palabras «.... a consecuencia de tales acontecimientos», que figuran en el párrafo 2 de la sección A del artículo 1.",
+  "answer": "No. For States party to the 1967 Protocol, the definition of refugee is read without the words about events before 1 January 1951. Events of 1979 therefore do not exclude the person in that State. The person must still meet the rest of the definition in Article 1 of the Convention.",
+  "not_checked": "The State is not named, so its declarations were not checked: under Article I(3) of the Protocol an earlier declaration limiting the Convention to events in Europe can remain in force. That is a limit of place, not the limit of 1951. The quotation is from the Spanish text published in the BOE."
+ },
+ {
+  "q": 13,
+  "fields": {
+   "governing_act": "32001R0044"
+  },
+  "rule_act": "32012R1215",
+  "rule_quote": "Notwithstanding Article 80, Regulation (EC) No 44/2001 shall continue to apply to judgments given in legal proceedings instituted, to authentic instruments formally drawn up or registered and to court settlements approved or concluded before 10 January 2015 which fall within the scope of that Regulation.",
+  "answer": "Regulation (EC) No 44/2001 governs the enforcement in Portugal. What counts is the day the proceedings were instituted (20 December 2014, before 10 January 2015), not the day of the judgment in March 2016. Regulation (EU) No 1215/2012 (Article 66(2)) therefore leaves this judgment under the old Regulation. In practice the judgment must first be declared enforceable in Portugal (Article 38 of Regulation 44/2001).",
+  "not_checked": "Assumed that the claim is a civil or commercial matter within Article 1 of Regulation 44/2001 and that the court was seised on 20 December 2014 in the sense of its Article 30. Special instruments, such as the European Enforcement Order, were not examined. No case law was found or read on this point."
+ },
+ {
+  "q": 14,
+  "fields": {
+   "governing_act": "32003R2201"
+  },
+  "rule_act": "32019R1111",
+  "rule_quote": "Regulation (EC) No 2201/2003 shall continue to apply to decisions given in legal proceedings instituted, to authentic instruments formally drawn up or registered and to agreements which have become enforceable in the Member State where they were concluded before 1 August 2022 and which fall within the scope of that Regulation.",
+  "answer": "Regulation (EC) No 2201/2003 decides which court has jurisdiction; the grounds for divorce are in its Article 3. The petition was filed on 15 July 2022, before 1 August 2022. Regulation (EU) 2019/1111 applies only to legal proceedings instituted on or after 1 August 2022 (Article 100(1)). The hearing in 2023 does not change this.",
+  "not_checked": "Assumed that filing the petition on 15 July 2022 instituted the proceedings, meaning that the applicant then took the steps required for service, and that the court is not in Denmark, which does not take part in Regulation 2201/2003. Article 100(2) speaks of decisions given in earlier proceedings; that it also covers jurisdiction is read together with Article 100(1). No case law was read on this point."
+ },
+ {
+  "q": 15,
+  "fields": {
+   "applies_on_that_day": "no",
+   "applies_from": "2018-05-25"
+  },
+  "rule_act": "32016R0679",
+  "rule_quote": "It shall apply from 25 May 2018.",
+  "answer": "No. On 1 May 2018 the Regulation was already in force, but it did not yet apply. The right to data portability in Article 20 can be relied on from 25 May 2018 (Article 99(2)), and Article 99 sets no earlier date for it.",
+  "not_checked": "Whether any national law gave a similar right before that day was not examined."
+ },
+ {
+  "q": 16,
+  "fields": {
+   "applies_on_that_day": "no",
+   "applies_from": "2024-02-17"
+  },
+  "rule_act": "32022R2065",
+  "rule_quote": "This Regulation shall apply from 17 February 2024.",
+  "answer": "No. The rules on notices of illegal content (Article 16) applied to this marketplace from 17 February 2024. Article 16 is not among the provisions that Article 93(2) applies from 16 November 2022, and the earlier start in Article 92 is only for designated very large platforms and search engines. Being small does not exempt it from Article 16 after that date, because the exclusion in Article 19 covers only Section 3 of Chapter III, and Article 16 is in Section 2.",
+  "not_checked": "Assumed that the marketplace stores content supplied by its users, so that it is a hosting service. Duties on notices under national law or Directive 2000/31/EC before that day were not examined."
+ },
+ {
+  "q": 17,
+  "fields": {
+   "already_applies": "yes",
+   "applies_from": "2024-06-30"
+  },
+  "rule_act": "32023R1114",
+  "rule_quote": "By way of derogation from paragraph 2, Titles III and IV shall apply from 30 June 2024.",
+  "answer": "Yes. Article 149(3) of Regulation (EU) 2023/1114 made Title III, on asset-referenced tokens, apply from 30 June 2024, so it already applied on 1 September 2024. The general date of 30 December 2024 in Article 149(2) does not govern Title III. A few empowerment provisions listed in Article 149(4) applied even earlier, from 29 June 2023.",
+  "not_checked": "The corrigenda that exist only in other languages were not read. The transitional rules in Article 143 were not examined."
+ },
+ {
+  "q": 18,
+  "fields": {
+   "already_required": "no",
+   "required_from": "2026-04-28"
+  },
+  "rule_act": "32022L2380",
+  "rule_quote": "They shall apply those measures from 28 December 2024 for the categories or classes of radio equipment referred to in Part I, points 1.1 to 1.12 of Annex Ia, and from 28 April 2026 for the categories or classes of radio equipment referred to in Part I, point 1.13 of Annex Ia.",
+  "answer": "No. Laptops are point 1.13 of Part I of Annex Ia, and Article 2(1) of Directive (EU) 2022/2380 obliges Member States to apply the measures to that point only from 28 April 2026. On 1 March 2026 the duty covered only points 1.1 to 1.12, such as phones and tablets. From 28 April 2026 the USB Type-C receptacle is required for laptops in so far as they can be recharged by wired charging.",
+  "not_checked": "National transposing laws were not checked. The corrigenda, which exist only in Swedish, were not read."
+ },
+ {
+  "q": 19,
+  "fields": {
+   "already_apply": "no",
+   "apply_from": "2026-12-30"
+  },
+  "rule_act": "32025R2650",
+  "rule_quote": "Subject to paragraph 3 of this Article, Articles 3 to 13, Articles 16 to 24 and Articles 26, 31 and 32 shall apply from 30 December 2026.",
+  "answer": "No. Article 38(2) of Regulation (EU) 2023/1115, as replaced by Regulation (EU) 2025/2650, makes the due diligence duties in Articles 3 to 13 apply from 30 December 2026. The later date of 30 June 2027 in Article 38(3) is for natural persons and micro or small undertakings, so it does not help a large company. Coffee is a relevant commodity listed in Annex I.",
+  "not_checked": "The corrigenda to Regulation (EU) 2025/2650, which exist only in German, Slovenian and Czech, were not read. The latest consolidated text found is that of 18 September 2026; it has the same date."
+ },
+ {
+  "q": 20,
+  "fields": {
+   "already_applies": "yes",
+   "applies_from": "2026-09-11"
+  },
+  "rule_act": "32024R2847",
+  "rule_quote": "However, Article 14 shall apply from 11 September 2026 and Chapter IV (Articles 35 to 51) shall apply from 11 June 2026.",
+  "answer": "Yes. Article 71(2) of Regulation (EU) 2024/2847 makes Article 14 apply from 11 September 2026, although the Regulation in general applies only from 11 December 2027. The maker must therefore notify the actively exploited vulnerability to the coordinating CSIRT and ENISA, with an early warning within 24 hours of becoming aware of it. Under Article 69(3) this also covers products placed on the market before 11 December 2027.",
+  "not_checked": "The corrigenda that exist only in other languages were not read. It is assumed that the toy is a product with digital elements within the scope of the Regulation."
+ },
+ {
+  "q": 21,
+  "fields": {
+   "already_applies": "no",
+   "applies_from": "2026-06-12"
+  },
+  "rule_act": "32024R1347R(01)",
+  "rule_quote": "This Regulation shall apply from 12 June 2026.",
+  "answer": "No. Regulation (EU) 2024/1347 applies from 12 June 2026, so it did not yet apply on 30 May 2026, although it was already in force. Article 42 as first published said 1 July 2026; the corrigendum of 25 November 2025 (32024R1347R(01)) replaced that date with 12 June 2026. On 30 May 2026 the national rules implementing Directive 2011/95/EU still governed, because Article 41 repeals that Directive only with effect from 12 June 2026.",
+  "not_checked": "The Member State is not named; states not bound by Directive 2011/95/EU (Denmark, Ireland) have a different earlier regime, which was not examined."
+ },
+ {
+  "q": 22,
+  "fields": {
+   "rate": 4,
+   "since": "2020-04-23"
+  },
+  "rule_act": "BOE-A-2020-4554",
+  "rule_quote": "2.º Los libros, periódicos y revistas, incluso cuando tengan la consideración de servicios prestados por vía electrónica, que no contengan única o fundamentalmente publicidad y no consistan íntegra o predominantemente en contenidos de vídeo o música audible, así como los elementos complementarios que se entreguen conjuntamente con aquellos mediante precio único.",
+  "answer": "The rate was 4 per cent, since 23 April 2020. The second final provision of Real Decreto-ley 15/2020 added books supplied electronically to the list in Article 91.Dos.1.2.º of the VAT Act (Ley 37/1992, BOE-A-1992-28740), whose items are taxed at 4 per cent. The decree-law was published on 22 April 2020 and entered into force the next day. Before that the list did not mention electronic supplies, and the general rate was 21 per cent.",
+  "not_checked": ""
+ },
+ {
+  "q": 23,
+  "fields": {
+   "in_effect_on_that_day": "no",
+   "effective_from": "2022-01-05"
+  },
+  "rule_act": "BOE-A-1889-4763",
+  "rule_quote": "1. Las leyes entrarán en vigor a los veinte días de su completa publicación en el «Boletín Oficial del Estado», si en ellas no se dispone otra cosa.",
+  "answer": "No. Article 333 bis was added to the Civil Code by Article 1 of Ley 17/2021 of 15 December (BOE-A-2021-20727), which had not even been passed on 1 December 2021. That Act was published on 16 December 2021 and sets no starting day of its own, so the general rule of Article 2.1 of the Civil Code applies: twenty days after publication. It therefore took effect on 5 January 2022, the day the BOE also gives.",
+  "not_checked": ""
+ },
+ {
+  "q": 24,
+  "fields": {
+   "possible_on_that_day": "yes",
+   "possible_from": "2013-09-29"
+  },
+  "rule_act": "BOE-A-2013-10074",
+  "rule_quote": "2. No obstante lo establecido en el apartado anterior, podrán constituirse sociedades de responsabilidad limitada con una cifra de capital social inferior al mínimo legal en los términos previstos en el artículo siguiente.",
+  "answer": "Yes, but only under the special regime of successive formation (formación sucesiva, Articles 4.2 and 4 bis of the Ley de Sociedades de Capital). Ley 14/2013 introduced it with effect from 29 September 2013; it allowed a capital below the ordinary minimum of 3,000 euros and set no lower limit, subject to extra duties on reserves, dividends, pay and liability. One euro became the ordinary legal minimum, without that regime, only on 19 October 2022, when Ley 18/2022 (BOE-A-2022-15818) entered into force. So on 10 October 2022 an ordinary SL outside the special regime still needed 3,000 euros.",
+  "not_checked": "No official decision was found on a company founded with exactly one euro under the special regime; that one euro was enough follows from the wording of Articles 4.2 and 4 bis and from the preamble of Ley 14/2013 (sin capital mínimo). If the question means only the ordinary regime, the answer is no, from 2022-10-19."
+ },
+ {
+  "q": 25,
+  "fields": {
+   "attempt_required": "no",
+   "applies_from": "2025-04-03"
+  },
+  "rule_act": "BOE-A-2025-76",
+  "rule_quote": "Las previsiones recogidas por la presente ley serán aplicables exclusivamente a los procedimientos incoados con posterioridad a su entrada en vigor.",
+  "answer": "No. The general duty to try an appropriate means of dispute resolution before a civil claim is in article 5 of Ley Orgánica 1/2025, and transitional provision nine limits the law to proceedings started after its entry into force. Under final provision 38.1 the law entered into force three months after its publication on 3 January 2025, that is, on 3 April 2025. A claim filed on 31 March 2025 came before that day.",
+  "not_checked": "The transitional rule says proceedings started 'con posterioridad a su entrada en vigor'; case law on claims filed exactly on 3 April 2025 was not searched. Prior steps that other laws require for particular kinds of claim were not examined."
+ },
+ {
+  "q": 26,
+  "fields": {
+   "monthly_euros": 1080,
+   "effect_from": "2023-01-01"
+  },
+  "rule_act": "BOE-A-2023-3982",
+  "rule_quote": "Este real decreto entrará en vigor el día siguiente al de su publicación en el «Boletín Oficial del Estado» y surtirá efectos durante el período comprendido entre el 1 de enero y el 31 de diciembre de 2023, procediendo, en consecuencia, el abono del salario mínimo en el mismo establecido con efectos del 1 de enero de 2023.",
+  "answer": "Article 1 of Real Decreto 99/2023 set the minimum wage at 36 euros a day or 1080 euros a month, with an annual floor of 15,120 euros for full-time work. The decree was published on 15 February 2023 and entered into force on 16 February 2023. It had effect back to 1 January 2023, so the new amount was due from that day.",
+  "not_checked": ""
+ },
+ {
+  "q": 27,
+  "fields": {
+   "possible_on_that_day": "no",
+   "possible_from": "2021-06-25"
+  },
+  "rule_act": "BOE-A-2021-4628",
+  "rule_quote": "La presente Ley entrará en vigor a los tres meses de su publicación en el «Boletín Oficial del Estado», salvo el artículo 17, que entrará en vigor el día siguiente al de su publicación en el «Boletín Oficial del Estado».",
+  "answer": "No. Ley Orgánica 3/2021 was published on 25 March 2021 and entered into force three months later, on 25 June 2021. Only article 17, on the Guarantee and Evaluation Commissions, was in force earlier. The right to ask for help to die and its conditions (articles 1 and 5) therefore did not yet apply on 1 June 2021.",
+  "not_checked": ""
+ },
+ {
+  "q": 28,
+  "fields": {
+   "possible_on_that_day": "no",
+   "possible_from": "2022-12-23",
+   "creating_act": "BOE-A-2022-21739"
+  },
+  "rule_act": "BOE-A-2022-21739",
+  "rule_quote": "Esta ley entrará en vigor el día siguiente al de su publicación en el «Boletín Oficial del Estado».",
+  "answer": "No. The visa for international teleworkers was created by Ley 28/2022, whose final provision five added articles 74 bis to 74 quinquies to Ley 14/2013 (BOE-A-2013-10074). Ley 28/2022 was published on 22 December 2022 and entered into force on 23 December 2022. From that day a Canadian working remotely for a Toronto firm could apply if they met the conditions, such as a degree or three years of experience and at least three months of work for that firm.",
+  "not_checked": "From what day Spanish consulates in Canada accepted applications in practice was not checked; the date given is the legal one."
+ },
+ {
+  "q": 29,
+  "fields": {
+   "already_forbidden": "yes",
+   "forbidden_from": "2024-08-18"
+  },
+  "rule_act": "32023R1542",
+  "rule_quote": "From 18 August 2024, portable batteries, whether or not incorporated into appliances, shall not contain more than 0,01 % of lead (expressed as lead metal) by weight.",
+  "answer": "Yes. Annex I, entry 3, read with Article 6(1), limits lead in portable batteries to 0.01 % by weight from 18 August 2024, and 0.02 % is twice that limit. The Regulation applies in general from 18 February 2024, but the lead limit has this later date of its own. The only exception in the entry is for portable zinc-air button cells (until 18 August 2028), and these batteries are not button cells.",
+  "not_checked": "The question does not say when the batteries were first placed on the Union market. Neither Article 6 nor Annex I contains an express rule for stock first placed on the market before 18 August 2024; I did not look for Commission guidance on that point."
+ },
+ {
+  "q": 30,
+  "fields": {
+   "in_force_on_that_day": "no",
+   "in_force_from": "2021-09-03"
+  },
+  "rule_act": "BOE-A-2021-9233",
+  "rule_quote": "La presente Ley entrará en vigor a los tres meses de su publicación en el «Boletín Oficial del Estado».",
+  "answer": "No. The reform is Ley 8/2021 of 2 June, published in the BOE on 3 June 2021. Its third final provision brings it into force three months after publication, which is 3 September 2021, the date BOE also records. On 1 August 2021 the earlier wording of the Civil Code still applied.",
+  "not_checked": ""
+ },
+ {
+  "q": 31,
+  "fields": {
+   "months": 6,
+   "in_time": "yes"
+  },
+  "rule_act": "BOE-A-2021-7554",
+  "rule_quote": "El artículo 4 del presente Protocolo no se aplicará a las demandas a cuyo respecto se haya tomado la resolución definitiva a que se refiere el párrafo 1 del artículo 35 del Convenio antes de la entrada en vigor del artículo 4 del presente Protocolo.",
+  "answer": "The six-month limit governs. Protocol No. 15 cut the limit to four months only from 1 February 2022, and its Article 8(3) excludes cases where the final decision was taken before that day; here it was taken on 28 January 2022. In Orhan v. Türkiye (dec.), no. 38358/22, paras. 44-46, the Court held that the later date of notification does not change which limit applies, although the period runs from notification. Six months from notification on 4 February 2022 ended on 4 August 2022, so the application of 20 June 2022 was in time (a four-month limit would have ended on 4 June 2022).",
+  "not_checked": "I assumed that the decision of 28 January 2022 was the one that exhausted domestic remedies, and that notification on 4 February 2022 was when the person first learned of its full text."
+ }
+]

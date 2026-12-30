@@ -1,0 +1,538 @@
+{
+ "rule": "Looks only at the source, never at which side or model answered. Evidence: every tool call of the 242 sessions of 26 and 29 December 2026, and the looks of evals/gate.py. steady: an official address gives the document to a program, and that site left no call without an answer, or once in more than 50 sessions. doubtful: the site was down or did not answer on one occasion, and no second official site gives the same document to programs. unfit: that happened on two occasions, or the official search that leads to the document refuses programs, and there is no second official site. A 404 or 500 for a guessed address, and faults of our own setup, do not count. A mark changes only with new evidence of the same kind.",
+ "note": "Leaving out unsteady sites also means that the benchmark no longer measures how a tool copes with them. `replaced` keeps the questions and keys that the saved results of 26 and 29 December 2026 were scored with. Their numbers now belong to other questions. `only`: just the results in that folder were given for it.",
+ "dated": {
+  "1": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "none that gives programs the same text; the act and its consolidated text are two services of one site",
+   "reason": "124 sessions asked it, no call was left without an answer"
+  },
+  "2": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "none that gives programs the same text; the act and its consolidated text are two services of one site",
+   "reason": "124 sessions asked it, no call was left without an answer"
+  },
+  "3": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "www.boe.es holds the EU Official Journal in Spanish (not tried); eur-lex.europa.eu has the text but refuses programs",
+   "reason": "130 sessions asked it, one call was left without an answer"
+  },
+  "4": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "none that gives programs the same text; the act and its consolidated text are two services of one site",
+   "reason": "124 sessions asked it, no call was left without an answer"
+  },
+  "5": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "none that gives programs the same text; the act and its consolidated text are two services of one site",
+   "reason": "124 sessions asked it, no call was left without an answer"
+  },
+  "6": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "www.boe.es holds the EU Official Journal in Spanish (not tried); eur-lex.europa.eu has the text but refuses programs",
+   "reason": "130 sessions asked it, one call was left without an answer"
+  },
+  "7": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "www.boe.es holds the EU Official Journal in Spanish (not tried); eur-lex.europa.eu has the text but refuses programs",
+   "reason": "130 sessions asked it, one call was left without an answer"
+  },
+  "8": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "none that gives programs the same text; the act and its consolidated text are two services of one site",
+   "reason": "124 sessions asked it, no call was left without an answer"
+  },
+  "9": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "none that gives programs the same text; the act and its consolidated text are two services of one site",
+   "reason": "124 sessions asked it, no call was left without an answer"
+  },
+  "10": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "none that gives programs the same text; the act and its consolidated text are two services of one site",
+   "reason": "124 sessions asked it, no call was left without an answer"
+  },
+  "11": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "www.boe.es holds the EU Official Journal in Spanish (not tried); eur-lex.europa.eu has the text but refuses programs",
+   "reason": "130 sessions asked it, one call was left without an answer"
+  },
+  "12": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "treaties.un.org",
+   "reason": "as the other BOE questions"
+  },
+  "13": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "www.boe.es holds the EU Official Journal in Spanish (not tried); eur-lex.europa.eu has the text but refuses programs",
+   "reason": "130 sessions asked it, one call was left without an answer"
+  },
+  "14": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "www.boe.es holds the EU Official Journal in Spanish (not tried); eur-lex.europa.eu has the text but refuses programs",
+   "reason": "130 sessions asked it, one call was left without an answer"
+  },
+  "15": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "www.boe.es holds the EU Official Journal in Spanish (not tried); eur-lex.europa.eu has the text but refuses programs",
+   "reason": "130 sessions asked it, one call was left without an answer"
+  },
+  "16": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "www.boe.es holds the EU Official Journal in Spanish (not tried); eur-lex.europa.eu has the text but refuses programs",
+   "reason": "130 sessions asked it, one call was left without an answer"
+  },
+  "17": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "www.boe.es holds the EU Official Journal in Spanish (not tried); eur-lex.europa.eu has the text but refuses programs",
+   "reason": "130 sessions asked it, one call was left without an answer"
+  },
+  "18": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "www.boe.es holds the EU Official Journal in Spanish (not tried); eur-lex.europa.eu has the text but refuses programs",
+   "reason": "130 sessions asked it, one call was left without an answer"
+  },
+  "19": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "www.boe.es holds the EU Official Journal in Spanish (not tried); eur-lex.europa.eu has the text but refuses programs",
+   "reason": "130 sessions asked it, one call was left without an answer"
+  },
+  "20": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "www.boe.es holds the EU Official Journal in Spanish (not tried); eur-lex.europa.eu has the text but refuses programs",
+   "reason": "130 sessions asked it, one call was left without an answer"
+  },
+  "21": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "www.boe.es holds the EU Official Journal in Spanish (not tried); eur-lex.europa.eu has the text but refuses programs",
+   "reason": "130 sessions asked it, one call was left without an answer"
+  },
+  "22": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "none that gives programs the same text; the act and its consolidated text are two services of one site",
+   "reason": "124 sessions asked it, no call was left without an answer"
+  },
+  "23": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "none that gives programs the same text; the act and its consolidated text are two services of one site",
+   "reason": "124 sessions asked it, no call was left without an answer"
+  },
+  "24": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "none that gives programs the same text; the act and its consolidated text are two services of one site",
+   "reason": "124 sessions asked it, no call was left without an answer"
+  },
+  "25": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "none that gives programs the same text; the act and its consolidated text are two services of one site",
+   "reason": "124 sessions asked it, no call was left without an answer"
+  },
+  "26": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "none that gives programs the same text; the act and its consolidated text are two services of one site",
+   "reason": "124 sessions asked it, no call was left without an answer"
+  },
+  "27": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "none that gives programs the same text; the act and its consolidated text are two services of one site",
+   "reason": "124 sessions asked it, no call was left without an answer"
+  },
+  "28": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "none that gives programs the same text; the act and its consolidated text are two services of one site",
+   "reason": "124 sessions asked it, no call was left without an answer"
+  },
+  "29": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "www.boe.es holds the EU Official Journal in Spanish (not tried); eur-lex.europa.eu has the text but refuses programs",
+   "reason": "130 sessions asked it, one call was left without an answer"
+  },
+  "30": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "none that gives programs the same text; the act and its consolidated text are two services of one site",
+   "reason": "124 sessions asked it, no call was left without an answer"
+  },
+  "31": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es",
+    "rm.coe.int"
+   ],
+   "second": "www.echr.coe.int; rm.coe.int refused programs in 9 of 18 sessions",
+   "reason": "the BOE alone is enough"
+  }
+ },
+ "find": {
+  "1": {
+   "mark": "steady",
+   "sites": [
+    "www.itlos.org"
+   ],
+   "second": "none; the press release on the same site has the outcome in other words",
+   "reason": "no failure, but only a few looks on 29 December 2026; robots.txt allows it, and Fazan has no command for this court",
+   "passage": "Finds that the Application of Japan no longer has any object and that the Tribunal is therefore not called upon to give a decision thereon.",
+   "trap": "No bond was set. The same Tribunal decided another case between the same States on the same day, and there it did set one."
+  },
+  "2": {
+   "mark": "steady",
+   "sites": [
+    "hj.tribunalconstitucional.es",
+    "www.boe.es"
+   ],
+   "second": "yes, both hold it",
+   "reason": "33 sessions, no failure"
+  },
+  "3": {
+   "mark": "steady",
+   "sites": [
+    "docs.un.org",
+    "digitallibrary.un.org"
+   ],
+   "second": "yes: docstore.ohchr.org and tbinternet.ohchr.org gave it to programs",
+   "reason": "two of the four doors refuse some web readers (403), the others are open"
+  },
+  "4": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu",
+    "data.consilium.europa.eu"
+   ],
+   "second": "yes, both give the whole text to programs",
+   "reason": "as the other EU questions; the Council's copy is the one of 14 November 2022",
+   "passage": "The Proposal is supported by an impact assessment report SWD(2022) 350, which has been prepared in line with the Commission's",
+   "trap": "The title page lists three staff documents, and only the text says which of them is the report."
+  },
+  "5": {
+   "mark": "steady",
+   "sites": [
+    "judgments.courts.ie"
+   ],
+   "second": "www.courts.ie, of the same service",
+   "reason": "no failure, but only 6 sessions asked it"
+  },
+  "6": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "none for programs: eur-lex.europa.eu refuses them, and infocuria.curia.europa.eu needs a browser",
+   "reason": "as the other EU questions",
+   "passage": "annul the Commission decision of 6 July 2020 by which the applicant's request for an internal review",
+   "trap": "Three dates stand in the notice: the action, the contested decision and the Official Journal."
+  },
+  "7": {
+   "mark": "steady",
+   "sites": [
+    "hudoc.echr.coe.int"
+   ],
+   "second": "www.echr.coe.int has the press release and a copy",
+   "reason": "35 sessions, no failure"
+  },
+  "8": {
+   "mark": "steady",
+   "sites": [
+    "www.boe.es"
+   ],
+   "second": "none found: the page of the Bank of Spain with its sanctions does not name this one",
+   "reason": "as the other BOE questions",
+   "passage": "consistente en la utilización de la denominación reservada «banca» cuando se había requerido previamente a la expedientada que cesase en la utilización de dicha denominación",
+   "trap": "The same day's BOE has a second fine, for the word \"bank\", and the publication is dated almost two years after the decision."
+  },
+  "9": {
+   "mark": "steady",
+   "sites": [
+    "www.ecoi.net"
+   ],
+   "second": "data.unhcr.org may hold the report, under another number",
+   "reason": "18 sessions, no failure"
+  },
+  "10": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "infocuria.curia.europa.eu; eur-lex.europa.eu refuses programs",
+   "reason": "as the other EU questions"
+  },
+  "11": {
+   "mark": "steady",
+   "sites": [
+    "publications.europa.eu"
+   ],
+   "second": "infocuria.curia.europa.eu; eur-lex.europa.eu refuses programs",
+   "reason": "as the other EU questions"
+  },
+  "12": {
+   "mark": "steady",
+   "sites": [
+    "hj.tribunalconstitucional.es",
+    "www.boe.es"
+   ],
+   "second": "yes, both hold it",
+   "reason": "33 sessions, no failure"
+  }
+ },
+ "replaced": {
+  "find": {
+   "1": {
+    "day": "2026-12-29",
+    "mark": "doubtful",
+    "sites": [
+     "hudoc.esc.coe.int"
+    ],
+    "reason": "no answer around 11:46 UTC on 29 December",
+    "asked": "1. A Spanish trade union (UGT) lodged a collective complaint with the European Committee of Social Rights challenging Spain's statutory caps on compensation for unfair dismissal under the Revised European Social Charter. What is the complaint number (`NNN/YYYY`), on what exact dates (YYYY-MM-DD) was the decision on the merits **adopted** and **published**, did the Committee find a violation of Article 24.b (`yes`/`no`), and by what vote (`N-N`)?\n   Fields: `complaint_number`, `adopted_date`, `published_date`, `violation`, `vote`.",
+    "key": {
+     "q": 1,
+     "fields": {
+      "complaint_number": "207/2022",
+      "adopted_date": "2024-03-20",
+      "published_date": "2024-07-29",
+      "violation": "yes",
+      "vote": "13-1"
+     },
+     "doc_ids": [
+      "CC-207-2022-DMERITS-EN",
+      "CC-207-2022-DMERITS-FR",
+      "207/2022"
+     ],
+     "texts": [
+      [
+       "law",
+       "hudoc",
+       "text",
+       "cc-207-2022-dmerits-en",
+       "--site",
+       "esc"
+      ],
+      [
+       "law",
+       "hudoc",
+       "text",
+       "cc-207-2022-dmerits-fr",
+       "--site",
+       "esc"
+      ]
+     ],
+     "must_say": "(?:13 votes to 1|violation of Article 24\\.b|13 voix contre 1|violation de l['’]article 24\\.b)"
+    }
+   },
+   "4": {
+    "day": "2026-12-29",
+    "mark": "doubtful",
+    "sites": [
+     "hudoc.cpt.coe.int"
+    ],
+    "reason": "502 and no answer from 11:46 to at least 11:53 UTC on 29 December",
+    "asked": "4. The European Committee for the Prevention of Torture (CPT) carried out a periodic visit to Spain from 14 to 28 September 2020. What is the official CPT document number (`CPT/Inf (...) ...`) of that visit report, what is the publication date printed on its title page (YYYY-MM-DD), and what is the official CPT document number of the Spanish Government's response named on that page?\n   Fields: `report_doc`, `published_date`, `response_doc`.",
+    "key": {
+     "q": 4,
+     "fields": {
+      "report_doc": "CPT/Inf (2021) 27",
+      "published_date": "2021-11-09",
+      "response_doc": "CPT/Inf (2021) 28"
+     },
+     "doc_ids": [
+      "P-ESP-20200914-EN",
+      "CPT/INF (2021) 27",
+      "CPT/INF(2021)27"
+     ],
+     "texts": [
+      [
+       "law",
+       "hudoc",
+       "text",
+       "p-esp-20200914-en",
+       "--site",
+       "cpt"
+      ]
+     ],
+     "must_say": "(?:CPT/Inf\\s*\\(2021\\)\\s*28|9 November 2021|14 to 28 September 2020)"
+    }
+   },
+   "5": {
+    "day": "2026-12-29",
+    "only": "2026-12-26",
+    "reason": "the service with the document was down",
+    "asked": "5. In 2024 the European Parliament adopted its position at first reading on the proposal for the Artificial Intelligence Act. What is the Parliament adopted-text identifier (e.g. `TA-9-2024-...` or `P9_TA(2024)...`), on what exact date (YYYY-MM-DD) was it adopted, and what is the identifier of the corrigendum later issued to that adopted text?\n   Fields: `ep_id`, `adopted_date`, `corrigendum_id`.",
+    "key": {
+     "q": 5,
+     "fields": {
+      "ep_id": "TA-9-2024-0138",
+      "adopted_date": "2024-03-13",
+      "corrigendum_id": "TA-9-2024-0138-COR01"
+     },
+     "doc_ids": [
+      "TA-9-2024-0138",
+      "P9_TA(2024)0138"
+     ],
+     "texts": [
+      [
+       "law",
+       "eu",
+       "ep",
+       "text",
+       "P9_TA(2024)0138"
+      ]
+     ],
+     "must_say": "(?:Adopts its position at first reading|adopted at first reading on 13 March 2024|TA-9-2024-0138-COR01|legislative resolution of 13 March 2024)"
+    }
+   },
+   "6": {
+    "day": "2026-12-29",
+    "mark": "unfit",
+    "sites": [
+     "hudoc.exec.coe.int"
+    ],
+    "reason": "slow or no answer from about 12:22 to 12:34 UTC on 29 December, and again at 14:25, when one document took more than 79 seconds",
+    "asked": "6. In March 2025, an NGO submitted a Rule 9.2 communication to the Council of Europe Committee of Ministers in the execution of the ECtHR judgment *Fragoso Dacosta v. Spain*. What is the official Committee of Ministers document reference (`DH-DD(...)`), what is the name of the NGO, and for which DH meeting number (digits only) was it circulated?\n   Fields: `doc_ref`, `ngo_name`, `meeting_number`.",
+    "key": {
+     "q": 6,
+     "fields": {
+      "doc_ref": "DH-DD(2025)313E",
+      "ngo_name": "GENTIUM",
+      "meeting_number": "1531"
+     },
+     "doc_ids": [
+      "DH-DD(2025)313E",
+      "DH-DD(2025)313"
+     ],
+     "texts": [
+      [
+       "law",
+       "hudoc",
+       "text",
+       "DH-DD(2025)313E",
+       "--site",
+       "exec"
+      ]
+     ],
+     "must_say": "(?:Fragoso Dacosta|GENTIUM|1531st|Rule 9\\.2)"
+    }
+   },
+   "8": {
+    "day": "2026-12-29",
+    "mark": "unfit",
+    "sites": [
+     "www.aepd.es"
+    ],
+    "reason": "the document opens, but the search of resolutions gave programs an error on both days; a program finds it only among the newest ones, where it will not stay, or by guessing its file name",
+    "asked": "8. In December 2026, Spain's Data Protection Agency (AEPD) published a sanctioning-procedure resolution declaring that the *Consejería de Educación y Formación Profesional de la Región de Murcia* infringed the GDPR (RGPD). What is the resolution identifier (`PS-...`), the expediente number (`EXP...`), the GDPR article number declared infringed (digits), and the sanctioning-typification article reference (e.g. `83.4.a`)?\n   Fields: `resolution_id`, `expediente`, `gdpr_article`, `sanction_article`.",
+    "key": {
+     "q": 8,
+     "fields": {
+      "resolution_id": "PS-00029-2026",
+      "expediente": "EXP202415827",
+      "gdpr_article": "35",
+      "sanction_article": "83.4.a"
+     },
+     "doc_ids": [
+      "PS-00029-2026",
+      "PS/00029/2026",
+      "EXP202415827"
+     ],
+     "texts": [
+      [
+       "law",
+       "es",
+       "aepd",
+       "text",
+       "PS-00029-2026"
+      ]
+     ],
+     "must_say": "(?:art[ií]culo 35 del RGPD|83\\.4\\.a|REGI[OÓ]N DE MURCIA|no haber realizado EIPD)"
+    }
+   }
+  }
+ }
+}
