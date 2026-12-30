@@ -3011,6 +3011,20 @@ command = "fazan stats estat search \"<words>\""
 automation = "allowed"
 checked = 2026-12-30
 
+[[body]]
+id = "us-eia"
+names = ["US Energy Information Administration", "Energy Information Administration", "EIA"]
+homepage = "https://www.eia.gov/"
+
+[[source]]
+id = "us/eia"
+bodies = ["us-eia"]
+url = "https://www.eia.gov/dnav/pet/pet_pri_gnd_dcus_nus_w.htm"
+holds = "US prices and quantities of oil, fuels and natural gas"
+command = "fazan stats eia data PET/EMD_EPD2D_PTE_NUS_DPG.W --since 2026"
+automation = "allowed"
+checked = 2026-12-30
+
 # The Swiss cantons whose collections run on LexWork: one module reads them all.
 
 [[body]]
