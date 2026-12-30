@@ -12,3 +12,12 @@ The lists here come from CELLAR's records. They are leads: nothing is saved, and
 - `published`: the day in the gazette. `null`: CELLAR does not know it. `notified`: the day the state reported the act.
 - `text`: the copy that the state sent, without later changes.
 - `other_directives`: how many more directives the state reported the same act for. A state can report a whole code.
+
+## Later decisions that cite a case
+
+`fazan law eu cited-by C-49/14` lists the later judgments, orders and opinions of the EU courts that cite the judgment, newest first, each with the command that reads it (`read`). It takes a CELEX or ECLI number too. The last line says how many there are and how many are shown: `--limit 100` shows more.
+
+- It never says whether a later judgment follows the case or departs from it. Read the paragraphs that name the case before you say so.
+- An opinion of an Advocate General is not a decision of the Court.
+- The list can be incomplete. An empty one does not prove that nobody cited the case. Decisions of national courts are not in it.
+- Requests for a ruling that are still open are not listed: CELLAR's record of a request does not say whether it was decided, joined to another case or withdrawn.

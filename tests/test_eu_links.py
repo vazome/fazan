@@ -1,4 +1,4 @@
-"""What CELLAR links to an EU act (`fazan law eu national`), against an invented CELLAR."""
+"""What CELLAR links to an EU act (`fazan law eu national` and `cited-by`), against an invented CELLAR."""
 from __future__ import annotations
 
 import contextlib
@@ -151,6 +151,68 @@ class National(LinksCase):
             ("SWE", {"local": "SFS 2032:260", "reference": "SFS 2032:261"}),  # two numbers
         ):
             self.assertIsNone(self.read(state, **facts), facts)
+
+
+class CitedBy(LinksCase):
+    def setUp(self) -> None:
+        self.days = {"62030CJ0010": "2031-05-05"}
+        self.citing: list[tuple[str, str]] = []  # (CELEX, day)
+        self.counted: int | None = None
+
+    def answer(self, query: str, ttl_s: int = 0) -> tuple[list[str], list[dict[str, str]]]:
+        if "VALUES ?c" in query:
+            return [], [{"c": c, "d": self.days[c]} for c in re.findall(r'"([\w()]+)"', query) if c in self.days]
+        if "case-law_ecli ?e ; cdm:resource_legal_id_celex" in query:
+            return [], [{"c": "62030CJ0010_SUM"}, {"c": "62030CJ0010"}]
+        if "COUNT(" in query:
+            return [], [{"n": str(len({c for c, _ in self.citing}) if self.counted is None else self.counted)}]
+        return [], [{"c": c, "d": d, "e": f"ECLI:{c}"} for c, d in self.citing]
+
+    def test_later_decisions_newest_first_with_the_command_that_reads_them(self) -> None:
+        self.citing = [("62031CJ0011", "2032-01-01"), ("62032CO0012(01)", "2033-01-01"), ("62031TJ0013", "2032-06-01"), ("62031CC0011", "2031-12-01")]
+        for given in ("C-10/30", "62030CJ0010", "ECLI:EU:C:2031:1"):
+            code, rows, err = self.run_eu("cited-by", given)
+            self.assertEqual((code, [r["case"] for r in rows]), (0, ["C-12/32", "T-13/31", "C-11/31", "C-11/31"]), given)
+        self.assertEqual([r["kind"] for r in rows], ["order", "judgment", "judgment", "opinion of the Advocate General"])
+        self.assertEqual((rows[0]["read"], rows[1]["read"]), ('fazan law eu text "62032CO0012(01)"', "fazan law eu text 62031TJ0013"))
+        for said in ("4 later documents", "does not say whether it follows the case or departs from it", "can be incomplete"):
+            self.assertIn(said, err)
+
+    def test_what_is_no_later_decision_is_left_out(self) -> None:
+        self.citing = [("62031CJ0011", "2032-01-01"), ("62031CJ0011", "2032-01-01"), ("62031CJ0011_SUM", "2032-01-01"), ("62031CN0014", "2032-01-01"), ("62030CC0010", "2031-01-01"), ("62030CJ0010", "2031-05-05")]
+        _, rows, err = self.run_eu("cited-by", "C-10/30")
+        self.assertEqual([r["celex"] for r in rows], ["62031CJ0011"])
+        self.assertIn("1 older documents", err)
+
+    def test_the_limit_is_told(self) -> None:
+        self.citing = [(f"62031CJ{n:04d}", f"2032-01-{n:02d}") for n in range(1, 31)]
+        _, rows, err = self.run_eu("cited-by", "C-10/30", "--limit", "3")
+        self.assertEqual([r["date"] for r in rows], ["2032-01-30", "2032-01-29", "2032-01-28"])
+        self.assertIn("30 later documents (only the first 3 are shown", err)
+        self.assertNotIn("only the first", self.run_eu("cited-by", "C-10/30", "--limit", "30")[2])
+        self.assertEqual(self.run_eu("cited-by", "C-10/30", "--limit", "-1")[0], EXIT_USAGE)
+
+    def test_a_list_that_was_cut_off_stops_the_command(self) -> None:
+        self.citing, self.counted = [("62031CJ0011", "2032-01-01")], 2
+        code, rows, _ = self.run_eu("cited-by", "C-10/30")
+        self.assertEqual((code, rows), (EXIT_UPSTREAM, []))
+
+    def test_nobody_cites_it_is_no_empty_success(self) -> None:
+        code, rows, err = self.run_eu("cited-by", "C-10/30")
+        self.assertEqual((code, rows), (EXIT_NOT_FOUND, []))
+        self.assertIn("does not prove", err)
+
+    def test_the_case_asked_for(self) -> None:
+        self.citing = [("62031CJ0011", "2032-01-01")]
+        self.assertEqual(self.run_eu("cited-by", "C-99/30")[0], EXIT_NOT_FOUND)
+        for given in ("Smith v Jones", "32019L0771", "62030CN0010", "62030CJ0010_SUM"):
+            self.assertEqual(self.run_eu("cited-by", given)[0], EXIT_USAGE, given)
+        self.days = {"61978CJ0120": "1979-02-20", "62030CO0020(01)": "2031-01-01", "62030CO0021(01)": "2031-01-01", "62030CO0021(02)": "2031-02-01"}
+        self.assertIn("61978CJ0120 (120/78, 1979-02-20)", self.run_eu("cited-by", "120/78")[2])
+        self.assertIn("62030CO0020(01) (C-20/30", self.run_eu("cited-by", "C-20/30")[2])
+        code, _, err = self.run_eu("cited-by", "C-21/30")
+        self.assertEqual(code, EXIT_USAGE)
+        self.assertIn("choose 62030CO0021(01), 62030CO0021(02)", err)
 
 
 class Answer(unittest.TestCase):

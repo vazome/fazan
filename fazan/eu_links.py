@@ -1,5 +1,5 @@
-"""What CELLAR links to an EU act: the national acts that the states notified for a directive (`fazan law eu national`).
-A link is a lead and never evidence of the law itself, so nothing is saved."""
+"""What CELLAR links to an EU act: the national acts that the states notified for a directive (`fazan law eu national`),
+and the later decisions that cite a case (`fazan law eu cited-by`). A link is a lead and never evidence of the law itself, so nothing is saved."""
 from __future__ import annotations
 
 import argparse
@@ -217,9 +217,91 @@ def cmd_eu_national(a: argparse.Namespace) -> None:
         info("`text` is the copy that the state sent, as it was then: it does not show later changes", tool=TOOL)
 
 
+# ---------------- later decisions that cite a case ----------------
+
+# The second letter of a court CELEX. N, A, B and G are notices in the Official Journal: a case brought, its result.
+_KINDS = {
+    "J": "judgment", "O": "order", "C": "opinion of the Advocate General", "P": "view of the Advocate General",
+    "V": "opinion of the Court", "X": "ruling", "D": "decision", "S": "seizure order", "T": "third-party proceedings",
+}
+_DECISION = re.compile(r"6(\d{4})([CTF])([A-Z])(\d{4})(?:\(\d+\))?")
+CITED_NOTE = "That a document cites the case does not say whether it follows the case or departs from it: read it. The list can be incomplete."
+
+
+def _case(celex: str) -> str:
+    """The number people cite: C-49/14, or 120/78 for a case from before the General Court existed (1989)."""
+    year, court, _, number = _DECISION.fullmatch(celex).groups()
+    return ("" if year < "1989" else f"{court}-") + f"{int(number)}/{year[2:]}"
+
+
+def _judgment(given: str) -> tuple[str, str]:
+    """(CELEX, day) of a decision given by its CELEX, its ECLI or its case number."""
+    text = " ".join(given.split()).upper().replace("\u2011", "-").replace("\u2013", "-")
+    if text.startswith("ECLI:"):
+        text = eu._eu_celex_of_ecli(text)
+    cited = re.fullmatch(r"(?:CASE )?(?:([CTF])-)?(\d{1,4})/(\d\d)(?: P(?:PU)?)?", text)
+    if cited:
+        court, number, year = cited.groups()
+        stem = f"6{'19' if year > '51' else '20'}{year}{court or 'C'}"
+        asked = [f"{stem}J{int(number):04d}", *(f"{stem}{kind}{int(number):04d}{part}" for kind in "OVX" for part in ("", *(f"({n:02d})" for n in range(1, 10))))]
+    elif (found := _DECISION.fullmatch(text)) and found[3] in _KINDS:
+        asked = [text]
+    else:
+        die(f"{given!r} is not a decision of the EU courts: use C-49/14, 62014CJ0049 or an ECLI:EU:... number", EXIT_USAGE, tool=TOOL)
+    days: dict[str, set[str]] = {}
+    for r in _rows(f"SELECT DISTINCT ?c ?d WHERE {{ VALUES ?c {{ {' '.join(map(eu._celex_literal, asked))} }} ?w cdm:resource_legal_id_celex ?c . OPTIONAL {{ ?w cdm:work_date_document ?d }} }}"):
+        days.setdefault(r["c"], set()).add(r["d"])
+    if not days:
+        die(f"CELLAR knows no decision {given!r}. Joined cases stand under the first number only; find it with `fazan law eu search --sector 6`", EXIT_NOT_FOUND, tool=TOOL)
+    if asked[0] not in days and len(days) > 1:
+        die(f"{given!r} has no judgment but several other decisions: choose {', '.join(sorted(days))}", EXIT_USAGE, tool=TOOL)
+    celex = asked[0] if asked[0] in days else min(days)
+    return celex, _day(days[celex]) or ""
+
+
+def cmd_eu_cited_by(a: argparse.Namespace) -> None:
+    limit = _limit(a.limit)
+    celex, day = _judgment(a.case)
+    name = f"{celex} ({_case(celex)}{f', {day}' if day else ''})"
+    link = f'?w cdm:resource_legal_id_celex {eu._celex_literal(celex)} . ?m cdm:work_cites_work ?w ; cdm:resource_legal_id_celex ?c . FILTER(STRSTARTS(STR(?c), "6"))'
+    found: dict[str, dict[str, set[str]]] = {}
+    for r in _rows(f"SELECT DISTINCT ?c ?d ?e WHERE {{ {link} OPTIONAL {{ ?m cdm:work_date_document ?d }} OPTIONAL {{ ?m cdm:case-law_ecli ?e }} }}"):
+        facts = found.setdefault(r["c"], {"day": set(), "ecli": set()})
+        facts["day"].add(r["d"])
+        facts["ecli"].add(r["e"])
+    _whole(len(found), _counted(f"SELECT (COUNT(DISTINCT ?c) AS ?n) WHERE {{ {link} }}"), "documents")
+    later, earlier = [], 0
+    for number, facts in found.items():
+        kind = _DECISION.fullmatch(number)
+        if number == celex or not kind or kind[3] in "NABG":  # a summary has a suffix: 62014CJ0049_SUM
+            continue
+        on = _day(facts["day"])
+        if on and on < day:
+            earlier += 1
+            continue
+        later.append({
+            "date": on, "case": _case(number), "kind": _KINDS.get(kind[3], f"document of type {kind[2]}{kind[3]}"), "celex": number,
+            "ecli": max(facts["ecli"]) or None, "read": f'fazan law eu text "{number}"' if "(" in number else f"fazan law eu text {number}",
+        })
+    if earlier:
+        info(f"{earlier} older documents cite it too, such as an opinion in the same case: not listed", tool=TOOL)
+    if not later:
+        die(f"CELLAR names no later judgment, order or opinion of the EU courts that cites {name}. Its list can be incomplete: this does not prove that nobody did", EXIT_NOT_FOUND, tool=TOOL)
+    later.sort(key=lambda r: (r["date"] or "", r["celex"]), reverse=True)
+    for record in later[:limit]:
+        emit(record)
+    kinds = ", ".join(f"{kind}: {n}" for kind, n in Counter(r["kind"] for r in later).most_common())
+    info(f"{_shown(min(limit, len(later)), len(later), 'later document')} of the EU courts that cite {name}, newest first ({kinds}). {CITED_NOTE}", tool=TOOL)
+
+
 def add_parsers(commands: Any) -> None:
     p = commands.add_parser("national", help="National acts that the states notified for a directive")
     p.add_argument("directive", help="2019/771, 93/13/EEC or 32019L0771; also a framework decision, 2002/584/JHA")
     p.add_argument("--country", help="ESP, ES or Spain; without it: the number of acts of each state")
     p.add_argument("--limit", type=int, default=20, help="Acts of the country to show (default 20)")
     p.set_defaults(fn=cmd_eu_national)
+
+    p = commands.add_parser("cited-by", help="Later judgments, orders and opinions of the EU courts that cite a case")
+    p.add_argument("case", help="C-49/14, 62014CJ0049 or ECLI:EU:C:2016:98")
+    p.add_argument("--limit", type=int, default=20, help="How many to show, newest first (default 20)")
+    p.set_defaults(fn=cmd_eu_cited_by)
