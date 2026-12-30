@@ -85,6 +85,9 @@ class CheckTest(Case):
             self.assertFalse(facts["complete"], periods)
             self.assertIn(words, facts["notes"][0])
 
+    def test_several_holes_of_one_series_are_not_counted_as_series(self) -> None:
+        self.assertIn("1 of 1 series have a hole", self.facts(["2010", "2015", "2020"])["notes"][0])
+
     def test_empty_values_are_counted(self) -> None:
         self.assertIn("1 of 2 rows have no value", " ".join(self.facts(["2025", "2026"], values=["1", "-"])["notes"]))
 
