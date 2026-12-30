@@ -418,6 +418,12 @@ class TestKorea(PortalCase):
 
 
 class TestShow(PortalCase):
+    def test_files_chosen_by_name(self) -> None:
+        many_files = [{"id": f"f{n}", "name": f"Kites{n}.zip", "url": AT, "format": "ZIP"} for n in range(open_data.MAX_FILES + 9)]
+        code, rows, err = self.ask("show", "uk", KITES, "--named", f"kites{open_data.MAX_FILES + 8} ZIP", api={"success": True, "result": ckan(resources=many_files)})
+        self.assertEqual((code, [r["file"] for r in rows[1:]], rows[0]["files"]), (0, [f"f{open_data.MAX_FILES + 8}"], len(many_files)), err)
+        self.assertIn(f"1 of {len(many_files)} files", err)
+
     def show(self, about: dict, **how: object) -> tuple[int, list[dict], str]:
         return self.ask("show", "uk", KITES, api={"success": True, "result": about}, **how)
 

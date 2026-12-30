@@ -85,6 +85,10 @@ PORTALS = {
     "au-nsw": Portal("Australia, New South Wales", "ckan", "https://data.nsw.gov.au/data", "https://data.nsw.gov.au/data/dataset/{name}", "https://www.nsw.gov.au/copyright"),
     "au-qld": Portal("Australia, Queensland", "ckan", "https://www.data.qld.gov.au", "https://www.data.qld.gov.au/dataset/{name}", "https://www.qld.gov.au/legal/copyright"),
     "au-vic": Portal("Australia, Victoria", "ckan", "https://discover.data.vic.gov.au", "https://discover.data.vic.gov.au/dataset/{name}", "https://www.data.vic.gov.au/copyright"),
+    # Brazil's own portal, dados.gov.br, wants an account. These are of single authorities, and their robots.txt asks for ten seconds.
+    "br-stj": Portal("Brazil, Superior Court of Justice (STJ)", "ckan", "https://dadosabertos.web.stj.jus.br", "https://dadosabertos.web.stj.jus.br/dataset/{name}", "https://bdjur.stj.jus.br/handle/2011/179190", ("pt",), pause=10.0),
+    "br-mg": Portal("Brazil, Minas Gerais", "ckan", "https://dados.mg.gov.br", "https://dados.mg.gov.br/dataset/{name}", "https://dados.mg.gov.br/about", ("pt",), pause=10.0),
+    "br-saopaulo": Portal("Brazil, city of São Paulo", "ckan", "https://dados.prefeitura.sp.gov.br", "https://dados.prefeitura.sp.gov.br/dataset/{name}", "", ("pt",), pause=10.0),
     # its robots.txt asks for ten seconds between two requests
     "us": Portal("United States", "us", "https://catalog.data.gov/api/v1", "https://catalog.data.gov/dataset/{id}", "https://data.gov/privacy-policy/", pause=10.0),
 }
@@ -722,11 +726,14 @@ def cmd_show(a: argparse.Namespace) -> None:
         **_head(code, portal, s), published=s["published"], **({"entry_changed": s["entry_changed"]} if s["entry_changed"] else {}), **({"period": s["period"]} if s["period"] else {}),
         about=about if len(about) <= 600 else about[:600] + "…", files=len(s["files"]),
     )
-    for f in s["files"][:MAX_FILES]:
+    files = [f for f in s["files"] if all(w in f["name"].casefold() for w in a.named.casefold().split())]
+    if a.named:
+        info(f"{len(files)} of {len(s['files'])} files have {a.named!r} in their name", tool=TOOL)
+    for f in files[:MAX_FILES]:
         fault = foreign_fault(_https(f["url"])) if f["url"] else "the portal gives no address"
         _row(**{**f, "licence": f["licence"] or s["licence"]}, host=_host(f["url"]) or NOT_STATED, **({"not_opened": fault} if fault else {"fetch": f"fazan law open-data get {code} {_quoted(s['id'])} {_quoted(f['file'])}"}))
-    if len(s["files"]) > MAX_FILES:
-        info(f"{len(s['files']) - MAX_FILES} more files are not shown: see {_page(portal, s)}", tool=TOOL)
+    if len(files) > MAX_FILES:
+        info(f"{len(files) - MAX_FILES} more files are not shown: choose with --named, or see {_page(portal, s)}", tool=TOOL)
     if s["licence"] == NOT_STATED:
         info("no licence is stated, which does not mean that the set is free to use: ask its publisher", tool=TOOL)
     if s["official"] is False:
@@ -881,6 +888,7 @@ def add_parser(top: Any) -> None:
     p = group.add_parser("show", help="Publisher, licence, dates and files of one set")
     p.add_argument("portal", help=codes)
     p.add_argument("id", help="Id of the set, from `search`")
+    p.add_argument("--named", default="", metavar="WORDS", help=f"Only files with all these words in their name, for a set with many files (at most {MAX_FILES} are shown)")
     p.set_defaults(fn=cmd_show)
 
     p = group.add_parser("get", help="Save one file of a set with a record of where it came from", description=f"Save one file of a set, as its host sends it. It is not run and not unpacked.{care}")
