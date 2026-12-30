@@ -8,10 +8,11 @@ import csv
 from dataclasses import dataclass
 from datetime import date, timedelta
 import io
+import os
 import re
 from typing import Any, Iterable, NoReturn
 
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, safe_filename, write_artifact
+from fazan._http import EXIT_CREDS, EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, safe_filename, write_artifact
 
 TOOL = "stats"
 Row = dict[str, Any]
@@ -48,6 +49,16 @@ def fetch(url: str, who: str, *, params: Any = None, accept: str = "application/
     if status != 200 and status not in may_fail:
         stop(f"{who} HTTP {status}: {got.said()}")
     return got
+
+
+def key_of(name: str, who: str, how: str) -> str:
+    """The key of a publisher from the environment. Without one, or with a damaged one, nothing is asked."""
+    key = os.environ.get(name, "").strip()
+    if not key:
+        stop(f"{who}: nothing was asked, because {name} must be set. {how}", EXIT_CREDS)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,}", key):  # its value is not shown
+        stop(f"{name} holds something that is no key: copy it again. {how}", EXIT_CREDS)
+    return key
 
 
 def read_csv(got: Answer, who: str, needs: Iterable[str]) -> list[Row]:
@@ -151,8 +162,9 @@ def within(rows: list[Row], column: str, since: str | None, until: str | None, w
 # ---------------- The check of what came back ----------------
 
 def _gap(size: int) -> int:
-    """How many days may be missing at an end before a whole period is. Daily figures pause over weekends and holidays."""
-    return 6 if size == 1 else size
+    """How many days may be missing at an end before a whole period is. Daily figures pause over weekends and holidays.
+    Periods of one kind differ by up to 3 days: before a figure of March (31 days) a missing February leaves 28."""
+    return 6 if size == 1 else size - 3 if size >= 28 else size
 
 
 def check(rows: list[Row], who: str, *, series: list[str], wanted: dict[str, list[str]], period: str = "TIME_PERIOD",

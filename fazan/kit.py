@@ -32,6 +32,7 @@ import tomllib
 from typing import Any
 
 from fazan import run_cli
+from fazan.args import Parser
 from fazan.act import COUNTRIES, EU_IN_BOE, EU_NUMBER, PLACES, REGIONS, STATES, recognise
 
 EXIT_OK = 0
@@ -523,7 +524,7 @@ def _main() -> None:
         return importlib.import_module(f"fazan.{MODULES[sys.argv[0]]}").main()
     from fazan.deadline import REGIMES
 
-    ap = argparse.ArgumentParser(prog=TOOL, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = Parser(prog=TOOL, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True, metavar="{new,search,compare,deadline,check,review,recheck,setup,doctor}")
     ap.add_argument("--version", action="version", version=f"fazan {version('fazan')}")
     p = sub.add_parser("new", help="Make the folder of a case, with its dates")

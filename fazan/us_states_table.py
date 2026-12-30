@@ -65,6 +65,49 @@ _LA_CODES = {
     "CE": ("Code of Evidence", "Evid.", "C.E."), "CHC": ("Children's Code", "Child.", "Ch.C."),
 }
 
+_NY_LAWS = {
+    "ABC": ("Alcoholic Beverage Control Law", "Alco. Bev. Cont. Law"), "ABP": ("Abandoned Property Law", "Aband. Prop. Law"), "ACA": ("Arts and Cultural Affairs Law", "Arts & Cult. Aff. Law"),
+    "ACG": ("Alternative County Government Law",), "AGM": ("Agriculture and Markets Law", "Agriculture and Markets Law", "Agric. & Mkts. Law"),
+    "BAT": ("Bridges and Tunnels New York/New Jersey 47/31",), "BNK": ("Banking Law",), "BSC": ("Business Corporation Law", "Bus. Corp. Law"), "BSW": ("Boxing, Sparring and Wrestling Ch. 912/20",),
+    "BVO": ("Benevolent Orders Law",), "CAL": ("Canal Law",), "CAN": ("Cannabis Law",), "CCA": ("New York City Civil Court Act", "N.Y.C. Civ. Ct. Act"),
+    "CCO": ("Cooperative Corporations Law", "Coop. Corps. Law"), "CCT": ("Cigarettes, Cigars, Tobacco 235/52",), "CNS": ("Constitution", "Const."), "CNT": ("County Law", "County Law"),
+    "COM": ("Economic Development Law",), "COR": ("Correction Law", "Correct. Law"), "CPL": ("Criminal Procedure Law", "Crim. Proc. Law", "C.P.L.", "CPL"),
+    "CRC": ("New York City Criminal Court Act", "N.Y.C. Crim. Ct. Act"), "CTC": ("Court of Claims Act", "Ct. Cl. Act"), "CVP": ("Civil Practice Law and Rules", "C.P.L.R.", "CPLR"),
+    "CVR": ("Civil Rights Law", "Civ. Rights Law"), "CVS": ("Civil Service Law", "Civ. Serv. Law"), "DCD": ("Debtor and Creditor Law", "Debt. & Cred. Law"),
+    "DEA": ("Defense Emergency Act 1951 784/51",), "DOM": ("Domestic Relations Law", "Dom. Rel. Law"), "DPN": ("Development of Port of New York 43/22",), "EDN": ("Education Law", "Educ. Law"),
+    "EDP": ("Eminent Domain Procedure Law", "Em. Dom. Proc. Law"), "EHC": ("Expanded Health Care Coverage Act 703/88",), "ELD": ("Elder Law",), "ELN": ("Election Law", "Elec. Law"),
+    "EML": ("Employers' Liability Law", "Empl'rs Liab. Law"), "ENG": ("Energy Law", "Energy Law"), "ENV": ("Environmental Conservation Law", "Envtl. Conserv. Law"),
+    "EPT": ("Estates, Powers and Trusts Law", "Est. Powers & Trusts Law", "E.P.T.L.", "EPTL"), "ERL": ("Emergency Housing Rent Control Law 274/46 337/61",),
+    "ETP": ("Emergency Tenant Protection Act 576/74",), "EXC": ("Executive Law", "Exec. Law"), "FCT": ("Family Court Act", "Fam. Ct. Act"), "FDC": ("Facilities Development Corporation Act 359/68",),
+    "FEA": ("NYS Financial Emergency Act for the city of NY 868/75",), "FIS": ("Financial Services Law", "Fin. Serv. Law"), "GAS": ("General Associations Law", "Gen. Ass'ns Law"),
+    "GBS": ("General Business Law", "Gen. Bus. Law"), "GCM": ("General City Model 772/66",), "GCN": ("General Construction Law", "Gen. Constr. Law"), "GCT": ("General City Law", "Gen. City Law"),
+    "GMU": ("General Municipal Law", "Gen. Mun. Law"), "GOB": ("General Obligations Law", "Gen. Oblig. Law"), "HAY": ("Highway Law", "High. Law"),
+    "HHC": ("New York City health and hospitals corporation act 1016/69",), "IND": ("Indian Law",), "ISC": ("Insurance Law", "Ins. Law"), "JUD": ("Judiciary Law", "Jud. Law"),
+    "LAB": ("Labor Law", "Lab. Law"), "LEG": ("Legislative Law", "Legis. Law"), "LEH": ("Local Emergency Housing Rent Control Act 21/62",), "LFN": ("Local Finance Law", "Local Fin. Law"),
+    "LIE": ("Lien Law",), "LLC": ("Limited Liability Company Law", "Ltd. Liab. Co. Law"), "LSA": ("Lost and Strayed Animals 115/1894",), "MCF": ("Medical Care Facilities Finance Agency 392/73",),
+    "MDW": ("Multiple Dwelling Law", "Mult. Dwell. Law"), "MHA": ("Municipal Housing Authorities Law",), "MHR": ("Municipal Home Rule Law", "Mun. Home Rule Law"),
+    "MHY": ("Mental Hygiene Law", "Mental Hyg. Law"), "MIL": ("Military Law", "Mil. Law"), "MRE": ("Multiple Residence Law", "Mult. Resid. Law"), "NAV": ("Navigation Law",),
+    "NNY": ("New, New York Bond Act 649/92",), "NPC": ("Not-for-Profit Corporation Law", "Not-for-Profit Corp. Law"), "NYP": ("NYS Project Finance Agency Act7/75",), "NYW": ("N. Y. wine/grape 80/85",),
+    "PAB": ("Private Activity Bond 47/90",), "PAR": ("Parks, Recreation and Historic Preservation Law", "Parks Rec. & Hist. Preserv. Law"), "PBA": ("Public Authorities Law", "Pub. Auth. Law"),
+    "PBB": ("Public Buildings Law", "Pub. Bldgs. Law"), "PBG": ("Public Housing Law", "Pub. Hous. Law"), "PBH": ("Public Health Law", "Pub. Health Law"), "PBL": ("Public Lands Law", "Pub. Lands Law"),
+    "PBO": ("Public Officers Law", "Pub. Off. Law"), "PBS": ("Public Service Law", "Pub. Serv. Law"), "PCM": ("Police Certain Municipalities 360/11",), "PEN": ("Penal Law",),
+    "PEP": ("Personal Property Law", "Pers. Prop. Law"), "PML": ("Racing, Pari-Mutuel Wagering and Breeding Law", "Rac. Pari-Mut. Wag. & Breed. Law"), "PNY": ("Port of New York Authority 154/21",),
+    "POA": ("Port of Albany 192/25",), "PPD": ("Printing and Public Documents Law",), "PTR": ("Partnership Law", "P'ship Law"), "PVH": ("Private Housing Finance Law", "Priv. Hous. Fin. Law"),
+    "RAT": ("Rapid Transit Law",), "RCO": ("Religious Corporations Law", "Relig. Corp. Law"), "REL": ("Rural Electric Cooperative Law",), "RLA": ("Regulation of Lobbying Act 1040/81",),
+    "RPA": ("Real Property Actions and Proceedings Law", "Real Prop. Acts. Law", "R.P.A.P.L.", "RPAPL"), "RPP": ("Real Property Law", "Real Prop. Law"),
+    "RPT": ("Real Property Tax Law", "Real Prop. Tax Law"), "RRD": ("Railroad Law", "R.R. Law"), "RSS": ("Retirement and Social Security Law", "Retire. & Soc. Sec. Law"),
+    "SAP": ("State Administrative Procedure Act", "A.P.A. Law", "SAPA"), "SCC": ("Second Class Cities Law",), "SCP": ("Surrogate's Court Procedure Act", "Surr. Ct. Proc. Act", "S.C.P.A.", "SCPA"),
+    "SCT": ("Suffolk County Tax Act",), "SLG": ("Statute of Local Governments",), "SNH": ("Special Needs Housing Act 261/88",), "SOS": ("Social Services Law", "Soc. Serv. Law"),
+    "STF": ("State Finance Law", "State Fin. Law"), "STL": ("State Law",), "STT": ("State Technology Law", "State Tech. Law"), "SWC": ("Soil and Water Conservation Districts Law",),
+    "TAX": ("Tax Law",), "TCP": ("Transportation Corporations Law", "Transp. Corp. Law"), "TRA": ("Transportation Law", "Transp. Law"), "TRY": ("City of Troy Issuance of Serial Bonds",),
+    "TSF": ("Tobacco Settlement Financing Corporation Act",), "TWN": ("Town Law",), "UCC": ("Uniform Commercial Code", "U.C.C.", "U.C.C. Law", "UCC"),
+    "UCT": ("Uniform City Court Act", "Uniform City Ct. Act"), "UDA": ("Urban Development Corporation Act 174/68",), "UDC": ("Uniform District Court Act", "Uniform Dist. Ct. Act"),
+    "UDG": ("Urban development guarantee fund of New York 175/68",), "UDR": ("Urban development research corporation act 173/68",), "UJC": ("Uniform Justice Court Act", "Uniform Just. Ct. Act"),
+    "VAT": ("Vehicle and Traffic Law", "Veh. & Traf. Law", "VTL"), "VAW": ("Volunteer Ambulance Workers' Benefit Law",), "VET": ("Veterans' Services Law", "Veterans Services Law"),
+    "VIL": ("Village Law",), "VOL": ("Volunteer Firefighters' Benefit Law", "Vol. Fire. Ben. Law"), "WKC": ("Workers' Compensation Law", "Workers Compensation Law", "Workers' Comp. Law"),
+    "YFA": ("Yonkers financial emergency act 103/84",), "YTS": ("Yonkers income tax surcharge",),
+}
+
 STATES = {
     s.code: s
     for s in (
@@ -255,6 +298,15 @@ STATES = {
                 rf"(?P<act>\d{{1,2}}[A-C]?) VSA,? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
                 rf"Vt\. Stat\.(?: Ann\.)?,? tit\. (?P<act>\d{{1,2}}[A-C]?),? {_SECTION_SIGN}(?P<section>[^\s(,]+)",
             ),
+        ),
+        State(
+            "us-ny", "New York", "by_date", "20140922", r"[A-Z]{3}", r"(?:A\d+(?:-[A-Z]+)?S)?\d+[A-Z]*(?:[-.]\d+[A-Z]*|-[A-Z]+\d*)*", "New York {name} § {section}", "us-ny/RPP", "235-B", (".legislation.nysenate.gov",),
+            "Laws of New York, New York State Senate, Open Legislation (https://legislation.nysenate.gov), from the database of the Legislative Bill Drafting Commission. The Senate says that this service is not an official source itself.", 0.5,
+            (
+                rf"(?:N\. ?Y\.|NY|New York),? (?P<name>[A-Z][\w.,&' -]*?)(?: \(McKinney(?:'s)?(?: \d{{4}})?\))?,? {_SECTION_SIGN}(?P<section>[^\s(,]+)(?:\([\w.-]+\))*(?: \(McKinney(?: \d{{4}})?\))?",
+                r"(?:(?:N\. ?Y\.|NY|New York),? )?(?P<name>C\.P\.L\.R\.|CPLR|E\.P\.T\.L\.|EPTL|R\.P\.A\.P\.L\.|RPAPL|S\.C\.P\.A\.|SCPA)(?: Rule)? (?:(?:§+|[Ss]ections?|[Rr]ule) ?)?(?P<section>[^\s(,]+)(?:\([\w.-]+\))*(?: \(McKinney(?: \d{4})?\))?",
+            ),
+            _NY_LAWS,
         ),
     )
 }

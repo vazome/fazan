@@ -1,14 +1,16 @@
-"""Trademark registers: a search by name (EU, Spain, France with WIPO) and one record by its number (the same, and the US).
+"""Trademark registers: a search by name (EU, TMview with the offices of the EU countries, Spain, France with WIPO) and one record by its number (the same, and the US).
 
 Registered as `fazan law trademark ...` by fazan/law.py. Each office gives programs its data only with a free key, read from the
 environment. The registers of WIPO and the UK are for people: the commands say which page to open, and --open shows it.
-Built from the offices' own documents (EUIPO: OpenAPI "Trademark search" 1.1.0; OEPM: WSDL and manual of the "Localizador de Marcas"
-service; USPTO: TSDR API guide of 2020; INPI: "Utilisation des API PI" 1.0 of 2021, with what others found with real accounts in autumn 2026),
-not yet tried by us with a real key.
+Built from the offices' own documents (EUIPO: OpenAPI "Trademark search" 1.1.0 and "TMview Search" 1.0.0; OEPM: WSDL and manual of the
+"Localizador de Marcas" service; USPTO: TSDR API guide; INPI: "Utilisation des API PI" 1.0 of 2021).
+Tried on 29 December 2026: INPI and USPTO with real keys; EUIPO and TMview only against EUIPO's sandbox, which holds test data
+(tests/euipo_sandbox.py); OEPM not yet.
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import html
 import json
 import os
@@ -17,6 +19,7 @@ import subprocess
 import sys
 import unicodedata
 import webbrowser
+from datetime import date
 from pathlib import Path
 from typing import Any, NamedTuple
 from urllib.parse import urlencode
@@ -24,22 +27,27 @@ from urllib.parse import urlencode
 from lxml import etree
 
 from fazan import _law
-from fazan._http import EXIT_CREDS, EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, parse_json, safe_filename
+from fazan._http import EXIT_CREDS, EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, parse_json, safe_filename, write_artifact
 from fazan._law import pdf_text, save_document
 from fazan.es_sources import _row
 
 TOOL = "law"
 EU_API = "https://api.euipo.europa.eu/trademark-search/trademarks"
 EU_TOKEN = "https://euipo.europa.eu/cas-server-webapp/oidc/accessToken"
+TMVIEW_API = "https://api.euipo.europa.eu/tmview-search/trademarks"
+EU_WORDS = "wordMarkSpecification.verbalElement"  # the text of a mark, for both services of EUIPO
+TMVIEW_ROWS = 50  # the most TMview gives in one answer
+# The offices whose marks TMview's service for programs holds. Any other code would find nothing, which must not look like "no such mark".
+TMVIEW_FROM = tuple("AT BG BX CY CZ DE DK EE EM ES FI FR GR HR HU IE IT LT LV MT PL PT RO SE SI SK".split())
 ES_API = "https://consultas2.oepm.es/WSLocalizador/LDMWS"
 ES_NS = "http://webservice.localizador.oepm.es/"
 SOAP = "http://schemas.xmlsoap.org/soap/envelope/"
-US_API = "https://tsdrapi.uspto.gov/ts/cd/casestatus/sn{}/download.pdf"
+US_API = "https://tsdrapi.uspto.gov/ts/cd/casestatus/{}"
 FR_API = "https://api-gateway.inpi.fr"
 FR_PARTS = {  # INPI's collections: prefix of its key, register, territory
     "FR": ("FMARK", "French trademark register (INPI)", "France"),
-    "EU": ("CTMARK", "EU trademark register, marks in force (copy at INPI)", "European Union"),
-    "WO": ("TMINT", "international trademark register of WIPO, marks in force (copy at INPI)", "the countries it names"),
+    "EU": ("CTMARK", "EU trademark register (copy at INPI)", "European Union"),
+    "WO": ("TMINT", "international trademark register of WIPO (copy at INPI)", "the countries it names"),
 }
 FR_MAX = 200  # the most INPI gives in one answer
 MAX_ROWS = 100  # the most EUIPO gives in one answer
@@ -62,24 +70,28 @@ OFFICES = {
         "EU trademark register (EUIPO)", "European Union", "https://euipo.europa.eu/eSearch/", ("EUIPO_CLIENT_ID", "EUIPO_CLIENT_SECRET"),
         'Register an app at https://dev.euipo.europa.eu and subscribe it to "Trademark search" (free; EUIPO asks for proof of identity and approves each request)',
     ),
+    "tmview": Office(
+        "TMview, EUIPO's copy of the registers of the EU countries and its own", "the countries each mark names", "https://www.tmdn.org/tmview/", ("EUIPO_CLIENT_ID", "EUIPO_CLIENT_SECRET"),
+        'The app of --office eu, subscribed to "TMview Search" too: https://dev.euipo.europa.eu (free; EUIPO asks for proof of identity and approves each request)',
+    ),
     "es": Office(
         "Spanish trademark register (OEPM)", "Spain", "https://consultas2.oepm.es/LocalizadorWeb/", ("OEPM_USER", "OEPM_PASSWORD"),
         "Ask OEPM for a user name for the web service LOCALIZADOR MARCAS (free): https://www.oepm.es/es/sobre-OEPM/servicios-al-ciudadano/servicios-gratuitos/Servicios-web-de-la-OEPM/acceso-a-servicios-web/",
     ),
     "inpi": Office(
-        "French trademark register with INPI's copies of the EU and WIPO marks in force", "France, EU and the countries a WIPO mark names", "https://data.inpi.fr/", ("INPI_USERNAME", "INPI_PASSWORD"),
+        "French trademark register with INPI's copies of the EU and WIPO registers", "France, EU and the countries a WIPO mark names", "https://data.inpi.fr/", ("INPI_USERNAME", "INPI_PASSWORD"),
         "Make a free account at https://data.inpi.fr, ask there for API access to \"Marques\" (https://data.inpi.fr/espace_personnel/acces), and set the password for which INPI then sends a link: it can differ from that of the account",
     ),
     "us": Office(
         "US trademark register (USPTO)", "United States", "https://tmsearch.uspto.gov/", ("USPTO_API_KEY",),
-        "Ask for a TSDR key with a USPTO.gov account (free): https://account.uspto.gov/api-manager/",
+        "It must be a key for TSDR, which USPTO gives to people with a USPTO.gov account (free). We have no checked address of the page for it: ask teas@uspto.gov. The key of its Open Data Portal is another one",
     ),
     "uk": Office("UK trademark register (UK IPO)", "United Kingdom", "https://www.gov.uk/search-for-trademark"),
     "wipo": Office("WIPO Global Brand Database", "the offices it lists", "https://branddb.wipo.int/"),
 }
 BY_HAND = {
     "uk": "The register's robots.txt keeps all programs out, and no official service for programs was found",
-    "wipo": "Its terms of use forbid automated queries, and it shows a human check. INPI has a copy of the international marks in force, for programs: --office inpi",
+    "wipo": "Its terms of use forbid automated queries, and it shows a human check. INPI has a copy of the international marks, for programs: --office inpi",
 }
 
 
@@ -145,22 +157,28 @@ def _mark(office: str, **known: Any) -> dict[str, Any]:
 # ---------------- EUIPO ----------------
 
 
-def _eu(url: str, keys: list[str], **kw: Any) -> tuple[int, Any, bytes, str]:
-    """(status, JSON, body, retrieved_at) of one EUIPO address, with a fresh token."""
-    form = urlencode({"client_id": keys[0], "client_secret": keys[1], "grant_type": "client_credentials", "scope": "uid"}).encode()
-    status, body, _, _ = _get(EU_TOKEN, pace=1.0, body=form, headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"})
-    _refused("eu", status, keys)
+def _eu_login(office: str, keys: list[str]) -> str:
+    """A fresh token of EUIPO, for all its services."""
+    basic = base64.b64encode(":".join(keys).encode()).decode()
+    headers = {"Authorization": f"Basic {basic}", "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"}
+    status, body, _, _ = _get(EU_TOKEN, pace=1.0, body=urlencode({"grant_type": "client_credentials", "scope": "uid"}).encode(), headers=headers)
+    _refused(office, status, keys)
     login = parse_json(body, "EUIPO's login", tool=TOOL) if status == 200 else None
     token = login.get("access_token") if isinstance(login, dict) else None
     if not (isinstance(token, str) and token.isascii() and token.isprintable()):
-        _failed("eu", f"EUIPO's login gave no token (HTTP {status})", keys)
+        _failed(office, f"EUIPO's login gave no token (HTTP {status})", keys)
+    return token
+
+
+def _eu(office: str, token: str, url: str, keys: list[str], *, pace: float = 1.0, **kw: Any) -> tuple[int, Any, bytes, str]:
+    """(status, JSON, body, retrieved_at) of one EUIPO address."""
     headers = {"Accept": "application/json", "Authorization": f"Bearer {token}", "X-IBM-Client-Id": keys[0], **kw.pop("headers", {})}
-    status, body, got, _ = _get(url, pace=1.0, headers=headers, **kw)
-    _refused("eu", status, keys)
+    status, body, got, _ = _get(url, pace=pace, headers=headers, **kw)
+    _refused(office, status, keys)
     if status == 200:
         return status, parse_json(body, "EUIPO", tool=TOOL), body, got[RETRIEVED_AT]
     if status != 404:
-        _failed("eu", f"HTTP {status} {body.decode('utf-8', 'replace')}", [*keys, token])
+        _failed(office, f"HTTP {status} {body.decode('utf-8', 'replace')}", [*keys, token])
     return status, None, body, got[RETRIEVED_AT]
 
 
@@ -183,18 +201,34 @@ def _eu_mark(t: dict[str, Any], classes: list[dict[str, Any]]) -> dict[str, Any]
     )
 
 
-def _eu_search(name: str, match: str, limit: int, keys: list[str]) -> tuple[int, list[dict[str, Any]]]:
+def _quoted(value: str) -> str:
+    # EUIPO's examples show the asterisk only without quotes, so quotes are used only for the names that need them.
+    return value if re.fullmatch(r"[^\"'();,=!~<>\\\s]+", value) else '"' + re.sub(r'(["\\])', r"\\\1", value) + '"'
+
+
+def _eu_query(name: str, match: str) -> str:
+    # The search compares letter by letter: "coca cola" alone finds neither "coca-cola" nor "cocacola". A question mark is any one character.
+    parts = [p for p in re.split(r"[\s?-]+", name) if p]
+    ways = dict.fromkeys(("?".join(parts), "".join(parts)) if match == "contains" else (name.replace("?", " ").strip(), " ".join(parts), "-".join(parts), "".join(parts)))
     # EUIPO does not say whether capitals matter, and a search that missed "DOG" for "dog" would look like a free name.
-    spellings = dict.fromkeys((name, name.upper(), name.lower(), name.title()))
+    spellings = dict.fromkeys(f(w) for f in (str, str.upper, str.lower, str.title) for w in ways)
     star = "*" if match == "contains" else ""
-    # Its examples show the asterisk only without quotes, so quotes are used only for the names that need them.
-    quoted = lambda v: v if re.fullmatch(r"[^\"'();,=!~<>\\\s]+", v) else '"' + re.sub(r'(["\\])', r"\\\1", v) + '"'  # noqa: E731
-    query = " or ".join(f"wordMarkSpecification.verbalElement=={quoted(star + s + star)}" for s in spellings)
-    status, found, body, _ = _eu(EU_API, keys, params={"query": query, "page": 0, "size": max(10, limit)})
+    return " or ".join(f"{EU_WORDS}=={_quoted(star + s + star)}" for s in spellings)
+
+
+def _has(name: str, match: str, mark: str | None) -> bool:
+    """Whether a mark an office gave has the name, without regard to accents, spaces and signs."""
+    return _plain(name) == _plain(mark or "") if match == "exact" else _plain(name) in _plain(mark or "")
+
+
+def _eu_search(name: str, a: argparse.Namespace, keys: list[str]) -> tuple[int, list[dict[str, Any]]]:
+    status, found, body, _ = _eu("eu", _eu_login("eu", keys), EU_API, keys, params={"query": _eu_query(name, a.match), "page": 0, "size": max(10, a.limit)})
     try:
         if status == 404:
             raise KeyError("HTTP 404")
-        return int(found["totalElements"]), [_eu_mark(t, [{"class": c, "goods_services": None} for c in t["niceClasses"]]) for t in found["trademarks"]]
+        given = [_eu_mark(t, [{"class": c, "goods_services": None} for c in t["niceClasses"]]) for t in found["trademarks"]]
+        rows = [r for r in given if _has(name, a.match, r["mark"])]
+        return int(found["totalElements"]) - len(given) + len(rows), rows
     except (KeyError, TypeError, ValueError, AttributeError):
         _failed("eu", f"the answer is not the result list that EUIPO documents: {body.decode('utf-8', 'replace')}", keys)
 
@@ -205,7 +239,7 @@ def _eu_text(number: str, a: argparse.Namespace) -> None:
         die(f"{a.number!r} is not a number of the EU register, such as 018000001, or W01000001 for an international registration", EXIT_USAGE, tool=TOOL)
     keys = _keys("eu")
     url = f"{EU_API}/{number}"
-    status, t, body, retrieved_at = _eu(url, keys, headers={"Accept-Language": a.lang})
+    status, t, body, retrieved_at = _eu("eu", _eu_login("eu", keys), url, keys, headers={"Accept-Language": a.lang})
     if status == 404:
         _none("eu", f"no record {number}")
     try:
@@ -215,6 +249,92 @@ def _eu_text(number: str, a: argparse.Namespace) -> None:
         row = _eu_mark(t, classes)
     except (KeyError, TypeError, ValueError, AttributeError):
         _failed("eu", f"the answer is not the record {number} that EUIPO documents: {body.decode('utf-8', 'replace')}", keys)
+    _save(a.out, row, ".json", body, url, retrieved_at)
+
+
+# ---------------- TMview ----------------
+
+
+def _tmview_mark(t: dict[str, Any], owner: str, territories: list[str], classes: list[dict[str, Any]]) -> dict[str, Any]:
+    origin = t["registrationOffice"]
+    return _mark(
+        "tmview",
+        number=t["st13"],
+        register=f"copy in TMview (EUIPO) of the register of the office {origin}",
+        territory=", ".join(territories) or f"see the register of {origin}",
+        mark=(t.get("wordMarkSpecification") or {}).get("verbalElement"),
+        owner=owner,
+        status=t["status"],
+        status_date=t.get("statusDate"),
+        filing_date=t.get("applicationDate"),
+        registration_date=t.get("registrationDate"),
+        expiry_date=t.get("expiryDate"),
+        office_of_origin=origin,
+        number_at_origin=t["applicationNumber"],
+        mark_kind=t.get("markFeature"),
+        register_updated=None,
+        register_updated_note="TMview does not say when this office last sent its data: the register of the office itself decides",
+        classes=classes,
+        citation_url=OFFICES["tmview"].page,
+    )
+
+
+def _tmview_query(name: str, match: str) -> str:
+    if match == "exact":
+        return _eu_query(name, match)
+    # With asterisks TMview takes "coca cola" for "coca or cola". So each word is asked for alone, and _has compares the whole name.
+    words = re.findall(r"[^\W_]+", name)
+    words = [w for w in words if len(w) > 1 or w.isdigit()] or words
+    return " and ".join(f"{EU_WORDS}==*{w}*" for w in dict.fromkeys(words))
+
+
+def _tmview_search(name: str, a: argparse.Namespace, keys: list[str]) -> tuple[int, list[dict[str, Any]]]:
+    query = f"({_tmview_query(name, a.match)})"
+    if a.origin:
+        query = f"registrationOffice=={a.origin} and {query}"
+    token, seen, total = _eu_login("tmview", keys), {}, 0
+    for page in range(MAX_ROWS // TMVIEW_ROWS):
+        # Its answers name a limit of 15, without the time it is for: we take a minute.
+        status, found, body, _ = _eu("tmview", token, TMVIEW_API, keys, pace=4.0, params={"query": query, "page": page, "size": TMVIEW_ROWS})
+        try:
+            if status == 404:
+                raise KeyError("HTTP 404")
+            total = int(found["totalElements"])
+            for t in found["trademarks"]:
+                if a.origin and t["registrationOffice"] != a.origin:
+                    raise ValueError("a mark of another office")
+                owner = "; ".join(p["name"] for p in t.get("applicants") or [] if p.get("name"))
+                seen[t["st13"]] = _tmview_mark(t, owner, t.get("territories") or [], [{"class": c, "goods_services": None} for c in t.get("niceClasses") or []])
+        except (KeyError, TypeError, ValueError, AttributeError):
+            _failed("tmview", f"the answer is not the result list that EUIPO documents: {body.decode('utf-8', 'replace')}", keys)
+        if len(seen) >= total or not found["trademarks"]:
+            break
+    rows = [r for r in seen.values() if _has(name, a.match, r["mark"])]
+    # What TMview found and did not send may hold the name too.
+    return len(rows) + max(0, total - len(seen)), rows
+
+
+def _tmview_text(number: str, a: argparse.Namespace) -> None:
+    number = re.sub(r"\s", "", number.upper())
+    if not re.fullmatch(r"[A-Z]{2}\d{15}", number):
+        die(f"{a.number!r} is not a number as TMview writes it: the two letters of the office and 15 digits, such as ES500000001000001. A search shows it", EXIT_USAGE, tool=TOOL)
+    keys = _keys("tmview")
+    url = f"{TMVIEW_API}/{number}"
+    status, t, body, retrieved_at = _eu("tmview", _eu_login("tmview", keys), url, keys, pace=4.0, headers={"Accept-Language": a.lang})
+    if status == 404:
+        _failed("tmview", f"HTTP 404 for {number}. TMview answers in this way also for some marks that its own search lists: look in the register of the office itself", keys)
+    try:
+        if t["st13"] != number:
+            raise ValueError("another number")
+        classes = []
+        for c in (c for g in t.get("goodsAndServices") or [] for c in g["classDescriptions"]):
+            told = c.get("description") or []
+            told = [told] if isinstance(told, dict) else told  # its document shows one, its answers a list
+            classes.append({"class": int(n) if (n := str(c["classNumber"])).isdigit() else n, "goods_services": " | ".join(f"{d['language']}: {'; '.join(d.get('terms') or [])}" for d in told)})
+        owner = "; ".join(filter(None, (p.get("organizationName") or p.get("name") or p.get("fullName") or " ".join(filter(None, (p.get("firstName"), p.get("lastName")))) for p in t.get("applicants") or [])))
+        row = _tmview_mark(t, owner, t.get("territories") or t.get("designatedOffices") or [], classes)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        _failed("tmview", f"the answer is not the record {number} that EUIPO documents: {body.decode('utf-8', 'replace')}", keys)
     _save(a.out, row, ".json", body, url, retrieved_at)
 
 
@@ -263,15 +383,15 @@ def _es_mark(s: Any) -> dict[str, Any]:
     )
 
 
-def _es_search(name: str, match: str, limit: int, keys: list[str]) -> tuple[int, list[dict[str, Any]]]:
+def _es_search(name: str, a: argparse.Namespace, keys: list[str]) -> tuple[int, list[dict[str, Any]]]:
     words = etree.Element("denominacion")
     words.text = name
-    how = "CONTENGA" if match == "contains" else "CONSISTA_EN"
+    how = "CONTENGA" if a.match == "contains" else "CONSISTA_EN"
     ask = (
         "<signoDistintivo><id><modalidad>TODAS</modalidad><numero/><bis/></id>"
         f"<denominacion>{etree.tostring(words, encoding='unicode')}<criterio>{how}</criterio></denominacion><tipoDeSignoDistintivo i:nil=\"true\"/></signoDistintivo>"
     )
-    total, found, _ = _es("buscarSignoDistintivo", ask, keys, limit)
+    total, found, _ = _es("buscarSignoDistintivo", ask, keys, a.limit)
     return total, [_es_mark(s) for s in found]
 
 
@@ -296,8 +416,8 @@ def _es_text(number: str, a: argparse.Namespace) -> None:
 # ---------------- INPI ----------------
 
 
-def _inpi(path: str, keys: list[str], *, ask: dict[str, Any] | None = None, accept: str) -> tuple[int, bytes, str]:
-    """(status, body, retrieved_at) of one INPI address, after a login. INPI changes its XSRF cookie with every answer and wants the last one back."""
+def _inpi(path: str, keys: list[str], *, ask: dict[str, Any] | None = None, accept: str) -> tuple[int, bytes, str, dict[str, str]]:
+    """(status, body, retrieved_at, {collection: day INPI last updated it}) of one INPI address, after a login. INPI changes its XSRF cookie with every answer and wants the last one back."""
     cookies: dict[str, str] = {}
 
     def step(path: str, accept: str, ask: dict[str, Any] | None = None) -> tuple[int, bytes, str]:
@@ -305,7 +425,8 @@ def _inpi(path: str, keys: list[str], *, ask: dict[str, Any] | None = None, acce
         if cookies:
             headers |= {"X-XSRF-TOKEN": cookies.get("XSRF-TOKEN", ""), "Cookie": "; ".join(f"{k}={v}" for k, v in cookies.items())}
         # shortcut: each question logs in again, reuse the login (it lasts 5 minutes) if INPI ever answers 429 too often
-        status, body, got, _ = _get(FR_API + path, pace=2.0, headers=headers, body=json.dumps(ask).encode() if ask else None)
+        # INPI often answers 522 for some seconds, so it is asked more than the usual three times.
+        status, body, got, _ = _get(FR_API + path, pace=2.0, retries=4, headers=headers, body=json.dumps(ask).encode() if ask else None)
         cookies.update(re.findall(r"(?:^|, *)(XSRF-TOKEN|access_token|refresh_token|session_token)=([^;,\s]+)", got.get("set-cookie", "")))
         return status, body, got[RETRIEVED_AT]
 
@@ -323,15 +444,24 @@ def _inpi(path: str, keys: list[str], *, ask: dict[str, Any] | None = None, acce
         _failed("inpi", f"HTTP {status} after a login that worked: the account may lack API access to \"Marques\"", [*keys, *cookies.values()], EXIT_CREDS)
     if status not in (200, 404):
         _failed("inpi", f"HTTP {status} {body.decode('utf-8', 'replace')}", [*keys, *cookies.values()])
-    return status, body, retrieved_at
+    # Its licence (2.3) asks for the day of the last update. Without an answer the record says that it is not known.
+    told, said, _ = step("/services/apidiffusion/api/marques/metadata", "application/json")
+    updated = {}
+    try:
+        for part, day in json.loads(said)["collectionMetadata"].items() if told == 200 else ():
+            updated[part] = date(int(day["year"]), int(day["month"]), int(day["day"])).isoformat()
+    except (KeyError, TypeError, ValueError, AttributeError):
+        updated = {}
+    return status, body, retrieved_at, updated
 
 
 def _day(value: str) -> str:
     return re.sub(r"^(\d{4})-?(\d\d)-?(\d\d).*$", r"\1-\2-\3", value)
 
 
-def _inpi_mark(part: str, number: str, **known: Any) -> dict[str, Any]:
-    _, register, territory = FR_PARTS[part]
+def _inpi_mark(part: str, number: str, updated: dict[str, str], **known: Any) -> dict[str, Any]:
+    key, register, territory = FR_PARTS[part]
+    known = {"register_updated": updated.get(key), "register_updated_note": "the day INPI gives for the last update of this collection" if key in updated else "INPI did not give the day of the last update", **known}
     return _mark("inpi", number=number, register=register, territory=known.pop("territory", "") or territory, citation_url=f"https://data.inpi.fr/marques/{number}", **known)
 
 
@@ -340,14 +470,14 @@ def _plain(name: str) -> str:
     return re.sub(r"[\W_]+", "", "".join(c for c in unicodedata.normalize("NFKD", name.casefold()) if not unicodedata.combining(c)))
 
 
-def _inpi_search(name: str, match: str, limit: int, keys: list[str]) -> tuple[int, list[dict[str, Any]]]:
+def _inpi_search(name: str, a: argparse.Namespace, keys: list[str]) -> tuple[int, list[dict[str, Any]]]:
     if not (wanted := _plain(name)):
         die("the name needs a letter or a digit", EXIT_USAGE, tool=TOOL)
     phrase = re.sub(r'[\[\]"\\]+', " ", name).strip()
     # Without quotation marks INPI looks for ANY of the words. NGram finds the name inside a longer word.
-    asked = [f'[Mark_Exp="{s}"]' for s in dict.fromkeys((phrase, phrase.upper(), phrase.lower()))] + ([f"[NGram_Mark={wanted}]"] if match == "contains" else [])
+    asked = [f'[Mark_Exp="{s}"]' for s in dict.fromkeys((phrase, phrase.upper(), phrase.lower()))] + ([f"[NGram_Mark={wanted}]"] if a.match == "contains" else [])
     fields = ["ApplicationNumber", "Mark", "ClassNumber", "MarkCurrentStatusCode", "DEPOSANT", "ukey", "ExpiryDate", "DesignatedCountryCode"]
-    status, body, _ = _inpi("/services/apidiffusion/api/marques/search", keys, ask={"collections": list(FR_PARTS), "query": " OU ".join(asked), "fields": fields, "position": 0, "size": FR_MAX}, accept="application/json")
+    status, body, _, updated = _inpi("/services/apidiffusion/api/marques/search", keys, ask={"collections": list(FR_PARTS), "query": " OU ".join(asked), "fields": fields, "position": 0, "size": FR_MAX}, accept="application/json")
     try:
         if status == 404:
             raise KeyError("HTTP 404")
@@ -357,15 +487,15 @@ def _inpi_search(name: str, match: str, limit: int, keys: list[str]) -> tuple[in
             said = {f["name"]: [html.unescape(str(v)).strip() for v in f.get("values") or [f.get("value")] if v] for f in r["fields"]}
             one = lambda k: "; ".join(said.get(k, []))  # noqa: E731
             part = next(p for p, (key, *_) in FR_PARTS.items() if one("ukey").startswith(key + "|"))
-            mark, number = _plain(one("Mark")), one("ApplicationNumber")
+            number = one("ApplicationNumber")
             if not number:
                 raise ValueError("a mark without a number")
-            if not mark or (wanted != mark if match == "exact" else wanted not in mark):
+            if not _has(name, a.match, one("Mark")):
                 continue
             link = re.search(rf"/({part}\w+)$", str((r.get("xml") or {}).get("href", "")))
             rows.append(_inpi_mark(
-                part, link[1] if link else part + number.removeprefix(part), mark=one("Mark"), owner=one("DEPOSANT"), status=one("MarkCurrentStatusCode"), expiry_date=_day(one("ExpiryDate")), territory=", ".join(said.get("DesignatedCountryCode", [])),
-                classes=[{"class": int(c), "goods_services": None} for c in dict.fromkeys(re.findall(r"\d+", one("ClassNumber")))],
+                part, link[1] if link else part + number.removeprefix(part), updated, mark=one("Mark"), owner=one("DEPOSANT"), status=one("MarkCurrentStatusCode"), expiry_date=_day(one("ExpiryDate")), territory=", ".join(said.get("DesignatedCountryCode", [])),
+                classes=[{"class": int(c), "goods_services": None} for c in dict.fromkeys(re.findall(r"\d+", one("ClassNumber"))) if int(c)],
             ))
     except (KeyError, TypeError, ValueError, AttributeError, StopIteration):
         _failed("inpi", f"the answer is not the result list that INPI gives: {body.decode('utf-8', 'replace')}", keys)
@@ -380,7 +510,7 @@ def _inpi_text(number: str, a: argparse.Namespace) -> None:
         die(f"{a.number!r} is not a number as INPI writes it: FR, EU or WO and the number, such as WO1000001", EXIT_USAGE, tool=TOOL)
     keys = _keys("inpi")
     path = f"/services/apidiffusion/api/marques/notice/{number}"
-    status, body, retrieved_at = _inpi(path, keys, accept="application/xml")
+    status, body, retrieved_at, updated = _inpi(path, keys, accept="application/xml")
     if status == 404:
         _none("inpi", f"no record {number}")
     try:
@@ -392,11 +522,16 @@ def _inpi_text(number: str, a: argparse.Namespace) -> None:
         _failed("inpi", f"the answer is not the record {number}: {body.decode('utf-8', 'replace')}", keys)
 
     def names(tag: str) -> str:
-        return "; ".join(dict.fromkeys(filter(None, (said("OrganizationName", p) or f"{said('FirstName', p)} {said('LastName', p)}".strip() for p in root.iterfind(f".//{{*}}{tag}")))))
+        return "; ".join(dict.fromkeys(filter(None, (said("OrganizationName", p) or f"{said('FirstName', p)} {said('LastName', p)}".strip() or " ".join("".join(e.itertext()).strip() for e in p.iterfind(".//{*}FreeFormatNameLine")) for p in root.iterfind(f".//{{*}}{tag}")))))
 
-    classes = [{"class": int(n) if (n := said("ClassNumber", c)).isdigit() else n, "goods_services": " | ".join(" ".join("".join(d.itertext()).split()) for d in c.iterfind(".//{*}GoodsServicesDescription"))} for c in root.iterfind(".//{*}ClassDescription")]
+    # Old French records name the goods once, under a class 00 that does not exist, and the classes after it without goods.
+    classes = [{"class": (int(n) or None) if (n := said("ClassNumber", c)).isdigit() else n, "goods_services": " | ".join(" ".join("".join(d.itertext()).split()) for d in c.iterfind(".//{*}GoodsServicesDescription"))} for c in root.iterfind(".//{*}ClassDescription")]
+    # INPI's day can be older than what the record itself tells.
+    days = [e.text.strip() for e in root.iter("{*}*") if e.text and str(e.tag).endswith("Date") and not str(e.tag).endswith("ExpiryDate") and re.fullmatch(r"\d{4}-\d\d-\d\d", e.text.strip())]
+    newest, told = max((d for d in days if d <= date.today().isoformat()), default=""), updated.get(FR_PARTS[m[1]][0], "")
+    later = {"register_updated_note": f"the day INPI gives for the last update of this collection, but this record holds a later one, {newest}: the data is newer than INPI says"} if told and newest > told else {}
     _save(a.out, _inpi_mark(
-        m[1], number, mark=said("MarkVerbalElementText"), owner=names("Holder") or names("Applicant"), status=said("MarkCurrentStatusCode"), status_date=_day(said("MarkCurrentStatusDate")), filing_date=_day(said("ApplicationDate")),
+        m[1], number, updated, **later, mark=said("MarkVerbalElementText"), owner=names("Holder") or names("Applicant"), status=said("MarkCurrentStatusCode"), status_date=_day(said("MarkCurrentStatusDate")), filing_date=_day(said("ApplicationDate")),
         registration_date=_day(said("RegistrationDate")), expiry_date=_day(said("ExpiryDate")), mark_kind=said("MarkFeature"), territory=", ".join(dict.fromkeys(e.text.strip() for e in root.iterfind(".//{*}DesignatedCountryCode") if e.text)), classes=classes,
     ), ".xml", body, FR_API + path, retrieved_at)
 
@@ -404,29 +539,67 @@ def _inpi_text(number: str, a: argparse.Namespace) -> None:
 # ---------------- USPTO ----------------
 
 
-def _us_text(number: str, a: argparse.Namespace) -> None:
-    number = re.sub(r"[/, ]", "", number)
-    if not re.fullmatch(r"\d{8}", number):
-        die(f"{a.number!r} is not a US serial number: 8 digits, such as 90000001. A registration number (7 digits) is not enough: its page on https://tsdr.uspto.gov/ shows the serial number", EXIT_USAGE, tool=TOOL)
-    keys = _keys("us")
-    url = US_API.format(number)
-    # USPTO allows 4 PDFs a minute.
-    status, body, headers, _ = _get(url, pace=15.0, headers={"USPTO-API-KEY": keys[0], "Accept": "application/pdf"})
+def _us_get(part: str, keys: list[str], accept: str, pace: float) -> tuple[bytes, str]:
+    """(body, retrieved_at) of one TSDR address."""
+    status, body, headers, _ = _get(US_API.format(part), pace=pace, headers={"USPTO-API-KEY": keys[0], "Accept": accept})
     _refused("us", status, keys)
-    if status == 404:
-        _none("us", f"no record {number}")
     if status != 200:
-        _failed("us", f"HTTP {status}", keys)
-    text = pdf_text(body, marks=True)
-    identity = "confirmed" if re.search(rf"(?<!\d){number}(?!\d)", re.sub(r"(?<=\d)[/,](?=\d)", "", text)) else "unconfirmed"
-    _law._warn_identity(identity, number)
-    # shortcut: mark, owner and dates stay in the text of the PDF, read them into fields once USPTO publishes the format of its XML again
-    info("mark, owner, status, dates and classes are in the text of the PDF: read them there", tool=TOOL)
-    o = OFFICES["us"]
-    save_document(
-        a.out, f"TM_us_{number}", ".pdf", body, text, kind="data", title=f"{o.register}: {number}",
-        fields={"number": number, "office": "us", "register": o.register, "territory": o.territory, "version_or_as_of": _law._today8(), "identity": identity},
-        source_url=url, retrieved_at=headers[RETRIEVED_AT], citation_url=f"https://tsdr.uspto.gov/#caseNumber={number}&caseSearchType=US_APPLICATION&caseType=DEFAULT&searchType=statusSearch",
+        # For a number that does not exist TSDR says the same as when it cannot answer: "The status is currently unavailable or data has not yet loaded into the database."
+        _failed("us", f"HTTP {status} {body.decode('utf-8', 'replace')}" + (" (USPTO says this also for a number that does not exist: check the number)" if status == 404 else ""), keys)
+    return body, headers[RETRIEVED_AT]
+
+
+def _us_text(number: str, a: argparse.Namespace) -> None:
+    m = re.fullmatch(r"(?:SN)?(\d{8})|RN(\d{1,7})|(\d{5,7})", re.sub(r"[/, ]", "", number.upper()))
+    if not m:
+        die(f"{a.number!r} is not a US number: a serial number of 8 digits, such as 90000001, or a registration number of 5 to 7 digits (a shorter one with RN before it)", EXIT_USAGE, tool=TOOL)
+    keys = _keys("us")
+    asked = f"sn{m[1]}" if m[1] else f"rn{(m[2] or m[3]).zfill(7)}"
+    # USPTO allows 60 requests a minute.
+    body, retrieved_at = _us_get(f"{asked}/info", keys, "application/xml", 1.0)
+    try:
+        root = etree.fromstring(body, etree.XMLParser(resolve_entities=False, huge_tree=True))
+    except etree.XMLSyntaxError:
+        root = None
+    marks = [] if root is None else root.findall(".//{*}TrademarkBag/{*}Trademark")
+    # Each path starts at the mark itself: its history holds the numbers, words and owners of many other marks.
+    said = lambda path, at=None: ((marks[0] if at is None else at).findtext("/".join("{*}" + p for p in path.split("/"))) or "").strip()  # noqa: E731
+    serial, registration = (said("ApplicationNumber/ApplicationNumberText"), said("RegistrationNumber").lstrip("0")) if len(marks) == 1 else ("", "")
+    if not re.fullmatch(r"\d{8}", serial) or (serial != m[1] if m[1] else registration != asked[2:].lstrip("0")):
+        _failed("us", f"the answer is not the record {asked}: {body[:200].decode('utf-8', 'replace')}", keys)
+    owners = [(int(n) if (n := next((v for k, v in p.attrib.items() if k.endswith("sequenceNumber")), "")).isdigit() else 0, said("Contact/Name/EntityName", p) or said("Contact/Name/PersonName/PersonFullName", p)) for p in marks[0].iterfind("{*}ApplicantBag/{*}Applicant")]
+    latest = max((n for n, _ in owners), default=0)  # 10 the first applicant, 20 the owner at publication, 30 the first registrant, then each later one
+    classes = []
+    for g in marks[0].iterfind("{*}GoodsServicesBag/{*}GoodsServices"):
+        # Old records name a former US class first: the class of the Nice Agreement is the one marked so.
+        nice = [said("ClassNumber", c) for c in g.iterfind("{*}GoodsServicesClassificationBag/{*}GoodsServicesClassification") if said("ClassificationKindCode", c) == "Nice"]
+        goods = " ".join(filter(None, (said("GoodsServicesDescriptionText", c) for c in g.iterfind("{*}ClassDescriptionBag/{*}ClassDescription"))))
+        state = " ".join(filter(None, (said("NationalStatusBag/NationalStatus/NationalStatusExternalDescriptionText", c) for c in g.iterfind("{*}ClassDescriptionBag/{*}ClassDescription"))))
+        classes += [{"class": int(n) if n.isdigit() else n, "goods_services": goods + (f" [status of this class: {state}]" if state not in ("", "ACTIVE") else "")} for n in nice or [None]]
+    row = _mark(
+        "us",
+        number=serial,
+        registration_number=registration or None,
+        mark=said("MarkRepresentation/MarkReproduction/WordMarkSpecification/MarkVerbalElementText"),
+        owner="; ".join(dict.fromkeys(name for n, name in owners if n == latest and name)),
+        status=said("NationalTrademarkInformation/MarkCurrentStatusExternalDescriptionText"),
+        status_date=_day(said("MarkCurrentStatusDate")),
+        filing_date=_day(said("ApplicationDate")),
+        registration_date=_day(said("RegistrationDate")),
+        renewal_date=_day(said("NationalTrademarkInformation/RenewalDate")) or None,
+        mark_kind=said("MarkCategory"),
+        classes=classes,
+        citation_url=f"https://tsdr.uspto.gov/#caseNumber={serial}&caseSearchType=US_APPLICATION&caseType=DEFAULT&searchType=statusSearch",
+    )
+    # USPTO allows 4 PDFs a minute, yet refused one that came 20 seconds after another.
+    shown, shown_at = _us_get(f"sn{serial}/download.pdf", keys, "application/pdf", 60.0)
+    if not re.search(rf"(?<!\d){serial}(?!\d)", re.sub(r"(?<=\d)[/,](?=\d)", "", pdf_text(shown))):
+        _failed("us", f"the PDF does not name the serial number {serial}", keys)
+    history = [f"History {_day(said('MarkEventDate', e))}: {said('NationalMarkEvent/MarkEventDescriptionText', e)}" for e in marks[0].iterfind("{*}MarkEventBag/{*}MarkEvent")]
+    _save(a.out, row, ".xml", body, US_API.format(f"{asked}/info"), retrieved_at, history)
+    write_artifact(
+        a.out, f"TM_us_{serial}.pdf", shown, kind="data", source_url=US_API.format(f"sn{serial}/download.pdf"), retrieved_at=shown_at, citation_url=row["citation_url"], version_or_as_of=_law._today8(),
+        extra={"number": serial, "office": "us", "register": row["register"], "territory": row["territory"], "identity": "confirmed", "format": "pdf", "made_on_request": True},
     )
 
 
@@ -437,15 +610,17 @@ def _none(office: str, what: str) -> None:
     die(f"{what} in the {OFFICES[office].register}. This does not show that a name can be used. {NOT_CHECKED}", EXIT_NOT_FOUND, tool=TOOL)
 
 
-def _save(out: str, row: dict[str, Any], ext: str, body: bytes, url: str, retrieved_at: str) -> None:
-    said = {k: v for k, v in row.items() if k not in ("classes", "citation_url", "not_given", "register") and v}
+def _save(out: str, row: dict[str, Any], ext: str, body: bytes, url: str, retrieved_at: str, more: list[str] | None = None) -> None:
+    # The day of the register's last update stands in the head only: in the text it would look like a change in every recheck.
+    said = {k: v for k, v in row.items() if k not in ("classes", "citation_url", "not_given", "register", "register_updated", "register_updated_note") and v}
     lines = [f"{k.replace('_', ' ').capitalize()}: {v}" for k, v in said.items()]
-    lines += [f"Class {c['class']}: {c['goods_services'] or ''}" for c in row["classes"]]
+    lines += [f"{'Class ' + str(c['class']) if c['class'] else 'Goods and services, without a class'}: {c['goods_services'] or ''}" for c in row["classes"]]
+    lines += more or []
     if row["not_given"]:
         info(f"the {row['register']} did not give: {', '.join(row['not_given'])}. Look at {row['citation_url']}", tool=TOOL)
     save_document(
         out, safe_filename(f"TM_{row['office']}_{row['number']}"), ext, body, "\n\n".join(lines), kind="data", title=f"{row['register']}: {row['number']}",
-        fields={**{k: v for k, v in row.items() if k != "citation_url"}, "classes": [c["class"] for c in row["classes"]], "version_or_as_of": _law._today8(), "identity": "confirmed"},
+        fields={**{k: v for k, v in row.items() if k != "citation_url"}, "classes": [c["class"] for c in row["classes"] if c["class"]], "version_or_as_of": _law._today8(), "identity": "confirmed"},
         source_url=url, retrieved_at=retrieved_at, citation_url=row["citation_url"], min_text=0,
     )
 
@@ -457,25 +632,28 @@ def cmd_search(a: argparse.Namespace) -> None:
         die("give the name itself, without *; --match says how it is compared", EXIT_USAGE, tool=TOOL)
     if not 1 <= a.limit <= MAX_ROWS:
         die(f"--limit must be from 1 to {MAX_ROWS}", EXIT_USAGE, tool=TOOL)
+    if a.origin and a.office != "tmview":
+        die("--origin works only with --office tmview", EXIT_USAGE, tool=TOOL)
     if a.open:
         _open(a.office)
     if a.office == "us":
-        die(f"{o.register}: nothing was looked up, because USPTO has no service in which a program can search names. {_by_hand('us')}. With its serial number: fazan law trademark text NUMBER --office us", EXIT_UPSTREAM, tool=TOOL)
+        die(f"{o.register}: nothing was looked up, because USPTO has no service in which a program can search names. {_by_hand('us')}. With its serial or registration number: fazan law trademark text NUMBER --office us", EXIT_UPSTREAM, tool=TOOL)
     keys = _keys(a.office)
-    total, rows = {"eu": _eu_search, "es": _es_search, "inpi": _inpi_search}[a.office](name, a.match, a.limit, keys)
-    how = f"mark whose text {'contains' if a.match == 'contains' else 'is exactly'} {name!r}"
+    total, rows = {"eu": _eu_search, "tmview": _tmview_search, "es": _es_search, "inpi": _inpi_search}[a.office](name, a, keys)
+    how = f"mark{' from the office ' + a.origin if a.origin else ''} whose text {'contains' if a.match == 'contains' else 'is exactly'} {name!r}"
     if total and not rows:
-        _failed(a.office, f"{total} marks were found but none was given", keys)
+        _failed(a.office, f"up to {total} marks may have this name, and none of those the office sent has it: give a longer name, or --match exact", keys)
     if not rows:
         _none(a.office, f"no {how}{' (search each of its words alone too)' if ' ' in name else ''}")
+    upto = "up to " if a.office in ("inpi", "tmview") and total > len(rows) else ""  # not all that these found has the name
     rows, total = rows[: a.limit], max(total, len(rows))
     for r in rows:
         for c in r["classes"]:
             if len(c["goods_services"] or "") > MAX_TERMS:
                 c["goods_services"] = c["goods_services"][:MAX_TERMS] + " [...]"
         _row(**r, match=a.match, fetch=f"fazan law trademark text {r['number']} --office {a.office}")
-    part = f"THE LIST IS NOT COMPLETE: only {len(rows)} of {total} are shown (--limit goes up to {MAX_ROWS}; a longer name finds fewer). " if len(rows) < total else ""
-    info(f"{part}{total} record(s) in the {o.register}{', of any status,' if a.office != 'inpi' else ''} for a {how}. {NOT_CHECKED}", tool=TOOL)
+    part = f"THE LIST IS NOT COMPLETE: only {len(rows)} of {upto}{total} are shown (--limit goes up to {MAX_ROWS}; a longer name finds fewer). " if len(rows) < total else ""
+    info(f"{part}{upto.capitalize()}{total} record(s) in the {o.register}{', of any status,' if a.office != 'inpi' else ''} for a {how}. {NOT_CHECKED}", tool=TOOL)
 
 
 def cmd_text(a: argparse.Namespace) -> None:
@@ -483,28 +661,29 @@ def cmd_text(a: argparse.Namespace) -> None:
         _open(a.office)
     if not OFFICES[a.office].keys:
         _keys(a.office)  # says how to do it by hand
-    {"eu": _eu_text, "es": _es_text, "inpi": _inpi_text, "us": _us_text}[a.office](a.number.strip(), a)
+    {"eu": _eu_text, "tmview": _tmview_text, "es": _es_text, "inpi": _inpi_text, "us": _us_text}[a.office](a.number.strip(), a)
 
 
 def add_parser(top: Any) -> None:
     keys = "; ".join(f"{k}: {' and '.join(o.keys)}" for k, o in OFFICES.items() if o.keys)
-    tm = top.add_parser("trademark", help="Trademark registers: search a name (EU, Spain, France with WIPO), save one record (also US); needs the office's free key").add_subparsers(dest="cmd", required=True)
-    about = f"Keys are read from the environment ({keys}). The registers for uk and wipo have no service for programs: --open shows the page in your browser."
+    tm = top.add_parser("trademark", help="Trademark registers: search a name (EU, EU countries in TMview, Spain, France with WIPO), save one record (also US); needs the office's free key").add_subparsers(dest="cmd", required=True)
+    about = f"Keys are read from the environment ({keys}). eu and tmview were tried only against EUIPO's sandbox (test data), es not yet with a key: compare the first result with the office's page. The registers for uk and wipo have no service for programs: --open shows the page in your browser."
     open_help = "Also open the office's own search page in your browser, for you to search"
     p = tm.add_parser(
         "search", help="Marks in ONE register whose text contains, or is exactly, a name",
         description=f"Marks in one register whose text contains, or is exactly, a name. Nothing found does not show that the name can be used. {NOT_CHECKED}. {about}",
     )
     p.add_argument("name")
-    p.add_argument("--office", required=True, choices=list(OFFICES), help="The register to read: eu EUIPO, es OEPM, inpi France with its copies of the EU and WIPO marks in force; us, uk and wipo: by hand")
-    p.add_argument("--match", default="contains", choices=["contains", "exact"], help="How the text of the mark is compared; no office here offers programs a search for similar names")
+    p.add_argument("--office", required=True, choices=list(OFFICES), help="The register to read: eu EUIPO, tmview EUIPO's copy of the registers of the EU countries, es OEPM, inpi France with its copies of the EU and WIPO marks; us, uk and wipo: by hand")
+    p.add_argument("--match", default="contains", choices=["contains", "exact"], help="How the text of the mark is compared, without regard to capitals, spaces and hyphens (es: as OEPM does it); no office here offers programs a search for similar names")
+    p.add_argument("--origin", type=str.upper, choices=TMVIEW_FROM, metavar="OFFICE", help=f"tmview: only the marks of one office ({', '.join(TMVIEW_FROM)}); BX is Belgium, the Netherlands and Luxembourg, EM is EUIPO")
     p.add_argument("--limit", type=int, default=20, help=f"Most rows shown, up to {MAX_ROWS}")
     p.add_argument("--open", action="store_true", help=open_help)
     p.set_defaults(fn=cmd_search)
     p = tm.add_parser("text", help="Save one record by its number: the office's own file and its text", description=f"Save one record by its number: the office's own file and its text. {about}")
-    p.add_argument("number", help="eu: 018000001 or W01000001; es: M1000001 (M, N, R or H before the digits); inpi: FR, EU or WO and the number; us: serial number of 8 digits")
+    p.add_argument("number", help="eu: 018000001 or W01000001; es: M1000001 (M, N, R or H before the digits); inpi: FR, EU or WO and the number; tmview: ES500000001000001, as its search shows it; us: serial number of 8 digits, or registration number")
     p.add_argument("--office", required=True, choices=list(OFFICES))
-    p.add_argument("--lang", default="en", help="eu: language of the goods and services, 2 letters; without that language EUIPO gives the first language of the application")
+    p.add_argument("--lang", default="en", help="eu and tmview: language of the goods and services, 2 letters; without that language EUIPO gives the first language of the application")
     p.add_argument("--out", default="./sources")
     p.add_argument("--open", action="store_true", help=open_help)
     p.set_defaults(fn=cmd_text)

@@ -27,6 +27,7 @@ from urllib.parse import unquote, urlsplit
 
 from fazan import _law, at_courts, const_courts, courts, de_courts, eba_qa, efta_court, eu, fr_courts, icj, ie_courts, legalize, nl_courts, run_cli, uk_tribunals, us_cases, us_docs, us_scotus, us_state_courts
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
+from fazan.args import Parser
 from fazan.act import BOE, EU_IN_BOE, EU_NUMBER, recognise
 
 TOOL = "sources"
@@ -587,7 +588,7 @@ def cmd_refresh(a: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(prog="fazan sources", description=__doc__)
+    ap = Parser(prog="fazan sources", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("find", help="Which command or address fits an identifier, a URL or a body (EDPS, 32019L0771, Defensor del Pueblo)")
     p.add_argument("query")

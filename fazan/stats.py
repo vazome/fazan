@@ -14,7 +14,7 @@ import re
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from fazan import run_cli, stats_insee, stats_national, stats_pxweb, stats_rates, stats_sdmx, stats_tables, stats_world
+from fazan import run_cli, stats_bea, stats_census, stats_dbnomics, stats_insee, stats_national, stats_pxweb, stats_rates, stats_sdmx, stats_tables, stats_world
 from fazan._http import (
     RETRIEVED_AT,
     EXIT_NOT_FOUND,
@@ -27,6 +27,7 @@ from fazan._http import (
     safe_filename,
     write_artifact,
 )
+from fazan.args import Parser
 
 TOOL = "stats"
 UNHCR_API = "https://api.unhcr.org/population/v1/"
@@ -396,16 +397,16 @@ def cmd_ine_table(a: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="fazan stats", description=__doc__)
+    ap = Parser(prog="fazan stats", description=__doc__)
     top = ap.add_subparsers(dest="source", required=True)
 
     # UNHCR
     p = top.add_parser("unhcr", help="UNHCR Refugee Data Finder (validates ISO3 -> UNHCR country codes)")
-    p.add_argument("what", choices=["applications", "decisions", "population"])
-    p.add_argument("--coa", help="Country of asylum ISO3 (e.g. ESP, FRA) or comma list")
-    p.add_argument("--coo", help="Country of origin ISO3 (e.g. SYR, COL) or comma list")
-    p.add_argument("--from", dest="frm", type=int, help="Start year")
-    p.add_argument("--to", type=int, help="End year")
+    p.add_argument("what", choices=["applications", "decisions", "population"], metavar="TABLE", help="applications: people who asked for asylum; decisions: how many were granted or refused; population: refugees and others who live there")
+    p.add_argument("--coa", metavar="COUNTRY", help="country of asylum, where they are or asked: ESP, FRA, or several with commas")
+    p.add_argument("--coo", metavar="COUNTRY", help="country of origin, where they come from: SYR, COL, or several with commas")
+    p.add_argument("--from", dest="frm", metavar="YEAR", type=int, help="first year")
+    p.add_argument("--to", metavar="YEAR", type=int, help="last year")
     p.add_argument("--max-pages", type=int, default=20)
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=cmd_unhcr)
@@ -451,7 +452,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=cmd_ine_table)
 
-    for module in (stats_national, stats_world, stats_sdmx, stats_pxweb, stats_rates, stats_insee, stats_tables):
+    for module in (stats_national, stats_world, stats_sdmx, stats_pxweb, stats_rates, stats_insee, stats_tables, stats_census, stats_bea, stats_dbnomics):
         module.add_parsers(top)
     return ap
 

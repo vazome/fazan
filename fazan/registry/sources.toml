@@ -364,6 +364,11 @@ names = ["Vermont General Assembly", "Vermont Legislature", "Vermont", "Vermont 
 homepage = "https://legislature.vermont.gov"
 
 [[body]]
+id = "us-ny-legislature"
+names = ["New York State Senate", "New York State Legislature", "New York", "Laws of New York", "New York Consolidated Laws", "Open Legislation"]
+homepage = "https://www.nysenate.gov"
+
+[[body]]
 id = "us-wv-legislature"
 names = ["West Virginia Legislature", "West Virginia", "West Virginia Code", "W. Va. Code"]
 homepage = "https://www.wvlegislature.gov"
@@ -650,7 +655,7 @@ homepage = "https://www.inpi.fr"
 
 [[body]]
 id = "euipo"
-names = ["EUIPO", "EU trademark register", "European Union Intellectual Property Office trademarks", "Marca de la Unión Europea"]
+names = ["EUIPO", "TMview", "EU trademark register", "European Union Intellectual Property Office trademarks", "Marca de la Unión Europea"]
 homepage = "https://www.euipo.europa.eu"
 
 [[body]]
@@ -1159,10 +1164,20 @@ reason = "robots.txt closes the search page to programs. The command uses EUIPO'
 checked = 2026-12-25
 
 [[source]]
+id = "eu/tmview"
+bodies = ["euipo"]
+url = "https://www.tmdn.org/tmview/"
+holds = "copies of the trademark registers of the EU countries and of EUIPO, sent by each office (TMview)"
+command = "fazan law trademark search \"<name>\" --office tmview"
+automation = "person_only"
+reason = "The command uses EUIPO's service for programs, which needs a free key; it was tried only against EUIPO's sandbox. The page is for people"
+checked = 2026-12-29
+
+[[source]]
 id = "fr/trademarks"
 bodies = ["inpi"]
 url = "https://data.inpi.fr/marques/"
-holds = "French trademarks, and copies of the EU and WIPO international trademarks in force"
+holds = "French trademarks, and copies of the EU and WIPO international trademarks"
 command = "fazan law trademark search \"<name>\" --office inpi"
 automation = "person_only"
 reason = "The command uses INPI's service for programs, which needs a free account"
@@ -1183,8 +1198,8 @@ checked = 2026-12-25
 id = "us/trademarks"
 bodies = ["uspto"]
 url = "https://tsdr.uspto.gov/"
-holds = "US federal trademarks, one record by its serial number. A person searches names at https://tmsearch.uspto.gov/"
-command = "fazan law trademark text <serial number> --office us"
+holds = "US federal trademarks, one record by its serial or registration number. A person searches names at https://tmsearch.uspto.gov/"
+command = "fazan law trademark text <number> --office us"
 automation = "person_only"
 reason = "USPTO has no service in which a program can search names. The command reads one record and needs a free key"
 checked = 2026-12-25
@@ -1203,7 +1218,7 @@ checked = 2026-12-27
 id = "un/wipo-brands"
 bodies = ["WIPO"]
 url = "https://branddb.wipo.int/"
-holds = "trademarks of many offices and international registrations (Global Brand Database). The international ones in force: `fazan law trademark search \"<name>\" --office inpi`"
+holds = "trademarks of many offices and international registrations (Global Brand Database). The international ones, in a copy at INPI: `fazan law trademark search \"<name>\" --office inpi`"
 automation = "person_only"
 reason = "the terms of use forbid automated queries, also single ones, and the page shows a human check: the user types and sends the search. The page that is then open can be read in a browser shared with the user"
 checked = 2026-12-27
@@ -1656,6 +1671,16 @@ holds = "Vermont Statutes: today's words, proven back to the last change of the 
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "us/ny-laws"
+bodies = ["us-ny-legislature"]
+url = "https://legislation.nysenate.gov/"
+command = "fazan search --in us-ny <words>, then fazan compare <number> <section>"
+holds = "Laws of New York: a section as published by a date since 22 September 2014. The day of publication is not the day it became law, and the 60 days before a change stay open. Needs a free key in NYSENATE_API_KEY. No court rulings, no agency rules (NYCRR), no laws of New York City"
+law = true
+automation = "allowed"
+checked = 2026-12-29
 
 [[source]]
 id = "us/wv-statutes"
@@ -2680,6 +2705,48 @@ holds = "US consumer prices, unemployment and other series by code"
 command = "fazan stats bls data CUUR0000SA0 --since 2024"
 automation = "allowed"
 checked = 2026-12-27
+
+[[body]]
+id = "us-census-bureau"
+names = ["US Census Bureau", "Census Bureau", "United States Census", "American Community Survey"]
+homepage = "https://www.census.gov/"
+
+[[source]]
+id = "us/census"
+bodies = ["us-census-bureau"]
+url = "https://api.census.gov/data.html"
+holds = "US population, income, poverty, housing and businesses by state, county and smaller areas; the figures need a free key (CENSUS_API_KEY)"
+command = "fazan stats census data 2023/acs/acs5 B19013_001E --for state:06"
+automation = "allowed"
+checked = 2026-12-29
+
+[[body]]
+id = "us-bea"
+names = ["BEA", "Bureau of Economic Analysis", "US Bureau of Economic Analysis"]
+homepage = "https://www.bea.gov/"
+
+[[source]]
+id = "us/bea"
+bodies = ["us-bea"]
+url = "https://apps.bea.gov/api/"
+holds = "US national accounts (GDP), income by state and county, industries, foreign trade; needs a free key (BEA_API_KEY)"
+command = "fazan stats bea data NIPA/T10101 --filter Frequency=A --line 1 --since 2024"
+automation = "allowed"
+checked = 2026-12-29
+
+[[body]]
+id = "dbnomics"
+names = ["DBnomics", "db.nomics.world"]
+homepage = "https://db.nomics.world/"
+
+[[source]]
+id = "int/dbnomics"
+bodies = ["dbnomics"]
+url = "https://api.db.nomics.world/"
+holds = "copies of the series of about 90 statistics offices and central banks, some of them years old; no official source"
+command = "fazan stats dbnomics search \"house prices\""
+automation = "allowed"
+checked = 2026-12-29
 
 [[body]]
 id = "us-federal-reserve"

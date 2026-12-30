@@ -22,7 +22,7 @@ A `robots.txt` alone does not close a source. It is written for crawlers, and Fa
 | [Court of Justice of the EU](https://infocuria.curia.europa.eu/), [European Parliament](https://data.europarl.europa.eu/), [Commission infringement cases](https://ec.europa.eu/implementing-eu-law/search-infringement-decisions/) | find and read | `fazan law eu` |
 | [European Court of Human Rights](https://hudoc.echr.coe.int/), its [executed judgments](https://hudoc.exec.coe.int/), [anti-torture committee](https://hudoc.cpt.coe.int/), [Social Charter](https://hudoc.esc.coe.int/) | find and read | `fazan law hudoc` |
 | [UN treaty bodies](https://juris.ohchr.org/) | find and read | `fazan law un` |
-| Trademark registers of the [EU](https://euipo.europa.eu/eSearch/), [Spain](https://consultas2.oepm.es/LocalizadorWeb/), [France](https://data.inpi.fr/marques/) and the [US](https://tsdr.uspto.gov/) | find and read, with a free key | `fazan law trademark` |
+| Trademark registers of the [EU](https://euipo.europa.eu/eSearch/), [Spain](https://consultas2.oepm.es/LocalizadorWeb/), [France](https://data.inpi.fr/marques/) and the [US](https://tsdr.uspto.gov/), and [TMview](https://www.tmdn.org/tmview/), the copy of those of the EU countries | find and read, with a free key | `fazan law trademark` |
 | [Records of US cities and states](https://dev.socrata.com/data/) (portals on Socrata) | find a set, read the rows of one building, case, licence or day; no law | `fazan law us-data` |
 | 13 more countries, by a title or number in an [open dataset](https://github.com/legalize-dev) | a lead to the official address | `fazan sources find COUNTRY --law` |
 
@@ -146,7 +146,7 @@ Tested on 27 December 2026. Building, police, school, neighbour and press law is
 
 ## US states: statutes
 
-Tested on 26 December 2026. The court rulings and local rules of the states are not covered, and of the regulations only those of Iowa.
+Tested on 26 December 2026, New York on 29 December. The court rulings and local rules of the states are not covered, and of the regulations only those of Iowa.
 
 | State | Dated wording | Terms | Access | Level | Status |
 |---|---|---|---|---|---|
@@ -179,7 +179,7 @@ Tested on 26 December 2026. The court rulings and local rules of the states are 
 | [Maine](https://legislature.maine.gov/statutes/) | today's text, with marks for what starts later; the acts tell when they started | the state reserves all rights to the text; no terms on use found | HTML, JSON, PDF | today's text, proven back to the last change | built: proven back to the last change; many acts of 2009 to 2018 have no first day there |
 | [Montana](https://mca.legmt.gov/bills/mca/index.html) | an edition after each regular session, online from 1995, and a book with the first day of each act from 2009 | not found | HTML, PDF | compare by date, with days that stay open | built: compare by date from 2011; the acts are not read |
 | [Vermont](https://legislature.vermont.gov/statutes/) | today's text, with marks for what starts later; the history has the first day of most acts, and a young act without one is read | no rule on use by programs but the pace in `robots.txt` | HTML, JSON, PDF | today's text, proven back to the last change | built: proven back to the last change; half a minute between requests |
-| [New York](https://legislation.nysenate.gov/) | weekly since 2014, by its documentation | any purpose | API with a free key | compare by date | waits for a key |
+| [New York](https://legislation.nysenate.gov/) | per section, each text since 22 September 2014 with the day it was published, about once a week; not the day it became law, and no act is named. Words that start or end on a known day are marked in the text | any purpose | JSON with a free key | compare by date, with the 60 days before a change open | built on 29 December 2026: compare by day of publication from 22 September 2014. Of 45 acts of 2020 to 2026 that began when signed, 44 were published 2 to 9 days later and one after 53 days. In seven large laws of 7,098 sections, 42 have marks that leave them open today |
 | [Iowa Administrative Code](https://www.legis.iowa.gov/law/administrativeRules) | an edition every second week since 2 July 2008, one file for each version of a rule, with the day of printing and the first day of each filing; a list of all filings with delays and emergencies | not found; `robots.txt` open | HTML, PDF; the firewall now and then puts a bot check in place of a page | compare by date, with days that stay open | built: `us-ia/iac-875` + `4.2`, compare by date from 2 July 2008 |
 | [Texas Administrative Code](https://www.sos.texas.gov/rules-and-meetings) | not seen | "Unauthorized or improper use" of the portal is forbidden | the old addresses lead to a portal (`texas-sos.appianportalsgov.com`) that answers a program with "Client not supported" (HTTP 406) | address only | closed: tested on 28 December 2026 |
 | [Florida Administrative Code](https://flrules.org/) | not seen | not seen | human check (Cloudflare, HTTP 403) before every page, `robots.txt` too | address only | closed: tested on 28 December 2026 |
@@ -254,6 +254,9 @@ Tested on 27 December 2026. They are data, never law.
 | [Bank of England](https://www.bankofengland.co.uk/boeapps/database/) | Bank Rate by day since 1975, other series by code | `fazan stats boe rate`, `data` |
 | [ONS (UK)](https://www.ons.gov.uk/) | time series such as RPI, CPI and GDP | `fazan stats ons search`, `data` |
 | [BLS (US)](https://www.bls.gov/data/) | consumer prices, unemployment and other series by code | `fazan stats bls data` |
+| [US Census Bureau](https://www.census.gov/data.html) | population, income, poverty, housing and businesses by area, with the margin of error; needs a free key. Tested on 29 December 2026 | `fazan stats census search`, `tables`, `variables`, `areas`, `data` |
+| [BEA (US)](https://www.bea.gov/data) | national accounts, income by state and county, industries, trade; needs a free key. Tried on 29 December 2026: yearly, quarterly and monthly tables, a county, an industry, trade with one country | `fazan stats bea search`, `dims`, `data` |
+| [DBnomics](https://db.nomics.world/) | copies of about 90 offices, for those not read directly, such as [Ireland](https://www.cso.ie/). No official source, and some copies are years old: Mexico and Poland are of April 2022. Tested on 29 December 2026 | `fazan stats dbnomics search`, `series`, `data` |
 | [World Bank](https://data.worldbank.org/) | indicators by country and year | `fazan stats worldbank search`, `data` |
 | [ILO](https://ilostat.ilo.org/) | labour statistics (ILOSTAT) | `fazan stats ilo search`, `data` |
 | [OECD](https://data-explorer.oecd.org/), [IMF](https://data.imf.org/) | tables of their public catalogues | `fazan stats oecd`, `imf`: `search`, `dims`, `data` |
@@ -275,36 +278,37 @@ Left out: the WHO, whose terms allow its data only for public health purposes, a
 
 ## Sources that need a key or an account
 
-Checked on 27 December 2026. Keys stay with you: Fazan reads them from environment variables, and `fazan doctor` lists the names. Never post a key.
+Checked on 27 December 2026, and again on 29 December for EUIPO, USPTO, Chile, New Zealand, FRED and Find Case Law. Keys stay with you: Fazan reads them from environment variables, and `fazan doctor` lists the names. Never post a key.
 
 | Source | What it opens | Where to get the key | Status in Fazan |
 |---|---|---|---|
-| [EUIPO](https://euipo.europa.eu/eSearch/) (EU) | EU trademarks | [Developer portal](https://dev.euipo.europa.eu/), free. It asks for proof of identity | command ready, not yet tried with a key |
+| [EUIPO](https://euipo.europa.eu/eSearch/) (EU) | EU trademarks, and those of the EU countries in TMview | Free. First an app in the [sandbox](https://dev-sandbox.euipo.europa.eu/), then one in the [developer portal](https://dev.euipo.europa.eu/), which asks for a copy of an identity card or passport | commands ready, tried on 29 December 2026 only against the sandbox, which holds test data |
 | [OEPM](https://consultas2.oepm.es/LocalizadorWeb/) (Spain) | Spanish trademarks | [Web services of the OEPM](https://www.oepm.es/es/sobre-OEPM/servicios-al-ciudadano/servicios-gratuitos/Servicios-web-de-la-OEPM/acceso-a-servicios-web/), free | command ready, not yet tried with a key |
-| [INPI](https://data.inpi.fr/) (France) | French trademarks, and EU and WIPO marks in force | [Account, then API access](https://data.inpi.fr/espace_personnel/acces), free | command ready, not yet tried with a key |
-| [USPTO](https://tsdr.uspto.gov/) (US) | one US trademark record | [API manager](https://account.uspto.gov/api-manager/), free | command ready, not yet tried with a key |
-| [GovInfo](https://www.govinfo.gov/) (US) | search of the lower federal courts | [api.data.gov](https://api.data.gov/signup/), free, comes at once | command ready. Reading a decision needs no key |
+| [INPI](https://data.inpi.fr/) (France) | French trademarks, and copies of the EU and WIPO registers | [Account, then API access](https://data.inpi.fr/espace_personnel/acces), free | works, tried with an account on 29 December 2026. Its login is often out of order for some seconds |
+| [USPTO](https://tsdr.uspto.gov/) (US) | one US trademark record | a TSDR key, free with a USPTO.gov account. We have no checked address of the page for it: `account.uspto.gov/api-manager`, which the service names, was not found (404) on 29 December 2026 | works, tried with a key on 29 December 2026 |
+| [GovInfo](https://www.govinfo.gov/) (US) | search of the lower federal courts | [api.data.gov](https://api.data.gov/signup/), free, comes at once | works, tried with a key on 29 December 2026. Reading a decision needs no key |
 | [Wayback Machine](https://web.archive.org/) | saving a page today | [Internet Archive](https://archive.org/account/s3.php), free account | command ready. Reading old copies needs no key |
-| [BLS](https://www.bls.gov/data/) (US) | more figures for each question | [Registration](https://data.bls.gov/registrationEngine/), free | works without a key, 25 questions a day. With `BLS_API_KEY` 500, not yet tried with a key |
+| [BLS](https://www.bls.gov/data/) (US) | more figures for each question | [Registration](https://data.bls.gov/registrationEngine/), free | works without a key, 25 questions a day. With `BLS_API_KEY` 500, tried on 29 December 2026 |
 | [Légifrance](https://www.legifrance.gouv.fr/) (France) | French law by date | [PISTE](https://piste.gouv.fr/registration), free ([about the API](https://www.data.gouv.fr/dataservices/legifrance)) | not built: needs a key to test |
 | [New York State Senate](https://legislation.nysenate.gov/) (US) | New York law by date | [Open Legislation](https://legislation.nysenate.gov/), free | not built: needs a key to test |
-| [Ley Chile](https://www.bcn.cl/leychile/) (Chile) | Chilean law | [Web service](https://www.bcn.cl/leychile/consulta/legislacion_abierta_web_service) | not built: needs a key to test |
+| [Ley Chile](https://www.bcn.cl/leychile/) (Chile) | Chilean law | [Request form](https://www.bcn.cl/leychile/privado/admin/api/solicitud), free, 500 requests a day ([conditions](https://www.bcn.cl/leychile/api/condiciones-de-uso)) | not built: needs a key to test |
 | [New Zealand Legislation](https://www.legislation.govt.nz/) | New Zealand law | [By email to contact@pco.govt.nz](https://www.legislation.govt.nz/learn-more/legislation-data/api-terms-of-use/) | not built: needs a key to test |
 | [Korean law](https://open.law.go.kr/) | Korean law | [open.law.go.kr](https://open.law.go.kr/), with a registered address | not built: needs a key to test |
 | [PISRS](https://pisrs.si/) (Slovenia) | Slovenian law | permission of the government's legislation office | not built: needs the permission |
 | [dados.gov.br](https://dados.gov.br/) (Brazil) | open data of Brazil | an account on the portal | not built: answers 401 without a key |
 | [data.go.kr](https://www.data.go.kr/) (South Korea) | open data of Korea | [Registration](https://auth.data.go.kr/sso/common-signup), for Korean nationals and companies registered there | not built: needs a key to test |
 | [data.gov.in](https://www.data.gov.in/) (India) | open data of India | [Login, then register](https://www.data.gov.in/help) | not built: needs a key to test |
-| [US Census](https://www.census.gov/data.html) | US census data | [Key signup](https://api.census.gov/data/key_signup.html), free | not built: needs a key |
-| [BEA](https://www.bea.gov/data) (US) | US national accounts | [Signup](https://apps.bea.gov/API/signup/), free | not built: needs a key |
-| [FRED](https://fred.stlouisfed.org/) (US) | US and other economic series | [API keys](https://fredaccount.stlouisfed.org/apikeys), with an account | not built: needs a key |
+| [US Census](https://www.census.gov/data.html) | US census data | [Key signup](https://api.census.gov/data/key_signup.html), free | command ready, tried with a key (`CENSUS_API_KEY`). The lists of tables need no key |
+| [BEA](https://www.bea.gov/data) (US) | US national accounts | [Signup](https://apps.bea.gov/API/signup/), free. The key works after you open the link in the email | works (`BEA_API_KEY`), tried on 29 December 2026 |
+| [DBnomics](https://db.nomics.world/) | copies of about 90 offices | an account on its site | works without a key. DBnomics [announced](https://dbnomics.discourse.group/t/dbnomics-site-update-new-features-and-improvements/984) that it will want one; how a program sends it was not published on 29 December 2026, so Fazan cannot send one |
+| [FRED](https://fred.stlouisfed.org/) (US) | US and other economic series | Official approval of the Federal Reserve Bank of St. Louis: its [terms](https://fred.stlouisfed.org/legal/) forbid to store the data or to use the API to develop software | not built: needs official approval |
 | [EIA](https://www.eia.gov/) (US) | US energy figures | [Registration](https://www.eia.gov/opendata/register.php) | not built: needs a key |
 | [e-Stat](https://www.e-stat.go.jp/en) (Japan) | Japanese statistics | [Registration](https://www.e-stat.go.jp/en/mypage/user/preregister) | not built: needs an account |
 | [KOSIS](https://kosis.kr/eng/) (South Korea) | Korean statistics | [Open API](https://kosis.kr/openapi/), with an account | not built: needs a key |
 | [INEGI](https://www.inegi.org.mx/) (Mexico) | Mexican indicators | [Token by email](https://www.inegi.org.mx/app/desarrolladores/generatoken/Usuarios/token_Verify) | not built: needs a key |
 | [Local Data Bank](https://api.stat.gov.pl/Home/BdlApi) (Poland) | Polish local figures | [About the API](https://api.stat.gov.pl/Home/BdlApi), free | not built: works without a key, with lower limits |
 | [Central bank](https://evds3.tcmb.gov.tr/) and [TurkStat](https://veriportali.tuik.gov.tr/en) (Turkey) | Turkish figures | not found yet | not built: we do not know yet if a key is needed |
-| [Find Case Law](https://caselaw.nationalarchives.gov.uk/) (UK) | a command for UK judgments | [Licence of The National Archives](https://caselaw.nationalarchives.gov.uk/apply-for-a-licence), free | single judgments open in a browser |
+| [Find Case Law](https://caselaw.nationalarchives.gov.uk/) (UK) | a command for UK judgments | No key: the [API](https://nationalarchives.github.io/ds-find-caselaw-docs/public) is open. A free [licence](https://caselaw.nationalarchives.gov.uk/when-you-need-permission) is needed for bulk work and for services built with AI | not built: to ask The National Archives if one judgment for one question, read by an AI assistant, needs the licence. Until then single judgments open in a browser |
 
 ## Not possible now, and why
 
@@ -329,6 +333,6 @@ Checked on 27 December 2026. Keys stay with you: Fazan reads them from environme
 | South Africa: [acts as passed](https://www.gov.za/documents/acts), [acts of the Department of Justice](https://www.justice.gov.za/legislation/acts/acts_full.html) | the terms allow copies for reference that is not commercial, but nothing official proves the wording of a day. The government site has the acts as passed, and for the amended text of the act we opened it sends readers to SAFLII. The department has amended texts of its own acts only. Of 16 opened on 28 December 2026, most were prints of the publisher Juta from 2009, 2012 or 2025, many with the start of each change, and one said up to which gazette it was complete. That one, a file of May 2025 for the Domestic Violence Act, ends in April 2023 and lacks an amending act of 2023 that the government site lists | an official text that says up to which day it is complete |
 | [Norway, Lovdata](https://lovdata.no/) | earlier wordings are a paid service. Today's acts and central regulations are free files under NLOD 2.0, and `fazan law no` reads them | a subscription, for earlier wordings |
 | [Bulgaria](https://dv.parliament.bg/), [Greece](https://www.et.gr/) | only the gazette is free | - |
-| [UK Find Case Law](https://caselaw.nationalarchives.gov.uk/) | no command: the licence lets anybody read, search and download single judgments, and asks a licence for AI that works through many or for services built with it. One judgment at a time in a browser | a free licence from The National Archives |
+| [UK Find Case Law](https://caselaw.nationalarchives.gov.uk/) | no command: the licence lets anybody read, search and download single judgments, and asks a licence for AI that works through many or for services built with it. Its [API](https://nationalarchives.github.io/ds-find-caselaw-docs/public) is open without a key. One judgment at a time in a browser | an answer from The National Archives, or its free licence |
 | [Spanish CENDOJ](https://www.poderjudicial.es/search/indexAN.jsp) | no command: refuses programs, and the terms forbid bulk download. One judgment at a time in a browser | - |
 | [CNMC](https://www.cnmc.es/), [International Criminal Court](https://www.icc-cpi.int/) | their sites refuse AI agents or programs | the publisher |

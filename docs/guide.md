@@ -200,7 +200,7 @@ Statutes and court judgments need no keys. Optional sources — such as trademar
 | `fazan new`, `search`, `compare`, `deadline`, `check`, `review`, `recheck` | Run a case from start to finish (including deadline counting and second-reader checks) |
 | `fazan setup`, `fazan doctor` | Link agent skills; check dependencies, network access, and optional keys (`--json` supported) |
 | `fazan law` | Search and download legislation and judgments |
-| `fazan law trademark` | Check trademark registers (EU, Spain, France/WIPO, US single records; UK and WIPO in a browser) |
+| `fazan law trademark` | Check trademark registers (EU, EU countries in TMview, Spain, France/WIPO, US single records; UK and WIPO in a browser) |
 | `fazan sources` | Look up the official command or URL for a body, or a law of another country (`find COUNTRY --law WORDS`); fetch a public document |
 | `fazan coi` | Country-of-origin reports (ecoi.net) |
 | `fazan law open-data` | Data sets in the open data portals of the EU, of countries and of some regions: search, show, save one file |

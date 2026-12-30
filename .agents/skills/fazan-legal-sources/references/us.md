@@ -122,6 +122,7 @@ fazan law us-courts text "N.D. Cal. 5:22-cv-08861"         # a district court: t
 fazan law us-courts search "geofence warrant" --court ca4 --from 20230101    # needs a key
 ```
 
+- **Words of the search:** all of them must be there. `or`, `and` and `not` are commands, also in small letters; put a phrase in quotation marks. At most 50 are shown and there is no second page: narrow the search with `--court`, `--from` and `--to`.
 - **What there is:** papers that the courts of appeals, 75 of the 94 district courts, bankruptcy courts, the Court of Federal Claims, the Court of International Trade and the panel on multidistrict litigation gave to GovInfo, for most from about 2004 on. It is a part, never the whole.
 - **Nothing from 19 district courts,** among them S.D.N.Y. and C.D. Cal., and nothing from the Tax Court or state courts. The message of an empty search names them all: say in the answer that the search could not see these courts.
 - **The key** is free and belongs to the user: `GOVINFO_API_KEY`, from https://api.data.gov/signup/. Never ask for it in the chat. Without it, find the docket number elsewhere and read the decision by it.
