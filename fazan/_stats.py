@@ -228,9 +228,10 @@ def check(rows: list[Row], who: str, *, series: list[str], wanted: dict[str, lis
                 twice += 1
             elif a[0] != a[1] and (b[0] - a[1]).days > 1:
                 holes.append(f"{label} has nothing between {a[2]} and {b[2]}")
-    for found, what in ((late, f"start after {since}"), (early, f"end before {until}"), (holes, "have a hole")):
+    holed = len({x.split(" has nothing between ")[0] for x in holes})  # one series can have several holes
+    for found, count, what in ((late, len(late), f"start after {since}"), (early, len(early), f"end before {until}"), (holes, holed, "have a hole")):
         if found:
-            notes.append(f"{len(found)} of {len(lines)} series {what}: {'; '.join(found[:3])}{' ...' if len(found) > 3 else ''}")
+            notes.append(f"{count} of {len(lines)} series {what}: {'; '.join(found[:3])}{' ...' if len(found) > 3 else ''}")
     if twice:
         notes.append(f"{twice} periods come twice in the same series: read the other columns before you quote one")
     if empty:

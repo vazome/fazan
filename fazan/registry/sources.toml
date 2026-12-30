@@ -2969,6 +2969,76 @@ command = "fazan stats makstat search \"<words>\""
 automation = "allowed"
 checked = 2026-12-27
 
+[[body]]
+id = "pl-gus"
+names = ["Statistics Poland", "GUS", "Główny Urząd Statystyczny", "DBW", "Knowledge Databases"]
+homepage = "https://stat.gov.pl/en/"
+
+[[source]]
+id = "pl/dbw"
+bodies = ["pl-gus"]
+url = "https://dbw.stat.gov.pl/en/baza-danych"
+holds = "Polish statistics: price indices, also those for indexation, wages, housing"
+command = "fazan stats dbw search \"<words>\""
+automation = "allowed"
+checked = 2026-12-30
+
+[[body]]
+id = "tr-tcmb"
+names = ["Central Bank of the Republic of Türkiye", "Central Bank of Turkey", "TCMB", "CBRT", "Türkiye Cumhuriyet Merkez Bankası"]
+homepage = "https://www.tcmb.gov.tr/"
+
+[[source]]
+id = "tr/tcmb"
+bodies = ["tr-tcmb"]
+url = "https://www.tcmb.gov.tr/kurlar/kurlar_en.html"
+holds = "exchange rates of a day in Turkish lira since 1996, and the discount, advance and one-week repo rates"
+command = "fazan stats tcmb rate --rate discount --on 2025-12-31"
+automation = "allowed"
+checked = 2026-12-30
+
+[[body]]
+id = "jp-stat"
+names = ["Statistics Bureau of Japan", "Statistics Dashboard of Japan", "e-Stat"]
+homepage = "https://www.stat.go.jp/english/"
+
+[[source]]
+id = "jp/dashboard"
+bodies = ["jp-stat"]
+url = "https://dashboard.e-stat.go.jp/en/"
+holds = "main figures of the Japanese offices for the country, prefectures and cities"
+command = "fazan stats estat search \"<words>\""
+automation = "allowed"
+checked = 2026-12-30
+
+[[body]]
+id = "us-eia"
+names = ["US Energy Information Administration", "Energy Information Administration", "EIA"]
+homepage = "https://www.eia.gov/"
+
+[[source]]
+id = "us/eia"
+bodies = ["us-eia"]
+url = "https://www.eia.gov/dnav/pet/pet_pri_gnd_dcus_nus_w.htm"
+holds = "US prices and quantities of oil, fuels and natural gas"
+command = "fazan stats eia data PET/EMD_EPD2D_PTE_NUS_DPG.W --since 2026"
+automation = "allowed"
+checked = 2026-12-30
+
+[[body]]
+id = "mx-dof"
+names = ["Diario Oficial de la Federación", "DOF", "Official Gazette of Mexico", "Banco de México", "Banxico"]
+homepage = "https://sidof.segob.gob.mx/"
+
+[[source]]
+id = "mx/dof"
+bodies = ["mx-dof"]
+url = "https://sidof.segob.gob.mx/historicoIndicadores"
+holds = "Mexico: dollar rate, UDI and interbank interest rates (TIIE) as the official gazette printed them"
+command = "fazan stats dof rate --rate pago --on 2026-12-22"
+automation = "allowed"
+checked = 2026-12-30
+
 # The Swiss cantons whose collections run on LexWork: one module reads them all.
 
 [[body]]

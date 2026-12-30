@@ -11,6 +11,8 @@
     - `fazan stats bde rate --rate euribor|irph|deuda|irs5 --on 2026-12-10` gives the last monthly reference rate of home loans that the BOE had printed on that day. The review clause of the loan can name another month: read it first.
     - `fazan stats bundesbank rate --on 2026-12-20` gives the Basiszinssatz (section 247 BGB), from 2002, without the points that the law adds to it.
     - `fazan stats fed rate --on 2026-12-18 [--rate funds|prime|treasury-1y]`: the federal funds rate of a day, the bank prime rate, or the one-year Treasury yield of the calendar week before a federal judgment (28 U.S.C. 1961). The prime rate comes from weekly averages: in a week with a change the command ends with exit 3.
+    - Türkiye: `fazan stats tcmb rate --rate discount|advance|repo --on 2025-12-31`, `tcmb fx USD --on 2026-12-22`. Law No. 3095 (`tr/1.5.3095`) says which rate of which day makes the legal interest: read it first.
+    - Mexico: `fazan stats dof rate --on 2026-12-22` gives the rate for paying a debt in dollars on that day; UDI, TIIE and others with `--rate`.
   - **Other series of these banks:** `fazan stats bde data D_1NBAF472 --since 2026`, `fazan stats bundesbank data BBIN1/M.DE.BBK.BBKBAS2.EUR.ME`
   - **Other ECB and Bank of England series:** `fazan stats ecb search "<words>"` · `fazan stats ecb data EXR/M.USD.EUR.SP00.A --since 2025` · `fazan stats boe data IUDBEDR --since 2025`
   - **ONS (UK):** `fazan stats ons search "<words>"` · `fazan stats ons data CHAW --freq months --since 2025-01`. A code can appear in several datasets of different age: write `ABMI/QNA`.
@@ -20,6 +22,7 @@
     - Never use the figures to identify a person, household or business. Print the notice in `credit`.
     - Businesses (`2022/cbp EMP`) are all sectors together unless you name one: `--filter NAICS2017=22`.
   - **BEA (US national accounts):** `fazan stats bea search "<words>"` · `bea dims Regional/SAINC1 --dim LineCode` · `bea data NIPA/T10101 --filter Frequency=A --line 1 --since 2024` · `bea data Regional/SAINC1 --filter LineCode=3 --filter GeoFips=06000 --since 2023`. Needs a free key in `BEA_API_KEY`. Read `unit` in the record: a table headed "Billions of dollars" has its figures in millions.
+  - **EIA (US fuels and gas):** `fazan stats eia data PET/EMD_EPD2D_PTE_NUS_DPG.W --since 2026-10` (diesel by week). No search: `eia data --help` says where the codes stand.
   - **DBnomics (copies, no official source):** only for an office that no other command reads, such as Ireland: `fazan stats dbnomics search "<words>"` · `dbnomics series CSO/CPM01 <words>` · `dbnomics data CSO/CPM01/CPM01C07.- --since 2025-01`. Check the figure at the office (`check_at`) before you quote it, and say that it came from a copy. `old_copy: true` means that the copy or the series is old: say from which day. When `read_the_office_itself` names a command, use that one. Ask for single series.
   - **World Bank:** `fazan stats worldbank search "<words>"` · `fazan stats worldbank data FP.CPI.TOTL.ZG --area ESP,FRA --since 2020 --until 2024`
   - **ILO (labour):** `fazan stats ilo search "<words>"` · `fazan stats ilo data UNE_DEAP_SEX_AGE_RT_A --area ESP --filter sex=SEX_T --since 2023`. Years to come are estimates.
@@ -28,6 +31,8 @@
     - Sweden `scb`, Norway `ssb`, Finland `statfin`, Iceland `statice`, Estonia `statee`, Latvia `statlv`, Slovenia `statsi`, North Macedonia `makstat`, Netherlands `cbs` (Dutch words), Canada `statcan`, Italy `istat` (13 seconds between requests).
     - Switzerland: `stats-swiss` for the newer tables, `bfs` for those with a number such as `px-x-0304010000_101` (no search; the names are in German).
     - France: `fazan stats insee search "<words>"`, `insee series <dataset>`, `insee data 001515333 --since 2025-Q4` (that one is the rent index, IRL).
+    - Poland `dbw`: `dbw data 305/16 --since 2026` is the price index for indexation. At most 40 periods.
+    - Japan `estat`: main figures only. `search` prints for which regions a series is; cities need `--region`.
   - **UN development goals:** `fazan stats sdg search "homicide"` · `fazan stats sdg data VC_IHR_PSRC --area Spain,France --since 2018`. `nature_of_the_figures` says whether a country counted them or somebody estimated them. **UNdata** (`undata`) has six tables only.
   - **What the record says:** `complete: false` with `notes` means that an area, a period or a value is missing: repeat it when you quote. `several_values_in` means that the file mixes, for example, monthly and quarterly figures.
   - **WHO figures** have no command: the WHO allows the use of its data "for public health purposes" only.
