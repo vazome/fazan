@@ -187,11 +187,11 @@ def _main() -> None:
         for pno in selected:
             pg = pdf.pages[pno - 1]
             if by_pdfium:
-                in_order, problem = "" if unread else hyphens.settled(pages[pno - 1].text, True), unread
+                in_order, problem = "" if unread else hyphens.settled(pages[pno - 1].text), unread
             else:
                 in_order, problem = pdftotext(str(pdf_path), "-f", str(pno), "-l", str(pno))
                 if printed and not problem:
-                    in_order, whole = hyphens.restored(in_order, printed[pno - 1], True)
+                    in_order, whole = hyphens.restored(in_order, printed[pno - 1])
                     if not whole:
                         lost_hyphens.append(pno)
             in_order = in_order.strip()

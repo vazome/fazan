@@ -160,7 +160,7 @@ def cmd_add(a: argparse.Namespace) -> None:
     p, lang = found[0]
     if lang != "English":
         die(f"this is the file in {lang}. `add` can check only the English one: {p.files.get('English', 'which the site does not have')}", EXIT_USAGE, tool=TOOL)
-    text = _law.pdf_text(body, marks=True)
+    text = _law.pdf_text(body)
     if len(text) < _law.MIN_TEXT:
         die("the PDF has no readable text (a scan?), so nothing shows that it is the decision, and nothing was saved", EXIT_NOT_FOUND, tool=TOOL)
     if p.of:

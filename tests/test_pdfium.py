@@ -66,9 +66,9 @@ def said_by(what, *args, **how):
 
 
 class WithoutPdftotext(unittest.TestCase):
-    def read(self, body: bytes, **how: bool) -> tuple[str, str]:
+    def read(self, body: bytes) -> tuple[str, str]:
         with without_pdftotext():
-            return said_by(_law.pdf_text, body, **how)
+            return said_by(_law.pdf_text, body)
 
     def test_the_words_of_every_page_are_read(self) -> None:
         text, err = self.read(made(column(["The appeal has to be made", "within four months."]), column(["A second page."])))
@@ -223,23 +223,22 @@ class LineEnds(unittest.TestCase):
                "Law 1164, by a nonMember State, for 100 200 euros and the windmill.\n\n\f")
     WHOLE = "a choice-of-court clause for the recognition of kites, see pages 10-20 and sections 5(1)-(3) of Law 116-4, by a non-Member State, for 100 - 200 euros and the wind"
 
-    def with_pdftotext(self, text: str, *blocks: list[str], **how: bool) -> tuple[str, str]:
+    def with_pdftotext(self, text: str, *blocks: list[str]) -> tuple[str, str]:
         """What is read when pdftotext prints this text, and these blocks of lines with their hyphens."""
         page = "".join("<block x>" + "".join("<line x>" + "".join(f"<word x>{html.escape(w)}</word>" for w in line.split()) + "</line>" for line in block) + "</block>" for block in blocks)
 
         def run(command: list[str], **_: object) -> subprocess.CompletedProcess:
             return subprocess.CompletedProcess(command, 0, (f"<page x>{page}</page>" if "-bbox-layout" in command else text).encode(), b"")
         with mock.patch.object(_law.subprocess, "run", run):
-            return said_by(_law.pdf_text, b"%PDF", **how)
+            return said_by(_law.pdf_text, b"%PDF")
 
     def test_hyphens_that_pdftotext_drops_come_back(self) -> None:
-        self.assertIn(f"{self.WHOLE}{pdfium.UNSURE}mill.", self.with_pdftotext(self.DROPPED, self.PAGE, marks=True)[0])
-        self.assertIn(f"{self.WHOLE}mill.", self.with_pdftotext(self.DROPPED, self.PAGE)[0])
+        self.assertIn(f"{self.WHOLE}{pdfium.UNSURE}mill.", self.with_pdftotext(self.DROPPED, self.PAGE)[0])
         with without_pdftotext():
-            self.assertIn(f"{self.WHOLE}{pdfium.UNSURE}mill.", said_by(_law.pdf_text, made(column(self.PAGE)), marks=True)[0])
+            self.assertIn(f"{self.WHOLE}{pdfium.UNSURE}mill.", said_by(_law.pdf_text, made(column(self.PAGE)))[0])
 
     def test_a_right_number_is_found_and_a_wrong_one_is_not(self) -> None:
-        text = self.with_pdftotext(self.DROPPED, self.PAGE, marks=True)[0]
+        text = self.with_pdftotext(self.DROPPED, self.PAGE)[0]
         quotes.locate(text, "of kites, see pages 10-20 and sections 5(1)-(3)")
         for wrong in ("of kites, see pages 1020 and sections", "signed a choice-ofcourt clause for", "by a nonMember State, for 100"):
             with self.assertRaises(quotes.Problem, msg=wrong):
@@ -264,10 +263,39 @@ class LineEnds(unittest.TestCase):
     def test_another_word_does_not_settle_what_can_be_two_words(self) -> None:
         for other, start, end in (("must resign today", "re", "sign the lease"), ("must re-sign today", "re", "sign the lease"), ("an automatic refund", "re", "fund the kite")):
             lines = [f"The director has {other}.", f"The parties shall {start}-", f"{end} of recog\u00ad", "nised boats."]
-            text = self.with_pdftotext(f"{lines[0]}\nThe parties shall {start}{end} of recog\u00ad\nnised boats.\n\f", lines, marks=True)[0]
+            text = self.with_pdftotext(f"{lines[0]}\nThe parties shall {start}{end} of recog\u00ad\nnised boats.\n\f", lines)[0]
             self.assertIn(f"shall {start}{pdfium.UNSURE}{end} of recognised boats", text)
             with without_pdftotext():
-                self.assertIn(f"shall {start}{pdfium.UNSURE}{end}", said_by(_law.pdf_text, made(column(lines[:3])), marks=True)[0])
+                self.assertIn(f"shall {start}{pdfium.UNSURE}{end}", said_by(_law.pdf_text, made(column(lines[:3])))[0])
+
+    def test_a_hyphen_that_pdftotext_kept_is_never_taken_out(self) -> None:
+        for cut in ("The parties must re-sign the lease today.", "The parties must re-\nsign the lease today."):  # the second where a column ends
+            text = self.with_pdftotext(f"{cut}\n\f", ["The parties must re-"], ["sign the lease today."])[0]
+            self.assertEqual(text, f"The parties must re{pdfium.UNSURE}sign the lease today.")
+        # Another word of the document can join the halves. That is a reason to doubt the hyphen, and no more.
+        text = self.with_pdftotext("The windmill turns.\nThe old wind-\nmill stands.\n\f", ["The windmill turns.", "The old wind-"], ["mill stands."])[0]
+        self.assertIn(f"The old wind{pdfium.UNSURE}mill stands.", text)
+        with without_pdftotext():
+            text = said_by(_law.pdf_text, made(column(["The parties must re-", "sign the lease today."])))[0]
+            self.assertEqual(text, f"The parties must re{pdfium.UNSURE}sign the lease today.")
+
+    def test_the_beginning_of_another_word_joins_no_two_words(self) -> None:
+        known = ["The alpha form, methylkite and alphamethadol are listed.", "So are recognition and arrangement, or an alpha-", "methylkite. The arrange-", "ments stay."]
+        text = self.with_pdftotext("\n".join(known).replace("-\n", "") + "\n\f", known)[0]
+        self.assertIn(f"an alpha{pdfium.UNSURE}methylkite. The arrangements stay.", text)
+
+    def test_a_reader_finds_a_day_in_a_cut_word_and_prints_the_sign(self) -> None:
+        cuts = pdfium.Cuts()
+        text = f"It starts on 1 Janu{pdfium.UNSURE}ary 2022, and all must re{pdfium.UNSURE}sign then. The board can resign today."
+        self.assertEqual(_law.dates_in(cuts.plain(text)), ["20220101"])
+        self.assertEqual(_law.dates_in(text), ["20220101"])
+        self.assertEqual(cuts.shown(cuts.plain(text)), text)
+        self.assertEqual(cuts.shown("Other words stay."), "Other words stay.")
+
+    def test_a_page_is_found_by_a_cut_word_in_both_readings(self) -> None:
+        for asked in ("the windmill turns", "the wind-mill turns"):
+            self.assertTrue(sources._holds(asked, f"See: the wind{pdfium.UNSURE}mill turns."))
+        self.assertFalse(sources._holds("the wind mill turns", f"See: the wind{pdfium.UNSURE}mill turns."))
 
     def test_a_hyphen_that_the_file_calls_soft_stays_in_a_number(self) -> None:
         self.assertEqual(self.with_pdftotext("The pages 10\u00ad\n20 of the recog\u00ad\nnised file.\n\f", ["The pages 10\u00ad", "20 of the recog\u00ad", "nised file."])[0], "The pages 10-20 of the recognised file.")
@@ -275,7 +303,7 @@ class LineEnds(unittest.TestCase):
     @unittest.skipUnless(shutil.which("pdftotext"), "needs pdftotext")
     def test_the_real_program_and_pdfium_agree(self) -> None:
         body = made(column(self.PAGE), [*column([*LEFT, "for the pages 10-"]), *column(["2012 is the year of the note"], 60, 300), *column(["20 of the file", *RIGHT], 320)])
-        text = said_by(_law.pdf_text, body, marks=True)[0]
+        text = said_by(_law.pdf_text, body)[0]
         self.assertIn(f"{self.WHOLE}{pdfium.UNSURE}mill.", " ".join(text.split()))
         self.assertNotIn("10-2012", text)
         self.assertNotIn("102012", text)
@@ -286,7 +314,7 @@ class LineEnds(unittest.TestCase):
                 quotes.locate(text, wrong)
         literal = made(column([f"The wind{pdfium.UNSURE.encode('cp1252').decode('cp1252')}mill turns."]))
         with without_pdftotext():
-            self.assertNotIn(pdfium.UNSURE, said_by(_law.pdf_text, literal, marks=True)[0])
+            self.assertNotIn(pdfium.UNSURE, said_by(_law.pdf_text, literal)[0])
 
     def test_many_digits_take_little_memory(self) -> None:
         tracemalloc.start()

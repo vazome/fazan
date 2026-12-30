@@ -12,7 +12,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 from fazan._http import EXIT_CREDS, EXIT_NOT_FOUND, EXIT_USAGE, info, parse_json
-from fazan._stats import TOOL, Answer, Row, add_out, add_period, add_search, check, days, fetch, in_order, key_of, limit_arg, matches, save, show, stop, to_csv, words, year_arg
+from fazan._stats import TOOL, Answer, Row, add_out, add_period, add_search, check, code_of, days, fetch, in_order, key_of, limit_arg, matches, save, show, stop, to_csv, words, year_arg
 
 BASE = "https://api.census.gov/data"
 WHO = "US Census Bureau"
@@ -76,7 +76,8 @@ def dataset(text: str) -> tuple[str, Row]:
     ref = text.strip().strip("/")
     if not re.fullmatch(r"(?:\d{4}|timeseries)(?:/[A-Za-z0-9_-]+)+", ref):
         stop(f"{text!r} is no dataset: write it as `fazan stats census search` prints it, such as 2023/acs/acs5 or timeseries/poverty/saipe", EXIT_USAGE)
-    about = next((d for d in _sets(ref.split("/")[0]) if _ref(d).lower() == ref.lower()), None)
+    sets = {_ref(d): d for d in _sets(ref.split("/")[0])}
+    about = sets.get(code_of(ref, sets, f"the datasets of the {WHO}") or "")
     if about is None:
         stop(f"the {WHO} has no dataset {ref}: `fazan stats census search` finds one", EXIT_NOT_FOUND)
     if about.get("c_isMicrodata"):

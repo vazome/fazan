@@ -13,7 +13,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 from fazan._http import EXIT_CREDS, EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, info, parse_json
-from fazan._stats import TOOL, Answer, Row, add_out, add_search, check, days, fetch, in_order, key_of, limit_arg, matches, save, show, stop, to_csv, words, year_arg
+from fazan._stats import TOOL, Answer, Row, add_out, add_search, check, code_of, days, fetch, in_order, key_of, limit_arg, matches, save, show, stop, to_csv, words, year_arg
 
 API = "https://apps.bea.gov/api/data"
 KEY = "BEA_API_KEY"
@@ -151,9 +151,10 @@ def cmd_data(a: argparse.Namespace) -> None:
     lines = words(a.line, "--line") if a.line else []
     known = {str(p.get("ParameterName")): p for p in _list(ask("GetParameterList", DatasetName=dataset)[0].get("Parameter")) if isinstance(p, dict)}
     by_low = {n.lower(): n for n in known}
-    if odd := [n for n in given if n.lower() not in by_low]:  # the BEA passes over a name that it does not know
+    names = {n: code_of(n, known, f"the names that {dataset} takes") for n in given}
+    if odd := [n for n, name in names.items() if name is None]:  # the BEA passes over a name that it does not know
         stop(f"{dataset} takes no {', '.join(odd)}: it takes {', '.join(known)}", EXIT_USAGE)
-    asked = {by_low[n.lower()]: v for n, v in given.items()}
+    asked = {str(names[n]): v for n, v in given.items()}
     if "year" not in by_low:
         stop(f"{dataset} takes no years, so Fazan cannot ask it", EXIT_USAGE)
     if gone := [n for n, p in known.items() if str(p.get("ParameterIsRequiredFlag")) == "1" and n not in asked and n.lower() != "year"]:
@@ -181,8 +182,8 @@ def cmd_data(a: argparse.Namespace) -> None:
         for r in rows:
             r["frequency"] = "Q" if "-Q" in r["period"] else "M" if "-" in r["period"] else "A"
         wanted["frequency"], unseen = by, [u for u in unseen if not u.lower().startswith("frequency=")]
-    if "Code" in rows[0] and (line := next((v for n, v in asked.items() if n.lower() == "linecode"), "ALL")).upper() != "ALL":
-        wanted["Code"], unseen = [f"{next(iter(table.values()))}-{line}"], [u for u in unseen if not re.match(r"(?:LineCode|TableName)=", u, re.I)]
+    if table and "Code" in rows[0] and (line := next((v for n, v in asked.items() if n.lower() == "linecode"), "ALL")).upper() != "ALL":
+        wanted["Code"], unseen = [f"{next(iter(table.values()))}-{one}" for one in line.split(",")], [u for u in unseen if not re.match(r"(?:LineCode|TableName)=", u, re.I)]
     if lines:
         wanted["LineNumber"] = lines
     names = [c for c in rows[0] if c not in ("DataValue", "NoteRef", "period", "value", "frequency", "TimePeriod", "Year", "Quarter", "CL_UNIT", "UNIT_MULT", "METRIC_NAME") and not re.search(r"descr|name$", c, re.I)]

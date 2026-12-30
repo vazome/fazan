@@ -1,10 +1,11 @@
 """Which act a number names: whose law it is, how its source writes the number, which numbers mean the same act, and which
-commands read it. A new country adds its form to `_FORMS` and a row to `COUNTRIES`. A number in no form is unknown, and nothing
-is assumed about it."""
+commands read it. A new country adds a row to `COUNTRIES`, and one to `_FORMS` with the form of its numbers and the rule that writes
+them. A number in no form is unknown, and nothing is assumed about it."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 import re
+from typing import Callable
 
 from fazan.regions import REGIONS, Region, named as named_in_a_region
 from fazan.us_states_table import STATES, State, named as named_in_a_state
@@ -14,9 +15,10 @@ BOE = r"(?!DOUE-)[A-Z]{2,8}-[A-Za-z]-\d{4}-\d{1,6}"  # with the regional acts BO
 EU_IN_BOE = re.compile(r"DOUE-[A-Z]-\d{4}-\d{1,6}", re.I)
 EU_NUMBER = "is the number that BOE gives to an EU act: use its EU number (CELEX), such as 32019L0771. Find it with `fazan search --eu WORDS`"
 _CELEX = r"\d{4}[A-Z]{1,2}\d{4}(?:\(\d+\))?"
-_UK = r"[a-z]{2,5}/(?:\d{4}|[A-Z][A-Za-z0-9]*/[\w-]+)/\d+"  # ukpga/1988/50, or by the year of a reign before 1963: ukpga/Geo5/15-16/20
+_UK = r"[a-z]{3,5}/(?:\d{4}|[A-Z][A-Za-z0-9]*/[\w-]+)/\d+"  # ukpga/1988/50, or by the year of a reign before 1963: ukpga/Geo5/15-16/20. Two letters are the code of another country: pl/1974/141/25
 _CFR_PART = r"\d+[a-z]?(?:-\d+[a-z]?)*"  # 541, 5b, 60-1
-_CA_REGULATION = r"(?:SOR|DORS|SI|TR)[-/]\d+-\d+[a-z]?|(?:CRC-|C\.R\.C\.,?[ _]*ch?\._? ?)\d+"
+_CFR_REST = r"(?P<provision>\.[^\s/?#]+|(?:/[^/?#]+)*)"
+_CA_REGULATION = r"(?P<set>SOR|DORS|SI|TR)[-/](?P<no>\d+-\d+[a-z]?)|(?:CRC-|C\.R\.C\.,?[ _]*ch?\._? ?)(?P<chapter>\d+)"
 # The kinds of Portuguese act that go by number and year, and what their lasting addresses on data.dre.pt call them.
 PT_ELI = {"lei": "lei", "decreto-lei": "dec-lei", "lei-organica": "leiorg", "decreto-regulamentar": "decregul", "decreto": "dec", "portaria": "port"}
 _READ, _ALL = ("search", "text"), ("search", "text", "applicable")
@@ -175,115 +177,178 @@ COUNTRIES = {
     )
 }
 PLACES: dict[str, Country | State | Region] = {**COUNTRIES, **STATES, **REGIONS}  # the US states share the module `us_states`; a region names its module
-# (whose law, the subcommand of `fazan law`, what it can do with the act, the form of the number)
+
+
+@dataclass(frozen=True)
+class _Form:
+    """One way to write the number of an act, and the number that Fazan writes for it, which has to match a form of the same place again."""
+
+    jurisdiction: str  # whose law
+    source: str  # the subcommand of `fazan law`
+    commands: tuple[str, ...]  # what it can do with the act
+    written: Callable[[dict[str, str]], str]  # from the named parts of the pattern that were found
+    pattern: re.Pattern[str]  # with (?P<provision>) where an address can name one
+
+
+def _number(part: dict[str, str]) -> str:
+    return part.get("id") or part.get("address") or part.get("eli") or part.get("cited") or ""
+
+
+def _as(place: str, letters: Callable[[str], str] = str) -> Callable[[dict[str, str]], str]:
+    """The number as it was found, behind the code of its place. letters: how its source writes them, as `str.upper`."""
+    return lambda part: f"{place}/{letters(_number(part))}"
+
+
+def _year_first(place: str) -> Callable[[dict[str, str]], str]:
+    return lambda part: f"{place}/{part['year']}/{int(part['no'])}"
+
+
+def _boe(part: dict[str, str]) -> str:
+    number = part["id"].upper()  # BOE writes the letter of a regional act small
+    return number if number.startswith("BOE-") else re.sub(r"-[A-Z]-", lambda letter: letter[0].lower(), number)
+
+
+def _canada(part: dict[str, str]) -> str:
+    """SOR and DORS, SI and TR are one collection in the two languages."""
+    if part.get("act"):
+        return f"ca/{part['act'].upper()}"
+    if part.get("chapter"):
+        return f"ca/CRC-{part['chapter']}"
+    kind = part["set"].upper()
+    return f"ca/{ {'DORS': 'SOR', 'TR': 'SI'}.get(kind, kind)}-{part['no'].lower()}"
+
+
+def _portugal(part: dict[str, str]) -> str:
+    kind, _, rest = _number(part).partition("/")
+    rest = re.sub(r"/(\d\d)$", r"/19\1", rest.upper())  # acts were numbered with two digits of the year until 1999
+    return f"pt/{next((name for name, code in PT_ELI.items() if code == kind.lower()), kind.lower())}/{rest}"
+
+
+def _norway(part: dict[str, str]) -> str:
+    number = _number(part)
+    return f"no/{'lov' if number.lower().startswith('lov') else 'forskrift'}/{re.search(r'[0-9].*', number)[0].replace('/', '-')}"
+
+
+def _liechtenstein(part: dict[str, str]) -> str:
+    year, issue = re.fullmatch(r"\D*(\d{4})\D*(\d{1,3})\d*", _number(part)).groups()
+    return f"li/{year}.{int(issue):03d}"
+
+
+# The first form that a text matches counts.
 _FORMS = (
-    ("es", "boe", _ALL, re.compile(rf"(?P<id>{BOE})", re.I)),
-    ("eu", "eu", _ALL, re.compile(rf"(?P<id>[234]{_CELEX})", re.I)),  # an act as it was published
+    _Form("es", "boe", _ALL, _boe, re.compile(rf"(?P<id>{BOE})", re.I)),
+    _Form("eu", "eu", _ALL, lambda part: part["id"].upper(), re.compile(rf"(?P<id>[234]{_CELEX})", re.I)),  # an act as it was published
     # consolidated texts, corrigenda, judgments, proposals
-    ("eu", "eu", _READ, re.compile(rf"(?P<id>0{_CELEX}(?:-\d{{8}})?|[1-9]\d{{4}}[A-Z]{{1,2}}\d{{3,4}}(?:\(\d+\))?(?:R\(\d+\))?)", re.I)),
+    _Form("eu", "eu", _READ, lambda part: part["id"].upper(), re.compile(rf"(?P<id>0{_CELEX}(?:-\d{{8}})?|[1-9]\d{{4}}[A-Z]{{1,2}}\d{{3,4}}(?:\(\d+\))?(?:R\(\d+\))?)", re.I)),
     # Its numac (2013A11134), or the number of its file with its signs (2013-02-28/19): without them the two cannot be told apart.
-    ("be", "be", _ALL, re.compile(
+    _Form("be", "be", _ALL, _as("be", str.upper), re.compile(
         r"(?:be/(?P<id>\d{4}[\dA-Z]\d{5}|\d{4}-\d\d-\d\d/\d\d)"
         r"|(?:https?://)?(?:www\.)?ejustice\.just\.fgov\.be/(?:eli/[\w-]+/\d{4}/\d\d/\d\d/|cgi_loi/article\.pl\?(?:[^#\s]*&)?numac_search=)(?P<address>\d{4}[\dA-Z]\d{5})(?:/(?:justel|moniteur|staatsblad))?(?:&[^#\s]*)?)(?P<provision>#[\w./:-]+)?", re.I
     )),
-    ("ch", "ch", _ALL, re.compile(
+    # By its number in the Swiss collection, or by its address when another act has taken the number over.
+    _Form("ch", "ch", _ALL, _as("ch"), re.compile(
         r"(?:ch/(?P<id>\d+(?:\.\d+)*|cc/\d+/[\w-]+)"
         r"|(?:https?://)?(?:www\.fedlex|fedlex\.data)\.admin\.ch/eli/(?P<address>cc/\d+/[\w-]+)(?:/\d{8})?(?:/(?:de|fr|it|rm|en))?/?)(?P<provision>#[\w/-]+)?"
     )),
-    ("at", "at", _ALL, re.compile(r"(?:at/|https?://(?:www\.|ogd\.)?ris\.bka\.gv\.at/GeltendeFassung\.wxe\?(?![^#]*\bAbfrage=Lr)(?:[^&#]*&)*Gesetzesnummer=)(?P<id>\d{8})(?:&[^#]*)?", re.I)),
-    ("nl", "nl", _ALL, re.compile(r"(?:https?://wetten\.overheid\.nl/)?(?P<id>BWBR\d{7})(?:/\d{4}-\d\d-\d\d(?:/\d+)?)?/?(?:\?[^#\s]*)?(?P<provision>#[\w.:-]+)?")),
+    _Form("at", "at", _ALL, _as("at"), re.compile(r"(?:at/|https?://(?:www\.|ogd\.)?ris\.bka\.gv\.at/GeltendeFassung\.wxe\?(?![^#]*\bAbfrage=Lr)(?:[^&#]*&)*Gesetzesnummer=)(?P<id>\d{8})(?:&[^#]*)?", re.I)),
+    _Form("nl", "nl", _ALL, _number, re.compile(r"(?:https?://wetten\.overheid\.nl/)?(?P<id>BWBR\d{7})(?:/\d{4}-\d\d-\d\d(?:/\d+)?)?/?(?:\?[^#\s]*)?(?P<provision>#[\w.:-]+)?")),
     # A title of the United States Code, and a section behind it: us/usc/29/207, 29 U.S.C. 207, or its address on one of two sites.
-    *(("us", "us", _ALL, re.compile(form, re.I)) for form in (
-        r"(?P<id>us/usc/\d{1,2})(?P<provision>/\d[\w().–-]*)?",
-        r"(?P<id>\d{1,2} U\.? ?S\.? ?C\.?(?: ?A\.)?) ?(?:§+ ?|sections? |sec\. )?(?P<provision>\d[\w().–-]*)",
-        r"https?://uscode\.house\.gov/(?P<id>us/usc/t\d{1,2})/s(?P<provision>\d[\w–-]*)/?(?:[?#].*)?",
-        r"https?://uscode\.house\.gov/view\.xhtml\?(?:[^#\s]*&)?req=(?:\(?title:|granuleid:USC-(?:prelim|\d{4})-title)(?P<id>\d{1,2})(?:-section|(?: |%20|\+)section:)(?P<provision>\d[\w–-]*)[^\s]*",
-        r"https?://(?:www\.)?govinfo\.gov/link/(?P<id>uscode/\d{1,2})/(?P<provision>\d[\w–-]*)/?(?:[?#].*)?",
-        r"https?://(?:www\.)?govinfo\.gov/content/pkg/(?P<id>USCODE-\d{4}-title\d{1,2})/html/USCODE-[\w-]*?-sec(?P<provision>\d[\w–-]*)\.html?",
+    *(_Form("us", "us", _ALL, lambda part: f"us/usc/{int(part['title'])}", re.compile(form, re.I)) for form in (
+        r"us/usc/(?P<title>\d{1,2})(?P<provision>/\d[\w().–-]*)?",
+        r"(?P<title>\d{1,2}) U\.? ?S\.? ?C\.?(?: ?A\.)? ?(?:§+ ?|sections? |sec\. )?(?P<provision>\d[\w().–-]*)",
+        r"https?://uscode\.house\.gov/us/usc/t(?P<title>\d{1,2})/s(?P<provision>\d[\w–-]*)/?(?:[?#].*)?",
+        r"https?://uscode\.house\.gov/view\.xhtml\?(?:[^#\s]*&)?req=(?:\(?title:|granuleid:USC-(?:prelim|\d{4})-title)(?P<title>\d{1,2})(?:-section|(?: |%20|\+)section:)(?P<provision>\d[\w–-]*)[^\s]*",
+        r"https?://(?:www\.)?govinfo\.gov/link/uscode/(?P<title>\d{1,2})/(?P<provision>\d[\w–-]*)/?(?:[?#].*)?",
+        r"https?://(?:www\.)?govinfo\.gov/content/pkg/USCODE-\d{4}-title(?P<title>\d{1,2})/html/USCODE-[\w-]*?-sec(?P<provision>\d[\w–-]*)\.html?",
     )),
     # A part of the US Code of Federal Regulations, and a section behind it: us/29/541, 29 CFR 541.600, or an address of ecfr.gov.
-    *(("us", "us", _ALL, re.compile(form, re.I)) for form in (
-        rf"(?P<id>us/\d{{1,2}}/{_CFR_PART}|\d{{1,2}} C\.?F\.?R\.? (?:part |§+ ?)?{_CFR_PART})(?P<provision>\.[^\s/?#]+|(?:/[^/?#]+)*)",
-        rf"https?://(?:www\.)?ecfr\.gov/(?:current|on/\d{{4}}-\d\d-\d\d)/(?P<id>title-\d{{1,2}}/(?:[^/?#]+/)*?(?:part|section)-{_CFR_PART})(?P<provision>\.[^\s/?#]+|(?:/[^/?#]+)*)/?(?:[?#].*)?",
+    # The letter of a part stays as it was written: there is a part 5b and a part 16A.
+    *(_Form("us", "us", _ALL, lambda part: f"us/{part['title']}/{part['part']}", re.compile(form, re.I)) for form in (
+        rf"us/(?P<title>\d{{1,2}})/(?P<part>{_CFR_PART}){_CFR_REST}",
+        rf"(?P<title>\d{{1,2}}) C\.?F\.?R\.? (?:part |§+ ?)?(?P<part>{_CFR_PART}){_CFR_REST}",
+        rf"https?://(?:www\.)?ecfr\.gov/(?:current|on/\d{{4}}-\d\d-\d\d)/title-(?P<title>\d{{1,2}})/(?:[^/?#]+/)*?(?:part|section)-(?P<part>{_CFR_PART}){_CFR_REST}/?(?:[?#].*)?",
     )),
     # An act of the consolidated statutes of Canada, a regulation (SOR, SI, or a chapter of the C.R.C. of 1978), or the address of one.
-    *(("ca", "ca", _ALL, re.compile(form, re.I)) for form in (
-        rf"ca/(?P<id>[A-Z]-\d+(?:\.\d+)?|{_CA_REGULATION})(?P<provision>)",
-        r"(?P<id>(?:SOR|DORS)/\d+-\d+[a-z]?|C\.R\.C\.,? ?ch?\. ?\d+)(?P<provision>)",
-        rf"https?://(?:www\.)?laws(?:-lois)?\.justice\.gc\.ca/(?:eng/(?:acts|regulations)|fra/(?:lois|reglements))/(?P<id>[A-Z]-\d+(?:\.\d+)?|{_CA_REGULATION})(?P<provision>/(?:section|article)-[\w.]+(?:-\d{{8}})?(?=\.html))?(?:\.html|/[\w-]+\.html|/)?(?:[?#].*)?",
+    *(_Form("ca", "ca", _ALL, _canada, re.compile(form, re.I)) for form in (
+        rf"ca/(?:(?P<act>[A-Z]-\d+(?:\.\d+)?)|{_CA_REGULATION})",
+        r"(?P<set>SOR|DORS)/(?P<no>\d+-\d+[a-z]?)|C\.R\.C\.,? ?ch?\. ?(?P<chapter>\d+)",
+        rf"https?://(?:www\.)?laws(?:-lois)?\.justice\.gc\.ca/(?:eng/(?:acts|regulations)|fra/(?:lois|reglements))/(?:(?P<act>[A-Z]-\d+(?:\.\d+)?)|{_CA_REGULATION})(?P<provision>/(?:section|article)-[\w.]+(?:-\d{{8}})?(?=\.html))?(?:\.html|/[\w-]+\.html|/)?(?:[?#].*)?",
     )),
     # By kind, number and year, or by the key in the address of its page, which acts without a usual number have too.
-    ("pt", "pt", _ALL, re.compile(
+    _Form("pt", "pt", _ALL, _portugal, re.compile(
         r"pt/(?P<id>(?:lei|lei-organica|decreto-lei|decreto-regulamentar|decreto|portaria)/\d+(?:-[A-Z]+\d*)?/(?:\d{4}|\d\d)|[a-z]+(?:-[a-z]+)*/\d{4}-\d{5,})"
         r"|https?://(?:www\.)?diariodarepublica\.pt/dr/legislacao-consolidada/(?P<address>[a-z]+(?:-[a-z]+)*/\d{4}-\d{5,})(?:-\d+)?/?(?:[?#].*)?"
         rf"|https?://data\.dre\.pt/eli/(?P<eli>(?:{'|'.join(PT_ELI.values())})/\d+(?:-[A-Z]+\d*)?/\d{{4}})(?:/.*)?", re.I
     )),
     # The end of its address after eli/etat/leg/. A code goes by its name.
-    ("lu", "lu", _ALL, re.compile(
+    _Form("lu", "lu", _ALL, _as("lu"), re.compile(
         r"(?:lu/|(?:https?://)?(?:www\.|data\.)?legilux\.public\.lu/eli/etat/leg/)(?P<id>code/[a-z_]+|[a-z_]+/\d{4}/\d\d/\d\d/[a-z]+\d+)"
         r"(?:/jo|/consolide(?=/\d))?(?:/\d{8})?(?:/fr)?(?:/(?=$|#))?(?P<provision>[#/]art_[\w.-]+)?(?:/\d{8})?"
     )),
     # A Finnish act by year and number, in old years with one more number: fi/2001/55, fi/1889/39-001, or an address of Finlex.
-    ("fi", "fi", _ALL, re.compile(
+    _Form("fi", "fi", _ALL, _as("fi"), re.compile(
         r"(?:fi/(?P<id>\d{4}/\d+(?:-\d{3})?)"
         r"|https?://(?:www\.)?finlex\.fi/(?:fi/lainsaadanto|sv/lagstiftning|en/legislation)/(?P<address>\d{4}/\d+(?:-\d{3})?)/?(?:\?[^#\s]*)?"
         r"|https?://data\.finlex\.fi/eli/sd/(?P<eli>\d{4}/\d+(?:-\d{3})?)(?:/[\w/-]*)?)(?P<provision>#[\w-]+)?", re.I
     )),
     # The number of any version of an act. The pages in English have numbers of their own and are translations, not the law.
-    ("ee", "ee", _ALL, re.compile(
+    _Form("ee", "ee", _ALL, _as("ee"), re.compile(
         r"(?:ee/|(?:https?://)?(?:www\.)?riigiteataja\.ee/(?:et/)?akt/)(?P<id>\d{4,12})(?:\.xml)?(?:[?&]leiaKehtiv)?(?P<provision>#para\d+(?:b\d+)?(?:lg[\db]+)?(?:p[\db]+)?)?", re.I
     )),
     # A Czech act by year and number, cz/2012/89, as people cite it, "89/2012 Sb.", or its address. Without a collection it is one of the laws (sb).
-    ("cz", "cz", _ALL, re.compile(
+    _Form("cz", "cz", _ALL, _as("cz", lambda n: n.lower().removeprefix("sb/")), re.compile(
         r"(?:cz/(?P<id>(?:(?:sb|sm|ul0|ul1)/)?\d{4}/n?\d+)"
-        r"|(?:č\. ?)?(?P<cited>n?\d+/\d{4} Sb\.(?: ?m\. ?s\.)?)"
         r"|https?://(?:(?:www\.)?e-sbirka\.gov\.cz/(?:eli/cz/)?|opendata\.eselpoint\.gov\.cz/esel-esb/eli/cz/)(?P<address>(?:sb|sm|ul0|ul1)/\d{4}/n?\d+)(?:/\d{4}-\d\d-\d\d)?/?(?:\?[^#\s]*)?)"
         r"(?P<provision>(?:#|/dokument/)[\w/().-]+)?", re.I
     )),
+    _Form("cz", "cz", _ALL, lambda part: f"cz/{'sm/' if part.get('treaty') else ''}{part['year']}/{part['no'].lower()}", re.compile(
+        r"(?:č\. ?)?(?P<no>n?\d+)/(?P<year>\d{4}) Sb\.(?P<treaty> ?m\. ?s\.)?(?P<provision>(?:#|/dokument/)[\w/().-]+)?", re.I
+    )),
     # The number of an act on likumi.lv, which all its versions share, or its address there. The pages in English are translations.
-    ("lv", "lv", _ALL, re.compile(
+    _Form("lv", "lv", _ALL, _as("lv"), re.compile(
         r"(?:lv/|https?://(?:www\.|m\.)?likumi\.lv/(?:ta/id/|(?:doc|ta)\.php\?(?:[^#\s]*&)?id=))(?P<id>\d{1,8})(?:-[^/?#\s]*)?(?:/redakcijas-datums/\d{4}/\d\d/\d\d)?/?(?:[?&][^#\s]*)?(?P<provision>#[\w.-]+)?", re.I
     )),
     # A Slovak act by year and number, sk/2001/311, as people cite it, "311/2001 Z. z." or before 1993 "40/1964 Zb." (Czech: Sb.), or its address.
-    ("sk", "sk", _ALL, re.compile(
+    _Form("sk", "sk", _ALL, _as("sk"), re.compile(
         r"(?:sk/(?P<id>\d{4}/\d+)"
-        r"|(?:č\.\s?)?(?P<cited>\d+/\d{4}\s?(?:Z\.\s?z\.|Zb\.))"
         r"|https?://(?:static\.slov-lex\.sk/static|(?:www\.)?slov-lex\.sk/(?:staticky-obsah-fe/)?(?:ezbierky/)?pravne-predpisy)/SK/ZZ/(?P<address>\d{4}/\d+)(?:/(?:\d{8}|vyhlasene_znenie)(?:\.html)?)?/?(?:\?[^#\s]*)?)"
         r"(?P<provision>#[\w.-]+)?", re.I
     )),
+    _Form("sk", "sk", _ALL, lambda part: f"sk/{part['year']}/{part['no']}", re.compile(r"(?:č\.\s?)?(?P<no>\d+)/(?P<year>\d{4})\s?(?:Z\.\s?z\.|Zb\.)(?P<provision>#[\w.-]+)?", re.I)),
     # The number that e-Gov gives a law: the year of the era, the kind and the number of the act, always 15 characters.
-    ("jp", "jp", _ALL, re.compile(
+    _Form("jp", "jp", _ALL, _as("jp", str.upper), re.compile(
         r"(?:jp/|https?://laws\.e-gov\.go\.jp/law/)(?P<id>\d{3}[A-Z][A-Z0-9]{11})(?:/\d{8}_[A-Z0-9]{15})?/?(?:\?[^#\s]*)?(?P<provision>#[\w:-]+)?", re.I
     )),
     # The id of a law on the federal register, which its later versions share, or its address there. au/C2022C00321 is one version.
-    ("au", "au", _ALL, re.compile(
+    _Form("au", "au", _ALL, _as("au", str.upper), re.compile(
         r"(?:au/|https?://(?:www\.)?legislation\.gov\.au/(?:(?:Details|Series|Latest)/)?)(?P<id>[CF]\d{4}[A-Z]\d{5})(?:/[^?#\s]*)?(?:[?#].*)?", re.I
     )),
     # The chapter number of an ordinance (hk/486) or of a law made under one (hk/485N), or its address. "Cap. 486" alone is not
     # enough: Malta and others number their laws by chapter too. An instrument (hk/A101) and an ordinance by year and number
     # (hk/2021/32) are known, so that the module can say why it does not have them.
-    ("hk", "hk", _ALL, re.compile(
+    _Form("hk", "hk", _ALL, _as("hk", lambda n: n.lower() if "/" in n else n.upper()), re.compile(
         r"(?:hk/(?P<id>\d{4}/(?:ln|er)?\d+|A?\d+[A-Z]*)"
         r"|https?://(?:www\.)?elegislation\.gov\.hk/hk/(?:cap)?(?P<address>\d{4}/(?:ln|er)?\d+|A?\d+[A-Z]*))(?P<provision>/(?:sch|s)\w+)?(?:[!@?#].*)?", re.I
     )),
     # The pcode of a law on the database of the Ministry of Justice of Taiwan, or an address there, which can name one article.
-    ("tw", "tw", _ALL, re.compile(
+    _Form("tw", "tw", _ALL, _as("tw", str.upper), re.compile(
         r"(?:tw/|https?://law\.moj\.gov\.tw/(?:ENG/)?LawClass/Law\w+\.aspx\?(?:[^#\s]*&)?pcode=)(?P<id>[A-Z]\d{7})(?:&(?!flno=)[^&#\s]*)*(?P<provision>&flno=\d+(?:-\d+)*)?(?:&[^#\s]*)?(?:#\S*)?", re.I
     )),
     # The number in the address of a law of Georgia (the country) on the site of its Legislative Herald, which all its versions share.
-    ("ge", "ge", _ALL, re.compile(
+    _Form("ge", "ge", _ALL, _as("ge"), re.compile(
         r"(?:ge/|https?://(?:www\.)?matsne\.gov\.ge/(?:(?:ka|en|ru)/)?document/view/)(?P<id>\d{3,8})/?(?:\?[^#\s]*)?(?P<provision>#[\w!:.-]+)?", re.I
     )),
     # A Danish act or edition by its year and number in Lovtidende A, dk/2017/1002, as the site cites it, "LBK nr 1002 af 24/08/2017", or its address.
-    ("dk", "dk", _ALL, re.compile(
-        r"(?:dk/(?P<id>\d{4}/\d+)|(?P<cited>(?:LBK|LOV) nr\.? \d+ af \d\d/\d\d/\d{4})"
-        r"|https?://(?:www\.)?retsinformation\.dk/eli/lta/(?P<address>\d{4}/\d+)(?:/(?:dan|xml|html|pdf))*)/?(?P<provision>#[\w.-]+)?(?:[?#].*)?", re.I
+    *(_Form("dk", "dk", _ALL, _year_first("dk"), re.compile(form + r"/?(?P<provision>#[\w.-]+)?(?:[?#].*)?", re.I)) for form in (
+        r"dk/(?P<year>\d{4})/(?P<no>\d+)",
+        r"(?:LBK|LOV) nr\.? (?P<no>\d+) af \d\d/\d\d/(?P<year>\d{4})",
+        r"https?://(?:www\.)?retsinformation\.dk/eli/lta/(?P<year>\d{4})/(?P<no>\d+)(?:/(?:dan|xml|html|pdf))*",
     )),
     # The number in the address of an act of Armenia on ARLIS. Each version has a number of its own, and its page names that of the act.
-    ("am", "am", _ALL, re.compile(r"(?:am/|https?://(?:www\.)?arlis\.am/(?:hy/)?acts/)(?P<id>\d{1,8})(?:/latest)?/?(?:[?#].*)?", re.I)),
+    _Form("am", "am", _ALL, _as("am"), re.compile(r"(?:am/|https?://(?:www\.)?arlis\.am/(?:hy/)?acts/)(?P<id>\d{1,8})(?:/latest)?/?(?:[?#].*)?", re.I)),
     # A Norwegian act or central regulation by its day and number, no/lov/2005-06-17-62, as Lovdata cites it, LOV-2005-06-17-62, or its
     # address. Old acts have no number: no/lov/1814-05-17.
-    ("no", "no", _ALL, re.compile(
+    _Form("no", "no", _ALL, _norway, re.compile(
         r"(?:no/(?P<id>(?:lov|forskrift)/\d{4}-\d\d-\d\d(?:-\d+)?)"
         r"|(?P<cited>(?:LOV|FOR)-\d{4}-\d\d-\d\d(?:-\d+)?)"
         r"|https?://(?:www\.)?lovdata\.no/(?:dokument/(?:NL|SF|LTI)/)?(?P<address>(?:lov|forskrift)/\d{4}-\d\d-\d\d(?:-\d+)?)"
@@ -291,56 +356,60 @@ _FORMS = (
         r"(?P<provision>/(?:§|%C2%A7)[^/?#\s]+)?(?:/ledd/\d+)?/?(?:[?#].*)?", re.I
     )),
     # A Swedish act by its number in Svensk författningssamling, se/1982:80 or SFS 1982:80, or its address at the parliament.
-    ("se", "se", _ALL, re.compile(
+    _Form("se", "se", _ALL, _as("se", lambda n: n.replace("-", ":")), re.compile(
         r"(?:(?:se/|SFS ?)(?P<id>\d{4}:\d+)"
         r"|https?://data\.riksdagen\.se/dokument/sfs-(?P<address>\d{4}-\d+)(?:\.\w+)?"
         r"|https?://(?:www\.)?riksdagen\.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/[^/?#]*_sfs-(?P<eli>\d{4}-\d+))/?(?:[?#].*)?", re.I
     )),
     # A German federal law by the name of its folder on gesetze-im-internet.de, which is mostly its abbreviation, or its address there.
-    ("de", "de", _ALL, re.compile(
+    _Form("de", "de", _ALL, _as("de", str.lower), re.compile(
         r"(?:de/(?P<id>[a-z0-9_][a-z0-9_-]*)"
         r"|https?://(?:www\.)?gesetze-im-internet\.de/(?P<address>[a-z0-9_][a-z0-9_-]*))(?:/(?:(?P<provision>(?:__|art_)\d+[a-z]*)\.html|index\.html|xml\.zip|BJNR\w+\.html|[\w-]+\.pdf)?)?(?:[?#].*)?", re.I
     )),
     # An act of Liechtenstein by year and number in its gazette, li/1921.015, as people cite it, "LGBl. 1921 Nr. 15", or its address. Austrian
     # states write the year last: "LGBl. Nr. 15/1921".
-    ("li", "li", _ALL, re.compile(
+    _Form("li", "li", _ALL, _liechtenstein, re.compile(
         r"(?:li/(?P<id>\d{4}\.\d{1,3})|(?P<cited>LGBl\.? ?\d{4} Nr\.? ?\d{1,3})"
         r"|(?:https?://)?(?:www\.)?gesetze\.li/(?:konso|chrono)/(?:html/|pdf/)?(?P<address>\d{4}(?:\.\d{1,3}|\d{6})))/?(?:[?#].*)?", re.I
     )),
     # A law of Costa Rica by the number of its record in SINALEVI, or its address there. The number of the law itself is not enough: decrees have theirs too.
-    ("cr", "cr", _ALL, re.compile(r"(?:cr/|https?://(?:www\.)?sinalevi\.go\.cr/ResultadosNormativa/Informacion\?(?:[^#\s]*&)?param1=)(?P<id>\d{1,7})(?:&[^#\s]*)?(?:#.*)?", re.I)),
+    _Form("cr", "cr", _ALL, _as("cr"), re.compile(r"(?:cr/|https?://(?:www\.)?sinalevi\.go\.cr/ResultadosNormativa/Informacion\?(?:[^#\s]*&)?param1=)(?P<id>\d{1,7})(?:&[^#\s]*)?(?:#.*)?", re.I)),
     # A federal law of Mexico by the name of its page at the Chamber of Deputies, which is mostly its abbreviation, or the address of that page.
-    ("mx", "mx", _ALL, re.compile(r"(?:mx/|https?://(?:www\.)?diputados\.gob\.mx/LeyesBiblio/ref/)(?P<id>[a-z][a-z0-9_]*)(?:\.htm)?(?:[?#].*)?", re.I)),
+    _Form("mx", "mx", _ALL, _as("mx", str.lower), re.compile(r"(?:mx/|https?://(?:www\.)?diputados\.gob\.mx/LeyesBiblio/ref/)(?P<id>[a-z][a-z0-9_]*)(?:\.htm)?(?:[?#].*)?", re.I)),
     # An Irish act by year and number, as its address on both sites has it: ie/2004/act/27 for No. 27 of 2004.
-    ("ie", "ie", _ALL, re.compile(
+    _Form("ie", "ie", _ALL, _as("ie", str.lower), re.compile(
         r"(?:ie/|(?:https?://)?(?:www\.irishstatutebook|irishstatutebook|revisedacts\.lawreform)\.ie/eli/)(?P<id>\d{4}/act/\d+)(?P<provision>/(?:section|schedule)/\w+)?"
         r"(?:/(?:front|enacted|revised|en|ga|html|print|pdf))*/?(?:[?#].*)?", re.I
     )),
     # A Polish act by its year and position in Dziennik Ustaw, pl/1974/141, as people cite it, "Dz.U. 1974 nr 24 poz. 141", or its address.
-    ("pl", "pl", _ALL, re.compile(
-        r"(?:pl/(?:DU/)?(?P<id>\d{4}/\d+)|(?P<cited>Dz\. ?U\. ?(?:z )?\d{4}(?: r\.)?,?(?: Nr \d+,?)? poz\. ?\d+)"
-        r"|https?://isap\.sejm\.gov\.pl/isap\.nsf/DocDetails\.xsp\?id=(?P<address>WDU\d{11})"
-        r"|https?://(?:api\.sejm\.gov\.pl/eli/acts|eli\.gov\.pl/eli)/DU/(?P<eli>\d{4}/\d+)(?:/[\w./]*)?)", re.I
+    *(_Form("pl", "pl", _ALL, _year_first("pl"), re.compile(form, re.I)) for form in (
+        r"pl/(?:DU/)?(?P<year>\d{4})/(?P<no>\d+)",
+        r"Dz\. ?U\. ?(?:z )?(?P<year>\d{4})(?: r\.)?,?(?: Nr \d+,?)? poz\. ?(?P<no>\d+)",
+        r"https?://isap\.sejm\.gov\.pl/isap\.nsf/DocDetails\.xsp\?id=WDU(?P<year>\d{4})\d{3}(?P<no>\d{4})",
+        r"https?://(?:api\.sejm\.gov\.pl/eli/acts|eli\.gov\.pl/eli)/DU/(?P<year>\d{4})/(?P<no>\d+)(?:/[\w./]*)?",
     )),
     # A Turkish act by its kind, series and number, tr/1.5.4857, as the site names its files, or its address there. "4857 sayılı Kanun" is not
     # enough: the numbers began anew with each series (Tertip), so that two laws can have the number 2004.
-    ("tr", "tr", _ALL, re.compile(
-        r"(?:tr/(?P<id>\d{1,2}\.\d\.\d+)"
-        r"|https?://(?:www\.)?mevzuat\.gov\.tr/(?:MevzuatMetin/(?P<address>\d{1,2}\.\d\.\d+)\.(?:pdf|docx?)|(?:anasayfa/MevzuatFihristDetayIframe|mevzuat)/?\?(?P<cited>(?:&?Mevzuat(?:No|Tur|Tertip)=\d+){3})))(?:#.*)?", re.I
+    _Form("tr", "tr", _ALL, _as("tr"), re.compile(
+        r"(?:tr/(?P<id>\d{1,2}\.\d\.\d+)|https?://(?:www\.)?mevzuat\.gov\.tr/MevzuatMetin/(?P<address>\d{1,2}\.\d\.\d+)\.(?:pdf|docx?))(?:#.*)?", re.I
+    )),
+    _Form("tr", "tr", _ALL, lambda part: f"tr/{part['kind']}.{part['series']}.{part['no']}", re.compile(  # its three fields in any order, each once
+        r"https?://(?:www\.)?mevzuat\.gov\.tr/(?:anasayfa/MevzuatFihristDetayIframe|mevzuat)/?\?"
+        r"(?=[^#]*MevzuatTur=(?P<kind>\d{1,2})(?!\d))(?=[^#]*MevzuatTertip=(?P<series>\d)(?!\d))(?=[^#]*MevzuatNo=(?P<no>\d+))(?:&?Mevzuat(?:No|Tur|Tertip)=\d+){3}(?:#.*)?", re.I
     )),
     # An act of Monaco by the end of its address: mc/code/code-civil, mc/loi/1963/03-16-729, mc/constitution.
-    ("mc", "mc", _ALL, re.compile(
+    _Form("mc", "mc", _ALL, _as("mc", str.lower), re.compile(
         r"(?:mc/|https?://(?:www\.)?legimonaco\.mc/(?:tnc/)?)(?P<id>constitution|code/[a-z0-9-]+|(?:loi|ordonnance-loi|ordonnance|arrete-[a-z]+|decision-[a-z]+|autre-texte-reglementaire)/\d{4}/\d\d-\d\d-[\w.-]+?)(?:@\d{4}\.\d\d\.\d\d)?/?(?:[?#].*)?", re.I
     )),
     # An act of Gibraltar by the end of its address, which closes with the number of its page: gi/employment-act-9.
-    ("gi", "gi", _ALL, re.compile(r"(?:gi/|https?://(?:www\.)?gibraltarlaws\.gov\.gi/legislations/)(?P<id>[a-z0-9-]*[a-z][a-z0-9-]*-\d+)(?:/version/\d\d-\d\d-\d{4})?/?(?:[?#].*)?", re.I)),
+    _Form("gi", "gi", _ALL, _as("gi", str.lower), re.compile(r"(?:gi/|https?://(?:www\.)?gibraltarlaws\.gov\.gi/legislations/)(?P<id>[a-z0-9-]*[a-z][a-z0-9-]*-\d+)(?:/version/\d\d-\d\d-\d{4})?/?(?:[?#].*)?", re.I)),
     # A chapter or subsidiary legislation of Malta. "Cap. 486" alone also names a law of Hong Kong, so the words "Laws of Malta" must stand there.
-    ("mt", "mt", _ALL, re.compile(
-        r"(?:mt/|https?://(?:www\.)?legislation\.mt/eli/)(?P<id>cap/\d+[a-z]?|sl/[\da-z]+\.\d+|const)(?:/\d{8})?(?:/(?:eng|mlt))?(?:/[a-z]+)?/?(?:[?#].*)?"
-        r"|(?:cap\.? *|chapter +)(?P<cited>\d+[a-z]?),? *(?:of +the +)?laws +of +malta", re.I
+    _Form("mt", "mt", _ALL, _as("mt", str.lower), re.compile(
+        r"(?:mt/|https?://(?:www\.)?legislation\.mt/eli/)(?P<id>cap/\d+[a-z]?|sl/[\da-z]+\.\d+|const)(?:/\d{8})?(?:/(?:eng|mlt))?(?:/[a-z]+)?/?(?:[?#].*)?", re.I
     )),
+    _Form("mt", "mt", _ALL, lambda part: f"mt/cap/{part['no'].lower()}", re.compile(r"(?:cap\.? *|chapter +)(?P<no>\d+[a-z]?),? *(?:of +the +)?laws +of +malta", re.I)),
     # The forms of other countries stand before this one, which would take any "xx/2001/55" for a UK act.
-    ("uk", "uk", _ALL, re.compile(
+    _Form("uk", "uk", _ALL, _number, re.compile(
         rf"(?:https?://(?:www\.)?legislation\.gov\.uk/)?(?:id/)?(?P<id>{_UK})(?P<provision>(?:/[\w.-]+)*?)"
         r"(?:/(?:\d{4}-\d\d-\d\d|enacted|made|adopted|contents|data\.\w+))*/?"
     )),
@@ -364,88 +433,12 @@ def recognise(text: str) -> Act | None:
     if region := named_in_a_region(text):
         code, number, provision = region
         return Act(code, code, _ALL, number, provision)
-    for jurisdiction, source, commands, form in _FORMS:
-        if found := form.fullmatch(text.strip()):
-            named = found.groupdict()
-            number = _written(source, named["id"] or named.get("address") or named.get("eli") or named.get("cited") or "")
-            provision = named.get("provision") or ""
-            return Act(jurisdiction, source, commands, number, "/" + provision.lstrip("/") if provision and number.startswith("us/usc/") else provision)
+    for form in _FORMS:
+        if found := form.pattern.fullmatch(text.strip()):
+            part = {name: value for name, value in found.groupdict().items() if value}
+            number, provision = form.written(part), part.get("provision", "")
+            return Act(form.jurisdiction, form.source, form.commands, number, "/" + provision.lstrip("/") if provision and number.startswith("us/usc/") else provision)
     return None
-
-
-def _written(source: str, number: str) -> str:
-    if source == "ch":  # by its number in the Swiss collection, or by its address when another act has taken the number over
-        return f"ch/{number}"
-    if source == "tw":
-        return f"tw/{number.upper()}"
-    if source == "au":
-        return f"au/{number.upper()}"
-    if source == "hk":
-        return f"hk/{number.lower() if '/' in number else number.upper()}"
-    if source in ("am", "at", "cr", "ee", "fi", "ge", "lu", "lv"):
-        return f"{source}/{number}"
-    if source == "cz":
-        if cited := re.match(r"(n?\d+)/(\d{4}) Sb\.(.*)", number, re.I):
-            number = f"{'sm/' if cited[3] else ''}{cited[2]}/{cited[1]}"
-        return "cz/" + number.lower().removeprefix("sb/")
-    if source == "dk":
-        cited = re.fullmatch(r"\D+(\d+) af \d\d/\d\d/(\d{4})", number)
-        return f"dk/{cited[2]}/{int(cited[1])}" if cited else f"dk/{number}"
-    if source == "sk":
-        cited = re.match(r"(\d+)/(\d{4})\s?Z", number, re.I)
-        return f"sk/{cited[2]}/{cited[1]}" if cited else f"sk/{number}"
-    if source == "no":
-        kind, day = re.fullmatch(r"(lov|for)\w*[/-](.+)", number, re.I).groups()
-        return f"no/{'lov' if kind.lower() == 'lov' else 'forskrift'}/{day.replace('/', '-')}"
-    if source == "se":
-        return f"se/{number.replace('-', ':')}"
-    if source == "de":
-        return f"de/{number.lower()}"
-    if source == "pl":
-        if packed := re.fullmatch(r"WDU(\d{4})\d{3}(\d{4})", number, re.I):
-            return f"pl/{packed[1]}/{int(packed[2])}"
-        parts = re.findall(r"\d+", number)
-        return f"pl/{parts[0]}/{int(parts[-1])}"
-    if source == "ie":
-        return f"ie/{number.lower()}"
-    if source == "li":
-        year, issue = re.search(r"(\d{4})(?:\.| Nr\.? ?|(?=\d{6}))(\d{1,3})", number, re.I).groups()
-        return f"li/{year}.{int(issue):03d}"
-    if source in ("de", "mx"):
-        return f"{source}/{number.lower()}"
-    if source == "mt":
-        return f"mt/{number.lower()}" if "/" in number or number.lower() == "const" else f"mt/cap/{number.lower()}"
-    if source == "gi":
-        return f"gi/{number.lower()}"
-    if source == "mc":
-        return f"mc/{number.lower()}"
-    if source == "tr":
-        if "=" in number:
-            told = {name.lower(): value for name, value in re.findall(r"Mevzuat(\w+)=(\d+)", number, re.I)}
-            number = f"{told.get('tur')}.{told.get('tertip')}.{told.get('no')}"
-        return f"tr/{number}"
-    if source == "jp":
-        return f"jp/{number.upper()}"
-    if source == "us":
-        if re.search(r"/usc|uscode|U\.? ?S\.? ?C|^\d+$", number, re.I):  # a title of the statutes, which never reads like one of the regulations
-            return "us/usc/" + str(int(re.search(r"(?:^|/t?|title)(\d{1,2})(?:$| )", number, re.I)[1]))
-        return "us/" + "/".join(re.fullmatch(rf"\D*(\d{{1,2}})\b.*?({_CFR_PART})", number, re.I).groups())
-    if source == "be":
-        return f"be/{number.upper()}"
-    if source == "ca":  # SOR and DORS, SI and TR are one collection in the two languages
-        kind, rest = re.fullmatch(r"(C\.R\.C|[A-Z]+)(.*)", number, re.I).groups()
-        kind = {"DORS": "SOR", "TR": "SI", "C.R.C": "CRC"}.get(kind.upper(), kind.upper())
-        return f"ca/{kind}-" + (re.search(r"\d+$", rest)[0] if kind == "CRC" else rest[1:].lower())
-    if source == "pt":
-        kind, _, rest = number.partition("/")
-        rest = re.sub(r"/(\d\d)$", r"/19\1", rest.upper())  # acts were numbered with two digits of the year until 1999
-        kind = kind.lower()
-        return f"pt/{next((name for name, code in PT_ELI.items() if code == kind), kind)}/{rest}"
-    if source not in ("boe", "eu"):
-        return number  # a form that knows several ways to write a number gives the usual one in the module of the country
-    number = number.upper()
-    # BOE writes the letter of a regional act small.
-    return number if source == "eu" or number.startswith("BOE-") else re.sub(r"-[A-Z]-", lambda letter: letter[0].lower(), number)
 
 
 def numbers(number: str) -> set[str]:

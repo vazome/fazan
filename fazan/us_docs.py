@@ -542,7 +542,7 @@ def _statute(asked: Asked, out: str) -> None:
     begins = re.search(rf"/STATUTE-{volume}-Pg(\d+)", address)
     if status != 200 or not body.lstrip().startswith(b"%PDF") or not begins:
         die(f"govinfo.gov gave no PDF for {name} at {address} (HTTP {status}); try again later", EXIT_UPSTREAM, tool=TOOL)
-    text, scan = _law.pdf_text(body, marks=True), int(volume) <= LAST_SCAN
+    text, scan = _law.pdf_text(body), int(volume) <= LAST_SCAN
     head = text[:3000]
     law = re.search(r"public law (\d{2,3})[-–—](\d{1,4})\b", head, re.I)
     day = next(iter(us.us_dates(re.sub(r"\b([A-Z][A-Z]+)\b", lambda m: m[0].capitalize(), " ".join(head[:400].split())))), "")

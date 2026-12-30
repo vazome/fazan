@@ -2922,7 +2922,7 @@ class Vermont(StateCase):
             '<li><a href="/statutes/chapter/06/011">Chapter 011: Stalls</a> <span>Contains: §§ 1101 - 1120</span></li></ul>'
         )
         self.site[f"{VERMONT}statutes/section/06/009/00977"] = self.html("<b>(Cite as: V.S.A. )</b>")
-        patch = mock.patch("fazan._law.pdf_text", lambda body, marks=False: body.decode().partition("\n")[2].replace("" if marks else UNSURE, ""))
+        patch = mock.patch("fazan._law.pdf_text", lambda body: body.decode().partition("\n")[2])
         patch.start()
         self.addCleanup(patch.stop)
 

@@ -247,7 +247,7 @@ class Section(Reader):
                 page = fetch(self.state, address, ttl_s=KEPT_S)
                 if page.status == 404:
                     continue
-                text = _law.pdf_text(page.body) if page.status == 200 and page.body.startswith(b"%PDF") else ""
+                text = self.act_pdf(page.body) if page.status == 200 and page.body.startswith(b"%PDF") else ""
                 if "EFFECTIVE DATE" not in text.upper():
                     self.broken(page, "no list of first days")
                 texts.append(text)

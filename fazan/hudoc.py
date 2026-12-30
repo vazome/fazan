@@ -237,7 +237,7 @@ def _hudoc_site_text(a: argparse.Namespace) -> None:
         )
         if status != 200 or not body.lstrip().startswith(b"%PDF"):
             die(f"{root} serves no PDF of {iid} to programs (HTTP {status}); open {citation_url} in a browser and store it with `fazan sources add`", EXIT_UPSTREAM if status >= 500 else EXIT_NOT_FOUND, tool=TOOL)
-        extracted = pdf_text(body, marks=True)
+        extracted = pdf_text(body)
         identity = _esc_identity(meta, extracted) if a.site == "esc" else _exec_cpt_identity(iid, title, extracted)
         _warn_identity(identity, iid)
         save_document(

@@ -43,7 +43,7 @@ def _download_of(record: dict[str, Any]) -> dict[str, Any]:
 def _text_of(path: Path) -> str:
     """The text of a saved file without our header; "" for a PDF that cannot be read in full."""
     if path.suffix == ".pdf":
-        return _law.pdf_text(path.read_bytes(), marks=True)
+        return _law.pdf_text(path.read_bytes())
     text = path.read_text(encoding="utf-8", errors="replace")
     _, sep, after = text.partition("\n---\n")
     return after if sep and path.suffix == ".md" else text
@@ -105,6 +105,7 @@ def _not_rechecked(again: Call) -> dict[str, Any]:
 
 
 def _finish(rows: list[dict[str, Any]]) -> None:
+    """The exit code. A row that is "skipped" is no failure, for a row beside it is checked in its place."""
     states = {row["state"] for row in rows}
     if "changed" in states:
         raise SystemExit(EXIT_BLOCKED)
@@ -256,7 +257,8 @@ def _recheck_directory(folder: Path) -> None:
                         raise Problem(f"{path} was changed after the download")
                     cmd = fresh_command(rec)
                     if rec.get("made_on_request"):  # with the time printed in it, so it is another file each time
-                        row = {"state": "not_rechecked", "why": "the office makes this file anew for each request: the text beside it is the one to compare"}
+                        beside = [f for f, r in manifest.items() if r.get("citation_url") == rec.get("citation_url") and not r.get("made_on_request")]
+                        row = {"state": "skipped", "why": f"the office makes this file anew for each request: {beside[0]} is the one to compare"} if beside else {"state": "not_rechecked", "why": "the office makes this file anew for each request, and the folder has no text of the same record to compare"}
                     elif cmd is None:
                         row = {"state": "not_rechecked", "why": f"no read-only command that can be replayed ({' '.join((rec.get('command') or ['unknown'])[:2])})"}
                     else:

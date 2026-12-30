@@ -18,6 +18,7 @@ from urllib.parse import urlencode, urljoin
 from fazan import _law, doubts
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info
 from fazan.const_courts import BELOW, OWN, TOOL, Court, Decision, Found, Page, Query, _absent, _unread
+from fazan.pdfium import Cuts
 
 IE = "https://judgments.courts.ie/judgments"
 IE_COURT = "courts of Ireland"
@@ -338,7 +339,7 @@ def _ie_read(ref: tuple[str, str, str]) -> Decision:
     status, body, headers, final = cached_get(pdf_url, timeout=90.0, ttl_s=_law.FRESH_S, min_interval_s=_INTERVAL, tool=TOOL)
     if status != 200 or not body.lstrip().startswith(b"%PDF"):
         die(f"the site of the {IE_COURT} answered HTTP {status} without a PDF, which says nothing about the decision; Fazan does not go around a refusal: {record.url}", EXIT_UPSTREAM, tool=TOOL)
-    lines = _paragraphs(_law.pdf_text(body))
+    lines = _paragraphs((cuts := Cuts()).plain(_law.pdf_text(body)))
     if sum(map(len, lines)) < 300:
         die(f"the PDF of {asked} holds pictures of pages and no text, so nothing was saved. A person can read it there: {pdf_url}", EXIT_UPSTREAM, tool=TOOL)
     # A line of the front can go on in the next one, so the opening is looked for in a few of them.
@@ -411,7 +412,7 @@ def _ie_read(ref: tuple[str, str, str]) -> Decision:
     several = len(record.files) > 1
     ask = f"{asked if record.citation else record.url} {f'#{file.number}' if several else ''}".strip()
     return Decision(
-        f"{asked}{f' ({file.judges})' if several and file.judges else ''}", record.day, file.label, [f"# {record.title}, {asked}, {record.court}", *out], Page(body, headers[RETRIEVED_AT], final), record.url, ".pdf",
+        f"{asked}{f' ({file.judges})' if several and file.judges else ''}", record.day, file.label, [f"# {record.title}, {asked}, {record.court}", *map(cuts.shown, out)], Page(body, headers[RETRIEVED_AT], final), record.url, ".pdf",
         fields={
             "court": f"{record.court} (Ireland)", "parties": record.title, "neutral_citation": record.citation or None, "judges": file.judges or None, "agreed": ", ".join(file.agree) or None, "result_on_page": record.result or None,
             "record_numbers": "; ".join(f"{k}: {v}" for k, v in record.records) or None, "published": record.published or None, "state_of_text": ", ".join(state) or None, "ask": ask,

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from unittest import mock
 import unittest
 
 import httpx
@@ -450,6 +451,13 @@ class TestImmigrationAppeals(CourtCase):
         self.assertEqual(self.check("a kite belongs to the person who sold the string")["result"], "blocked")
         self.assertIn("DISSENTING OPINION", " ".join(self.check("I would hold that a kite belongs to nobody at all")["warnings"]))
         self.assertEqual(self.check("A kite is no aircraft for the summary")["result"], "blocked")  # a headnote
+
+    def test_a_heading_that_a_line_end_cuts_is_found_and_a_cut_word_is_told(self) -> None:
+        with mock.patch.object(type(self), "PDF", self.PDF.replace("DISSENTING", "DIS[¬]SENTING").replace("nobody at all", "no wind[¬]mill at all")):
+            self.assertEqual(self.read(self.lists())[1][1]["separate_opinions"], 1)
+        r = self.check("I would hold that a kite belongs to no windmill at all")
+        self.assertEqual(r["result"], "passed", r)
+        self.assertIn("wind-mill at the end of a line", " ".join(r["warnings"]))
 
     def test_what_the_lists_say_of_a_later_decision_reaches_the_reader_and_the_check(self) -> None:
         _, rows, err = self.read(self.lists("(1) Matter of A-KITE-, 28 I&N Dec. 901 (BIA 2021), is overruled in its entirety."))

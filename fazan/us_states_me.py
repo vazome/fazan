@@ -236,7 +236,7 @@ class Section(Reader):
             made = str(int(year) + (number == "2"))
             address = self._general(year)[1].get(number, "") if number in "12" else ""
             page = fetch(self.state, address, ttl_s=KEPT_S) if address else None
-            text = _law.pdf_text(page.body) if page and page.status == 200 and page.body.startswith(b"%PDF") else ""
+            text = self.act_pdf(page.body) if page and page.status == 200 and page.body.startswith(b"%PDF") else ""
             named = re.search(rf"REVISOR.S REPORT {year}\s+Chapter {number}\b", text)
             own = [w for n, w in sections_of_act(text) if re.match(r"(?:Effective date|Retroactiv)", w) and (not parts or n.rpartition("-")[0] in {"", *parts})]
             return replace(c, made=made, starts=f"{made}1001" if named and not own else "", page=address or c.page, text="")

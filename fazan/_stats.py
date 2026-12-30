@@ -147,6 +147,20 @@ def words(text: str, what: str) -> list[str]:
     return out
 
 
+def code_of(text: str, codes: Iterable[str], where: str) -> str | None:
+    """The code of a list that a text names: the one written exactly so, or else the only one that differs from it in capitals. None: the list has
+    none. When several differ from it in capitals only, the run ends, for nothing tells which was meant."""
+    text, found = text.strip(), []
+    for code in dict.fromkeys(codes):
+        if code == text:
+            return code
+        if code.lower() == text.lower():
+            found.append(code)
+    if len(found) > 1:
+        stop(f"{text!r} can mean {' or '.join(found)} in {where}: write the one you mean with its capitals", EXIT_USAGE)
+    return found[0] if found else None
+
+
 def within(rows: list[Row], column: str, since: str | None, until: str | None, who: str) -> list[Row]:
     """The rows whose whole period lies between the two, for a publisher that does not cut the answer itself."""
     low, high = days(since)[0] if since else date.min, days(until)[1] if until else date.max

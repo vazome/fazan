@@ -20,6 +20,7 @@ from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT,
 from fazan.act import recognise
 from fazan.one_text import Change, Law, Provision, absent, add_parser as add_commands
 from fazan.passages import heading, is_note, note as note_of
+from fazan.pdfium import Cuts
 
 TOOL = "law"
 SITE = "https://www.diputados.gob.mx/LeyesBiblio/"
@@ -123,9 +124,9 @@ def _index() -> tuple[list[_Row], str]:
 # ---------------- the PDF ----------------
 
 
-def _lines(body: bytes, url: str) -> tuple[list[str], str]:
+def _lines(body: bytes, url: str, cuts: Cuts) -> tuple[list[str], str]:
     """(the lines of the PDF without the head and foot of its pages, the day of the last change that it names). Every page must be there."""
-    text = _law.pdf_text(body)
+    text = cuts.plain(_law.pdf_text(body))
     feet = re.findall(r"(?m)^[ \t]*(\d+) de (\d+)[ \t]*$", text)
     total = max((int(n) for _, n in feet), default=0)
     count = [int(n) for n, of in feet if int(of) == total]
@@ -535,7 +536,8 @@ def read(asked: str, article: str | None) -> Law:
     status, body, headers, _ = cached_get(url, timeout=120.0, ttl_s=_law.FRESH_S, min_interval_s=1.5, tool=TOOL)
     if status != 200 or not body.startswith(b"%PDF"):
         die(f"the Chamber of Deputies gave no PDF for {url} (HTTP {status}); try again later", EXIT_UPSTREAM, tool=TOOL)
-    lines, dated = _lines(body, url)
+    cuts = Cuts()
+    lines, dated = _lines(body, url, cuts)
     file = _file(lines, url, row.title)
     limits = [
         f"this is the Chamber's compilation, which has no earlier wordings, and only the Diario Oficial de la Federación counts. Its list goes up to the changes published on {_law._iso_date(fresh)}: "
@@ -558,10 +560,10 @@ def read(asked: str, article: str | None) -> Law:
         chosen = file.articles
     provisions = [_provision(a, file, begins, itself, row, link) for a in chosen]
     provisions = [
-        replace(p, coming=tuple(late), repealed="".join(reversed(over.groups())) if over else "", struck=p.struck or ("the list of laws says that it is repealed or invalid" if doubt else ""), open=(*p.open, *([doubt] if doubt else []), *([f"the head of the law tells of a judgment of the Supreme Court: {court[:400]!r}. See whether it is about {p.label}"] if court else [])))
+        replace(p, lines=tuple(map(cuts.shown, p.lines)), coming=tuple(late), repealed="".join(reversed(over.groups())) if over else "", struck=p.struck or ("the list of laws says that it is repealed or invalid" if doubt else ""), open=(*p.open, *([doubt] if doubt else []), *([f"the head of the law tells of a judgment of the Supreme Court: {court[:400]!r}. See whether it is about {p.label}"] if court else [])))
         for p in provisions
     ]
-    return Law(named.id, row.title, link, url, headers[RETRIEVED_AT], body, _law._today8(), "", tuple(provisions), one=bool(article), limits=tuple(limits), rules=_rules(provisions[0], file, row) if article else ())
+    return Law(named.id, row.title, link, url, headers[RETRIEVED_AT], body, _law._today8(), "", tuple(provisions), one=bool(article), limits=tuple(limits), rules=tuple((key, head, tuple(map(cuts.shown, rules))) for key, head, rules in _rules(provisions[0], file, row)) if article else ())
 
 
 def find_laws(query: str) -> list[dict[str, str]]:
