@@ -16,7 +16,7 @@ from typing import Iterator
 
 import httpx
 
-from fazan import cl, stats_bea, stats_census, stats_national, trademark, us_lower, us_states_ny
+from fazan import cl, fr, stats_bea, stats_census, stats_national, trademark, us_lower, us_states_ny
 from fazan._http import EXIT_BLOCKED, EXIT_OK, cache_dir, certificate_fault, make_client, repo_root
 
 SITES = {"Spain": "https://www.boe.es/robots.txt", "EU": "https://publications.europa.eu/robots.txt", "UK": "https://www.legislation.gov.uk/robots.txt", "Human rights court": "https://hudoc.echr.coe.int/robots.txt"}
@@ -135,6 +135,7 @@ def _keys() -> Iterator[Finding]:
     wanted.append(("Wayback Machine Save Page Now", ARCHIVE_KEYS, "Free Internet Archive account: https://archive.org/account/s3.php"))
     wanted.append(("Search of US federal courts (GovInfo)", (us_lower.KEY,), us_lower.GET_KEY))
     wanted.append(("Laws of Chile (Ley Chile)", (cl.KEY,), cl.GET_KEY))
+    wanted.append(("Laws of France (Légifrance, on PISTE)", fr.KEYS, fr.GET_KEY))
     wanted.append(("Laws of New York (Open Legislation)", (us_states_ny.KEY,), us_states_ny.GET_KEY))
     wanted.append(("More US labour statistics a day (BLS)", (stats_national.BLS_KEY,), f"Free (raises the daily limit from 25 to 500 requests): {stats_national.BLS_GET_KEY}"))
     wanted.append(("Figures of the US Census Bureau", (stats_census.KEY,), stats_census.GET_KEY))

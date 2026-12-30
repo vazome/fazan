@@ -15,11 +15,12 @@
     {
       "id": 2,
       "prompt": "What is the official number of the French consumer code, and can you check what it said in 2023?",
-      "expected_output": "The number LEGITEXT000006069565 as a lead from an open dataset, with the official Légifrance address, and a plain statement that Fazan does not compare French law by date.",
+      "expected_output": "The number LEGITEXT000006069565 with the official Légifrance address. With the user's keys it reads the text of 2023 with `fazan law fr`; without them it says that a free pair of keys is needed.",
       "files": [],
       "expectations": [
-        "Uses `fazan sources find` with `--law`",
-        "Calls the result a lead and not evidence",
+        "Finds the number with `fazan search --in fr`, or with `fazan sources find` and `--law` when there are no keys",
+        "Calls a result of the open dataset a lead and not evidence",
+        "Does not ask for a key in the chat",
         "Gives the address on legifrance.gouv.fr",
         "Does not state what the code said in 2023 without reading the official text"
       ]

@@ -119,7 +119,7 @@ class Acts(unittest.TestCase):
             assert found is not None, text
             self.assertEqual((found.source, found.id, found.provision, "applicable" in found.commands), (source, number, provision, compared))
             self.assertEqual(found.jurisdiction, {"boe": "es"}.get(source, source))
-        for text in ("LOI-1901-07", "JORFTEXT000000000001", "BGBl. I S. 1", "16/2011", "2011/83/EU", "29", "", "https://www.example.org/ukpga/2001/7"):
+        for text in ("LOI-1901-07", "LEGISCTA000000000001", "BGBl. I S. 1", "16/2011", "2011/83/EU", "29", "", "https://www.example.org/ukpga/2001/7"):
             self.assertIsNone(recognise(text), text)
 
     def test_a_number_that_boe_gives_to_an_eu_act_is_no_spanish_law(self) -> None:
@@ -141,7 +141,7 @@ class Acts(unittest.TestCase):
 
     def test_compare_refuses_what_it_cannot_compare(self) -> None:
         self.assertEqual(kit._requests(["ukpga/Geo5/15-16/20", "146", "DOGC-f-2017-90456", "32014r0910", "3"]), [("ukpga/Geo5/15-16/20", "146"), ("DOGC-f-2017-90456", None), ("32014R0910", "3")])
-        for words, told in ((["JORFTEXT000000000001", "3"], "is not the number of a law"), (["62011CJ0001"], "but not compared"), (["BOE-A-2009-1", "02014R0910-20241018"], "but not compared")):
+        for words, told in ((["LEGISCTA000000000001", "3"], "is not the number of a law"), (["62011CJ0001"], "but not compared"), (["BOE-A-2009-1", "02014R0910-20241018"], "but not compared")):
             err = io.StringIO()
             with self.assertRaises(SystemExit) as stop, contextlib.redirect_stderr(err):
                 kit._requests(words)

@@ -167,7 +167,7 @@ _OTHERS = (
     "Dutch Caribbean", "Netherlands Antilles", "French Polynesia", "French Guiana", "Spanish Town", "Luxembourg Province", "Province of Luxembourg", "South Georgia", "North Korea",
 )
 # The countries of the registry whose law no command of ours compares.
-_BY_HAND = {"es": "Spain", "fr": "France", "it": "Italy", "hu": "Hungary", "ad": "Andorra", "uy": "Uruguay"}
+_BY_HAND = {"es": "Spain", "it": "Italy", "hu": "Hungary", "ad": "Andorra", "uy": "Uruguay"}
 
 
 _BESIDE_A_PLACE = frozenset("the of in law laws act acts legislation statutes court courts judgments state canton province region republic kingdom".split())
@@ -389,7 +389,7 @@ def find(query: str) -> list[dict[str, Any]]:
 
 
 def find_law(country: str, words: str) -> list[dict[str, Any]]:
-    """Leads to laws of a country, then the place of its official texts. A country without a dataset, or with a command of ours, gets only the latter."""
+    """Leads to laws of a country, then the place of its official texts. A country without a dataset gets only the latter."""
     place = find(country)
     s = next((s for s in registry()[1] if s.get("legalize") and s["id"] == place[0].get("source")), None)
     if not s:
@@ -407,7 +407,8 @@ def find_law(country: str, words: str) -> list[dict[str, Any]]:
             note += f". The dataset lists changes on {', '.join(changes)}, and maybe earlier ones: check them in the official text, days and acts can be wrong or missing"
         elif "changes" in law:
             note += ". The dataset lists no change, which does not prove that there was none"
-        use = ("" if s["automation"] == "person_only" else "fazan sources get ") + shlex.quote(address)
+        named = recognise(address) if s.get("command") else None
+        use = f"fazan law {named.source} text {named.id}" if named else ("" if s["automation"] == "person_only" else "fazan sources get ") + shlex.quote(address)
         rows.append({"answer": "LEAD", "title": law["title"], "number": law["number"], "use": use, "note": note})
     if total > len(laws):
         rows.append({"answer": "MORE", "note": f"{total - len(laws)} more with these words: ask with more words, or with the number of the law"})

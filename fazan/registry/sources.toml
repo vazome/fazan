@@ -2291,13 +2291,14 @@ checked = 2026-12-27
 id = "fr/laws"
 bodies = ["fr-law"]
 url = "https://www.legifrance.gouv.fr/"
-holds = "French law with earlier wordings"
+command = "fazan search --in fr <words>, then fazan compare <number> <article>"
+holds = "Codes, laws, ordinances and decrees of France in every version that Légifrance keeps, with the first and last day of each article, the acts that changed it and what those acts say on older cases. Needs a free pair of keys in PISTE_CLIENT_ID and PISTE_CLIENT_SECRET. No acts that stand in the Journal officiel alone"
 law = true
 legalize = "fr"
 automation = "person_only"
-reason = "answers programs with an empty page"
+reason = "the pages of the site show programs a human check: the command asks the publisher's own API"
 routes = ["shared-browser", "user"]
-checked = 2026-12-25
+checked = 2026-12-30
 
 [[source]]
 id = "fr/constitutional-council"
