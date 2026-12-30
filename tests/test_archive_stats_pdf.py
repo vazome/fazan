@@ -147,7 +147,7 @@ class SaveTest(Case):
     def _save(self, handler) -> tuple[int, list[dict], str]:
         self.transport(archive, handler)
         with mock.patch.object(archive, "rate_limit", return_value=True):
-            return self.run_cli(archive.main, "save", "https://example.org/p", "--out", self.out)
+            return self.run_cli(archive.main, "save", "https://example.org/p", "--out", self.out, "--json")
 
     def test_accepted_job_prints_one_record(self) -> None:
         code, records, err = self._save(lambda r: httpx.Response(200, json={"job_id": "spn2-1", "echo": "AKEY:SKEY"}))

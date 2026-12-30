@@ -40,6 +40,7 @@ PLAIN_NOTE = "L 2020-02-03/07, art. 5, 003; En vigueur : 01-03-2020"
 
 
 class Belgian(CountryCase):
+    not_alone = ("Art. 1",)  # this page of an old version has it no more
     module = be
     act, article = f"be/{HARBOUR}", "2"
 

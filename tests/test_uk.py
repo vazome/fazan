@@ -88,7 +88,7 @@ class Uk(unittest.TestCase):
         from fazan import law
 
         out, err = io.StringIO(), io.StringIO()
-        with mock.patch("sys.argv", ["law", "uk", *args, "--out", str(self.dir / "sources")]), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with mock.patch("sys.argv", ["law", "uk", *args, "--out", str(self.dir / "sources"), "--json"]), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             law.main()
         record = json.loads(out.getvalue().splitlines()[-1])
         return record, (self.dir / "sources" / Path(str(record["path"])).name).read_text()

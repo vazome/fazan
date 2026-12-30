@@ -45,7 +45,7 @@ homepage = "https://www.ecoi.net"
 
 [[body]]
 id = "es-boe"
-names = ["Boletín Oficial del Estado", "BOE", "Spain", "España", "Agencia Estatal Boletín Oficial del Estado"]
+names = ["Boletín Oficial del Estado", "BOE", "Spain", "España", "Spanish", "Agencia Estatal Boletín Oficial del Estado"]
 homepage = "https://www.boe.es"
 
 [[body]]
@@ -145,7 +145,7 @@ homepage = "https://treaties.un.org"
 
 [[body]]
 id = "de-law"
-names = ["Gesetze im Internet", "German federal law", "Germany", "German", "Deutschland"]
+names = ["Gesetze im Internet", "German federal law", "Germany", "German", "Deutschland", "Federal Republic of Germany"]
 homepage = "https://www.gesetze-im-internet.de"
 
 [[body]]
@@ -155,7 +155,7 @@ homepage = "https://testphase.rechtsinformationen.bund.de"
 
 [[body]]
 id = "uk-law"
-names = ["legislation.gov.uk", "UK legislation", "United Kingdom", "UK", "England", "Scotland", "Wales", "British"]
+names = ["legislation.gov.uk", "UK legislation", "United Kingdom", "UK", "England", "Scotland", "Wales", "Northern Ireland", "Great Britain", "Britain", "British"]
 homepage = "https://www.legislation.gov.uk"
 
 [[body]]
@@ -185,7 +185,7 @@ homepage = "https://www.gov.uk/cma-cases"
 
 [[body]]
 id = "us-gpo"
-names = ["GovInfo", "US Government Publishing Office", "United States", "USA"]
+names = ["GovInfo", "US Government Publishing Office", "United States", "USA", "US", "U.S.", "United States of America", "America", "American"]
 homepage = "https://www.govinfo.gov"
 
 [[body]]
@@ -210,7 +210,7 @@ homepage = "https://www.nycourts.gov/reporter/"
 
 [[body]]
 id = "us-il-courts"
-names = ["Illinois Courts", "Supreme Court of Illinois", "Illinois Supreme Court", "Illinois Appellate Court", "Illinois Official Reports"]
+names = ["Illinois Courts", "Illinois", "Supreme Court of Illinois", "Illinois Supreme Court", "Illinois Appellate Court", "Illinois Official Reports"]
 homepage = "https://www.illinoiscourts.gov"
 
 [[body]]
@@ -235,7 +235,7 @@ homepage = "https://case.law"
 
 [[body]]
 id = "ca-justice"
-names = ["Department of Justice Canada", "Justice Laws Website", "Canada", "Ministère de la Justice du Canada"]
+names = ["Department of Justice Canada", "Justice Laws Website", "Canada", "Canadian", "Ministère de la Justice du Canada"]
 homepage = "https://laws-lois.justice.gc.ca"
 
 [[body]]
@@ -255,7 +255,7 @@ homepage = "https://web2.gov.mb.ca/laws"
 
 [[body]]
 id = "au-register"
-names = ["Federal Register of Legislation", "Australia", "Office of Parliamentary Counsel (Australia)", "Commonwealth of Australia"]
+names = ["Federal Register of Legislation", "Australia", "Australian", "Office of Parliamentary Counsel (Australia)", "Commonwealth of Australia"]
 homepage = "https://www.legislation.gov.au"
 
 [[body]]
@@ -295,7 +295,7 @@ homepage = "https://www.legislation.vic.gov.au"
 
 [[body]]
 id = "hk-elegislation"
-names = ["Hong Kong e-Legislation", "Hong Kong", "HKeL", "Department of Justice (Hong Kong)", "Hong Kong SAR", "Laws of Hong Kong"]
+names = ["Hong Kong e-Legislation", "Hong Kong", "香港", "HKeL", "Department of Justice (Hong Kong)", "Hong Kong SAR", "Laws of Hong Kong"]
 homepage = "https://www.elegislation.gov.hk"
 
 [[body]]
@@ -545,7 +545,7 @@ homepage = "https://www.tribunalconstitucional.pt"
 
 [[body]]
 id = "pt-law"
-names = ["Diário da República", "Portugal", "Portuguese"]
+names = ["Diário da República", "Portugal", "Portuguese", "Portuguese Republic"]
 homepage = "https://diariodarepublica.pt"
 
 [[body]]
@@ -555,7 +555,7 @@ homepage = "https://uitspraken.rechtspraak.nl"
 
 [[body]]
 id = "nl-law"
-names = ["Basiswettenbestand", "Wettenbank", "Netherlands", "Dutch", "Nederland"]
+names = ["Basiswettenbestand", "Wettenbank", "Netherlands", "Holland", "Dutch", "Nederland"]
 homepage = "https://wetten.overheid.nl"
 
 [[body]]
@@ -575,7 +575,7 @@ homepage = "https://www.ris.bka.gv.at"
 
 [[body]]
 id = "at-wien-law"
-names = ["Vienna", "Wien"]
+names = ["Vienna", "Wien", "Land Wien"]
 homepage = "https://www.ris.bka.gv.at/Land/"
 
 [[body]]
@@ -625,7 +625,7 @@ homepage = "https://www.gesetze.li"
 
 [[body]]
 id = "ie-law"
-names = ["Irish Statute Book", "Law Reform Commission of Ireland", "Ireland", "Irish", "Éire"]
+names = ["Irish Statute Book", "Law Reform Commission of Ireland", "Ireland", "Republic of Ireland", "Irish", "Éire"]
 homepage = "https://www.irishstatutebook.ie"
 
 [[body]]
@@ -3307,7 +3307,7 @@ checked = 2026-12-27
 
 [[body]]
 id = "ge-law"
-names = ["Legislative Herald of Georgia", "Georgia", "Georgian", "Matsne", "საქართველოს საკანონმდებლო მაცნე", "საქართველო"]
+names = ["Legislative Herald of Georgia", "Georgia", "Republic of Georgia", "Georgian", "Matsne", "საქართველოს საკანონმდებლო მაცნე", "საქართველო"]
 homepage = "https://matsne.gov.ge"
 
 [[source]]
@@ -3382,7 +3382,7 @@ checked = 2026-12-27
 
 [[body]]
 id = "tr-law"
-names = ["Mevzuat Bilgi Sistemi", "Turkey", "Türkiye", "Turkish law", "Resmî Gazete"]
+names = ["Mevzuat Bilgi Sistemi", "Turkey", "Türkiye", "Turkish", "Turkish law", "Resmî Gazete"]
 homepage = "https://www.mevzuat.gov.tr"
 
 [[source]]
@@ -3397,7 +3397,7 @@ checked = 2026-12-28
 
 [[body]]
 id = "mc-law"
-names = ["Legimonaco", "Monaco", "Principauté de Monaco", "Monégasque law", "Journal de Monaco"]
+names = ["Legimonaco", "Monaco", "Principality of Monaco", "Principauté de Monaco", "Monégasque law", "Journal de Monaco"]
 homepage = "https://legimonaco.mc"
 
 [[source]]
@@ -3427,7 +3427,7 @@ checked = 2026-12-28
 
 [[body]]
 id = "mt-law"
-names = ["Laws of Malta", "Malta", "Maltese law", "Government Gazette of Malta"]
+names = ["Laws of Malta", "Malta", "Maltese", "Maltese law", "Government Gazette of Malta"]
 homepage = "https://legislation.mt"
 
 [[source]]

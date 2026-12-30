@@ -77,6 +77,8 @@ cd studies/consumer-rule
 fazan law boe text BOE-A-2007-20555 --article 102
 ```
 
+It prints the words with the notes of the editors, and names the transitional and final provisions of the law that it did not print. Several articles go in one call: `--article "102,103"`.
+
 For another country, US state, or region, replace `boe` with its code (for example `fazan law uk text ukpga/2015/15 --article 9`).
 
 ### Search other countries, the EU, or the UK
@@ -171,10 +173,14 @@ Most statutes and court judgments need no keys. Free keys are needed for tradema
 | `DEPENDS ON THE DATE` | Multiple versions or a deferred start date. Read the listed transitional rules and quote the deciding sentence with `#rule` |
 | `NOT KNOWN` | Part of the history could not be read. Never treat this as `SAME WORDING` |
 | `[3 lines as on ...]` | Unchanged since the named earlier date, where the full lines are printed |
-| `NOT SHOWN` | Output exceeded terminal height; read the complete text in `compared.txt` at the line number shown in the top table |
+| `NOT SHOWN` | Output exceeded terminal height; read the complete text in the file it names, at the line number shown in the top table |
 | `Cite:` | Markdown link to place next to a quotation |
 | `OPEN POINT` | Issue a program cannot resolve. Investigate it, or note in `answer.md` that it remains open beside its `#gap-...` link |
 | `COURT RULING` | A court annulled or narrowed part of the article. Quote that note with `#annulment`, or cite the judgment directly |
+
+### The receipt of a saved file
+
+A command that saves a file ends with one line of JSON: the path, the state of the act, its number, the date, and the address to cite. Any other field in it is there because something is not as usual, such as `"official": false` or a list of `gaps`. `--json` prints the full record, which also stands in `manifest.jsonl` beside the file.
 
 ### `fazan check` outputs
 

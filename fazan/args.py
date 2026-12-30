@@ -18,6 +18,12 @@ _WORDS = {"id": "its number or code, as `search` gives it", "query": "the words 
 class Parser(argparse.ArgumentParser):
     typed: list[str] = []
 
+    def add_argument(self, *names: Any, **how: Any) -> Any:  # type: ignore[override]
+        made = super().add_argument(*names, **how)
+        if "--out" in names and not self.prog.endswith(" deadline"):  # a deadline prints no receipt
+            super().add_argument("--json", action="store_true", help="print the full record of each saved file, as in manifest.jsonl, and not only its receipt")
+        return made
+
     def parse_known_args(self, args: Any = None, namespace: Any = None) -> Any:  # type: ignore[override]
         self.typed = list(sys.argv[1:] if args is None else args)
         return super().parse_known_args(args, namespace)

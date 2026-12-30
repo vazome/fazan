@@ -20,7 +20,7 @@ Run archive commands via `fazan archive --help` from the active study folder (`s
 ## 1. Local CLI (`archive`)
 - **Find captures (Wayback CDX):**
   - `fazan archive cdx "example.com/path*" [--subdomains] [--from 2015] [--to 2022] [--mime pdf] [--grep "tarifa|precio"] [--all-captures] [--limit 100]`
-  - Writes clean TSV (`timestamp`, `original`, `status`, `mimetype`, `digest`, `raw_url`) to `--out` and prints a 1-line JSON summary.
+  - Writes clean TSV (`timestamp`, `original`, `status`, `mimetype`, `digest`, `raw_url`) to `--out` and prints its receipt, one line of JSON.
 - **Download exact archived file (no Wayback toolbar / link rewriting):**
   - `fazan archive fetch <url> [timestamp] [--extract-text] [--out ./sources]`
   - Fetches `https://web.archive.org/web/<ts>id_/<url>` so HTML, PDF, JSON, and XML bytes are uncorrupted; `--extract-text` also emits a clean Markdown copy via `trafilatura`.
@@ -36,6 +36,6 @@ Run archive commands via `fazan archive --help` from the active study folder (`s
 - Avoid `timetravel.mementoweb.org` (offline) and scripted scraping of `archive.ph` (anti-bot gated—check `https://archive.ph/newest/<url>` manually or via `agent-browser` only if Wayback + Arquivo.pt have no capture).
 
 ## 3. Checking & Citation Standards
-- Record **both** the original URL and the exact timestamped Wayback/Arquivo.pt citation URL (`citation_url`) plus SHA-256 hash from the CLI JSON output.
+- Record **both** the original URL and the exact timestamped Wayback/Arquivo.pt citation URL (`citation_url`) plus the SHA-256 hash (`--json` prints it, and `sources/manifest.jsonl` holds it).
 - Check capture timestamps against claimed publication dates (an archive timestamp proves the content existed *no later than* that date, not when it was first posted).
 - For JavaScript-rendered archived pages where raw `id_` HTML is an empty shell, open `https://web.archive.org/web/<ts>if_/<url>` with `agent-browser` first (if it cannot reach or capture the page, the skill `fazan-legal-sources` says what to do with a page that blocks you).

@@ -65,7 +65,7 @@ class TestEcoi(unittest.TestCase):
 
         out, err, code = io.StringIO(), io.StringIO(), 0
         with tempfile.TemporaryDirectory() as tmp:
-            argv = ["coi", "ecoi", *args, *(["--out", f"{tmp}/out"] if args[0] == "text" else [])]
+            argv = ["coi", "ecoi", *args, *(["--out", f"{tmp}/out", "--json"] if args[0] == "text" else [])]
             with (
                 mock.patch.dict(os.environ, {"XDG_CACHE_HOME": f"{tmp}/cache"}),
                 mock.patch.object(sys, "argv", argv),

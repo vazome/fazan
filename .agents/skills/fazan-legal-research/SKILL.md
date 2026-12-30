@@ -27,7 +27,7 @@ fazan check                                                  # after writing ans
 Pick the route that fits what the user gave you:
 
 - **Dated case (default):** `fazan new` -> `search` -> `compare` -> `deadline` (for any time limit) -> write `answer.md` -> `check` (+ `review` and `check --require-review` when money, housing, a penalty, a court filing, or a deadline is at stake).
-- **General question (`--general`):** today's law without dated case facts (`fazan new topic --general`, then `fazan law ... text`).
+- **General question (`--general`):** today's law without dated case facts (`fazan new topic --general`, then `fazan law ... text <number> --article 5,7`, which prints the words and names the rules on time: read those that can touch the question).
 - **Audit an existing draft (`review-only`):** the user supplies a draft, letter, or legal note to check. Save their original untouched as `draft.md` (never silently rewrite it), run `fazan new` + `compare` + `deadline` for every rule and date it relies on, and write a sentence-by-sentence audit in `answer.md` (`supported` / `partly` / `wrong` / `no source`). Refer to draft sentences by number or paraphrase without double quotes or `>` (reserve quotation marks strictly for verbatim quotes from official sources; naming `draft.md` is allowed), then run `fazan check`.
 
 **Never silently drop a requested source, date, or check.** Disclosing a limit does not waive a check that could have been run.
@@ -64,7 +64,7 @@ Copy it, and tick a step only when it is done:
 
 ## 3. Compare the dates
 
-`fazan compare` takes several laws, each followed by its articles (EU law: `--lang ENG`, `SPA` or `FRA`). Ask for everything in one call, and only for provisions you may use; an act that BOE has not consolidated (many instructions and orders) is compared whole, with no article. For several articles it prints a table of the results first. What does not fit on the screen is named under `NOT SHOWN` and is in `compared.txt`, at the line given in the table: read it there. It saves one file per article and prints the words on each date (for a later wording, only what changed), the link to cite, and:
+`fazan compare` takes several laws, each followed by its articles (EU law: `--lang ENG`, `SPA` or `FRA`). Ask for everything in one call, and only for provisions you may use; an act that BOE has not consolidated (many instructions and orders) is compared whole, with no article. For several articles it prints a table of the results first. Each comparison has a file of its own, named in its first line: what `NOT SHOWN` leaves out is there, at the line given in the table. Search in that file; `compared.txt` only lists the comparisons. It saves one file per article and prints the words on each date (for a later wording, only what changed), the link to cite, and:
 
 - **SAME WORDING:** the same words on every date. This does not say that the rule applied: read the notes, and add the date of an earlier offence, contract or application that can decide.
 - **DOUBT:** the printed words may not be the law (BOE's text is out of date, or a court suspended or annulled part). Read the open point below it before you rely on them.
@@ -76,6 +76,8 @@ Copy it, and tick a step only when it is done:
 Check by hand what no program sees: silent repeal, and in penalty law a later more favourable law. If no rule says which cases the new law covers, use the defaults in [references/answering.md](references/answering.md).
 
 ## 4. Look for what speaks against you
+
+**Before you write yes or no, look for an exception**, first in the other sentences of the same article, then in the articles near it and in newer acts: did one apply on that day, and since when? Tell the general rule and the exception apart. An exception whose conditions the facts do not meet does not count: say which condition is missing.
 
 Search for exceptions, contrary judgments and later amendments, Strasbourg in English and French. Only the operative part and the court's own reasoning count; a dissent, a party's argument, the judgment under appeal or an Advocate General's opinion does not.
 

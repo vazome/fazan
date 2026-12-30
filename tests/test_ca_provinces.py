@@ -59,6 +59,7 @@ AMENDING = """<div><p class="headnote">Commencement</p><p class="Psection">2 (1)
 
 
 class ProvinceCase(CountryCase):
+    not_alone = ("Section 3-5",)  # repealed together, asked for one by one
     module = ca_provinces
 
     def verdict(self, record: dict[str, object], claim: str, *days: str) -> str:

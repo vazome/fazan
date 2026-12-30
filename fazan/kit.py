@@ -42,7 +42,8 @@ EXIT_NOT_FOUND = 3
 
 TOOL = "fazan"
 CASE = "case.toml"
-COMPARED = "compared.txt"
+COMPARISONS = "compared"  # the folder with one file for each comparison
+COMPARED = "compared.txt"  # only the list of them: a search for words here must not find an old comparison and take it for the new one
 MODULES = {"law": "law", "sources": "sources", "coi": "coi", "stats": "stats", "archive": "archive", "pdf-extract": "pdf_extract", "evidence": "evidence"}
 
 
@@ -189,6 +190,10 @@ def _country(said: str) -> str:
         print(_places_table())
         raise SystemExit(EXIT_OK)
     code = next((c.code for c in PLACES.values() if low in (c.code, c.name.lower())), "")
+    if not code:
+        from fazan.sources import place_code
+
+        code = place_code(said)  # Holland, NRW, Zurich
     if not code:
         import difflib
 
@@ -407,6 +412,55 @@ def describe(folder: Path, record: dict[str, Any], told: set[tuple[str, str]]) -
     return "\n".join(out)
 
 
+_LIST = "This is only a list, the newest first. The words of the law are in the files it names."
+
+
+def _save_comparison(folder: Path, asked: list[tuple[str, str | None]], events: dict[str, str], lang: str, table: list[str], text: list[str]) -> tuple[Path, list[str]]:
+    """(the file of this comparison, its lines). Its name shows the acts, articles and dates, so that no comparison takes the place of another one: also not when
+    the same one finds something else, as after a site did not answer. The table stands behind the first line."""
+    from fazan._http import safe_filename
+
+    acts: dict[str, list[str]] = {}
+    for act, article in asked:
+        acts.setdefault(act, []).append(article or "whole")
+    named = [f"{act}_{'-'.join(articles)}" for act, articles in acts.items()]
+    days = sorted(set(events.values()))
+    request = hashlib.sha256(json.dumps([asked, sorted(events.items()), lang if any(re.match(r"[234]\d{4}[A-Z]", act) for act in acts) else ""]).encode()).hexdigest()[:6]
+    name = f"{safe_filename('_'.join(named[:2]) + (f'_and_{len(named) - 2}_more' if len(named) > 2 else ''), 80)}_{'_'.join(map(_iso_date, days[:2]))}{f'_to_{_iso_date(days[-1])}' if len(days) > 2 else ''}_{request}"
+    place = folder / COMPARISONS
+    place.mkdir(exist_ok=True)
+    for turn in range(1, 1000):
+        file = place / f"{name}{f'_{turn}' if turn > 1 else ''}.txt"
+        first = f"Comparison of {date.today().isoformat()}, in {file}. Dates: {', '.join(f'{n} {_iso_date(d)}' for n, d in events.items())}, today. Compared: {'; '.join(f'{act} {', '.join(articles)}' if articles != ['whole'] else act for act, articles in acts.items())}"
+        lines = [first, *table, "", *text]
+        whole = "\n".join(lines) + "\n"
+        try:
+            with file.open("x", encoding="utf-8") as fh:
+                fh.write(whole)
+            break
+        except FileExistsError:
+            if file.read_text(encoding="utf-8") == whole:  # the same comparison with the same result, on the same day
+                os.utime(file)
+                break
+    _list_comparisons(folder, events)
+    return file, lines
+
+
+def _list_comparisons(folder: Path, events: dict[str, str]) -> None:
+    listed = folder / COMPARED
+    if listed.is_file() and not listed.read_text(encoding="utf-8").startswith(_LIST):  # from a version that kept the last comparison here
+        os.replace(listed, folder / COMPARISONS / "from_an_older_version.txt")
+    dates = f" Dates: {', '.join(f'{n} {_iso_date(d)}' for n, d in events.items())}, today. "
+    lines = [_LIST]
+    for file in sorted((folder / COMPARISONS).glob("*.txt"), key=lambda f: (f.stat().st_mtime_ns, f.name), reverse=True):
+        with file.open(encoding="utf-8") as fh:
+            first = fh.readline().rstrip()
+        lines.append(first + ("" if dates in first else f"  [IN {file.name}, WITH OTHER DATES THAN {CASE} HAS NOW: compare again]"))
+    tmp = listed.with_name(f".{COMPARED}.{os.getpid()}.tmp")
+    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    os.replace(tmp, listed)
+
+
 def cmd_compare(a: argparse.Namespace) -> None:
     folder = Path(a.case)
     events, general = read_case(folder)
@@ -415,7 +469,7 @@ def cmd_compare(a: argparse.Namespace) -> None:
     asked = _requests(a.what)
     dates = [part for name, day in events.items() for part in ("--event", f"{name}={_iso_date(day)}")]
 
-    from fazan import _http, law
+    from fazan import _http, article as article_names, law
     from fazan.applicable import gap_id
 
     def one(request: tuple[str, str | None]) -> tuple[dict[str, Any] | None, list[str], int]:
@@ -424,7 +478,8 @@ def cmd_compare(a: argparse.Namespace) -> None:
         kind = recognise(act).source
         run = law.run([kind, "applicable", act, *(["--article", article] if article else []), *dates, *(["--lang", a.lang] if kind == "eu" else [])], out=folder / "sources")
         if run.code:
-            return None, [run.error, *(line for line in run.said if line != run.error)], run.code
+            near = article_names.nearest(kind, act, article, run, law.run)
+            return None, [run.error, *(line for line in run.said if line != run.error), *near], run.code
         record = {**run.records[-1]}
         record["path"] = f"sources/{Path(record['path']).name}"
         # Its open points are in the comparison already, and a wait for a site is over.
@@ -446,15 +501,13 @@ def cmd_compare(a: argparse.Namespace) -> None:
         result = lines[1].partition(":")[0].partition(" on every date")[0] if record else lines[1]
         table.append(" ".join(filter(None, asked[n])) + f": {result}" + (f"; open points: {len(record['gaps'])}" if record and record.get("gaps") else "") + f"; line {len(asked) + 3 + sum(map(len, parts))}")
         parts.append([*lines, ""])
-    head = [f"Dates: {', '.join(f'{n} {_iso_date(d)}' for n, d in events.items())}, today", *table, ""] if len(asked) > 1 else []
     # The whole goes to a file too: what does not fit on the screen can be read there, at the line given in the table.
-    whole = folder / COMPARED
-    lines = [*head, *(line for part in parts for line in part)]
-    whole.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    table = table if len(asked) > 1 else []
+    whole, lines = _save_comparison(folder, asked, events, a.lang, table, [line for part in parts for line in part])
     left = (SCREEN_FAILED if worst else SCREEN) - 300  # for the last line
     for at, line in enumerate(lines, 1):
         left -= len(line) + 1
-        if left < 0 and at > len(head):
+        if left < 0 and at > len(table) + 2:
             print(f"NOT SHOWN, the screen is full: read the rest in {whole} from line {at} of {len(lines)}")
             break
         print(line)

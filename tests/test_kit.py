@@ -130,13 +130,50 @@ class Kit(unittest.TestCase):
             self.assertLess(len(out), 30000)
             self.assertIn("BOE-A-2009-1 59: DEPENDS ON THE DATE; open points: 1", out.split("===")[0])
             self.assertIn("NOT SHOWN", out)
-            whole = (self.case / "compared.txt").read_text().splitlines()
+            whole = Path(out.partition(", in ")[2].partition(". Dates:")[0]).read_text().splitlines()
             for article, line in kit.re.findall(r"^BOE-A-2009-1 (\d+): .*; line (\d+)$", out, kit.re.M):
                 self.assertTrue(whole[int(line) - 1].startswith(f"=== BOE-A-2009-1, Article {article}:"), article)
             code, out, _ = self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", *articles, "99")
         self.assertEqual(code, EXIT_NOT_FOUND)
         self.assertLess(len(out), 14000)
         self.assertIn("FAILED: no article '99'", out.split("===")[0])
+
+    def test_a_comparison_never_takes_the_place_of_another(self) -> None:
+        """An agent searched compared.txt for the words of the first law, and the second comparison had written another law there."""
+        self.run_kit("new", self.case, "order=2025-12-02")
+        record = self.store()
+        answers = {"1": Call([{**record, "article": "1"}]), "2": Call([{**record, "article": "2"}])}
+        saved = lambda out: Path(out.partition(", in ")[2].partition(". Dates:")[0])  # noqa: E731
+        with mock.patch("fazan.law.run", side_effect=lambda args, out: answers[args[4]]):
+            first, second, again = (saved(self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", n)[1]) for n in ("1", "2", "1"))
+            self.assertEqual(first, again, "the same comparison has the same file")
+            self.assertRegex(first.name, r"^BOE-A-2009-1_1_2025-12-02_\w{6}\.txt$")
+            self.assertIn("=== BOE-A-2009-1, Article 1:", first.read_text())
+            self.assertIn("=== BOE-A-2009-1, Article 2:", second.read_text())
+            words = first.read_text()
+            answers["1"] = Call(code=EXIT_NOT_FOUND, error="the site did not answer")
+            failed = saved(self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "1")[1])
+            self.assertNotEqual(failed, first)
+            self.assertEqual(first.read_text(), words)
+            listed = (self.case / "compared.txt").read_text()
+            self.assertNotIn("===", listed)
+            self.assertNotIn("un mes", listed)
+            self.assertEqual([line.partition(", in ")[2].partition(". Dates:")[0] for line in listed.splitlines()[1:]], [str(failed), str(first), str(second)])
+            (self.case / "case.toml").write_text("[events]\norder = 2025-12-03\n")
+            answers["1"] = Call([{**record, "article": "1"}])
+            other = saved(self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "1")[1])
+        self.assertNotEqual(other, first)
+        listed = (self.case / "compared.txt").read_text().splitlines()
+        self.assertNotIn("WITH OTHER DATES", listed[1])
+        self.assertTrue(all("WITH OTHER DATES THAN case.toml HAS NOW" in line for line in listed[2:]), listed)
+
+    def test_a_comparison_of_an_older_version_is_kept(self) -> None:
+        self.run_kit("new", self.case, "order=2025-12-02")
+        (self.case / "compared.txt").write_text("=== BOE-A-2001-1, Article 5\nold words\n")
+        with mock.patch("fazan.law.run", return_value=Call([self.store()])):
+            self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29")
+        self.assertIn("old words", (self.case / "compared/from_an_older_version.txt").read_text())
+        self.assertNotIn("old words", (self.case / "compared.txt").read_text())
 
     def test_long_words_are_cut_with_a_notice(self) -> None:
         self.assertEqual(kit._shown("short", "f.md", 3), "short")

@@ -1,18 +1,21 @@
 """Find and download official laws, court decisions, treaties, open data, and trademark records.
 
-Full texts are saved to --out (default: ./sources), with one JSON record printed per saved file.
+Full texts are saved to --out (default: ./sources), and the last line printed for each file is its receipt: path, state, date, and whatever is not as usual (--json: the full record).
+`text ... --article 5,7` also prints the words of these provisions, with their notes, and names the transitional and final ones.
 Not sure which command to use? Run `fazan sources find "<country, court, or law number>"`.
 """
 from __future__ import annotations
 
 import argparse
+from functools import partial
 import importlib
 from pathlib import Path
+import sys
 import textwrap
 
 from lxml import etree
 
-from fazan import at_courts, boe, boe_applicable, const_courts, courts, de_courts, eba_qa, efta_court, es_sources, eu, eu_applicable, eu_extra, fr_courts, hudoc, icj, nl_courts, open_data, run_cli, trademark, treaty_status, uk_tribunals, un_law, us_cases, us_courts, us_data, us_docs, us_states
+from fazan import article, at_courts, boe, boe_applicable, const_courts, courts, de_courts, eba_qa, efta_court, es_sources, eu, eu_applicable, eu_extra, fr_courts, hudoc, icj, nl_courts, open_data, run_cli, trademark, treaty_status, uk_tribunals, un_law, us_cases, us_courts, us_data, us_docs, us_states
 from fazan._http import EXIT_UPSTREAM, EXIT_USAGE, Call, call_command, die
 from fazan.args import Parser
 from fazan.act import COUNTRIES, REGIONS
@@ -80,7 +83,7 @@ def build_parser(kind: type[argparse.ArgumentParser] = Parser) -> argparse.Argum
     p.add_argument("id", help="BOE ID, e.g. BOE-A-2007-20555")
     p.add_argument("--as-of", help="Point-in-time date YYYY-MM-DD (or YYYYMMDD; selects version active on that date)")
     p.add_argument("--block", help="Single block ID (from `fazan law boe index`)")
-    p.add_argument("--article", help="Article number(s) or exact title(s), comma-separated (e.g. '10', '66 ter', '5,7,10')")
+    p.add_argument("--article", help="Print these articles: numbers or exact titles, comma-separated (e.g. '10', '66 ter', '5,7,10')")
     p.add_argument("--all-versions", action="store_true", help="Every historical wording (not with --as-of)")
     p.add_argument("--out", default="./sources", help="Output directory (default: ./sources)")
     p.set_defaults(fn=boe.cmd_boe_text)
@@ -127,6 +130,7 @@ def build_parser(kind: type[argparse.ArgumentParser] = Parser) -> argparse.Argum
     p.add_argument("celex", help="CELEX ID (e.g. 32019L0771, 02016R0679-20160504, 62018CJ0311) or ECLI:EU:...")
     p.add_argument("--lang", default="ENG", help="3-letter language code (ENG, SPA, FRA...)")
     p.add_argument("--as-of", help="Resolve latest consolidated version <= YYYY-MM-DD (or YYYYMMDD)")
+    p.add_argument("--article", help="Print these articles of the saved text: 5 or 5,17a (texts in ENG, SPA or FRA)")
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=eu.cmd_eu_text)
 
@@ -192,13 +196,22 @@ class _Called(argparse.ArgumentParser):
         die(message, EXIT_USAGE, tool="law")
 
 
-def run(args: list[str], *, out: str | Path | None = None, no_cache: bool = False) -> Call:
+def run(args: list[str], *, out: str | Path | None = None, parser: argparse.ArgumentParser | None = None, **how: bool) -> Call:
     """`fazan law ARGS` for another part of Fazan. The record of a saved file names these arguments, so that `recheck` can ask again, and not the folder."""
-    return call_command(["law", *args], lambda: _do(build_parser(_Called).parse_args([*args, *(["--out", str(out)] if out else [])])), no_cache=no_cache)
+    return call_command(["law", *args], lambda: _do((parser or build_parser(_Called)).parse_args([*args, *(["--out", str(out)] if out else [])])), **how)
+
+
+def _main() -> None:
+    a = build_parser().parse_args()
+    # Every place that can cut out one provision prints it, in one way. All wordings of --all-versions are only saved.
+    if getattr(a, "cmd", "") == "text" and hasattr(a, "article") and not getattr(a, "all_versions", False):
+        article.show(sys.argv[1:], a, partial(run, parser=build_parser(_Called)))
+    else:
+        _do(a)
 
 
 def main() -> None:
-    run_cli(lambda: _do(build_parser().parse_args()))
+    run_cli(_main)
 
 
 if __name__ == "__main__":
