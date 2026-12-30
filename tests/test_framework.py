@@ -15,6 +15,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from fazan import run_cli
 from fazan import _http, _law, applicable, boe, boe_applicable, doubts, eu_applicable, eu_articles, evidence, hudoc, kit, law, passages, quotes, recheck, sources, stored
 from tests.test_saved_source import as_an_older_edition_wrote_it
 
@@ -824,6 +825,25 @@ class TestEvidence(Case):
         for forbidden in (["rm", "-r"], ["sources", "add", "x.pdf"], ["sources", "refresh"], ["archive", "save", "https://example.org"]):
             self.assertIsNone(recheck.fresh_command({"retrieved_at": NOW, "command": forbidden}), forbidden)
         self.assertEqual(recheck.fresh_command({"retrieved_at": NOW, "command": ["archive", "fetch", "https://example.org"]}), ["archive", "fetch", "https://example.org"])
+
+    def test_a_source_that_did_not_change_is_the_same_when_the_command_is_run_again(self) -> None:
+        def get(out: str) -> None:  # what a command saves: its file as it came, and the text made from it
+            for name, words in (("kite.html", b"<p>Kites may fly here.</p>"), ("kite.md", b"Kites may fly here.\n")):
+                _http.write_artifact(out, name, words, kind="document", source_url="https://example.org/kite", retrieved_at=NOW, extra={"official": True, "identity": "confirmed", "act_status": "not_applicable", "gaps": []})
+
+        def typed(argv: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+            out = io.StringIO()
+            with mock.patch.object(sys, "argv", ["sources", *argv[3:]]), contextlib.redirect_stdout(out):
+                run_cli(lambda: get(argv[argv.index("--out") + 1]))
+            return subprocess.CompletedProcess(argv, 0, out.getvalue(), "")
+
+        folder, out = self.dir / "kites", io.StringIO()
+        typed(["", "", "", "get", "https://example.org/kite", "--out", str(folder)])
+        with mock.patch.object(recheck.subprocess, "run", side_effect=typed), contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as end:
+            recheck._recheck_directory(folder)
+        rows = [json.loads(line) for line in out.getvalue().splitlines()]
+        self.assertEqual([(r["file"], r["state"]) for r in rows], [("kite.html", "same"), ("kite.md", "same")], rows)
+        self.assertEqual(end.exception.code, 0)
 
     def test_recheck_answer_rejects_stale_answer_and_directory_audit_marks_quotes_unchecked(self) -> None:
         ans = self.dir / "answer.md"

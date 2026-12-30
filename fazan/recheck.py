@@ -84,7 +84,7 @@ def _fetch_again(command: list[str], folder: str) -> Call:
     # The other commands get a process each, which shares nothing with this one and is stopped after five minutes.
     try:
         run = subprocess.run(
-            [sys.executable, "-m", _MODULES[command[0]], *command[1:], "--out", folder],
+            [sys.executable, "-m", _MODULES[command[0]], *command[1:], "--out", folder, "--json"],  # a receipt leaves out what is as usual
             capture_output=True,
             text=True,
             timeout=300,
