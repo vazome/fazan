@@ -2983,6 +2983,20 @@ command = "fazan stats dbw search \"<words>\""
 automation = "allowed"
 checked = 2026-12-30
 
+[[body]]
+id = "tr-tcmb"
+names = ["Central Bank of the Republic of Türkiye", "Central Bank of Turkey", "TCMB", "CBRT", "Türkiye Cumhuriyet Merkez Bankası"]
+homepage = "https://www.tcmb.gov.tr/"
+
+[[source]]
+id = "tr/tcmb"
+bodies = ["tr-tcmb"]
+url = "https://www.tcmb.gov.tr/kurlar/kurlar_en.html"
+holds = "exchange rates of a day in Turkish lira since 1996, and the discount, advance and one-week repo rates"
+command = "fazan stats tcmb rate --rate discount --on 2025-12-31"
+automation = "allowed"
+checked = 2026-12-30
+
 # The Swiss cantons whose collections run on LexWork: one module reads them all.
 
 [[body]]

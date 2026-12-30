@@ -269,6 +269,7 @@ Tested on 27 December 2026. They are data, never law.
 | [Statistics Netherlands](https://www.cbs.nl/en-gb) | its tables, with Dutch titles | `fazan stats cbs` |
 | [Statistics Canada](https://www.statcan.gc.ca/en/) | its tables | `fazan stats statcan` |
 | [Statistics Poland](https://stat.gov.pl/en/) | its [Knowledge Databases](https://dbw.stat.gov.pl/en/baza-danych) (DBW): prices, also for indexation, wages, housing. One request for each period, at most 40. Figures added up from January are left out. Tested on 30 December 2026 | `fazan stats dbw search`, `dims`, `data` |
+| [Central bank of Türkiye](https://www.tcmb.gov.tr/) | exchange rates of a day since 16 April 1996; discount and advance rate since 1990, and the one-week repo rate. Tested on 30 December 2026 | `fazan stats tcmb rate`, `fx` |
 | UN [development goals](https://unstats.un.org/sdgs/dataportal) and [UNdata](https://data.un.org/) | goal series by country; UNdata has only six tables, for few countries | `fazan stats sdg`, `undata` |
 | Open data portals of the [EU](https://data.europa.eu/), 23 countries, 12 regions and cities and one court of Brazil, and 22 more countries through the EU portal | find a set, see its licence and files, save one file | `fazan law open-data` |
 

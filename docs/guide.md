@@ -213,7 +213,7 @@ A command that saves a file ends with one line of JSON: the path, the state of t
 | `fazan coi` | Country-of-origin reports (ecoi.net) |
 | `fazan law open-data` | Data sets in the open data portals of the EU, of countries, of some regions and of a court of Brazil: search, show, save one file |
 | `fazan law treaty` | Whether a state is bound by a Hague convention or a UN treaty, and since when |
-| `fazan stats` | Official figures: Eurostat, INE, UNHCR, World Bank, OECD, IMF, ILO, UNdata, UN SDG, ECB, Bank of England, ONS (UK), BLS, US Census and BEA (US), Banco de España, Bundesbank, US Federal Reserve, Statistics Poland, the offices of 13 more countries, and DBnomics (unofficial copies of ~90 offices). Use `<bank> rate` for one day's interest rate (`ecb`, `boe`, `bde`, `bundesbank`, `fed`), and `ecb fx` for euro exchange rates |
+| `fazan stats` | Official figures: Eurostat, INE, UNHCR, World Bank, OECD, IMF, ILO, UNdata, UN SDG, ECB, Bank of England, ONS (UK), BLS, US Census and BEA (US), Banco de España, Bundesbank, US Federal Reserve, Statistics Poland, the central bank of Türkiye, the offices of 13 more countries, and DBnomics (unofficial copies of ~90 offices). Use `<bank> rate` for one day's interest rate (`ecb`, `boe`, `bde`, `bundesbank`, `fed`, `tcmb`), and `ecb fx` for euro exchange rates |
 | `fazan archive` | Historical web captures (Wayback Machine, Arquivo.pt) |
 | `fazan pdf-extract` | Extract text and tables from PDFs. `wind[¬]mill` in a text: a line of the page ends there, and nothing tells whether the word has a hyphen |
 | `fazan evidence` | Run the quote checker outside a case folder |
