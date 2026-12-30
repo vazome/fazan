@@ -8,7 +8,7 @@ The MIT licence covers Fazan's code. The texts it downloads belong to their publ
 | [DOGC](https://web.gencat.cat/es/generalitat/dades-indicadors/dades-obertes/llicencies) (Catalonia) | Yes | Credit the source, give the date of the last update, do not alter the content |
 | Constitutional Court (Spain) | Not found | We found no page of terms on its site: ask the court |
 | [AEPD](https://www.aepd.es/politica-de-privacidad-y-aviso-legal) (Spanish data protection agency) | **No** | No copying of the site's contents, except its open data. Guides: CC BY-NC-SA 4.0 |
-| [EUR-Lex and CELLAR](https://eur-lex.europa.eu/content/legal-notice/legal-notice.html) (EU) | Yes | Credit the source, say what you changed |
+| [EUR-Lex and CELLAR](https://eur-lex.europa.eu/content/legal-notice/legal-notice.html) (EU) | Yes | Credit the source, say what you changed. Metadata, such as the lists of `fazan law eu national` and `cited-by`, is CC0 1.0: nothing is asked. Read on 30 December 2026: the notice has no rule on programs, and the `robots.txt` of `publications.europa.eu` does not close the query service (`/webapi/rdf/sparql`) |
 | [European Commission](https://commission.europa.eu/legal-notice_en) (infringement decisions), [European Parliament](https://data.europarl.europa.eu) (open data) | Yes | CC BY 4.0: credit the source, say what you changed |
 | [legislation.gov.uk](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) (UK) | Yes | Credit the source, link the licence |
 | [GOV.UK](https://www.gov.uk/help/reuse-govuk-content) (www.gov.uk, assets.publishing.service.gov.uk: UK tribunal decisions, CMA cases) | Yes | Credit the source, link the Open Government Licence. Logos and what belongs to others are not covered. Decisions name private people |

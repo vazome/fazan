@@ -28,6 +28,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Constitutional Court, Catalan law, data protection | `fazan law es tc\|dogc\|aepd search\|text` | [spain.md](references/spain.md) |
 | Supreme Court and other Spanish courts (CENDOJ) | open it yourself in a browser that the user sees, one judgment at a time | [spain.md](references/spain.md) |
 | EU law and EU Court | `fazan law eu search "<words>" [--sector 6]`, `fazan law eu text <CELEX> --article 15,16 --as-of YYYY-MM-DD --lang ENG` | [eu.md](references/eu.md) |
+| National law for an EU directive; later EU judgments that cite a case | `fazan law eu national 2019/771 --country Spain`, `fazan law eu cited-by C-49/14` | [eu-links.md](references/eu-links.md) |
 | European Parliament, infringement procedures | `fazan law eu ep`, `fazan law eu infringements` | [eu.md](references/eu.md) |
 | UK acts and instruments | `fazan search --uk <words>`, `fazan law uk text ukpga/2015/15 --article 9 --as-of YYYY-MM-DD` | [uk.md](references/uk.md) |
 | UK tribunals (employment, benefits, tax, asylum support, rents) and CMA cases; no courts | `fazan law uk-tribunals search "<words>" [--kind KIND]`, `fazan law uk-tribunals text "[2023] UKUT 104 (AAC)"` | [uk.md](references/uk.md) |
