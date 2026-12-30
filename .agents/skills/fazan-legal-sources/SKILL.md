@@ -46,7 +46,7 @@ Read the reference of the source you use **before** citing from it: it holds the
 | Prices, wages, crime, asylum and other figures by topic | as above | [data-by-topic.md](references/data-by-topic.md) |
 | Data sets of national open data portals (facts, no law) | `fazan law open-data search "<words>" --in es`, then `show`, `get` | [open-data.md](references/open-data.md) |
 | Records of US cities and states: violations of a building, licences, hearings (facts, no law) | `fazan law us-data search "<words>" --portal data.cityofnewyork.us`, then `show <id>`, then `rows <id> --where COLUMN=VALUE` | [us-data.md](references/us-data.md) |
-| Companies with an LEI: register number, status, parents (facts, no law) | `fazan law lei search "<name>" --country ES`, then `text <LEI>` | [companies-tenders.md](references/companies-tenders.md) |
+| Companies with an LEI; EU public tenders and awards in TED (facts, no law) | `fazan law lei search "<name>" --country ES`, `fazan law ted search "<words>" --country ES`, then `text <number>` | [companies-tenders.md](references/companies-tenders.md) |
 | An old version of a web page | `fazan archive` | skill `fazan-web-archives` |
 | One other public document | `fazan sources get URL --expect "<words only it has>"` | |
 | A page that blocks you | | [blocked-pages.md](references/blocked-pages.md) |

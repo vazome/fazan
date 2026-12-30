@@ -41,7 +41,7 @@ fazan setup
 
 How far back each place goes, and what is missing there, is in the [coverage list](https://github.com/vazome/fazan/blob/main/docs/research/coverage.md). For other jurisdictions, Fazan points to the official source and checks quotes against what you save, without checking which version applied on your dates. In 3 more countries, Andorra, Italy and Uruguay, it can also look up a law by its title or number, in an open dataset with gaps.
 
-It also searches trademark registers, companies with an LEI, records of US cities and states, open data portals, reports on countries of origin, official statistics and old copies of web pages.
+It also searches trademark registers, companies with an LEI, EU public tenders, records of US cities and states, open data portals, reports on countries of origin, official statistics and old copies of web pages.
 
 ## The right day
 

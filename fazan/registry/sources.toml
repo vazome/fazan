@@ -664,6 +664,11 @@ names = ["GLEIF", "Global LEI Index", "Global Legal Entity Identifier Foundation
 homepage = "https://www.gleif.org"
 
 [[body]]
+id = "eu-ted"
+names = ["TED", "Tenders Electronic Daily", "EU public procurement notices", "EU tenders", "public tenders"]
+homepage = "https://ted.europa.eu"
+
+[[body]]
 id = "euipo"
 names = ["EUIPO", "TMview", "EU trademark register", "European Union Intellectual Property Office trademarks", "Marca de la Unión Europea"]
 homepage = "https://www.euipo.europa.eu"
@@ -1177,6 +1182,16 @@ url = "https://search.gleif.org/"
 command = "fazan law lei search \"<name>\" --country ES, then fazan law lei text <LEI>"
 holds = "today's record of companies, funds and other bodies that have an LEI: names, number in the national register, status, successor, parent companies. No law, no history. Most small companies have no LEI, so not found proves nothing; the national register is the source for legal questions"
 automation = "allowed"
+checked = 2026-12-30
+
+[[source]]
+id = "eu/ted"
+bodies = ["eu-ted"]
+url = "https://ted.europa.eu/"
+command = "fazan law ted search \"<words>\" --country ES, then fazan law ted text <number>"
+holds = "notices of public contracts above the EU thresholds: calls for tenders, awards, corrections, changes of contracts. No law. Of notices before eForms (2022 to 2023) only the main fields. Most smaller tenders are only in national portals, so not found proves nothing"
+automation = "person_only"
+reason = "The website asks programs for a human check. The command uses TED's search service, which is open to programs"
 checked = 2026-12-30
 
 # Trademark registers. Terms and documents read on 25 December 2026.
