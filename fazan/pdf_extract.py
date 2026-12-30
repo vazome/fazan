@@ -1,8 +1,6 @@
-"""pdf-extract - Extract page-numbered Markdown text and CSV tables from PDFs.
+"""Extract page-numbered Markdown text and CSV tables from a PDF.
 
-Designed for Spanish/EU legal filings, statistical reports, and archival PDFs.
-Outputs agent-readable Markdown and CSV (never .xlsx), flags low-text scanned pages
-that need OCR (system `tesseract -l spa+eng`), and emits 1 JSON line per artifact.
+Flags scanned pages that need OCR (`tesseract -l spa+eng`) and prints one JSON record per saved file.
 """
 from __future__ import annotations
 
@@ -134,7 +132,7 @@ def _main() -> None:
     ap = Parser(prog="fazan pdf-extract", description=__doc__)
     ap.add_argument("pdf", help="Path to input PDF file")
     ap.add_argument("--out", default="./sources", help="Output directory (default: ./sources)")
-    ap.add_argument("--pages", help="1-based page list/ranges, e.g. '1-5,8'")
+    ap.add_argument("--pages", help="Page numbers or ranges, e.g. '1-5,8'")
     ap.add_argument("--normalize-es", action="store_true", help="Convert Spanish numbers (38.734 -> 38734, 20,06%% -> 20.06%%)")
     ap.add_argument("--no-tables", action="store_true", help="Skip CSV table extraction")
     a = ap.parse_args()
@@ -219,7 +217,7 @@ def _main() -> None:
                 scanned_pages.append(pno)
             md_parts.append(f"## Page {pno}")
             md_parts.append("")
-            md_parts.append(txt if txt else "_[Low or no extractable text — likely scanned image or chart; run OCR with `pdftoppm` + `tesseract -l spa+eng`]_")
+            md_parts.append(txt if txt else "_[Low or no extractable text: likely scanned image or chart; run OCR with `pdftoppm` + `tesseract -l spa+eng`]_")
             md_parts.append("")
 
             if not a.no_tables:

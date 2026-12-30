@@ -27,7 +27,7 @@ fazan law nl text BWBR0007671 --article 5:7 --as-of 20060131
 - **Treaties** (`BWBV` numbers), rules of provinces, municipalities and water boards (lokaleregelgeving.overheid.nl), and court rulings: those are below. Say in the answer that rulings were not searched, if they were not.
 - The explanatory notes (`nota van toelichting`, `memorie van toelichting`): not law, and not printed.
 - For the Civil Code, the Overgangswet nieuw Burgerlijk Wetboek (`BWBR0002565`) says which older facts each book covers. Only its articles that name your provision are printed: read the title on your book when the facts are old.
-- Images and formulas: `[IMAGE: see the page]` stands in their place.
+- Images and formulas: `[IMAGE: see the page]` appears in their place.
 
 # Dutch courts (Open Data van de Rechtspraak, data.rechtspraak.nl)
 
@@ -36,7 +36,7 @@ fazan law nl-courts text ECLI:NL:RVS:2022:93      # or its address on rechtspraa
 fazan law nl-courts list --court RBAMS --from 20240313 --to 20240313 --area civil
 ```
 
-- **No search by words or by case number.** The official service has none. The user can search at [uitspraken.rechtspraak.nl](https://uitspraken.rechtspraak.nl/) and give you the ECLI. An ECLI also stands in other rulings, law journals and official letters.
+- **No search by words or by case number.** The official service has none. The user can search at [uitspraken.rechtspraak.nl](https://uitspraken.rechtspraak.nl/) and give you the ECLI. An ECLI also appears in other rulings, law journals and official letters.
 - **`list`** gives the decisions of one court that have a text, with the editors' summaries. `--court` takes the code in the ECLI: `HR` (Hoge Raad), `RVS` (Raad van State), `CRVB`, `CBB`, `GHAMS` (Gerechtshof Amsterdam), `RBAMS` (Rechtbank Amsterdam), or the Dutch name. Those changed last on the site come first. Ask for a few days at a time. Most courts merged in 2013: before that, ask for the old court, such as `RBSGR` for The Hague.
 - **Only a part of all decisions is published.** Many ECLIs have data (court, day, case number) but no text. The command says so and saves nothing. That is no proof that the decision does not exist, and not a text to quote.
 

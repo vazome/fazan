@@ -87,10 +87,31 @@ class Countries(unittest.TestCase):
                 self.assertIn(r.hosts[0][1:], terms)
 
     def test_a_country_is_named_by_its_code_or_its_name(self) -> None:
+        import contextlib
+        import io
+        from fazan import law
+
         for said in ("uk", "UK", "united kingdom"):
             self.assertEqual(kit._country(said), "uk")
-        with self.assertRaisesRegex(Exception, "fazan sources find Atlantis"):
+        with self.assertRaises(Exception) as bad:
             kit._country("Atlantis")
+        self.assertIn("fazan sources find Atlantis", str(bad.exception))
+        self.assertNotIn("Did you mean", str(bad.exception))
+        with self.assertRaisesRegex(Exception, "Did you mean 'de' \\(Germany\\)"):
+            kit._country("germny")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as cm:
+            kit._country("list")
+        self.assertEqual(cm.exception.code, 0)
+        listed = out.getvalue()
+        self.assertIn("Countries (", listed)
+        self.assertIn("US states (", listed)
+        self.assertIn("Regions (", listed)
+        self.assertIn("us-ny  New York", listed)
+        law_help = law.build_parser().format_help()
+        for heading in ("Laws by country (", "US states:", "Regions:", "Courts and tribunals:", "Other sources:"):
+            self.assertIn(heading, law_help)
+        self.assertNotIn("{boe,eu,", law_help)
 
     def test_comparisons_of_every_place_are_made_again(self) -> None:
         """Up to edition 7 one was called the same though a printed rule named a day after the first date."""

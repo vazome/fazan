@@ -89,7 +89,8 @@ def _parts(text: str, count: int, example: str) -> list[str]:
     path = text.strip().removeprefix(SITE).strip("/")
     parts = path.split("/", count - 1)
     if len(parts) != count or not all(parts) or re.search(r"[\s?#]", path) or ".." in path:
-        stop(f"{text!r} is not what DBnomics calls it: write it as `fazan stats dbnomics` prints it, such as {example}", EXIT_USAGE)
+        what, where = ("dataset", "`fazan stats dbnomics search WORDS`") if count == 2 else ("series", "`fazan stats dbnomics series DATASET`")
+        stop(f"{text!r} is not a DBnomics {what} ID: copy it from {where}, e.g. {example}", EXIT_USAGE)
     return parts
 
 
@@ -117,7 +118,7 @@ def cmd_data(a: argparse.Namespace) -> None:
     j, got = ask("series/" + "/".join(quote(p, safe="") for p in asked), f"DBnomics has no series {name}: `fazan stats dbnomics series {asked[0]}/{asked[1]}` lists them", observations=1, limit=2)
     docs, count = _docs(j, "series")
     if count != 1 or len(docs) != 1:
-        stop(f"{name} stands for {count} series, and Fazan takes one: `fazan stats dbnomics series {asked[0]}/{asked[1]}` lists them", EXIT_USAGE)
+        stop(f"{name} matches {count} series, but Fazan saves one at a time. Pick one from `fazan stats dbnomics series {asked[0]}/{asked[1]}`", EXIT_USAGE)
     s, about, office = docs[0], j.get("dataset") or {}, j.get("provider") or {}
     if [str(s.get(k)).lower() for k in ("provider_code", "dataset_code", "series_code")] != [p.lower() for p in asked]:
         stop(f"DBnomics sent {s.get('provider_code')}/{s.get('dataset_code')}/{s.get('series_code')} instead of {name}: nothing was saved")

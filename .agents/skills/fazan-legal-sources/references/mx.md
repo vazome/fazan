@@ -14,10 +14,10 @@ fazan law mx text mx/ccf --article "1834 Bis"
 
 ## What a comparison proves
 
-Under the words the Chamber writes the days on which they were changed: `Artículo reformado DOF 27-12-2022`. **That is the day of publication and often not the day of the start.** The start stands in the transitional articles of the decree, which the PDF has for decrees since 1998. Fazan reads it there: then today's words are proven back to that day. Before it the answer is `NOT KNOWN`.
+Under the words the Chamber writes the days on which they were changed: `Artículo reformado DOF 27-12-2022`. **That is the day of publication and often not the day of the start.** The start is in the transitional articles of the decree, which the PDF has for decrees since 1998. Fazan reads it there: then today's words are proven back to that day. Before it the answer is `NOT KNOWN`.
 
 - **The rule for the start** is what the decree says of itself. Only when it is silent do articles 3 and 4 of the Código Civil Federal set one (three days after publication, later outside the place of the gazette). Fazan does not count that: a start that the decree does not tell blocks for ten years.
-- **A change stands in the text as soon as it is published,** also when it starts later. Until its start the answer is `NOT KNOWN`.
+- **A change appears in the text as soon as it is published,** also when it starts later. Until its start the answer is `NOT KNOWN`.
 - **"A los 180 días de su publicación"** is counted to the day after, so the start can be a day too late.
 - **A decree that starts in parts:** the latest of its days is taken. A part is left out only when its sentence names other articles or another law, and an open point quotes it. Read that sentence.
 - **A chapter that was added or changed** counts as a change of each article in it.

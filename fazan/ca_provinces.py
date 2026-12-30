@@ -351,9 +351,25 @@ def _reader(code: str) -> type[Law]:
 
 
 def _asked(a: argparse.Namespace) -> tuple[Law, str]:
+    source = getattr(a, "source", "")
     found = recognise(a.id)
     if found is None or found.jurisdiction not in READERS:
-        die(f"{a.id!r} is not the number of a law of a Canadian province known here: write {', '.join(f'{REGIONS[c].example} ({REGIONS[c].name})' for c in READERS)}. Find it with `fazan search --in ca-on WORDS`", EXIT_USAGE, tool=TOOL)
+        if source in READERS:
+            r = REGIONS[source]
+            die(
+                f"{a.id!r} is not a {r.name} law number: write it as {r.example}, or give its address on the official site. "
+                f"Find it with `fazan search --in {r.code} WORDS`",
+                EXIT_USAGE,
+                tool=TOOL,
+            )
+        die(
+            f"{a.id!r} is not the number of a law of a Canadian province known here: write {', '.join(f'{REGIONS[c].example} ({REGIONS[c].name})' for c in READERS)}. "
+            "Find it with `fazan search --in PROVINCE WORDS` (`fazan search --in list` shows all codes)",
+            EXIT_USAGE,
+            tool=TOOL,
+        )
+    if source in READERS and found.jurisdiction != source:
+        die(f"{a.id} is a law of {REGIONS[found.jurisdiction].name}: use `fazan law {found.jurisdiction}`", EXIT_USAGE, tool=TOOL)
     said = flat(getattr(a, "article", None) or found.provision.lstrip("#"))
     key = wanted(said) if said else ""
     return _reader(found.jurisdiction)(REGIONS[found.jurisdiction], found.id.partition("/")[2]), key
@@ -361,7 +377,7 @@ def _asked(a: argparse.Namespace) -> tuple[Law, str]:
 
 def cmd_search(a: argparse.Namespace) -> None:
     if a.source not in READERS:
-        _law.which("province", CANADA)
+        _law.which("ca-provinces", "Canadian province", CANADA)
     query = flat(a.query)
     if not re.search(r"\w", query):
         die("write one or more words of the title", EXIT_USAGE, tool=TOOL)
@@ -555,7 +571,7 @@ def add_parser(top: Any) -> None:
     p = sub.add_parser("text", help="A section, a schedule or a whole law, as it stood on a day")
     p.add_argument("id", help=f"{', '.join(r.example for r in CANADA)}, or the address of the law on the official site")
     p.add_argument("--article", help='49, 49.1 or "Schedule 1"')
-    p.add_argument("--as-of", help="YYYYMMDD (default: the last day for which the publisher has worked in the changes)")
+    p.add_argument("--as-of", help="YYYY-MM-DD or YYYYMMDD (default: the last day for which the publisher has worked in the changes)")
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=cmd_text)
     p = applicable.add_parser(sub, "Which wording applied to a case: compares dated events and prints the transitional rules that could be found", comparison)

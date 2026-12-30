@@ -170,6 +170,14 @@ class Law(at.Law):
 def _request(a: argparse.Namespace) -> Law:
     named = recognise(a.id)
     if named is None or named.source not in _STATES:
+        r = next((x for x in AUSTRIA if x.code == getattr(a, "source", "")), None)
+        if r is not None:
+            die(
+                f"{a.id!r} is not a law of {r.name}: write the code of the state and the Gesetzesnummer, such as {r.example}. "
+                f"Find it with `fazan search --in {r.code} WORDS`",
+                EXIT_USAGE,
+                tool=at.TOOL,
+            )
         die(f"{a.id!r} is not a law of an Austrian state: write the code of the state and the Gesetzesnummer, such as {AUSTRIA[0].example}. Find it with `fazan search --in {AUSTRIA[0].code} WORDS`", EXIT_USAGE, tool=at.TOOL)
     if a.source in _STATES and a.source != named.source:
         die(f"{named.id} is a law of {_STATES[named.source][0]}: use `fazan law {named.source}`", EXIT_USAGE, tool=at.TOOL)
@@ -182,7 +190,7 @@ def _request(a: argparse.Namespace) -> Law:
 
 def cmd_search(a: argparse.Namespace) -> None:
     if a.source not in _STATES:
-        _law.which("state", AUSTRIA)
+        _law.which("at-states", "Austrian state", AUSTRIA)
     rows = at.find_laws(a.query, book(a.source))
     if not rows:
         die(f"No law of {_STATES[a.source][0]} has {a.query!r} in its title", EXIT_NOT_FOUND, tool=at.TOOL)
@@ -200,7 +208,7 @@ def add_parser(top: Any) -> None:
     p = sub.add_parser("text", help="A provision, or a whole act, as it stood on a day")
     p.add_argument("id", help="at-wien/20000006: the Gesetzesnummer with the code of the state in front, or the address of the act on ris.bka.gv.at")
     p.add_argument("--article", help='63, "Art. 7", "Art. 2, LGBl. Nr. 34/2013", "Anlage 1"')
-    p.add_argument("--as-of", help="YYYYMMDD (default: today)")
+    p.add_argument("--as-of", help="YYYY-MM-DD or YYYYMMDD (default: today)")
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=lambda a: at.save_text(a, _request(a)))
     p = applicable.add_parser(sub, "Which wording applied to a case: compares dated events and prints the transitional rules RIS files under the law", lambda a, days: at.compared(a, days, _request(a)))

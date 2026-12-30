@@ -293,7 +293,7 @@ def cmd_recheck(a: argparse.Namespace) -> None:
     if target.is_dir():
         return _recheck_directory(target)
     if not target.is_file():
-        die(f"{target} does not exist", EXIT_NOT_FOUND, tool=TOOL)
+        die(f"{target} does not exist: write and check the answer first", EXIT_NOT_FOUND, tool=TOOL)
     check_file = target.with_suffix(".check.json")
     if not check_file.is_file():
         die(f"{check_file} not found; run `fazan evidence verify {target}` first", EXIT_USAGE, tool=TOOL)

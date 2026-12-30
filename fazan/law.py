@@ -1,13 +1,14 @@
-"""law - Official Spanish (BOE; Constitutional Court, DOGC and AEPD under `es`), EU (CELLAR/EUR-Lex), UK (legislation.gov.uk; tribunals on GOV.UK under `uk-tribunals`), German federal courts (`de-courts`), French administrative courts (`fr-courts`), Dutch courts (`nl-courts`), US federal courts (`us-courts`), ECtHR (HUDOC) and UN treaty body (`un`) legal CLI, older US cases from a library's scan, which is not official (`us-cases`), US federal documents as published (`us-docs`), records of US cities and states (`us-data`), data sets of the open data portals of the EU, of countries and of some regions (`open-data`), the International Court of Justice (`icj`), which state is bound by a Hague or UN treaty (`treaty`), and trademark registers (`trademark`).
+"""Find and download official laws, court decisions, treaties, open data, and trademark records.
 
-All full texts are written to --out (default ./sources) and one compact JSON
-provenance record per file is printed to stdout. Search commands emit bounded JSONL rows.
+Full texts are saved to --out (default: ./sources), with one JSON record printed per saved file.
+Not sure which command to use? Run `fazan sources find "<country, court, or law number>"`.
 """
 from __future__ import annotations
 
 import argparse
 import importlib
 from pathlib import Path
+import textwrap
 
 from lxml import etree
 
@@ -16,10 +17,51 @@ from fazan._http import EXIT_UPSTREAM, EXIT_USAGE, Call, call_command, die
 from fazan.args import Parser
 from fazan.act import COUNTRIES, REGIONS
 
+_COURTS = ("hudoc", "icj", "efta-court", "courts", "const-courts", "at-courts", "de-courts", "fr-courts", "nl-courts", "uk-tribunals", "us-courts", "us-cases")
+_REGIONS = ("at-states", "au-states", "ca-provinces", "ch-cantons", "ch-ge", "de-laender", "de-by")
+
+
+def _grouped_help(ap: argparse.ArgumentParser, top: argparse._SubParsersAction) -> str:
+    by_name = {c.dest: (c.help or "") for c in top._choices_actions}
+    countries = [n for n in ("boe", "eu", *sorted(COUNTRIES)) if n in by_name]
+    us_state = [n for n in ("us-states",) if n in by_name]
+    regions = [n for n in _REGIONS if n in by_name]
+    courts_list = [n for n in _COURTS if n in by_name]
+    shown = set(countries) | set(us_state) | set(regions) | set(courts_list)
+    other = [n for n in by_name if n not in shown]
+
+    def section(title: str, names: list[str]) -> list[str]:
+        out = [title]
+        for name in names:
+            help_ = by_name[name]
+            out += textwrap.wrap(f"{name:<14}  {help_}" if help_ else name, 100, initial_indent="  ", subsequent_indent=" " * 18, break_on_hyphens=False)
+        return out
+
+    lines = [
+        ap.format_usage().rstrip(),
+        "",
+        (ap.description or "").strip(),
+        "",
+        "options:",
+        "  -h, --help      show this help message and exit",
+        "",
+        *section(f"Laws by country ({len(countries)}):", countries),
+        "",
+        *section("US states:", us_state),
+        "",
+        *section("Regions:", regions),
+        "",
+        *section("Courts and tribunals:", courts_list),
+        "",
+        *section("Other sources:", other),
+        "",
+    ]
+    return "\n".join(lines)
+
 
 def build_parser(kind: type[argparse.ArgumentParser] = Parser) -> argparse.ArgumentParser:
     ap = kind(prog="fazan law", description=__doc__)
-    top = ap.add_subparsers(dest="source", required=True)
+    top = ap.add_subparsers(dest="source", required=True, metavar="SOURCE")
 
     # BOE
     boe_p = top.add_parser("boe", help="Spain BOE consolidated legislation & daily sumario")
@@ -29,14 +71,14 @@ def build_parser(kind: type[argparse.ArgumentParser] = Parser) -> argparse.Argum
     p.add_argument("query")
     p.add_argument("--field", default="titulo", choices=["titulo", "texto"])
     p.add_argument("--raw", action="store_true", help="Pass BOE query_string syntax verbatim")
-    p.add_argument("--from", dest="frm", help="Publication date >= YYYYMMDD")
-    p.add_argument("--to", help="Publication date <= YYYYMMDD")
+    p.add_argument("--from", dest="frm", metavar="YYYY-MM-DD", help="Publication date >= YYYY-MM-DD (or YYYYMMDD)")
+    p.add_argument("--to", metavar="YYYY-MM-DD", help="Publication date <= YYYY-MM-DD (or YYYYMMDD)")
     p.add_argument("--limit", type=int, default=20)
     p.set_defaults(fn=boe.cmd_boe_search)
 
     p = bs.add_parser("text", help="Download BOE consolidated text (supports --as-of, --article, and diario fallback)")
     p.add_argument("id", help="BOE ID, e.g. BOE-A-2007-20555")
-    p.add_argument("--as-of", help="Point-in-time date YYYYMMDD (selects version active on that date)")
+    p.add_argument("--as-of", help="Point-in-time date YYYY-MM-DD (or YYYYMMDD; selects version active on that date)")
     p.add_argument("--block", help="Single block ID (from `fazan law boe index`)")
     p.add_argument("--article", help="Article number(s) or exact title(s), comma-separated (e.g. '10', '66 ter', '5,7,10')")
     p.add_argument("--all-versions", action="store_true", help="Every historical wording (not with --as-of)")
@@ -54,8 +96,8 @@ def build_parser(kind: type[argparse.ArgumentParser] = Parser) -> argparse.Argum
     p.add_argument("--out", help="Write JSON to directory instead of stdout")
     p.set_defaults(fn=boe.cmd_boe_meta)
 
-    p = bs.add_parser("sumario", help="List items published in the BOE on YYYYMMDD")
-    p.add_argument("date", help="Date YYYYMMDD or YYYY-MM-DD")
+    p = bs.add_parser("sumario", help="List items published in the BOE on a date")
+    p.add_argument("date", help="Date YYYY-MM-DD (or YYYYMMDD)")
     p.add_argument("--limit", type=int, default=50)
     p.add_argument("--more", action="store_true", help=f"go on after {boe.MAX_DAYS} different days in one case folder")
     p.set_defaults(fn=boe.cmd_boe_sumario)
@@ -76,7 +118,7 @@ def build_parser(kind: type[argparse.ArgumentParser] = Parser) -> argparse.Argum
 
     p = es.add_parser("versions", help="List consolidated versions of a base EU CELEX act")
     p.add_argument("celex", help="Base CELEX, e.g. 32016R0679 or 32019L0771")
-    p.add_argument("--as-of", help="Filter consolidated versions <= YYYYMMDD")
+    p.add_argument("--as-of", help="Filter consolidated versions <= YYYY-MM-DD (or YYYYMMDD)")
     p.add_argument("--lang", default="ENG")
     p.add_argument("--limit", type=int, default=30)
     p.set_defaults(fn=eu.cmd_eu_versions)
@@ -84,7 +126,7 @@ def build_parser(kind: type[argparse.ArgumentParser] = Parser) -> argparse.Argum
     p = es.add_parser("text", help="Download EU act or CJEU ruling via CELLAR (XHTML->Markdown or PDF fallback)")
     p.add_argument("celex", help="CELEX ID (e.g. 32019L0771, 02016R0679-20160504, 62018CJ0311) or ECLI:EU:...")
     p.add_argument("--lang", default="ENG", help="3-letter language code (ENG, SPA, FRA...)")
-    p.add_argument("--as-of", help="Resolve latest consolidated version <= YYYYMMDD")
+    p.add_argument("--as-of", help="Resolve latest consolidated version <= YYYY-MM-DD (or YYYYMMDD)")
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=eu.cmd_eu_text)
 
@@ -133,6 +175,7 @@ def build_parser(kind: type[argparse.ArgumentParser] = Parser) -> argparse.Argum
     us_cases.add_parser(top)
     us_courts.add_parser(top)
     trademark.add_parser(top)
+    ap.format_help = lambda: _grouped_help(ap, top)  # type: ignore[method-assign]
 
     return ap
 

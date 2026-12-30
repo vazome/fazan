@@ -1,6 +1,6 @@
 # Official Statistics & PDF Extraction
 - **Local CLI (`fazan stats --help`):**
-  - **Eurostat SDMX 3.0 CSV:** `fazan stats eurostat search "<terms>"` · `fazan stats eurostat data <code> --filter geo=ES --since 2020`
+  - **Eurostat (CSV tables and catalogue search):** `fazan stats eurostat search "<terms>"` · `fazan stats eurostat data <code> --filter geo=ES --since 2020`
   - **UNHCR Refugee Data Finder:** `fazan stats unhcr applications|decisions|population --coa DEU [--coo SYR] --from 2018 --to 2025` *(automatically maps ISO3 `ESP` → UNHCR `SPA` and asserts `coa_iso` matches; never call UNHCR raw with `coa=ESP`)*
   - **INE Spain:** `fazan stats ine ops [--grep ...]` · `fazan stats ine tables <op>` · `fazan stats ine table <id> --last 20`
   - **Key interest rate or exchange rate of a day** (late-payment interest, amounts in another currency):
@@ -13,7 +13,7 @@
     - `fazan stats fed rate --on 2026-12-18 [--rate funds|prime|treasury-1y]`: the federal funds rate of a day, the bank prime rate, or the one-year Treasury yield of the calendar week before a federal judgment (28 U.S.C. 1961). The prime rate comes from weekly averages: in a week with a change the command ends with exit 3.
   - **Other series of these banks:** `fazan stats bde data D_1NBAF472 --since 2026`, `fazan stats bundesbank data BBIN1/M.DE.BBK.BBKBAS2.EUR.ME`
   - **Other ECB and Bank of England series:** `fazan stats ecb search "<words>"` · `fazan stats ecb data EXR/M.USD.EUR.SP00.A --since 2025` · `fazan stats boe data IUDBEDR --since 2025`
-  - **ONS (UK):** `fazan stats ons search "<words>"` · `fazan stats ons data CHAW --freq months --since 2025-01`. A code can stand in several datasets of different age: write `ABMI/QNA`.
+  - **ONS (UK):** `fazan stats ons search "<words>"` · `fazan stats ons data CHAW --freq months --since 2025-01`. A code can appear in several datasets of different age: write `ABMI/QNA`.
   - **BLS (US):** `fazan stats bls data CUUR0000SA0 --since 2024`. At most 10 years at a time and 25 requests a day; with a free key in `BLS_API_KEY`, 20 years and 500 requests. It has no search: series are on `https://data.bls.gov/`.
   - **US Census Bureau:** find with `fazan stats census search "<words>"`, `census tables 2023/acs/acs5 <words>`, `census variables 2023/acs/acs5 --table B19013`, `census areas 2023/acs/acs5`; then `census data 2023/acs/acs5 B19013_001E --for county:201 --in state:48`. Time series take `--since` and `--until`: `census data timeseries/poverty/saipe SAEPOVRTALL_PT --for state:06 --since 2020`. Figures need a free key in `CENSUS_API_KEY` (exit 5 without it); the lists do not.
     - Quote `margin_of_error` with the figure. `acs/acs5` covers five years together (`covers` in the record), never the one year in its name. An empty value has its reason in `no_value_because`.

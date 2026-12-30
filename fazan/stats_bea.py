@@ -24,6 +24,9 @@ TABLES = {"nipa": "TableName", "niunderlyingdetail": "TableName", "fixedassets":
           "inputoutput": "TableID"}  # what the dataset calls its table; the others have none
 SEARCHED = "NIPA,Regional,GDPbyIndustry"
 DATASETS = "NIPA, NIUnderlyingDetail, FixedAssets, Regional, GDPbyIndustry, UnderlyingGDPbyIndustry, InputOutput, ITA, IIP, MNE, IntlServTrade, IntlServSTA"
+KNOWN_DATASETS = [d.strip() for d in DATASETS.split(",")]
+TABLE_DATASETS = [d for d in KNOWN_DATASETS if d.lower() in TABLES]
+OTHER_DATASETS = [d for d in KNOWN_DATASETS if d.lower() not in TABLES]
 ROMAN = {"I": 1, "II": 2, "III": 3, "IV": 4}
 
 
@@ -96,7 +99,17 @@ def cmd_search(a: argparse.Namespace) -> None:
     query, found, count = " ".join(a.query), [], 0
     for dataset in words(a.dataset, "--dataset"):
         if dataset.lower() not in TABLES:
-            stop(f"{dataset} has no tables to search: `fazan stats bea dims {dataset}` shows what it takes. With tables: {', '.join(TABLES)}", EXIT_USAGE)
+            if dataset.lower() not in {d.lower() for d in KNOWN_DATASETS}:
+                stop(
+                    f"{dataset!r} is not a BEA dataset. Datasets with tables to search: {', '.join(TABLE_DATASETS)}. "
+                    f"Other datasets (use `dims` and `data`): {', '.join(OTHER_DATASETS)}",
+                    EXIT_USAGE,
+                )
+            stop(
+                f"{dataset} has no tables to search. Run `fazan stats bea dims {dataset}` to see its filters, "
+                f"or search one of: {', '.join(TABLE_DATASETS)}",
+                EXIT_USAGE,
+            )
         rows = _values(dataset, TABLES[dataset.lower()], {})
         count += len(rows)
         found += [{"table": f"{dataset}/{code}", "title": title} for code, title in rows if matches(query, code, title)]
@@ -142,6 +155,25 @@ def number(sent: Any) -> str:
     return text.replace(",", "") if re.fullmatch(r"-?(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+)?", text) and re.search(r"\d", text) else ""
 
 
+def _data(dataset: str, asked: dict[str, str]) -> tuple[dict[str, Any], list[Answer]]:
+    """The rows and notes of a question. The BEA takes one LineCode in a request (its error 41), so each line is a request of its own."""
+    name = next((n for n in asked if n.lower() == "linecode"), "")
+    lines = asked[name].split(",") if name else []
+    if len(lines) > 1 and "ALL" in [x.upper() for x in lines]:
+        stop(f"--filter {name}: ALL stands for every line, so write it alone", EXIT_USAGE)
+    parts, got = [], []
+    for line in lines or [""]:
+        if len(lines) > 1:
+            info(f"asking for line {line}", tool=TOOL)
+        part, answer = ask("GetData", DatasetName=dataset, **{**asked, **({name: line} if name else {})})
+        parts.append(part)
+        got.append(answer)
+    notes: list[Any] = []
+    for part in parts:
+        notes += [n for n in _list(part.get("Notes")) if n not in notes]
+    return {**parts[0], "Data": [r for part in parts for r in _list(part.get("Data"))], "Notes": notes}, got
+
+
 def cmd_data(a: argparse.Namespace) -> None:
     in_order(a.since, a.until)
     dataset, table = _table(a.table)
@@ -161,11 +193,11 @@ def cmd_data(a: argparse.Namespace) -> None:
         stop(f"{dataset} also needs {', '.join(gone)}: add --filter {gone[0]}=VALUE; `fazan stats bea dims {a.table} --dim {gone[0]}` lists the values", EXIT_USAGE)
     years = range(int(a.since), int(a.until or date.today().year) + 1)
     if not years:
-        stop(f"--since {a.since} is still to come", EXIT_USAGE)
-    found, got = ask("GetData", DatasetName=dataset, **asked, **{by_low["year"]: ",".join(map(str, years))})
-    rows = _list(found.get("Data"))
+        stop(f"--since {a.since} is in the future: pick a year up to this year", EXIT_USAGE)
+    found, got = _data(dataset, {**asked, by_low["year"]: ",".join(map(str, years))})
+    rows = found["Data"]
     if not all(isinstance(r, dict) and "DataValue" in r for r in rows):
-        stop(f"the BEA sent rows without a figure: {got.said()}")
+        stop(f"the BEA sent rows without a figure: {got[0].said()}")
     if len({frozenset(r) - {"NoteRef"} for r in rows}) > 1:
         stop("the BEA sent rows of different shape: the answer may be damaged, and nothing was saved")
     rows = [{**r, "period": period(r), "value": number(r["DataValue"])} for r in rows]
@@ -197,8 +229,8 @@ def cmd_data(a: argparse.Namespace) -> None:
     unit = _unit(rows, found, notes)
     info(f"unit: {unit}", tool=TOOL)
     updated = next((m[1] for n in notes if (m := re.search(r"(?:LastRevised|Last updated): ([A-Z][a-z]+ \d{1,2}, \d{4})", n))), None)
-    save(a, f"bea_{a.table}_{'_'.join(a.filter or [])}_{'line' + a.line if a.line else ''}_{a.since}_{a.until or ''}", to_csv(rows), [got], facts,
-         dataset=f"bea:{a.table}", title=found.get("PublicTable") or found.get("Statistic"), unit=unit, last_update=updated, bea_notes=notes[:12], further_notes=max(0, len(notes) - 12),
+    save(a, f"bea_{a.table}_{'_'.join(a.filter or [])}_{'line' + a.line if a.line else ''}_{a.since}_{a.until or ''}", to_csv(rows), got, facts,
+         dataset=f"bea:{a.table}", title=found.get("PublicTable") or found.get("Statistic"), unit=unit, last_update=updated, bea_notes=notes[:12], further_notes=max(0, len(notes) - 12), **({"source_urls": [g.url for g in got]} if len(got) > 1 else {}),
          as_of=f"{a.since}-{a.until or 'latest'}", changed="DataValue is as the BEA sent it; the columns period and value are added, value without the commas"
          + (f"; only line {', '.join(lines)} was kept" if lines else ""), page="https://apps.bea.gov/iTable/", credit=CREDIT)
 
@@ -233,7 +265,7 @@ def add_parsers(top: Any) -> None:
     p.add_argument("--limit", type=limit_arg, default=40)
     p.set_defaults(fn=cmd_dims)
     p = sub.add_parser("data", help="Figures of one table as CSV", description=NOTICE)
-    p.add_argument("table", help="DATASET/TABLE as `search` prints it, e.g. NIPA/T10101 (growth of real GDP); a dataset without tables alone, e.g. ITA")
+    p.add_argument("table", help="DATASET/TABLE as `search` prints it, e.g. NIPA/T10101 (growth of real GDP), or a dataset name alone when it has no tables, e.g. ITA")
     p.add_argument("--filter", action="append", help="NAME=VALUE[,VALUE], e.g. Frequency=A or GeoFips=06000 (repeatable)")
     p.add_argument("--line", help="Only these lines of a national accounts table, e.g. 1")
     p.add_argument("--since", required=True, type=year_arg, help="First year")

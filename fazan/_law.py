@@ -152,7 +152,7 @@ def _check_date8(val: str | None, flag: str) -> str | None:
         return None
     clean = val.replace("-", "").strip()
     if not re.fullmatch(r"\d{8}", clean):
-        die(f"{flag} must be YYYYMMDD or YYYY-MM-DD, got {val!r}", EXIT_USAGE, tool=TOOL)
+        die(f"{flag} must be YYYY-MM-DD or YYYYMMDD, got {val!r}", EXIT_USAGE, tool=TOOL)
     try:
         date.fromisoformat(_iso_date(clean))
     except ValueError:
@@ -180,10 +180,18 @@ def _iso_date(date8: str) -> str:
     return f"{date8[:4]}-{date8[4:6]}-{date8[6:8]}"
 
 
-def which(kind: str, places: Iterable[Any]) -> None:
+def which(group: str, kind: str, places: Iterable[Any], *, plural: str = "", note: str = "") -> None:
     """Ends a search that got the name of a group, such as ch-cantons, in place of the code of one of its places."""
     places = list(places)
-    die(f"which {kind}? Write `fazan search --in {places[0].code} WORDS`; the {kind}s are {', '.join(f'{p.code} ({p.name})' for p in places)}", EXIT_USAGE, tool=TOOL)
+    many = plural or f"{kind}s"
+    listed = ", ".join(f"{p.code} ({p.name})" for p in places)
+    extra = f". {note}" if note else ""
+    die(
+        f"choose one {kind} in place of {group}, for example `fazan search --in {places[0].code} WORDS` "
+        f"(or `fazan law {places[0].code} search WORDS`). Available {many}: {listed}{extra}",
+        EXIT_USAGE,
+        tool=TOOL,
+    )
 
 
 def days_between(before: str, after: str) -> int:

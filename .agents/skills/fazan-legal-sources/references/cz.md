@@ -29,7 +29,7 @@ fazan law cz text "89/2012 Sb." --article "§ 2235" --as-of 20200115
 - The register does not hold every change. Where the words differ and it names no act, the tool says so: look at the history of the act on the official page.
 - "on the first day of the month after publication" gives no date. The date is the start of the version, in the heading of the wording.
 - "it got another number": the same rule can stand under another section on the other date. Compare that one too.
-- `Note` names judgments of the Constitutional Court on a request about your provision. Whether the court annulled it stands in the judgment.
+- `Note` names judgments of the Constitutional Court on a request about your provision. Whether the court annulled it is in the judgment.
 
 ## Supreme Court
 

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass, field
+import difflib
 from functools import cached_property
 import importlib
 import re
@@ -270,26 +271,60 @@ def _reader(state: State) -> type[Reader]:
     return importlib.import_module(f"fazan.{state.reader}").Section
 
 
+def _key_note(code: str) -> str:
+    return " (needs a free key in NYSENATE_API_KEY)" if code == "us-ny" else ""
+
+
 def _asked(a: argparse.Namespace) -> Reader:
     """The section that a number, with or without --article, names."""
+    source = getattr(a, "source", "")
     found = recognise(a.id)
     if found is None or found.jurisdiction not in STATES:
-        examples = ", ".join(f"{s.example}/{s.article} ({s.name})" for s in STATES.values())
-        die(f"{a.id!r} is not the number of a law of a US state known here: write {examples}, or the usual citation. Find it with `fazan search --in us-tx WORDS`", EXIT_USAGE, tool=TOOL)
+        if (asked_state := STATES.get(source)) is not None:
+            regs = REGULATIONS.get(asked_state.code)
+            reg_ex = f", {regs.example}/{regs.article} for regulations" if regs else ""
+            die(
+                f"{a.id!r} is not a {asked_state.name} law number: write {asked_state.example}/{asked_state.article}, "
+                f"{asked_state.example} with --article {asked_state.article}{reg_ex}, or the usual citation. "
+                f"Find it with `fazan search --in {asked_state.code} WORDS`{_key_note(asked_state.code)}",
+                EXIT_USAGE,
+                tool=TOOL,
+            )
+        die(
+            f"{a.id!r} is not a US state law number Fazan recognises: write e.g. us-tx/PR/92.019 (Texas), "
+            "us-ny/RPP/235-B (New York), us-ca/CIV/1950.5 (California), or the usual citation. "
+            "Find it with `fazan search --in STATE WORDS` (`fazan search --in list` shows all codes)",
+            EXIT_USAGE,
+            tool=TOOL,
+        )
+    if source in STATES and found.jurisdiction != source:
+        die(f"{a.id} is a law of {STATES[found.jurisdiction].name}: use `fazan law {found.jurisdiction}`", EXIT_USAGE, tool=TOOL)
     act = found.id.partition("/")[2]
     state = STATES[found.jurisdiction]
     if (rules := REGULATIONS.get(state.code)) and act.startswith(rules.prefix):
         state = rules
     if state.codes and act not in state.codes:
-        die(f"{state.name} has no code {act!r} that is read here: {', '.join(f'{code} = {names[0]}' for code, names in state.codes.items())}", EXIT_USAGE, tool=TOOL)
+        near = difflib.get_close_matches(act.upper(), list(state.codes), 3, cutoff=0.6)
+        hint = f" Did you mean {', '.join(f'{c} ({state.codes[c][0]})' for c in near)}?" if near else ""
+        if len(state.codes) > 40:
+            sample_codes = [c for c in ("RPP", "LAB", "PEN", "CVP", "TAX", "GBS") if c in state.codes] or list(state.codes)[:6]
+            sample = ", ".join(f"{c} = {state.codes[c][0]}" for c in sample_codes)
+            die(
+                f"{state.name} has no code {act!r} that is read here.{hint} "
+                f"{len(state.codes)} codes are known (e.g. {sample}). "
+                f"Find the right code with `fazan search --in {state.code} WORDS`{_key_note(state.code)}",
+                EXIT_USAGE,
+                tool=TOOL,
+            )
+        die(f"{state.name} has no code {act!r} that is read here.{hint} Known codes: {', '.join(f'{code} = {names[0]}' for code, names in state.codes.items())}", EXIT_USAGE, tool=TOOL)
     said = (getattr(a, "article", None) or found.provision.strip("/")).strip()
     if not said:
-        die(f"which section? For example `fazan compare {found.id} {state.article}`. A whole code is too large to be read at once", EXIT_USAGE, tool=TOOL)
+        die(f"which section? For example `fazan law {state.code} text {found.id} --article {state.article}` or `fazan compare {found.id} {state.article}`. A whole code is too large to be read at once", EXIT_USAGE, tool=TOOL)
     if state.prefix:  # 701—7.2(421,17A), with the agency in front and the sections of the statutes that it carries out behind
         said = re.sub(r"\([\d.,A-Z -]+\)$", "", re.sub(rf"^(?:rules?|r\.)?\s*(?:{act.removeprefix(state.prefix)}\s?[—–-]\s?)?", "", said, flags=re.I))
     number = re.sub(r"(?:\([\w.-]+\))+$", "", re.sub(r"^(?:§+|sections?|sec\.|arts?\.|articles?|s\.)\s*", "", said, flags=re.I))
     if not re.fullmatch(state.section, number, re.I):
-        die(f"{said!r} is not a section of the law of {state.name}: write {state.article}", EXIT_USAGE, tool=TOOL)
+        die(f"{said!r} is not a section of the law of {state.name}: write a section number such as {state.article}", EXIT_USAGE, tool=TOOL)
     if state.act_of_section and re.match(state.act_of_section, written(state, number))[0] != act:
         die(f"§ {number} is not in chapter {act} of the law of {state.name}: write {state.code}/{number}", EXIT_USAGE, tool=TOOL)
     return _reader(state)(state, act, written(state, number))
@@ -297,7 +332,7 @@ def _asked(a: argparse.Namespace) -> Reader:
 
 def cmd_search(a: argparse.Namespace) -> None:
     if a.source not in STATES:
-        _law.which("state", STATES.values())
+        _law.which("us-states", "US state", STATES.values(), note="Note: us-ny needs a free key in NYSENATE_API_KEY")
     state = STATES[a.source]
     query = flat(a.query)
     if not re.search(r"\w", query):
@@ -426,20 +461,46 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> applicable.Compar
     )
 
 
+def _add_commands(p: Any, state: State | None = None) -> None:
+    key = _key_note(state.code) if state else " (us-ny needs a free key in NYSENATE_API_KEY)"
+    if state:
+        regs = REGULATIONS.get(state.code)
+        reg_ex = f", {regs.example}/{regs.article} for regulations" if regs else ""
+        id_help = f"{state.example}/{state.article}, {state.example} with --article {state.article}{reg_ex}, or the usual citation{key}"
+        art_help = f"the number of a section (e.g. {state.article})"
+        search_desc = f"Find {state.name} sections by their words.{f' Needs a free key in NYSENATE_API_KEY.' if state.code == 'us-ny' else ''}"
+    else:
+        id_help = 'State law and section, e.g. us-tx/PR/92.019, us-ny/RPP/235-B, or a usual citation like "N.Y. Real Prop. Law § 235-b". Use the state code in place of us-states; us-ny needs a free key in NYSENATE_API_KEY'
+        art_help = "the number of a section"
+        search_desc = "Find sections by their words. Use a state code (e.g. us-tx, us-ny) in place of us-states; us-ny needs a free key in NYSENATE_API_KEY."
+    sub = p.add_subparsers(dest="cmd", required=True)
+    q = sub.add_parser("search", help="Find sections by their words", description=search_desc)
+    q.add_argument("query")
+    q.add_argument("--limit", type=int, default=20)
+    q.set_defaults(fn=cmd_search)
+    q = sub.add_parser("text", help="A section as it stood on a day")
+    q.add_argument("id", help=id_help)
+    q.add_argument("--article", help=art_help)
+    q.add_argument("--as-of", help="YYYY-MM-DD or YYYYMMDD (default: today)")
+    q.add_argument("--out", default="./sources", help="Output directory (default: ./sources)")
+    q.set_defaults(fn=cmd_text)
+    q = applicable.add_parser(sub, "Which wording applied to a case: compares dated events and prints what the acts that changed the section say about older cases", comparison)
+    q.add_argument("id", help=id_help)
+    q.add_argument("--article", help=art_help)
+
+
 def add_parser(top: Any) -> None:
     named = ", ".join(s.name for s in STATES.values())
-    p = top.add_parser("us-states", aliases=list(STATES), help=f"Statutes of US states: {named}; and the regulations of {', '.join(s.name for s in REGULATIONS.values())}. Use the code of the state in place of us-states. No court rulings, no city or county rules")
-    sub = p.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("search", help="Find sections by their words")
-    p.add_argument("query")
-    p.add_argument("--limit", type=int, default=20)
-    p.set_defaults(fn=cmd_search)
-    p = sub.add_parser("text", help="A section as it stood on a day")
-    p.add_argument("id", help='us-tx/PR/92.019, us-tx/PR with --article, or "Tex. Prop. Code § 92.019"')
-    p.add_argument("--article", help="the number of a section")
-    p.add_argument("--as-of", help="YYYYMMDD (default: today)")
-    p.add_argument("--out", default="./sources")
-    p.set_defaults(fn=cmd_text)
-    p = applicable.add_parser(sub, "Which wording applied to a case: compares dated events and prints what the acts that changed the section say about older cases", comparison)
-    p.add_argument("id")
-    p.add_argument("--article")
+    regs = ", ".join(s.name for s in REGULATIONS.values())
+    p = top.add_parser(
+        "us-states",
+        aliases=list(STATES),
+        help=f"Statutes of US states: {named}; and the regulations of {regs}. Use the state code (e.g. us-tx, us-ny) in place of us-states; us-ny needs a free key in NYSENATE_API_KEY. No court rulings, no city or county rules",
+        description=f"Statutes of US states ({named}) and regulations of {regs}. Use the state code (e.g. us-tx, us-ny) in place of us-states. New York (us-ny) needs a free key in NYSENATE_API_KEY.",
+    )
+    _add_commands(p)
+    for code, state in STATES.items():
+        desc = f"Statutes of {state.name}" + (" and its regulations" if code in REGULATIONS else "") + (". Needs a free key in NYSENATE_API_KEY." if code == "us-ny" else ".")
+        q = top._parser_class(prog=f"{top._prog_prefix} {code}", description=desc)
+        _add_commands(q, state)
+        top.choices[code] = q

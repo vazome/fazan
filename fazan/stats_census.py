@@ -281,7 +281,7 @@ def add_parsers(top: Any) -> None:
     p.set_defaults(fn=cmd_areas)
     p = sub.add_parser("data", help="Figures as CSV, each with what it means and its margin of error", description=NOTICE)
     p.add_argument("dataset", help="Dataset as `search` prints it, e.g. 2023/acs/acs5")
-    p.add_argument("variables", help="Variable or comma list, e.g. B19013_001E (median household income). The margin of error comes by itself")
+    p.add_argument("variables", help="Variable or comma list, e.g. B19013_001E (median household income). The margin of error is included automatically")
     p.add_argument("--for", dest="area", help="Kind of area and codes: us:1, state:06,36, county:001; `*` for all")
     p.add_argument("--in", dest="inside", action="append", help="The area around it, e.g. state:06 for a county (repeatable)")
     p.add_argument("--filter", action="append", help="VARIABLE=VALUE[,VALUE], e.g. NAICS2017=22 (repeatable)")

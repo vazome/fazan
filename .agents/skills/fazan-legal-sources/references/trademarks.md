@@ -8,7 +8,7 @@
 | TMview: EUIPO's copy of the registers of the EU countries and its own | `tmview` | yes, all at once or one office with `--origin ES` | yes, by the number its search shows | the same two as `eu`; the app must be subscribed to "TMview Search" too |
 | OEPM: Spain | `es` | yes | yes | `OEPM_USER`, `OEPM_PASSWORD` (OEPM web service form, "LOCALIZADOR MARCAS") |
 | INPI: France, plus copies of the EU and WIPO international registers | `inpi` | yes (all three at once) | yes | `INPI_USERNAME`, `INPI_PASSWORD` (`https://data.inpi.fr`, then API access to "Marques"; password is set via the email link INPI sends) |
-| USPTO: United States | `us` | manual (`https://tmsearch.uspto.gov/`) | yes, by serial number (8 digits) or registration number | `USPTO_API_KEY` (a TSDR key, not that of the Open Data Portal; we have no checked address of the page that gives it, so without a key open the record by hand on `https://tsdr.uspto.gov/`) |
+| USPTO: United States | `us` | manual (`https://tmsearch.uspto.gov/`) | yes, by serial number (8 digits) or registration number | `USPTO_API_KEY` (a TSDR key; an Open Data Portal key will not work. We have no checked address for requesting one: email `teas@uspto.gov`, or open the record by hand on `https://tsdr.uspto.gov/`) |
 | UK IPO: United Kingdom | `uk` | in a browser (`https://www.gov.uk/search-for-trademark`) | in a browser | none (no service for programs) |
 | WIPO Global Brand Database | `wipo` | manual (`https://branddb.wipo.int/`) | manual | none (terms forbid automated queries; international marks are also available via `inpi`) |
 

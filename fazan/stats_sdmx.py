@@ -246,7 +246,7 @@ def cmd_data(a: argparse.Namespace) -> None:
 def add_parsers(top: Any) -> None:
     for pub, help_, example in ((OECD, "OECD statistics (Data Explorer); at most 60 requests an hour, as the OECD asks", "OECD.SDD.TPS,DSD_LFS@DF_IALFS_UNE_M"),
                                 (IMF, "IMF statistics", "IMF.STA,CPI"),
-                                (UNDATA, "UNdata: tables that UN agencies share as SDMX (a small part of data.un.org)", "ESTAT,DF_SEEA_AEA"),
+                                (UNDATA, "UNdata: tables that UN agencies share through its data service (a small part of data.un.org)", "ESTAT,DF_SEEA_AEA"),
                                 (ISTAT, "Italian statistics (ISTAT); each request waits 13 seconds, as ISTAT asks", "IT1,167_744"),
                                 (SWISS, "Swiss federal statistics on stats.swiss; older tables: `fazan stats bfs`", "CH1.AHBB,DF_AHBB_BEITRAG")):
         sub = top.add_parser(pub.name, help=help_).add_subparsers(dest="cmd", required=True)

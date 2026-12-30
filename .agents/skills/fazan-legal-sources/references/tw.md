@@ -31,7 +31,7 @@ Copy them from the saved file. Ten characters are enough for one piece. `不得`
 
 ## Rules
 
-Which cases a new wording covers often stands in a separate act: for 民法, the five 施行法 (`fazan search --in tw 民法親屬編施行法`). Search for one before you say that there is no rule.
+Which cases a new wording covers is often in a separate act: for 民法, the five 施行法 (`fazan search --in tw 民法親屬編施行法`). Search for one before you say that there is no rule.
 
 ## What it does not cover
 

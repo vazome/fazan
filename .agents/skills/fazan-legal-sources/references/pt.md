@@ -9,7 +9,7 @@ fazan law pt text pt/lei/7/2009 --article 366 --as-of 20230410
 ```
 
 - **The number** is `pt/`, the kind, the number and the year: `pt/lei/7/2009`, `pt/lei/7-A/2016`, `pt/decreto-lei/47344/1966`. This works for `lei`, `lei-organica`, `decreto-lei`, `decreto-regulamentar`, `decreto` and `portaria`. Other kinds, such as the Constitution and regional decrees, go by the key in the address of their page: `pt/decreto-aprovacao-constituicao/1976-34520775`. The search gives it, and the address of the page works too, as does one on data.dre.pt.
-- **A provision** is `366`, `10-A` or `"Anexo I"`. Many codes are the annex of a law that has articles of its own. When a number stands in both, the tool lists them: `"Anexo Artigo 10"` or `"Diploma Artigo 10"`. A paragraph (n.º) gives the whole article.
+- **A provision** is `366`, `10-A` or `"Anexo I"`. Many codes are the annex of a law that has articles of its own. When a number appears in both, the tool lists them: `"Anexo Artigo 10"` or `"Diploma Artigo 10"`. A paragraph (n.º) gives the whole article.
 - **Pace:** one request a second. A first comparison takes about 20 seconds.
 
 ## What stops you, and why

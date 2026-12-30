@@ -42,7 +42,7 @@ fazan law us-tx text us-tx/PR/92.019 --as-of 20190801
 ## What stops you, and why
 
 - **"does not prove the words of this date":** no words are shown for that day, and the comparison stays incomplete. Do not fill the hole with the words of another day. The open point names the acts or the page where a person can look.
-- **"court rulings, federal law ..."** stands in every comparison. Look for them, or say that you did not, with the link of the open point.
+- **"court rulings, federal law ..."** appears in every comparison. Look for them, or say that you did not, with the link of the open point.
 - **"more than one text with the number":** two acts of one session can each change or add a section, and both are law. Say which one fits the case.
 - **"the text says that it or a part of it expires":** the words are still printed after their last day.
 - **"a note of the source speaks of a ruling":** a court struck the section or an act behind it. Read the ruling before you rely on the words.
@@ -72,7 +72,7 @@ Under RULES stand the sections of the acts that say when a change starts and for
 ## California
 
 - The first question fetches up to 25 MB for each session it needs, and keeps it.
-- A text that began after one archive and was replaced before the next stands in neither. Section 1950.5 of the Civil Code between April and December 2025 is such a case: it is told as not proven.
+- A text that began after one archive and was replaced before the next appears in neither. Section 1950.5 of the Civil Code between April and December 2025 is such a case: it is told as not proven.
 - The newest archive is some days or weeks old: the open point gives the day.
 - The acts are not read, so every change has an open point with the address of its bill. **Never open leginfo.legislature.ca.gov with a program:** it asks for a human check. The addresses are for the person.
 - `in force since` is the operative day when the history gives one, else the effective day.
@@ -126,7 +126,7 @@ The rules of the agencies of Iowa: `us-ia/iac-875` + `4.2` is rule 4.2 of agency
 
 - The revision of an odd year has all sections. The supplement of an even year has only those that changed: one that it leaves out reads as before.
 - For the time after the newest edition the words come from that edition, and an open point says so. When the search of the legislature names an act of this year for the section, no words are shown for today: ask the person to open the search.
-- A text that starts later stands in the edition under "On and after ...". It is shown from its day on. When another act changed it before that day, the days between are not proven.
+- A text that starts later appears in the edition under "On and after ...". It is shown from its day on. When another act changed it before that day, the days between are not proven.
 - Under RULES stand the starts that the sections of an act give for themselves. They can also say whom the change covers: "(Effective October 1, 2021, and applicable to ...)".
 - Acts of special sessions are not read: the open point names them.
 

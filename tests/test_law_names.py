@@ -78,9 +78,24 @@ class Names(unittest.TestCase):
             with self.subTest(group):
                 code, said = self.ask(group, "search", "steuer")
                 self.assertEqual(code, EXIT_USAGE)
+                self.assertIn(f"in place of {group}", said)
                 self.assertIn(f"`fazan search --in {places[0].code} WORDS`", said)
                 for p in places:
                     self.assertIn(f"{p.code} ({p.name})", said)
+
+    def test_bad_id_talks_about_the_place_asked_for(self) -> None:
+        for place, name, example in (
+            ("au-vic", "Victoria", "au-vic/acts/residential-tenancies-act-1997"),
+            ("at-tirol", "Tyrol", "at-tirol/"),
+            ("ca-bc", "British Columbia", "ca-bc/02078"),
+            ("us-ny", "New York", "us-ny/RPP/235-B"),
+        ):
+            with self.subTest(place):
+                code, said = self.ask(place, "text", "not-a-law")
+                self.assertEqual(code, EXIT_USAGE)
+                self.assertIn(name, said)
+                self.assertIn(example, said)
+                self.assertIn(f"`fazan search --in {place} WORDS`", said)
 
 
 if __name__ == "__main__":

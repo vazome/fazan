@@ -1,9 +1,8 @@
-"""sources - Which official source and command fits an identifier, a web address or a public body, and a checked download.
+"""Find the right official source and command for a law, court, web address, or public body, and save public documents.
 
-`find` answers TOOL, GENERIC, PERSON, NO_TOOL, AMBIGUOUS, AGENT or UNKNOWN and gives the command to run. It never guesses.
-`find COUNTRY --law WORDS` answers LEAD: a law that an open dataset names, with the official address where its text must be read.
-`get` tries a plain download, then a headless browser. `add` stores a file that came another way (a browser shared with the user, web
-archive, Firecrawl, the user) after checking that it really holds the document.
+`find` prints the official command or web address without guessing (`TOOL`, `GENERIC`, `PERSON`, `NO_TOOL`, `AMBIGUOUS`, `AGENT`, or `UNKNOWN`).
+`find COUNTRY --law WORDS` prints a `LEAD` from an open dataset with the official address to read.
+`get` downloads a public document; `add` files a document saved by hand, from a browser, or from a web archive after checking that it matches.
 """
 from __future__ import annotations
 
@@ -597,17 +596,17 @@ def main() -> None:
     p.add_argument("--law", metavar="WORDS", help="with a country as query: find a law by words of its title in its own language, or by its number (the words go to GitHub's search)")
     p.set_defaults(fn=cmd_find)
     p = sub.add_parser("get", help="Download one public document, with its readable text and a provenance record")
-    p.add_argument("url")
+    p.add_argument("url", help="public web address (https://...)")
     p.add_argument("--lang", default="ENG", help="Language for EU Publications Office documents (3 letters)")
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=cmd_get)
     p.add_argument("--expect", help="Words the document must contain, such as its number; otherwise nothing is saved")
     p = sub.add_parser("add", help="Store a file obtained another way, after checking that it is the document")
-    p.add_argument("file")
+    p.add_argument("file", help="path to the downloaded file")
     p.add_argument("url", help="The official address of the document")
-    p.add_argument("--via", required=True, choices=["shared-browser", "t3-browser", "agent-browser", "web-archive", "firecrawl", "user"])
+    p.add_argument("--via", required=True, choices=["shared-browser", "t3-browser", "agent-browser", "web-archive", "firecrawl", "user"], help="How the file was obtained (usually user, shared-browser, or web-archive)")
     p.add_argument("--expect", required=True, help="Words that only the real document has, such as its ECLI")
-    p.add_argument("--copied-at", help="web-archive and firecrawl: the day of the copy")
+    p.add_argument("--copied-at", help="web-archive: the day of the copy (YYYY-MM-DD)")
     p.add_argument("--out", default="./sources")
     p.set_defaults(fn=cmd_add)
     p = sub.add_parser("refresh", help="Import the current EU list of bodies into the registry")
