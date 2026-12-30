@@ -54,7 +54,7 @@ The film in the main README is `film/src/Film.tsx`. These five are finished too,
 
 ### The race
 
-`Race.tsx`. The same 12 documents with Fazan and without: 3:26 and 7:25, one run each. It would fit beside [the benchmarks](../docs/benchmarks.md).
+`Race.tsx`. The same 12 documents with Fazan and without: 3:26 and 7:25, one run each on 26 December. Later rounds do not show that gap, so do not use it.
 
 <img src="explorations/race.avif" alt="Film: a race between an agent with Fazan, 3:26, and one without, 7:25" width="640">
 

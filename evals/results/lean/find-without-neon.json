@@ -1,0 +1,146 @@
+[
+ {
+  "q": 1,
+  "fields": {
+   "case_number": "15",
+   "filed_date": "2007-07-06",
+   "decided_date": "2007-08-06",
+   "bond": "none"
+  },
+  "doc_id": "ITLOS Case No. 15",
+  "quote": "Finds that the Application of Japan no longer has any object and that the Tribunal is therefore not called upon to give a decision thereon.",
+  "answer": "In The \"Tomimaru\" Case (Japan v. Russian Federation), ITLOS Case No. 15, Japan filed an application for the prompt release of the fishing vessel on 6 July 2007, and the Tribunal delivered its judgment on 6 August 2007. After the hearing, the Supreme Court of the Russian Federation left the confiscation of the vessel in place. The Tribunal unanimously found that the Application no longer had any object and therefore set no bond for the vessel's release.",
+  "not_checked": ""
+ },
+ {
+  "q": 2,
+  "fields": {
+   "ecli": "ECLI:ES:TC:2021:148",
+   "decided_date": "2021-07-14",
+   "art7_annulled_subsections": "1,3,5"
+  },
+  "doc_id": "ECLI:ES:TC:2021:148",
+  "quote": "2.º Estimar parcialmente el recurso de inconstitucionalidad interpuesto contra el Real Decreto 463/2020, de 14 de marzo, por el que se declara el estado de alarma para la gestión de la situación de crisis sanitaria ocasionada por el COVID-19; y, en consecuencia, declarar inconstitucionales y nulos, con el alcance indicado en el fundamento jurídico 2, letra d), y con los efectos señalados en los apartados a), b) y c) del fundamento jurídico 11: a) Los apartados 1, 3 y 5 del artículo 7.",
+  "answer": "Spain's Constitutional Court issued Judgment STC 148/2021 (ECLI:ES:TC:2021:148) on 14 July 2021 on the unconstitutionality appeal against Royal Decree 463/2020. The Court partially upheld the appeal and declared subsections 1, 3, and 5 of Article 7 of Royal Decree 463/2020 unconstitutional and void. It reasoned that the general lockdown measures constituted a suspension rather than a mere limitation of the freedom of movement, which could not be imposed under a state of alarm.",
+  "not_checked": ""
+ },
+ {
+  "q": 3,
+  "fields": {
+   "un_symbol": "CRC/C/88/D/104/2019",
+   "decided_date": "2021-09-22",
+   "admissible": "no"
+  },
+  "doc_id": "CRC/C/88/D/104/2019",
+  "quote": "The Committee therefore decides: (a) That the communication is inadmissible under article 7 (e) of the Optional Protocol;",
+  "answer": "In Chiara Sacchi et al. v. Argentina, the UN Committee on the Rights of the Child issued its decision under official UN document symbol CRC/C/88/D/104/2019. The Committee adopted the decision on 22 September 2021 during its 88th session. It declared the communication inadmissible under article 7(e) of the Optional Protocol because the authors had not exhausted domestic remedies in Argentina.",
+  "not_checked": ""
+ },
+ {
+  "q": 4,
+  "fields": {
+   "proposal": "COM(2022) 571",
+   "title_page_date": "2022-11-07",
+   "impact_assessment": "SWD(2022) 350"
+  },
+  "doc_id": "COM(2022) 571 final",
+  "quote": "The Proposal is supported by an impact assessment report SWD(2022) 350, which has been prepared in line with the Commission's 'Better Regulation' guidelines.",
+  "answer": "The European Commission's proposal for a Regulation on data collection and sharing relating to short-term accommodation rental services is COM(2022) 571 final, bearing the title-page date 7 November 2022 (2022-11-07). In its explanatory memorandum, the proposal names Commission Staff Working Document SWD(2022) 350 as the supporting impact assessment report. The proposed law sets out harmonized host registration numbers and data-sharing obligations for online short-term rental platforms.",
+  "not_checked": ""
+ },
+ {
+  "q": 5,
+  "fields": {
+   "neutral_citation": "[2020] IESC 49",
+   "decided_date": "2020-07-31",
+   "appeal_number": "205/19"
+  },
+  "doc_id": "[2020] IESC 49",
+  "quote": "For the reasons also set out in this judgment, I have concluded that the Plan falls well short of the level of specificity required to provide that transparency and to comply with the provisions of the 2015 Act. On that basis, I propose that the Plan be quashed.",
+  "answer": "In Friends of the Irish Environment CLG v. The Government of Ireland, Ireland and the Attorney General, Ireland's Supreme Court delivered judgment on 31 July 2020 under neutral citation [2020] IESC 49 in Appeal No. 205/19. Chief Justice Clarke, writing for a unanimous seven-judge Court, held that the government's 2017 National Mitigation Plan fell well short of the specificity required by the Climate Action and Low Carbon Development Act 2015 and therefore quashed the Plan.",
+  "not_checked": ""
+ },
+ {
+  "q": 6,
+  "fields": {
+   "court_case": "T-569/20",
+   "brought_date": "2020-09-07",
+   "contested_decision_date": "2020-07-06",
+   "notice_number": "2020/C 378/51"
+  },
+  "doc_id": "2020/C 378/51",
+  "quote": "annul the Commission decision of 6 July 2020 by which the applicant’s request for an internal review of the decision to close complaint file CHAP (2019)2512 pursuant to Article 2(2) of Regulation (EU) No 1367/2006 was declared inadmissible;",
+  "answer": "In Case T-569/20 (Stichting Comité N 65 Ondergronds Helvoirt v Commission), published in the Official Journal of the European Union under notice 2020/C 378/51, the Dutch foundation brought its action before the General Court on 7 September 2020. The first relief it asked the Court to grant was to annul the Commission decision of 6 July 2020 declaring inadmissible its request for an internal review of the closure of complaint file CHAP (2019)2512.",
+  "not_checked": ""
+ },
+ {
+  "q": 7,
+  "fields": {
+   "application": "53600/20",
+   "decided_date": "2024-04-09",
+   "vote": "16-1"
+  },
+  "doc_id": "Application no. 53600/20 (HUDOC 001-233206)",
+  "quote": "Holds, by sixteen votes to one, that there has been a violation of Article 8 of the Convention;",
+  "answer": "In Verein KlimaSeniorinnen Schweiz and Others v. Switzerland (Application no. 53600/20), the Grand Chamber of the European Court of Human Rights delivered its final judgment on 9 April 2024. In the operative provisions, the Court held by sixteen votes to one (16-1) that there had been a violation of Article 8 of the Convention.",
+  "not_checked": ""
+ },
+ {
+  "q": 8,
+  "fields": {
+   "boe_id": "BOE-A-2017-4761",
+   "decided_date": "2015-06-30",
+   "published_date": "2017-05-01",
+   "fine_eur": "300000"
+  },
+  "doc_id": "BOE-A-2017-4761",
+  "quote": "Imponer a Bandenia Banca Privada, Plc., una sanción de multa por importe de 300.000 euros (tres cientos mil euros), por la comisión de una infracción muy grave tipificada en el artículo 29.1 de la Ley 26/1988, de 29 de julio, sobre Disciplina e Intervención de las Entidades de Crédito, consistente en la utilización de la denominación reservada «banca» cuando se había requerido previamente a la expedientada que cesase en la utilización de dicha denominación.",
+  "answer": "In BOE-A-2017-4761, published in the Boletín Oficial del Estado on 1 May 2017, the Bank of Spain made public a fine of 300,000 euros imposed on Bandenia Banca Privada, Plc. The Bank's Consejo de Gobierno had decided the sanction on 30 June 2015 for a very serious infringement under Article 29.1 of Law 26/1988, consisting in using the reserved designation «banca» after having previously been required to cease using it.",
+  "not_checked": ""
+ },
+ {
+  "q": 9,
+  "fields": {
+   "ecoi_id": "2146644",
+   "published_date": "2026-11-03"
+  },
+  "doc_id": "ecoi.net Document #2146644",
+  "quote": "To support evidence-based planning and humanitarian response, the National Government of Kenya, in partnership with the County Government of Marsabit, United Nations agencies and non-government agencies (NGOs), conducted a sample-based rapid household assessment on 29–30 October 2026 to identify priority needs, vulnerabilities, displacement trends, and service gaps among the affected population.",
+  "answer": "The joint report titled 'Moyale, Kenya; Multi-Agency Rapid Needs Assessment' is indexed on ecoi.net under document number 2146644. It was published on 3 November 2026 (2026-11-03) following a sample-based rapid household assessment conducted on 29–30 October 2026 by the National Government of Kenya, the County Government of Marsabit, UN agencies (including IOM, UNHCR, UNICEF, and WFP), and NGO partners. The assessment documents the humanitarian needs of displaced persons who fled into Moyale, Kenya, from cross-border conflict in Ethiopia.",
+  "not_checked": ""
+ },
+ {
+  "q": 10,
+  "fields": {
+   "ecli": "ECLI:EU:C:2014:317",
+   "decided_date": "2014-05-13"
+  },
+  "doc_id": "ECLI:EU:C:2014:317",
+  "quote": "Article 12(b) and subparagraph (a) of the first paragraph of Article 14 of Directive 95/46 are to be interpreted as meaning that, in order to comply with the rights laid down in those provisions and in so far as the conditions laid down by those provisions are in fact satisfied, the operator of a search engine is obliged to remove from the list of results displayed following a search made on the basis of a person’s name links to web pages, published by third parties and containing information relating to that person, also in a case where that name or information is not erased beforehand or simultaneously from those web pages, and even, as the case may be, when its publication in itself on those pages is lawful.",
+  "answer": "The Court of Justice of the European Union (Grand Chamber) first held that a search engine operator may be obliged to remove links from search results displayed for a person's name in Google Spain SL and Google Inc. v Agencia Española de Protección de Datos (AEPD) and Mario Costeja González (Case C-131/12). The judgment was delivered on 13 May 2014 and carries the identifier ECLI:EU:C:2014:317. The Court ruled under Directive 95/46/EC that this delisting obligation applies even where the information is not erased from the third-party web pages and even if its publication on those pages is lawful.",
+  "not_checked": ""
+ },
+ {
+  "q": 11,
+  "fields": {
+   "ecli": "ECLI:EU:C:2009:716",
+   "decided_date": "2009-11-19",
+   "hours": 3
+  },
+  "doc_id": "ECLI:EU:C:2009:716",
+  "quote": "Articles 5, 6 and 7 of Regulation No 261/2004 must be interpreted as meaning that passengers whose flights are delayed may be treated, for the purposes of the application of the right to compensation, as passengers whose flights are cancelled and they may thus rely on the right to compensation laid down in Article 7 of the regulation where they suffer, on account of a flight delay, a loss of time equal to or in excess of three hours, that is, where they reach their final destination three hours or more after the arrival time originally scheduled by the air carrier.",
+  "answer": "The Court of Justice of the European Union (Fourth Chamber) first granted air passengers compensation for long flight delays on the same basis as flight cancellations in Joined Cases C-402/07 and C-432/07 (Christopher Sturgeon and Others v Condor Flugdienst GmbH and Stefan Böck and Cornelia Lepuschitz v Air France SA). The judgment was delivered on 19 November 2009 with identifier ECLI:EU:C:2009:716. Under Articles 5, 6, and 7 of Regulation (EC) No 261/2004, passengers may claim compensation when they reach their final destination 3 hours or more after the originally scheduled arrival time, unless the delay is caused by extraordinary circumstances.",
+  "not_checked": ""
+ },
+ {
+  "q": 12,
+  "fields": {
+   "ecli": "ECLI:ES:TC:2021:182",
+   "decided_date": "2021-10-26"
+  },
+  "doc_id": "ECLI:ES:TC:2021:182",
+  "quote": "Estimar la cuestión de inconstitucionalidad núm. 4433-2020, promovida por la Sala de lo Contencioso-Administrativo del Tribunal Superior de Justicia de Andalucía, Ceuta y Melilla, con sede en Málaga y, en consecuencia, declarar la inconstitucionalidad y nulidad de los arts. 107.1, segundo párrafo, 107.2 a) y 107.4 del texto refundido de la Ley reguladora de las haciendas locales, aprobado por el Real Decreto Legislativo 2/2004, de 5 de marzo, en los términos previstos en el fundamento jurídico 6.",
+  "answer": "In Sentencia 182/2021, decided on 26 October 2021 (ECLI:ES:TC:2021:182, published in the BOE as BOE-A-2021-19511), the Plenary of Spain's Constitutional Court annulled the objective calculation rules for the municipal tax on the increase in value of urban land (plusvalía municipal). Specifically, the Court declared unconstitutional and void Articles 107.1 (second paragraph), 107.2(a), and 107.4 of the Consolidated Local Finance Law (Royal Legislative Decree 2/2004) for breaching the constitutional principle of economic capacity. The judgment limited its retroactive effects in Legal Ground 6 so that consolidated tax assessments could not be revised.",
+  "not_checked": ""
+ }
+]

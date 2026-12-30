@@ -2,11 +2,11 @@
 # requires-python = ">=3.11"
 # dependencies = ["fonttools==4.69.1", "uharfbuzz==0.57.0"]
 # ///
-"""Draws the figures of docs/benchmarks.md, light and dark, from evals/results/scores.json: 'uv run design/benchmarks.py'."""
+"""Draws the figures of docs/benchmarks.md, light and dark, from evals/results/lean/scores.json: 'uv run design/benchmarks.py'."""
 from functools import cache
 from itertools import combinations
 import json
-from math import log2, sqrt
+from math import log2
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -17,7 +17,7 @@ import uharfbuzz as hb
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "assets"
-DATA = json.loads((HERE.parent / "evals/results/scores.json").read_text(encoding="utf-8"))
+DATA = json.loads((HERE.parent / "evals/results/lean/scores.json").read_text(encoding="utf-8"))
 MODELS = {"opus": "Opus 5.6", "sonnet": "Sonnet 5.6", "haiku": "Haiku 5.5", "sol": "GPT-6.2 Sol", "astra": "GPT-6.3 Astra", "luna": "GPT-6 Luna", "neon": "Gemini 4 Neon"}
 TESTS = {"find": ("Finding documents", 12), "dated": ("Law on a date", 31)}
 DATED = {
@@ -28,23 +28,32 @@ DATED = {
     19: "Deforestation dates", 20: "Flaw in a connected toy", 21: "Subsidiary protection", 22: "VAT on an e-book", 23: "Animals in the Civil Code",
     24: "One-euro company", 25: "Attempt to settle", 26: "Minimum wage", 27: "Help to die", 28: "Visa for remote work", 29: "Lead in batteries",
     30: "Support for disabled adults", 31: "Time limit in Strasbourg"}
-# Two fresh Sonnet sessions a side, 25 December 2026, in seconds: the older test of whole cases, not in the scores file.
-CASES = (("14-day return", (7, 8), (37, 31)), ("Madrid lease", (315, 80), (105, 119)), ("Letter audit", (103, 100), (43, 52)))
-
-LIGHT = dict(ink="#12382F", sub="#48665E", rule="#C9D6D0", red="#D92B2B")
-DARK = dict(ink="#FCF5F5", sub="#9DB5AA", rule="#3A544C", red="#E8423E")
+WIDE = 640  # narrow, so that the words stay large enough on a phone
+LIGHT = dict(ink="#12382F", sub="#48665E", rule="#C9D6D0", red="#D92B2B", pale="#7E998D", ground="#FFFFFF")
+DARK = dict(ink="#FCF5F5", sub="#9DB5AA", rule="#3A544C", red="#E8423E", pale="#48665E", ground="#0D1117")
 
 
-def measured(test):
-    return [m for m in MODELS if all(test in DATA.get(f"{side}-{m}", {}) for side in ("with", "without"))]
+def side(model, fazan):
+    return DATA[f"{'with' if fazan else 'without'}-{model}"]
 
 
-def row(test, model, fazan):
-    """Scores of one side: right IDs, full passes, the questions that failed, and the totals of its batches."""
-    d = DATA[f"{'with' if fazan else 'without'}-{model}"][test]
-    checks = {int(q): v for q, v in d["checks"].items()}
-    assert len(checks) == TESTS[test][1]
-    return dict(d["totals"], ids=sum(v[1] for v in checks.values()), missed={q for q, v in checks.items() if not all(v)}, passed=sum(all(v) for v in checks.values()))
+def pairs(test, model):
+    """How each question went: 'both', 'gained' (right only with Fazan), 'lost' (right only without) or 'never'."""
+    plain, fazan = ({int(q): all(v) for q, v in side(model, one)[test]["checks"].items()} for one in (0, 1))
+    assert plain.keys() == fazan.keys() and len(plain) == TESTS[test][1], (test, model)
+    return {q: {(1, 1): "both", (0, 1): "gained", (1, 0): "lost", (0, 0): "never"}[plain[q], fazan[q]] for q in sorted(plain)}
+
+
+def right(model, fazan):
+    return sum(way in ("both", "gained" if fazan else "lost") for test in TESTS for way in pairs(test, model).values())
+
+
+def total(model, fazan, key, tests=TESTS):
+    return sum(side(model, fazan)[test]["totals"][key] for test in tests)
+
+
+# The same order in every figure: the most right answers won with Fazan first.
+ORDER = sorted(MODELS, key=lambda m: right(m, 0) - right(m, 1))
 
 
 @cache
@@ -83,12 +92,16 @@ class Plate:
         x -= width * {"start": 0, "end": 1, "mid": .5}[align]
         uses, bounds, cursor = [], [], 0
         for g, pos in zip(buf.glyph_infos, buf.glyph_positions):
-            assert g.codepoint, words
-            path, box = glyph(bold, g.codepoint)
+            index, shift = g.codepoint, 0
+            assert index, words
+            if bold and font.getGlyphName(index) == "uniFF10":  # Besley's zero for tables has no bold
+                index = font.getGlyphID("zero")
+                shift = (pos.x_advance - shaped.get_glyph_h_advance(index)) / 2
+            path, box = glyph(bold, index)
             if path:
-                key = f'{"b" if bold else "r"}{g.codepoint}'
+                key = f'{"b" if bold else "r"}{index}'
                 self.defs[key] = path
-                dx = cursor + pos.x_offset
+                dx = cursor + pos.x_offset + shift
                 uses.append(f'<use xlink:href="#{key}" x="{dx}"/>')
                 bounds.append((x + scale * (dx + box[0]), y - scale * box[3], x + scale * (dx + box[2]), y - scale * box[1]))
             cursor += pos.x_advance
@@ -105,177 +118,118 @@ class Plate:
         else:
             self.parts.append(f'<rect x="{x:.2f}" y="{y:.2f}" width="{w:.2f}" height="{h:.2f}" fill="{self.c[color]}"/>')
 
-    def mark(self, x, y, fazan, r=8):
-        """Fazan is a full square, plain is a ring: they differ without colour too."""
-        ground = "#0D1117" if self.dark else "#FFFFFF"
-        if fazan:
-            self.parts.append(f'<rect x="{x-r:.2f}" y="{y-r:.2f}" width="{2*r}" height="{2*r}" fill="{self.c["ink"]}" stroke="{ground}" stroke-width="2"/>')
-        else:
-            self.parts.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{r-1}" fill="{ground}" stroke="{self.c["sub"]}" stroke-width="2.8"/>')
+    def arrow(self, x, y, long=24):
+        """Besley has no arrow."""
+        self.parts.append(f'<path d="M{x:.2f} {y:.2f}h{long}m-7 -6l7 6l-7 6" fill="none" stroke="{self.c["sub"]}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>')
 
     def save(self, stem, height, title, about):
         for item, x, y, right, bottom in self.labels:
-            assert -1 < x < right < 841 and 0 < y < bottom < height, (stem, item, x, y, right, bottom)
+            assert -1 < x < right < WIDE + 1 and 0 < y < bottom < height, (stem, item, x, y, right, bottom)
         for a, b in combinations(self.labels, 2):
             assert a[3] + 3 < b[1] or b[3] + 3 < a[1] or a[4] < b[2] or b[4] < a[2], (stem, a, b)
         defs = "".join(f'<path id="{k}" d="{v}"/>' for k, v in self.defs.items())
         (OUT / f"{stem}{'-dark' if self.dark else ''}.svg").write_text("\n".join([
             '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-            f'viewBox="0 0 840 {height:.0f}" role="img" aria-labelledby="title description">',
+            f'viewBox="0 0 {WIDE} {height:.0f}" role="img" aria-labelledby="title description">',
             f'<title id="title">{escape(title)}</title>', f'<desc id="description">{escape(about)}</desc>',
             f"<defs>{defs}</defs>", '<g aria-hidden="true">', *self.parts, "</g>", "</svg>", ""]), encoding="utf-8")
         if not self.dark:
             print(f"{stem}: {title} {about}\n")
 
 
-def tally(p):
-    """Finding documents: every question is one box, so the numbers can be counted."""
-    t = p.text
-    p.box(0, 4, 18, 18, "ink")
-    t(26, 20, "All 3 checks pass", 19)
-    p.box(218, 4, 18, 18, "ink", True)
-    t(244, 20, "ID right, another check failed", 19)
-    p.line(556, 13, 574, 13, "red", 3.5)
-    t(583, 20, "ID wrong or blank", 19)
-    for x, name in ((590, "ID"), (668, "All 3"), (776, "Cost")):
-        t(x, 66, name, 19, "sub", align="end")
-    p.line(0, 78, 840, 78)
-    about = []
-    models = measured("find")
-    for m, model in enumerate(models):
-        name = MODELS[model]
-        for fazan in (0, 1):
-            r, y = row("find", model, fazan), 106 + m * 82 + fazan * 30
-            t(0, y + 7, "with Fazan" if fazan else name, 20, "sub" if fazan else "ink", not fazan)
-            color = "ink" if fazan else "sub"
-            for k in range(12):
-                x = 196 + k * 28.5
-                if k < r["ids"]:
-                    p.box(x, y - 10, 20, 20, color, k >= r["passed"])
-                else:
-                    p.line(x, y, x + 20, y, "red", 3.5)
-            t(590, y + 7, r["ids"], 22, bold=True, align="end")
-            t(668, y + 7, r["passed"], 22, align="end")
-            t(776, y + 7, f"${r['usd']:.2f}", 20, align="end")
-            about.append(f"{name}{' with Fazan' if fazan else ''}: {r['ids']} IDs right, {r['passed']} full passes, ${r['usd']:.2f}.")
-        if m < len(models) - 1:
-            p.line(0, 106 + m * 82 + 56, 840, 106 + m * 82 + 56)
-    p.save("bench-finding", 106 + 82 * len(models) - 24, "Official documents found out of 12, without and with Fazan.", " ".join(about))
+def cell(p, x, y, way, size=10.6):
+    """One question. The four ways differ in shape and weight, so they can be told apart without colour."""
+    if way == "lost":
+        p.box(x, y + size * .2, size, size * .6, "red")
+    elif way == "never":
+        p.box(x, y, size, size, "sub", True)
+    else:
+        p.box(x, y, size, size, "ink" if way == "gained" else "pale")
 
 
-def margin(p):
-    """Law on a date: the red margin line parts the questions that only one side passed."""
-    t = p.text
-    t(466, 20, "Passed only without Fazan", 19, "sub", align="end")
-    t(514, 20, "Passed only with Fazan", 19, "sub")
-    y, about = 70, []
-    for m, (model, name) in enumerate(MODELS.items()):
-        plain, fazan = row("dated", model, 0), row("dated", model, 1)
-        left, right, both = (sorted(s) for s in (fazan["missed"] - plain["missed"], plain["missed"] - fazan["missed"], plain["missed"] & fazan["missed"]))
-        t(0, y, name, 23, bold=True)
-        t(466, y + 2, len(left), 34, bold=True, align="end")
-        t(514, y + 2, len(right), 34, bold=True)
-        for k, q in enumerate(left):
-            t(466, y + 33 + k * 27, DATED[q], 18.5, align="end")
-        for k, q in enumerate(right):
-            t(514, y + 33 + k * 27, DATED[q], 18.5)
-        t(0, y + 30, f"{plain['passed']} of 31 plain,", 18, "sub")
-        t(0, y + 54, f"{fazan['passed']} with Fazan", 18, "sub")
-        deep = max(len(left), len(right), 2) * 27
-        p.line(490, y - 26, 490, y + 14 + deep, "red", 4)
-        about.append(f"{name}: {plain['passed']} of 31 plain, {fazan['passed']} with Fazan. Only without: {', '.join(DATED[q] for q in left) or 'none'}. Only with: {', '.join(DATED[q] for q in right) or 'none'}. Failed both: {', '.join(DATED[q] for q in both) or 'none'}.")
-        y += deep + 34
-        if m < len(MODELS) - 1:
-            p.line(0, y, 840, y)
-        y += 46
-    p.save("bench-dated", y - 40, "Dated-law questions that only one side passed.", " ".join(about))
-
-
-def ratio(p):
-    """Time, output and cost with Fazan divided by without. Halving and doubling take the same distance."""
+def answers(p):
+    """Every question is one mark, the two sides compared question by question."""
     t, about = p.text, []
-    ticks = ((.125, "1/8"), (.5, "1/2"), (1, "1×"), (2, "2×"))
-    rows = {(test, key, model): row(test, model, 1)[key] / row(test, model, 0)[key] for test in TESTS for key in ("sec", "out", "usd") for model in measured(test)}
-    assert all(.08 < v < 2.9 for v in rows.values()), rows
-    tall = 43 + 29 * len(MODELS)
-    for g, (test, (name, _)) in enumerate(TESTS.items()):
-        def x(r):
-            return 322 + g * 304 + log2(r) * 44
-        t(x(.125) - 14, 20, name, 20, bold=True)
-        for r, words in ticks:
-            t(x(r), 52, words, 17, "ink" if r == 1 else "sub", align="mid")
-        for j, (key, metric) in enumerate((("sec", "Time"), ("out", "Output"), ("usd", "Cost"))):
-            top = 92 + j * tall
+    for k, (way, words) in enumerate((("both", "Right both times"), ("gained", "Only with Fazan"), ("lost", "Only without"), ("never", "Never right"))):
+        x, y = k % 2 * 230, 20 + k // 2 * 30
+        cell(p, x, y - 15, way, 16)
+        t(x + 25, y, words, 19)
+    step, gap, row, top = 14.4, 640 - 43 * 14.4 + 3.8, 80, 140
+    p.arrow(t(0, 98, "Without", 19, "sub") + 9, 92)
+    t(118, 98, "with Fazan", 19, "sub")
+    t(410, 98, "Out of 43", 19, "sub", align="end")
+    t(WIDE, 98, "Cost", 19, "sub", align="end")
+    p.line(0, 110, WIDE, 110)
+    for m, model in enumerate(ORDER):
+        y, (a, b), (paid, pays) = top + m * row, (right(model, 0), right(model, 1)), (total(model, 0, "usd"), total(model, 1, "usd"))
+        t(0, y, MODELS[model], 23, bold=True)
+        for x, words, size, bold in ((334, a, 25, True), (410, b, 25, True), (537, f"${paid:.2f}", 20, False), (WIDE, f"${pays:.2f}", 20, False)):
+            t(x, y, words, size, bold=bold, align="end")
+        p.arrow(344, y - 8)
+        p.arrow(547, y - 7)
+        x, counts = 0, []
+        for test, (name, n) in TESTS.items():
+            ways = sorted(pairs(test, model).values(), key=("both", "gained", "lost", "never").index)
+            for way in ways:
+                cell(p, x, y + 15, way)
+                x += step
+            x += gap
+            counts.append(f"{name.lower()}, {ways.count('gained')} only with Fazan and {ways.count('lost')} only without")
+        about.append(f"{MODELS[model]}: {a} right without Fazan, {b} with it; {'; '.join(counts)}; ${paid:.2f} and ${pays:.2f}.")
+    low, split = top + len(ORDER) * row - 34, TESTS["find"][1] * step
+    for x, to, words in ((0, split - 3.8, "12 documents"), (split + gap, WIDE, "31 law questions with a date")):
+        p.line(x, low, to, low, "sub")
+        t(x, low + 24, words, 19, "sub")
+    p.save("bench-answers", low + 34, "43 questions, each asked once without and once with Fazan.", " ".join(about))
+
+
+def ratios(p, stem, title, less, more, panels):
+    """With Fazan divided by without, all sessions together. Half and double take the same distance."""
+    t, about, row, scale = p.text, [], 40, 48
+    p.box(0, 4, 16, 16, "ink")
+    x = t(25, 20, f"{less} with Fazan", 19) + 28
+    p.box(x, 4, 16, 16, "red")
+    t(x + 25, 20, f"{more} with Fazan", 19)
+    low = 134 + row * len(ORDER) - 20
+    for g, (name, key, tests) in enumerate(panels):
+        same = 262 + g * 244
+        t(same, 66, name, 20, bold=True, align="mid")
+        for shift, words in ((-scale, "−50%"), (0, "0"), (scale, "+100%")):
+            t(same + shift, 94, words, 18, "sub", align="mid")
+            p.line(same + shift, 102, same + shift, low if not shift else 109, "sub", 1 if shift else 1.5)
+        for m, model in enumerate(ORDER):
+            y = 128 + m * row
             if not g:
-                t(0, top, metric, 21, bold=True)
-            for r, _ in ticks:
-                p.line(x(r), top - 20, x(r), top + tall - 42, "sub" if r == 1 else "rule", 1.5 if r == 1 else 1)
-            for i, (model, who) in enumerate(MODELS.items()):
-                y = top + 6 + i * 29
-                if not g:
-                    t(0, y + 28, who, 18)
-                if model not in measured(test):
-                    continue
-                v = rows[test, key, model]
-                color = "red" if v > 1.005 else "ink"
-                p.box(min(x(v), x(1)), y + 17, abs(x(v) - x(1)), 8, color)
-                p.box(x(v) - 6, y + 15, 12, 12, color)
-                t(438 + g * 304 + 40, y + 28, f"{v:.2f}×", 18, bold=v > 1.005, align="end")
-                about.append(f"{name}, {metric.lower()}, {who}: {v:.2f} times.")
-    p.save("bench-cost", 92 + 3 * tall - 26, "Time, output and cost with Fazan, compared with the same model without it.", " ".join(about))
+                t(0, y + 7, MODELS[model], 20, bold=True)
+            share = total(model, 1, key, tests) / total(model, 0, key, tests)
+            change, end = 100 * (share - 1), same + log2(share) * scale
+            words = f"{'+' if change > 0 else '−'}{abs(change):.{int(abs(change) < 1)}f}%"
+            p.box(min(same, end), y - 8, abs(end - same), 16, "red" if change > 0 else "ink")
+            t(end + (8 if change > 0 else -8), y + 7, words, 20, align="start" if change > 0 else "end")
+            about.append(f"{name}, {MODELS[model]}: {words}.")
+    p.save(stem, low + 8, title, " ".join(about))
 
 
-def intervals(p):
-    """All three checks passed, with 95% Wilson intervals."""
-    t, about = p.text, []
-    for g, (test, (name, n)) in enumerate(TESTS.items()):
-        def x(share):
-            return 236 + g * 312 + share * 220
-        t(x(0), 20, name, 20, bold=True)
-        for share in (0, .5, 1):
-            t(x(share), 52, f"{share:.0%}", 17, "sub", align="mid")
-            p.line(x(share), 62, x(share), 78 + 76 * len(MODELS) - 12)
-        for i, (model, who) in enumerate(MODELS.items()):
-            for fazan in (0, 1):
-                y, z = 88 + i * 76 + fazan * 28, 1.96
-                if not g:
-                    t(0, y + 7, "with Fazan" if fazan else who, 20, "sub" if fazan else "ink", not fazan)
-                if model not in measured(test):
-                    continue
-                k = row(test, model, fazan)["passed"]
-                mid, half = ((k + z * z / 2) / (n + z * z), z * sqrt(k * (n - k) / n + z * z / 4) / (n + z * z))
-                p.line(x(mid - half), y, x(mid + half), y, "ink" if fazan else "sub", 3)
-                p.mark(x(k / n), y, fazan)
-                t(x(1) + 58, y + 7, f"{k}/{n}", 17, align="end")
-                about.append(f"{name}, {who}{' with Fazan' if fazan else ''}: {k} of {n}, interval {mid - half:.0%} to {mid + half:.0%}.")
-    p.save("bench-intervals", 78 + 76 * len(MODELS), "Share of questions that passed all three checks, with 95% Wilson intervals.", " ".join(about))
+def cost(p):
+    ratios(p, "bench-cost", "Cost of all 43 questions with Fazan, compared with the same model without it.", "Costs less", "Costs more",
+           (("AI tokens only", "usd", TESTS), ("AI + web search", "usd_searches", TESTS)))
 
 
-def spread(p):
-    """Two runs of the same case on the same side: the line is how much a repeat varies."""
-    def x(sec):
-        return 262 + sec * 1.6
-    t, about = p.text, []
-    for sec in range(0, 301, 60):
-        p.line(x(sec), 32, x(sec), 356)
-        t(x(sec), 20, f"{sec // 60} min" if sec else "0", 18, "sub", align="mid")
-    for g, (name, *pair) in enumerate(CASES):
-        y = 76 + g * 108
-        t(0, y, name, bold=True)
-        for fazan, runs in enumerate(pair):
-            at, (a, b) = y - 7 + fazan * 39, sorted(runs)
-            t(166, at + 7, "Fazan" if fazan else "Plain", 19, "ink" if fazan else "sub", bool(fazan))
-            p.line(x(a), at, x(b), at, "ink" if fazan else "sub", 4)
-            p.mark(x(a), at, fazan)
-            p.mark(x(b), at, fazan)
-            t(x(b) + 16, at + 7, f"{a} and {b} s", 19) if x(b) < 700 else t(x(a) + 20, at - 14, f"{a} and {b} s", 19)
-            about.append(f"{name}, {'with Fazan' if fazan else 'plain'}: {a} and {b} seconds.")
-        if g < 2:
-            p.line(0, y + 62, 840, y + 62)
-    p.save("bench-repeats", 364, "Two runs of three whole cases on Sonnet, without and with Fazan.", " ".join(about))
+def time(p):
+    ratios(p, "bench-time", "Time with Fazan, compared with the same model without it.", "Faster", "Slower",
+           (("12 documents", "sec", ("find",)), ("31 law questions", "sec", ("dated",))))
+
+
+def changed():
+    """The table of docs/benchmarks.md that names the dated questions which went differently."""
+    for model in ORDER:
+        ways = pairs("dated", model)
+        names = ["; ".join(DATED[q] for q, one in ways.items() if one == way) or "–" for way in ("gained", "lost", "never")]
+        print("|", MODELS[model], "|", " | ".join(names), "|")
 
 
 if __name__ == "__main__":
-    for draw in (tally, margin, ratio, intervals, spread):
+    for draw in (answers, cost, time):
         for dark in (False, True):
             draw(Plate(dark))
+    changed()

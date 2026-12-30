@@ -12,7 +12,7 @@ Fazan is a command-line law checker, with three [skills](#skills) that let your 
 
 <a href="https://github.com/vazome/fazan/blob/main/assets/film.mp4"><picture><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film-dark.png"><source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film.png"><source media="(prefers-color-scheme: dark)" type="image/heic" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film-apple-dark.avif"><source type="image/heic" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film-apple.avif"><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film-dark.avif"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/film.avif" alt="Questions of other people fly past: Evicted in Texas? Fired in Austria? Flight cancelled in the EU? Then you ask: I rented in Madrid in February 2019. I can stay 5 years, right? My landlord says 3. The agent answers that your landlord is wrong, you can stay 5 years, and quotes Spanish law: cinco años. fazan check says BLOCKED, wrong date. fazan compare turns article 9 back, page by page, from today, cinco años (5 years), to February 2019, tres años (3 years). The agent corrects itself: your landlord is right, you can stay 3 years. QUOTATIONS MATCH. This law, in tokens: 5,795 with Fazan, 51,648 for the full law. Law for AI agents. Stops made-up facts and wrong dates. Saves tokens. Beside it run the flags of the places whose law Fazan finds. At the end: uv tool install fazan, vazome/fazan on GitHub, and beside three small pages: research skills included." width="840"></picture></a>
 
-Spain changed the minimum length of a lease three times in three months. A lease signed in February 2019 fell in the six weeks when it was three years again. An answer that quotes today’s five years is blocked until the agent corrects it. In [the full test](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md), finding 12 official documents took Opus 5.6 3 min 26 s with Fazan and 7 min 25 s without.
+Spain changed the minimum length of a lease three times in three months. A lease signed in February 2019 fell in the six weeks when it was three years again. An answer that quotes today’s five years is blocked until the agent corrects it.
 
 ```bash
 uv tool install fazan
@@ -114,13 +114,15 @@ Write your answer in `answer.md`, put the `Cite:` link from `compare` right afte
 
 ## Benchmarks
 
-**[Full benchmark report](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md)**
+On 29 December 2026, seven models got 43 questions with known answers, once without and once with Fazan. Both sides could search the web. A program checked that the facts, the document and a word-for-word quote were all right.
 
-On 26 December 2026, seven models got questions with known answers, once with and once without Fazan. Both sides could search the web. A program checked that the facts, the document and a word-for-word quote were all right.
+<a href="https://github.com/vazome/fazan/blob/main/docs/benchmarks.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-answers-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-answers.svg" alt="43 questions, each asked once without and once with Fazan. Right answers and cost: Haiku 5.5 from 25 to 40, $1.19 to $0.44. Gemini 4 Neon from 38 to 43, $3.50 to $5.04. GPT-6.3 Astra from 42 to 43, $2.85 to $4.03. Opus 5.6 42 both times, $5.83 to $6.13. Sonnet 5.6 43 both times, $2.89 to $3.08. GPT-6.2 Sol 42 both times, $1.71 to $2.01. GPT-6 Luna from 35 to 28, $0.09 to $0.14: 5 right only with Fazan, 12 only without." width="720"></picture></a>
 
-**Finding 12 official documents by description:** Opus 5.6, Sonnet 5.6 and Gemini 4 Neon found all 12 with and without Fazan. With it they needed 24 to 49% of the time and about 30% less money. GPT-6.2 Sol got 11 both times, and GPT-6.3 Astra went from 11 to 12; with Fazan they needed 90% and 72% of the time, and 35% and 12% less money. Haiku 5.5 went from 3 right answers to 10, for $0.16 instead of $0.43. GPT-6 Luna, the cheapest model, went from 9 to 11, but took 43% longer.
+- **Haiku, a cheap model, gained most:** 15 more right answers for about a third of the cost.
+- **Strong models were right almost every time without Fazan.** With it they cost more.
+- **Luna got worse.** Its facts were as good, but it joined separate sentences into one quote.
 
-**31 questions on the law on a given date, mostly well-known laws:** Opus 5.6, GPT-6.2 Sol and GPT-6.3 Astra got 31 with and without Fazan, and Gemini 4 Neon got 30. For these four Fazan only added cost, 27 to 88%. Sonnet fell from 31 to 29, and Luna from 22 to 20 at twice the cost. Haiku rose from 21 to 26 at 38% of the cost, all of it from exact quotes.
+We wrote the questions and the answers ourselves, and the test is small. Costs leave out web search fees, which change the result for some models: see the [full report](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md#cost-and-time).
 
 ## Limits
 
