@@ -143,7 +143,7 @@ Much law is not made by the country: rents in Canada and Australia, building rul
 fazan compare no/lov/2005-06-17-62 14-9
 ```
 
-The official sources of Norway, Sweden, Germany, Bayern, Genève, Ireland, Mexico and Turkey give only today's text. For an earlier day you get the words only when the source shows that nothing changed them since. Otherwise the answer is `NOT KNOWN`, with the acts that changed them. In Norway and Sweden each section names its changes, so many sections are proven for years back. In Germany only the last change of the whole act is named, so earlier days are mostly not proven.
+The official sources of Norway, Sweden, Germany, Bayern, Genève, Ireland, Mexico and Turkey give only today's text. For an earlier day you get the words only when the source shows that nothing changed them since. Otherwise the answer is `NOT KNOWN`, with the acts that changed them. In Norway and Sweden each section names its changes, so many sections are proven for years back. In Ireland older words of a section come from the earlier revisions of the Law Reform Commission, mostly from 2016 on, when they prove the day. In Germany only the last change of the whole act is named, so earlier days are mostly not proven.
 
 ### Audit an existing draft
 

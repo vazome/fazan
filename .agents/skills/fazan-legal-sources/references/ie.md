@@ -1,6 +1,6 @@
 # Irish law (Revised Acts and the Irish Statute Book)
 
-About 600 acts, in English, with **today's text only**: those that the Law Reform Commission keeps up to date.
+About 600 acts, in English: those that the Law Reform Commission keeps up to date. **Today's text**, and for sections also **earlier revisions**, mostly from 2016 on ([ie-revisions.md](ie-revisions.md)).
 
 ```bash
 fazan search --in ie residential tenancies             # words of the title
@@ -14,7 +14,7 @@ fazan law ie text ie/2004/act/27 --article 34
 
 ## What a comparison proves
 
-The notes under each section name the acts that changed it and the day each change started. The Statute Book has a table with the start of each section and every later change. The tool reads both, so today's words are proven back to the last change. Before it the answer is `NOT KNOWN`: the older words are not here.
+The notes under each section name the acts that changed it and the day each change started. The Statute Book has a table with the start of each section and every later change. The tool reads both, so today's words are proven back to the last change. For a day before it the tool looks into the earlier revisions. What they do not prove is `NOT KNOWN`, with the reason.
 
 - **"a change had started, and the text of the source does not hold it":** the Statute Book marks this change as not worked in yet. Read that act or instrument.
 - **"has not been commenced":** the act was passed, but a minister has not started this provision. It is not in force.
@@ -28,7 +28,7 @@ When a note says "subject to transitional provision in subs. (2)", the tool prin
 
 ## Older words
 
-- The Commission lists PDFs of earlier revisions beside each act on `https://revisedacts.lawreform.ie/revacts/alpha`. The tool does not read them.
+- Earlier revisions: `fazan law ie revisions ie/1977/act/10`, then `text ... --revision 20210729`. See [ie-revisions.md](ie-revisions.md).
 - The words as passed: `https://www.irishstatutebook.ie/eli/2004/act/27/enacted/en/html`.
 
 ## What it does not cover
