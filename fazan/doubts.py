@@ -152,11 +152,26 @@ _PERIOD_CUE = re.compile(
 )
 
 
+# Korean sets "not" at the end of a sentence, and an exception into the next one. Its laws hold Chinese characters too, so this is asked before Japanese.
+_HANGUL = re.compile(r"[가-힣]")
+_NOT_KOREAN = re.compile(r"아니\s?(?:한다|하다|된다|하며|하고|할|한)|못\s?(?:한다|하며|하고)|없(?:다|으며|고)|않(?:는다|으며|고)|제외(?:한다|하고)|한정(?:한다|하여)")
+
+
+def _left_out_korean(skipped: str, after: str) -> str:
+    """The "not" or the exception that a Korean quotation leaves out, in what it skips or behind it."""
+    if found := _NOT_KOREAN.search(skipped) or re.search("다만", skipped):
+        return skipped[max(0, found.start() - 30) : found.start() + 60].strip()
+    rest, _, following = after.partition(". ") if not after.startswith(".") else ("", "", after[1:])
+    if found := _NOT_KOREAN.search(rest) or re.search("다만", rest):
+        return rest[max(0, found.start() - 30) : found.start() + 60].strip()
+    return following.strip()[:90] if re.match(r"\s*(?:다만|그러하지 아니)", following) else ""
+
+
 def of_quotation(body: str, quote: str, line: int, told: str) -> str:
     """Whether the sentence quoted says "no" just before the quotation, or goes on with an exception after it. `told`: all quotations of the answer."""
     before, skipped, after = around(body, quote, line)
-    if japanese.WRITTEN.search(quote):
-        left = japanese.left_out(quote, skipped, after)
+    if _HANGUL.search(quote) or japanese.WRITTEN.search(quote):
+        left = _left_out_korean(skipped, after) if _HANGUL.search(quote) else japanese.left_out(quote, skipped, after)
         return f"the sentence says more than this quotation, with \"{left}\". Say it if it touches the case: {cut(quote)}" if left and flat(left[:12]) not in told else ""
     if no := _NO_BEFORE.search(re.split(rf"{_SHORT}[.;:] ", before, flags=re.I)[-1]):
         return f"the words just before this quotation are \"{no[0].strip()}\", and the answer leaves them out: {cut(quote)}"

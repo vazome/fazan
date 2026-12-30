@@ -177,7 +177,8 @@ def _save(out: str, events: dict[str, str], days: dict[str, str], c: Comparison)
     listed = ", ".join(f"{name} {day}" for name, day in days.items())
     gaps = [*c.gaps, *([NO_RULE] if c.decision == "choose" and not c.rules_found else [])]
     place = jurisdiction({"id": c.act})
-    credit = _law.CREDITS.get("es_consolidated" if place == "es" and c.own.get("consolidated", True) else place)
+    # A copy that is not official names itself, and never takes the place of the official file.
+    credit = c.own.get("credit") or _law.CREDITS.get("es_consolidated" if place == "es" and c.own.get("consolidated", True) else place)
     head = [
         f"# Which law applied: {c.title}",
         "",
@@ -192,7 +193,7 @@ def _save(out: str, events: dict[str, str], days: dict[str, str], c: Comparison)
         "---",
         "",
     ]
-    key = hashlib.sha256(repr((sorted(days.items()), c.article, c.own.get("lang") or c.own.get("text_language", ""))).encode()).hexdigest()[:8]
+    key = hashlib.sha256(repr((sorted(days.items()), c.article, c.own.get("lang") or c.own.get("text_language") or c.own.get("copy", ""))).encode()).hexdigest()[:8]
     for gap in gaps:
         info(f"WARNING: {c.act}: {gap_id(gap)}: {gap}", tool=_law.TOOL)
     write_artifact(

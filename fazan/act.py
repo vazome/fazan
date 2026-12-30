@@ -6,6 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 from typing import Callable
+import unicodedata
+from urllib.parse import unquote
 
 from fazan.regions import REGIONS, Region, named as named_in_a_region
 from fazan.us_states_table import STATES, State, named as named_in_a_state
@@ -113,6 +115,10 @@ COUNTRIES = {
         Country(
             "tw", "Taiwan", "tw/N0030001", "24", (".law.moj.gov.tw",),
             "全國法規資料庫 (Laws & Regulations Database), Ministry of Justice of the Republic of China (Taiwan) (https://law.moj.gov.tw), Open Government Data License, version 1.0 (https://data.gov.tw/license). Laid out again here. Where the text differs from the one the authority promulgated, that one counts.", "Chinese",
+        ),
+        Country(
+            "kr", "South Korea", "kr/001248", "6의3", (".law.go.kr",),
+            "법제처 국가법령정보센터 (Korean Law Information Center, Ministry of Government Legislation, https://www.law.go.kr). Laid out again here, with the words unchanged: the act itself is the one in the official gazette (관보).", "Korean",
         ),
         Country(
             "ge", "Georgia", "ge/1155567", "24", (".matsne.gov.ge",),
@@ -233,6 +239,13 @@ def _norway(part: dict[str, str]) -> str:
     return f"no/{'lov' if number.lower().startswith('lov') else 'forskrift'}/{re.search(r'[0-9].*', number)[0].replace('/', '-')}"
 
 
+def _korea(part: dict[str, str]) -> str:
+    """A name goes without its spaces, as in the addresses of the site, and in whole syllables, however it was typed."""
+    if part.get("version") or part.get("page"):
+        return f"kr/mst-{part.get('version') or part['page']}"
+    return "kr/" + re.sub(r"\s+", "", unicodedata.normalize("NFC", unquote(_number(part))))
+
+
 def _liechtenstein(part: dict[str, str]) -> str:
     year, issue = re.fullmatch(r"\D*(\d{4})\D*(\d{1,3})\d*", _number(part)).groups()
     return f"li/{year}.{int(issue):03d}"
@@ -337,6 +350,16 @@ _FORMS = (
     # The pcode of a law on the database of the Ministry of Justice of Taiwan, or an address there, which can name one article.
     _Form("tw", "tw", _ALL, _as("tw", str.upper), re.compile(
         r"(?:tw/|https?://law\.moj\.gov\.tw/(?:ENG/)?LawClass/Law\w+\.aspx\?(?:[^#\s]*&)?pcode=)(?P<id>[A-Z]\d{7})(?:&(?!flno=)[^&#\s]*)*(?P<provision>&flno=\d+(?:-\d+)*)?(?:&[^#\s]*)?(?:#\S*)?", re.I
+    )),
+    # A Korean law by its number on law.go.kr (법령ID), which all its versions share, by the number of one version (법령일련번호), or by its name
+    # behind kr/ or in an address. A name alone is no number: every phrase that ends in "법" would look like one.
+    _Form("kr", "kr", _ALL, _korea, re.compile(
+        r"(?:kr/(?:(?P<id>\d{6})|mst-(?P<version>\d{1,8}))|https?://(?:www\.)?law\.go\.kr/(?:LSW/)?lsInfoP\.do\?(?:[^#\s]*&)?(?:lsId=(?P<address>\d{6})|lsiSeq=(?P<page>\d{1,8}))(?!\d)[^\s]*)", re.I
+    )),
+    _Form("kr", "kr", _ALL, _korea, re.compile(
+        r"(?:kr/(?P<id>[\u1100-\u11ff가-힣][^/?#\n]{1,300})"
+        r"|https?://(?:www\.)?law\.go\.kr/(?:법령|%EB%B2%95%EB%A0%B9)/(?P<address>(?!(?:제개정문|신구법비교|3단비교|최신|시행예정)|%EC%A0%9C%EA%B0%9C%EC%A0%95%EB%AC%B8)[^/?#\s]{2,900}))"
+        r"(?:/\([\d,]+\))?(?P<provision>/(?:제|%EC%A0%9C)[^/?#\s]+)?/?(?:[?#].*)?", re.I
     )),
     # The number in the address of a law of Georgia (the country) on the site of its Legislative Herald, which all its versions share.
     _Form("ge", "ge", _ALL, _as("ge"), re.compile(
