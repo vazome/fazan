@@ -304,6 +304,11 @@ def _unchecked_journal(record: dict[str, Any]) -> bool:
     return record["kind"] in ("page", "data") and bool(_JOURNALS.search(f"{record.get('source_url')} ") or _JOURNALS.search(f"{record.get('citation_url')} "))
 
 
+def _of_eu_court(record: dict[str, Any]) -> bool:
+    """Whether a judgment of the EU courts was saved in a language whose headings are known."""
+    return record["kind"] == "judgment" and str(record.get("celex")).startswith("6") and record.get("lang") in LANGS
+
+
 def is_legislation(record: dict[str, Any]) -> bool:
     """Whether a stored file is legislation (needs governing-date & applicable checks when events exist)."""
     return record["kind"] in ("law", "comparison")
@@ -596,7 +601,7 @@ class _Check:
             doubts.of_quotation(body, quote, line, self.quoted),
             doubts.of_line_end(body, quote, line),
             "" if c.is_rule else doubts.of_label(label, body, line, quote),
-            doubts.of_speaker(body, places, quote, unit.text) if c.source.kind == "judgment" or c.source.record.get("advice") else "",
+            doubts.of_speaker(body, places, quote, LINK.sub(r"\1", unit.text), eu_court=_of_eu_court(c.source.record)) if c.source.kind == "judgment" or c.source.record.get("advice") else "",
             doubts.of_publication(c.source.record, body, places, quote, unit.text) if c.source.record.get("publication") else "",
         ):
             if told:

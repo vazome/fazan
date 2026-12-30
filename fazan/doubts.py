@@ -8,6 +8,7 @@ from typing import Any, Iterable, NamedTuple
 from fazan import japanese, passages, us_reports
 from fazan._law import DAY, MONTHS, _iso_date, dates_in
 from fazan.deadline import REGIMES
+from fazan.paragraphs import numbering
 from fazan.quotes import LINK, around, cut, cut_words, flat, without_quotations
 
 _NO_BEFORE = re.compile(r"\b(?:no(?! obstante)|not|never|nor|neither|cannot|ni|nunca|tampoco|salvo|excepto|unless|except|ne)(?:,? \w+){0,3}\W*$", re.I)
@@ -136,6 +137,56 @@ _US_SAID = {
     "chambers": re.compile(r"\bin chambers\b|\bcircuit justice\b|\bsingle justice\b", re.I),
 }
 _US_COURT_SAID = re.compile(r"\b(?:court|majority|justices|judges|panel)\b(?: \w+){0,3}? (?:held|holds|ruled|rules|said|says|found|finds|concluded|concludes|decided|decides|explained|explains|wrote|writes|stated|states|reasoned|recognized|recognised)\b", re.I)
+# Judgments of the EU courts, in English, Spanish and French. The questions of the national court stand below a line that ends with a colon ("decided to refer the
+# following questions"), up to the next numbered paragraph. The heading alone does not tell: "The questions referred for a preliminary ruling" opens in some
+# judgments the questions, and in others the answer of the Court. The Court then repeats each question: "the referring court asks, in essence, whether ...".
+_EU_OPENS = re.compile(
+    r"^(?!.*\b(?:answer|respon[ds]|respuesta|répon|rules|declara|dit pour droit)).*(?:\bquestions?\b.*\b(?:following|as follows|refer(?:red|s)?|worded)\b|\b(?:following|refer(?:red|s)?|submitted)\b.*\bquestions?\b"
+    r"|\bcuesti(?:ón|on|ones)\b.*\b(?:siguientes?|redactadas)\b|\bsiguientes?\b.*\bcuesti(?:ón|on|ones)\b|\bquestions?\b.*\b(?:suivantes?|libellées?)\b|\bsuivantes?\b.*\bquestions?\b).*:\W*$", re.I
+)
+_EU_NUMBER = r"^\W*(?:(?:[IVX]+|[A-Z]|\d{1,2})\s?[.)–—-]\W*)?"
+_EU_PARTY = re.compile(
+    rf"{_EU_NUMBER}(?:(?:main |principal )?(?:arguments?|submissions|observations|contentions) (?:of|by|submitted by|put forward by)\b|forms? of order sought\b|(?:principales )?(?:alegaciones|argumentos|argumentaci[oó]n|observaciones) (?:formulad[ao]s por |presentad[ao]s por |de )"
+    r"|pretensiones de las partes\b|(?:principaux )?(?:arguments?|argumentation|observations) (?:de |des |du |d['’]|présentée?s par )|conclusions des parties\b|moyens et arguments\b|observaciones escritas\b)", re.I
+)
+_EU_COURT = re.compile(
+    rf"{_EU_NUMBER}(?:findings\b|assessment\b|appraisal\b|(?:the )?court['’]s\b|consideration of\b|examination of\b|apreciaci[oó]n\b|appr[eé]ciation\b|(?:decision on )?costs?\b|costas\b|(?:sur les )?d[eé]pens\b|on those grounds\b|en virtud de todo lo expuesto\b|par ces motifs\b"
+    r"|substance\b|merits\b|admissibility\b|grounds\b|law\b|fundamentos de derecho\b|en droit\b|motifs\b|fallo\b|operative part\b|dispositif\b|sobre\b|sur\b|quant\b|en cuanto\b|(?:the )?(?:first|second|third|fourth|fifth|sixth|single)\b.*\b(?:questions?|pleas?|grounds?|parts?|complaints?)\b)", re.I
+)
+_EU_JUDGMENT = re.compile(r"^\W*(?:judgment|sentencia|arrêt|the court|el tribunal de justicia|la cour)\b[^.]*$", re.I)
+_EU_FACTS = re.compile(
+    rf"{_EU_NUMBER}(?:.*\b(?:dispute|proceedings|facts)\b.*\bquestions?\b.*|(?:the )?questions? referred\b.*|(?:the )?(?:dispute in the )?main proceedings|(?:the )?facts\b.*|(?:.*\b(?:litigios?|procedimiento|hechos)\b.*\b)?cuesti(?:ón|on|ones) prejudicial(?:es)?|(?:hechos|litigio)\b.*"
+    r"|(?:.*\b(?:litiges?|faits|procédure)\b.*\b)?(?:les )?questions? préjudicielles?|(?:le |les )?(?:litiges?|faits)\b.*)\W*$", re.I
+)
+_EU_REPORT = re.compile(r"^\W*(?:report for the hearing|informe para la vista|rapport d['’]audience)\b", re.I)
+# Somebody has to ask: "it is for the referring court to determine whether ..." and "the question whether ... is to be assessed by ..." are the Court's own rules.
+_EU_WHETHER = re.compile(
+    r"\b(?:questions?|(?:referring|national) courts?|that court)\b.{0,200}?\b(?:asks?|asked|asking|seeks?|seeking|wishes to|wish to|enquires?|inquires?|raises the question|wonders?|harbours? doubts|is uncertain)\b.{0,200}?\bwhether\b"
+    r"|\b(?:cuesti(?:ón|on|ones)|remitente|jurisdiccional(?:es)? nacional(?:es)?|juez nacional|dicho (?:órgano|tribunal))\b.{0,200}?\b(?:preguntan?|piden?|solicitan?|desean?|pretenden?|plantean?|quieren?)\b.{0,200}?\bsi\b"
+    r"|\b(?:questions?|juridictions? de renvoi|juridictions? nationales?|juge (?:national|de renvoi)|cette juridiction)\b.{0,200}?\b(?:demande(?:nt)?(?! d(?:e|’|'))|invit\w+ [àa] dire|cherche(?:nt)?|souhaite(?:nt)?|vise(?:nt)? à|interroge(?:nt)?|pose)\b.{0,200}?\b(?:si\b|s['’](?=ils?\b))", re.I
+)
+# Here the Court takes the word again, inside the sentence that began with the question: "With regard to the question whether ..., it should be observed that ...".
+_EU_TURN = re.compile(
+    r"\bit (?:must|should|may|can|has to) (?:first |also |therefore |however |thus )?be (?:\w+ )?(?:observed|noted|recalled|borne|held|stated|pointed|remembered|answered|found|concluded)|\bit (?:is (?:necessary|appropriate|important|settled|sufficient|clear|apparent)|follows|suffices)\b|\bsuffice it\b|\bthe Court (?:has|finds|considers|notes|held|holds)\b"
+    r"|\b(?:procede|basta|cabe|es preciso|hay que|debe|ha de) (?:se(?:ñalar|r)|recordar|observar|declarar|destacar|responder|considerar)\w*|\bel Tribunal de Justicia (?:ha|considera|declar)\w*|\bresulta que\b"
+    r"|\bil (?:convient|importe|suffit|y a lieu) (?:de|d['’])|\bil (?:ressort|résulte|découle)\b|\bforce est\b|\bla Cour (?:a|considère|juge)\b", re.I
+)
+_EU_VIEW = re.compile(
+    r"\b(?:(?:referring|national|that) court (?:\w+ ){0,2}?(?:states?|considers?|observes?|takes the view|is of the (?:opinion|view)|notes?|points? out|explains?|submits?|indicates?|expresse[sd] doubts|stated|observed|considered)|according to the (?:referring|national) court|in the view of the (?:referring|national) court"
+    r"|(?:remitente|jurisdiccional nacional|dicho órgano jurisdiccional) (?:\w+ ){0,2}?(?:considera|estima|señala|indica|expone|alberga|observa|opina|afirma|destaca|precisa)|según el (?:órgano jurisdiccional|tribunal|juzgado|juez) (?:remitente|nacional)"
+    r"|(?:juridiction de renvoi|juridiction nationale|cette juridiction) (?:\w+ ){0,2}?(?:considère|estime|indique|relève|expose|précise|observe|nourrit|se demande|souligne)|selon la juridiction (?:de renvoi|nationale))\b", re.I
+)
+_EU_HELD = re.compile(
+    r"(?<!referring )(?<!national )(?<!lower )(?<!spanish )\b(?:court(?: of justice)?|judges|cjeu|ecj|judgment|ruling)\b(?: \w+){0,3}? (?:held|holds|ruled|rules|answer(?:ed|s)|decided|found|finds|said|says|stated|states|concluded|confirmed|declared|explained|clarified|established)\b"
+    r"|\b(?:tribunal(?: de justicia)?(?! remitente)|tjue|sentencia)\b[^.]{0,25}?\b(?:declar|resolv|respond|afirm|dij|dic|sostuv|fall|consider|establec|señal|conclu)\w*|\b(?:la cour|cjue|l['’]arrêt)\b[^.]{0,25}?\b(?:jug|dit|décid|répond|déclar|affirm|considér|statu|estim|conclu)\w*", re.I
+)
+# Who asks, or whose argument it is, in the words of an answer. The second group counts only where the answer does not say that the Court held the words.
+_EU_ASKED = re.compile(
+    r"\b(?:ask(?:s|ed|ing)?|whether|wanted to know|referring court|national court|remitente|pregunt\w*|juridiction de renvoi|demand(?:e|é|ait)|interrog\w*)\b", re.I
+), re.compile(r"\b(?:questions?|refer(?:red|ence)|cuesti(?:ón|ones)|plante\w*|posé\w*)\b", re.I)
+_EU_ARGUED = re.compile(
+    r"\b(?:argu(?:es?|ed|ments?|ing)|submi(?:ts?|tted|ssions?)|claim(?:s|ed)|contend(?:s|ed)?|alleg(?:es?|ed)|maintain(?:s|ed)?|(?:according to|in the view of|según|selon) (?:the |la |el |los |las |le |les |l['’])?(?:\w+ ){0,2}?(?:commission|governments?|applicants?|appellants?|claimants?|defendants?|part(?:y|ies)|comisión|gobiernos?|demandantes?|demandad[ao]s?|recurrentes?|partes?|gouvernements?|requérante?s?|défende\w+|parties)|aleg\w+|sost(?:iene|uvo)\w*|aduc\w+|soutien\w*|soutenu|f(?:ai|on)t valoir)\b", re.I
+), re.compile(r"\b(?:arguments?|part(?:y|ies)|partes?|parties)\b", re.I)
 _WEEKDAYS = {name: n % 7 for n, name in enumerate("monday tuesday wednesday thursday friday saturday sunday lunes martes miércoles jueves viernes sábado domingo lunes martes miercoles jueves viernes sabado domingo lundi mardi mercredi jeudi vendredi samedi dimanche".split())}
 # "7 September 2025", "7 September of 2025", "7 de septiembre del año 2025": without its year a wrong date would be read with the right one.
 _OF_YEAR = r",?\s+(?:(?:of|in|del?|en)\s+)?(?:(?:(?:the|el)\s+)?(?:year|año)\s+|l['’]année\s+)?"
@@ -420,8 +471,75 @@ def _of_irish(lines: list[str], places: list[int], quote: str, told: str) -> str
     return f"these words stand under \"{named['how']}, {named['who']}\", so they may not be the court's own: say in the answer whose they are: {cut(quote)}"
 
 
-def of_speaker(body: str, places: list[int], quote: str, paragraph: str) -> str:
-    """Whether words from a judgment are only those of a party, of a court below or of a dissent, and the answer does not say so."""
+def _eu_paragraph(lines: list[str], body: str, line: int) -> str:
+    """The numbered paragraph of this line in one piece. Without numbers only the line, since nothing tells where the paragraph begins."""
+    numbered = numbering(body)
+    if not numbered.at(line):
+        return flat(lines[line])
+    top = next((n for n in range(line, -1, -1) if numbered.begins(n)), line)
+    end = next((n for n in range(line + 1, len(lines)) if numbered.begins(n)), numbered.end)
+    return flat("\n".join(lines[top:end]))
+
+
+def _eu_speaker(lines: list[str], body: str, line: int, quote: str) -> tuple[str, str]:
+    """("asked" or "argued", what the judgment gives here) for words that are not the Court's own, ("", "") for the others."""
+    if any(_EU_REPORT.match(x) for x in lines[:12]):
+        return "argued", "this file is the Report for the Hearing, which tells the facts and what the parties say. It is not the judgment"
+    numbered = numbering(body)
+    # The questions, up to the next numbered paragraph or heading.
+    for n in range(line - 1, -1, -1):
+        if numbered.begins(n + 1) or len(lines[n]) < 200 and (_EU_COURT.match(lines[n]) or _EU_JUDGMENT.match(lines[n])):
+            break
+        if re.search(r":\W*$", lines[n][-20:]) and _EU_OPENS.match(flat(lines[n][-600:])):  # a line of any length must not stall the check
+            if not numbered.at(line):
+                return "asked", "the questions of the national court begin above these words, and the text does not mark where they end"
+            return "asked", "these words stand in a question that the national court asked, and not in the answer of the Court"
+    text, words = _eu_paragraph(lines, body, line), next((part for x in re.split(r"\[(?:\.\.\.|…)\]", quote) if (part := flat(x))), flat(quote))
+    head, found, rest = text.partition(words)
+    before = re.split(rf"(?<=[^\W\d_]{{3}}){_SHORT}[.;] (?=[A-ZÀ-Ý¿])", head + words[:1])[-1][:-1][-1000:] if found else ""
+    sentence_end = re.search(r"\?|[.;:](?= |$)", (words[-1:] if words[-1:] == "?" else "") + rest)
+    if found and sentence_end and sentence_end[0] == "?":
+        return "asked", "these words are a question, and not the answer of the Court"
+    if (asks := _EU_WHETHER.search(before)) and not _EU_TURN.search(before, asks.end()):
+        return "asked", "the Court only repeats here what the national court asks, and answers it further on"
+    heads = [(n, by) for n in range(line, -1, -1) if len(lines[n]) < 200 and not re.search(r"[a-z]{3}\.$", lines[n]) for by, form in (("argued", _EU_PARTY), ("facts", _EU_FACTS), ("court", _EU_COURT)) if form.match(lines[n])][:1]
+    if heads and heads[0][1] == "facts" and _EU_VIEW.search(before):
+        return "asked", "the judgment gives here what the national court says, and not the view of the Court"
+    if heads and heads[0][1] == "argued":
+        at = heads[0][0]
+        name = lines[at].strip()[:60]
+        # A heading that is not known, between the arguments and these words, can be where the Court speaks again.
+        between = next((lines[n].strip() for n in range(at + 1, line) if numbered.begins(n + 1) and re.match(r"[^\W\d_a-zß-öø-ÿ]", lines[n]) and len(lines[n]) < 160 and not re.search(r"[.:;,)»”’'\"]\s*$", lines[n])), "")
+        if between:
+            return "argued", f"\"{name}\" stands above these words, and after it \"{between[:60]}\". The text does not mark whether the Court or a party speaks there"
+        return "argued", f"these words stand under \"{name}\", so they are not the Court's own"
+    return "", ""
+
+
+def _of_eu(lines: list[str], body: str, places: list[int], quote: str, paragraph: str) -> str:
+    """`of_speaker` for a judgment of the EU courts: a question of the national court, or an argument of a party, that the answer gives as what the Court held."""
+    said = [_eu_speaker(lines, body, line, quote) for line in places]
+    if any(not who for who, _ in said):
+        return ""
+    who, what = said[0]
+    before, _, after = flat(paragraph).partition(flat(quote)[:40])
+    after = re.split(r"[.!?][\"')\]]* (?=[^\W\d_a-zß-öø-ÿ])", after[max(0, len(flat(quote)) - 40) :])[0]
+    clear, weak = _EU_ASKED if who == "asked" else _EU_ARGUED
+    if (_EU_WHETHER.search(quote) or _EU_VIEW.search(quote)) if who == "asked" else clear.search(quote):  # the quotation itself says whose words they are
+        return ""
+    held = [m.end() for m in _EU_HELD.finditer(before)]
+    told = [m.end() for m in clear.finditer(before)]
+    if clear.search(after) or told and (not held or told[-1] > held[-1]) or not held and (weak.search(before) or weak.search(after)):
+        return ""
+    return f"{what}: say in the answer whose words they are, or quote what the Court held: {cut(quote)}"
+
+
+def of_speaker(body: str, places: list[int], quote: str, paragraph: str, *, eu_court: bool = False) -> str:
+    """Whether words from a judgment are only those of a party, of a court below or of a dissent, and the answer does not say so.
+
+    eu_court: a judgment of the EU courts in English, Spanish or French."""
+    if eu_court:
+        return _of_eu(body.splitlines(), body, places, quote, paragraph) if places else ""
     whole, told = body.splitlines(), paragraph.replace(quote, " ")  # a speaker named inside the quotation is not named by the answer
     if places and (parts := {n: part for n, line in enumerate(whole) if (part := _US_PART.match(line))}):
         return _of_us(parts, places, quote, told)
