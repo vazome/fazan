@@ -110,6 +110,8 @@ class TestWhatIsMissing(unittest.TestCase):
                             other_args.extend([a.option_strings[0], _dummy_value(a)])
                         else:
                             other_args.append(_dummy_value(a))
+                    for group in (g for g in sub._mutually_exclusive_groups if g.required):
+                        other_args.extend([group._group_actions[0].option_strings[0], _dummy_value(group._group_actions[0])])
                     with self.subTest(command=sub.prog, flag=flag):
                         code, text = said(root, *other_args)
                         self.assertEqual(code, 2)
@@ -134,6 +136,7 @@ class TestWhatIsMissing(unittest.TestCase):
         code, text = said(kit_parser, "deadline")
         self.assertEqual(code, 2)
         self.assertIn("--from", text)
+        self.assertIn("--before", text)
         self.assertIn("--regime", text)
         self.assertIn("eu, civil, es-admin, es-court, ecthr", text)
         self.assertNotIn("Add all of this", text)

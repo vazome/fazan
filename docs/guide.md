@@ -103,6 +103,7 @@ Never count days or weekdays by hand. Run `fazan deadline` inside the case folde
 ```bash
 fazan deadline --from 2026-08-24 --days 14 --regime eu
 fazan deadline --from 2026-12-23 --days 10 --regime es-admin --holidays 2026-12-25,2027-01-01,2027-01-06
+fazan deadline --before 2026-06-15 --days 5 --regime eu      # five days before a hearing
 ```
 
 Supported regimes: `eu`, `civil`, `es-admin`, `es-court`, `ecthr`. `fazan check` blocks if a deadline contradicts its linked `fazan deadline` record, and warns if an answer computes a deadline without citing one.

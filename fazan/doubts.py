@@ -786,6 +786,8 @@ _FIRST_DAY = re.compile(
     rf"{_OPT_WEEKDAY}({_DATE_TOKEN})\b",
     re.I,
 )
+# "The deadline is five days before 15 June": the day from which one counts back, no last day.
+_COUNTED_BACK = re.compile(rf"\b(?:days?|months?|years?)\s+before\s+(?:the\s+[\w-]+\s+(?:of|on)\s+)?{_OPT_WEEKDAY}({_DATE_TOKEN})\b", re.I)
 # Weaker deadline-adjacent cues (warn rather than block beside a linked record to avoid false blocks on narrative dates).
 _WEAK_DEADLINE_AFTER = re.compile(
     rf"\b(?:due\s+(?:by|on)|have\s+until|no\s+later\s+than|until|by)\s+{_OPT_WEEKDAY}({_DATE_TOKEN})\b",
@@ -1020,11 +1022,13 @@ def of_deadlines(
                     s_str = str(s).replace("-", "")
                     context_dates.add(s_str)
                     rec_dates.add(s_str)
+                    if rec.get("before"):
+                        text = _COUNTED_BACK.sub(lambda m: " " if _parse_date_token(m[1], _years_of({s_str})) == s_str else m[0], text)  # noqa: B023
                     if rec.get("start_inclusive"):
                         first_days.add(s_str)
                     else:
                         try:
-                            first_days.add((date.fromisoformat(str(s)) + timedelta(days=1)).strftime("%Y%m%d"))
+                            first_days.add((date.fromisoformat(str(s)) + timedelta(days=-1 if rec.get("before") else 1)).strftime("%Y%m%d"))
                         except ValueError:
                             pass
                     context_dates |= first_days
