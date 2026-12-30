@@ -41,8 +41,11 @@ class Parser(argparse.ArgumentParser):
         needed = [a for a in self._actions if argparse._get_action_name(a) in m[1].split(", ")]
         if not needed:
             return []
+        # argparse names a choice of options, of which one is needed, only when nothing else is missing.
+        words = {w.partition("=")[0] for w in self.typed}
+        choice = [a for g in self._mutually_exclusive_groups if g.required and not words & {o for a in g._group_actions for o in a.option_strings} for a in g._group_actions]
         first = needed[0]
-        only = len(needed) == 1 and bool(first.choices)
+        only = len(needed) == 1 and not choice and bool(first.choices)
         if only:
             flag = "/".join(first.option_strings)
             head = f"{self.prog}: missing {flag}. Add {flag} with one of these:" if flag else f"{self.prog}: something is missing. Add one of these:"
@@ -52,7 +55,7 @@ class Parser(argparse.ArgumentParser):
                 add = f"{first.option_strings[0]} {sample}" if first.option_strings else sample
                 lines += ["", f"For example: {self.prog} {add} {shlex.join(self.typed)}"]
             return lines
-        return [f"{self.prog}: something is missing. Add:", *(line for a in needed for line in self._one(a))]
+        return [f"{self.prog}: something is missing. Add:", *(line for a in needed for line in self._one(a)), *(["One of these too:"] if choice else []), *(line for a in choice for line in self._one(a))]
 
     def _unknown(self, message: str) -> list[str]:
         m = re.match(r"argument (.+?): invalid choice: (.+?)(?:, maybe you meant (.+?)\?)? \(choose from ", message, re.S)

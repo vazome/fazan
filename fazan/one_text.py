@@ -97,6 +97,7 @@ class Law:
     rules: tuple[tuple[str, str, tuple[str, ...]], ...] = ()  # (act, heading, lines) of its rules on start and older cases
     more: Callable[[str], tuple[tuple[str, str, tuple[str, ...]], ...]] | None = None  # the same from the acts that changed it after a day, fetched only for a comparison
     late: int = 10  # days that the source may be behind before a comparison is not known
+    older: Callable[[Provision, str], Wording | None] | None = None  # the words of a day that today's text does not prove, from earlier editions
 
     def at(self, p: Provision) -> str:
         return f"{p.label} of {self.id}"
@@ -109,6 +110,10 @@ class Wording:
     lines: tuple[str, ...] = ()
     unread: str = ""  # why the words of the day are not proven: blocks
     open: tuple[str, ...] = ()
+    edition: str = ""  # the earlier edition that the words come from, with its address
+    title: str = ""  # of the provision in that edition
+    notes: tuple[str, ...] = ()  # of that edition
+    later: tuple[Change, ...] = ()  # the changes after these words that today's text no longer shows
 
 
 def _named(changes: Iterable[Change]) -> str:
@@ -158,6 +163,11 @@ def on(law: Law, p: Provision, day: str) -> Wording:
     return Wording("in_force", f"text of the act on {day}" if undated or not since else f"in force since {since}", p.lines, open=tuple(told))
 
 
+def _found(law: Law, p: Provision, day: str) -> Wording:
+    w = on(law, p, day)
+    return law.older(p, day) or w if w.state == "unknown" and law.older and day < law.shown else w
+
+
 def _stale(law: Law, day: str) -> dict[str, bool]:
     """A text that the source has not touched for some days can miss a change; after ten days nothing shows that it is today's."""
     if not law.current or day <= law.current:
@@ -169,8 +179,9 @@ def _stale(law: Law, day: str) -> dict[str, bool]:
 def _printed(code: str, p: Provision, w: Wording) -> str:
     source = PLACES[code].hosts[0].removeprefix(".")
     lines = w.lines or ((UNREAD,) if w.state == "unknown" else (NO_WORDS,))
-    head = heading(f"{p.pid} — {p.label}{f': {p.title}' if p.title else ''}", [w.mark, *([f"CHECK: {p.struck}"] if p.struck and w.lines else [])])
-    return "\n".join([head, *lines, *([""] if p.notes else []), *(f"{note(source)}{n}" for n in p.notes)])
+    title, notes = (w.title, (f"Words of {w.edition}", *w.notes)) if w.edition else (p.title, p.notes)
+    head = heading(f"{p.pid} — {p.label}{f': {title}' if title else ''}", [w.mark, *([f"CHECK: {p.struck}"] if p.struck and w.lines else [])])
+    return "\n".join([head, *lines, *([""] if notes else []), *(f"{note(source)}{n}" for n in notes)])
 
 
 # ---------------- commands ----------------
@@ -184,11 +195,11 @@ def _twice(law: Law) -> dict[str, bool]:
     return {f"{law.id} has {len(same)} texts with the number {same[0].label}, in different parts of it: say which one is about your case": False} if len(same) > 1 else {}
 
 
-def _text(a: argparse.Namespace, code: str, read: Read) -> None:
+def save_text(a: argparse.Namespace, code: str, read: Read) -> None:
     day = _law.day_asked(a.as_of)
     law = read(a.id, a.article)
     label = law.provisions[0].label if law.one else ""
-    found = [(p, on(law, p, day)) for p in law.provisions]
+    found = [(p, _found(law, p, day)) for p in law.provisions]
     unread = [w.unread for _, w in found if w.unread]
     if unread and len(unread) == len(found):
         die(unread[0], EXIT_UPSTREAM, tool=TOOL)
@@ -228,7 +239,7 @@ def _comparison(a: argparse.Namespace, days: dict[str, str], code: str, read: Re
     if law.more:
         law = replace(law, rules=law.rules + law.more(str(int(min(days.values())) - applicable.RECENT)))
     names = {day: [n for n, d in days.items() if d == day] for day in sorted(set(days.values()))}
-    found = {day: [on(law, p, day) for p in law.provisions] for day in names}
+    found = {day: [_found(law, p, day) for p in law.provisions] for day in names}
     first = min(names)
     gaps: dict[str, bool] = dict.fromkeys(law.limits, False) | _twice(law)
     body: list[str] = []
@@ -240,7 +251,7 @@ def _comparison(a: argparse.Namespace, days: dict[str, str], code: str, read: Re
         body += [*(f"{SECTION}{day} ({name})" for day in same for name in names[day]), "", words, ""]
     recent = str(int(first) - applicable.RECENT)
     here = {act for act, _, _ in law.rules}
-    acts = list({c.name: c for p in law.provisions for c in p.changes if (c.starts or c.made) > recent[: len(c.starts or c.made)] and c.key not in here}.values())
+    acts = list({c.name: c for c in [*(c for p in law.provisions for c in p.changes), *(c for ws in found.values() for w in ws for c in w.later)] if (c.starts or c.made) > recent[: len(c.starts or c.made)] and c.key not in here}.values())
     if acts:
         gaps[f"what these acts say about older cases could not be read here: {_named(reversed(acts))}. Open them and look for a rule on their start and on older cases"] = False
     rules: list[str] = []
@@ -284,7 +295,8 @@ def ranked(rows: list[dict[str, str]], query: str) -> list[dict[str, str]]:
     return sorted(held, key=lambda r: (query.lower() not in r["title"].lower(), any(c in r["title"].lower() for c in changes), len(r["title"])))
 
 
-def add_parser(top: Any, code: str, about: str, read: Read, find: Callable[[str], list[dict[str, str]]]) -> None:
+def add_parser(top: Any, code: str, about: str, read: Read, find: Callable[[str], list[dict[str, str]]], older: str = "The source has no older wordings") -> Any:
+    """The commands of the country, for one that adds some of its own."""
     c = PLACES[code]
     sub = top.add_parser(code, help=about).add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("search", help="Find a law by the words of its title")
@@ -296,10 +308,11 @@ def add_parser(top: Any, code: str, about: str, read: Read, find: Callable[[str]
     p.add_argument("--article", help=f"the number of a provision, such as {c.article}")
     p.add_argument("--as-of", help="YYYYMMDD (default: today)")
     p.add_argument("--out", default="./sources")
-    p.set_defaults(fn=lambda a: _text(a, code, read))
-    p = applicable.add_parser(sub, "Whether today's words already stood on the dates of a case. The source has no older wordings", lambda a, days: _comparison(a, days, code, read))
+    p.set_defaults(fn=lambda a: save_text(a, code, read))
+    p = applicable.add_parser(sub, "Whether today's words already stood on the dates of a case. " + older, lambda a, days: _comparison(a, days, code, read))
     p.add_argument("id")
     p.add_argument("--article")
+    return sub
 
 
 def absent(law: str, article: str, link: str) -> None:

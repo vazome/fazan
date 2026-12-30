@@ -2,7 +2,8 @@
 
 The Commission keeps a revised text of the acts most used, and notes under each section which act changed it and the day that change
 started. The Statute Book has a table for each act with the start of its sections and all later changes, and marks those that the
-revised text lacks. So today's words are proven back to the last change of the section. Acts without a revised text are not read.
+revised text lacks. So today's words are proven back to the last change of the section. For days before it, `ie_revisions` reads the
+earlier revisions. Acts without a revised text are not read.
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ BOOK = "https://www.irishstatutebook.ie/"
 MAX_ACTS = 4  # changing acts read for their transitional rules
 MAX_OWN = 6
 LATE = 40  # days: the Statute Book brings its tables up to date about once a month
-LIMITS = ("the revised text of the Law Reform Commission has no earlier wordings here, and a change made after the day of its tables is missing. Say in the answer up to which day the source was checked",)
+LIMITS = ("a change made after the day of the tables of the Irish Statute Book is missing. Say in the answer up to which day the source was checked",)
 _SIGN = r"\d+[A-Z]{0,4}"
 _ITEM = re.compile(rf"({_SIGN})(?:\([^)\s]*\))*")
 _TEXTUAL = re.compile(r"\b(?<!may be )(?:amended|inserted|substituted|deleted|repealed|revoked|designated|renumbered|added|replaced|ceases|expired)\b", re.I)
@@ -220,10 +221,10 @@ def _words(part: Any) -> str:
 
 def _provision(node: Any, table: Table, titles: dict[str, str]) -> Provision:
     schedule = "schedule" in (node.get("class") or "").split()
-    number = re.sub(r"^SEC|\s", "", node.get("data-number") or "") or re.sub(r"^.*(?:SEC|SCHED)", "", node.get("id") or "")
+    number = re.sub(r"^SEC|\s|\.$", "", node.get("data-number") or "") or re.sub(r"^.*(?:SEC|SCHED)", "", node.get("id") or "")
     pid = f"{'sch' if schedule else 's'}{number}"
     own, above = _notes(node), _above(node)
-    pending = {sign for sign, words, _ in own + above if sign.startswith("F") and _PENDING.search(words)}
+    pending = pending_of([(sign, words) for sign, words, _ in own + above])
     heads = node.xpath(f"./div[{_has('title')}]")
     title = " ".join(_words(h) for h in heads)
     # A schedule can hold parts, which are sections of the page.
@@ -235,8 +236,19 @@ def _provision(node: Any, table: Table, titles: dict[str, str]) -> Provision:
             own = own + _notes(b)
         held, unsure = _lines(b, pending)
         lines, mixed = lines + held, mixed or unsure
+    label = f"{'Sch.' if schedule else 's.'} {number}".strip()
+    return judged(pid, label, title, lines, mixed, [(sign, words) for sign, words, _ in own], [(sign, words) for sign, words, _ in above], table, titles)
+
+
+def pending_of(notes: list[tuple[str, str]]) -> set[str]:
+    return {sign for sign, words in notes if sign.startswith("F") and _PENDING.search(words)}
+
+
+def judged(pid: str, label: str, title: str, lines: list[str], mixed: bool, own: list[tuple[str, str]], above: list[tuple[str, str]], table: Table, titles: dict[str, str]) -> Provision:
+    """A provision with what its notes and the table say of its changes. mixed: words that are not in force stand among its lines."""
+    pending = pending_of(own + above)
     changes: dict[tuple[str, str], Change] = {}
-    for sign, words, _ in own + above:
+    for sign, words in own + above:
         if sign.startswith("F") and sign not in pending:
             c = _change(sign, words, titles)
             changes[c.name, c.starts] = c
@@ -256,7 +268,7 @@ def _provision(node: Any, table: Table, titles: dict[str, str]) -> Provision:
     # The tables of older acts have no days. The notes give them, and then the row says nothing more.
     dated = {name for name, day in changes if day}
     changes = {key: c for key, c in changes.items() if c.starts or c.name not in dated}
-    if pending and heads and not any(re.search(r"\w", re.sub(rf"^{_SIGN}\W*", "", w)) for w in lines) and not [c for c in changes.values() if c.starts]:
+    if pending and title and not any(re.search(r"\w", re.sub(rf"^{_SIGN}\W*", "", w)) for w in lines) and not [c for c in changes.values() if c.starts]:
         never = "the source says that this provision was added and has not been commenced"
     else:
         never = ""
@@ -266,14 +278,13 @@ def _provision(node: Any, table: Table, titles: dict[str, str]) -> Provision:
     if doubt == _WAITS:
         never, doubt = never or doubt, ""
     parts = [] if starter == "the provision" else _parts(pid, table)
-    foot = [f"{sign} {words}" for sign, words, _ in own + above]
-    gone = not never and not any(re.search(r"\w", re.sub(rf"^{_SIGN}\W*", "", w)) for w in lines) and any(_GONE.search(w) for s, w, _ in own + above if s.startswith("F") and s not in pending)
+    foot = [f"{sign} {words}" for sign, words in own + above]
+    gone = not never and not any(re.search(r"\w", re.sub(rf"^{_SIGN}\W*", "", w)) for w in lines) and any(_GONE.search(w) for s, w in own + above if s.startswith("F") and s not in pending)
     told = []
-    if effects := [sign for sign, words, _ in own + above if sign.startswith("C")]:
+    if effects := [sign for sign, words in own + above if sign.startswith("C")]:
         told.append(f"other acts limit or change how this provision applies without changing its words. Read the notes {', '.join(effects[:12])} under it and see whether one is about your case")
     if unclear:
         told.append(f"the tables of the Irish Statute Book name effects that the notes under the text do not have yet: {'; '.join(unclear[:4])}")
-    label = f"{'Sch.' if schedule else 's.'} {number}".strip()
     return Provision(
         pid, label, title, () if gone or never else tuple(lines), tuple(foot), tuple(sorted([*changes.values(), *parts], key=lambda c: c.earliest)), tuple(coming.values()), begins,
         never=never, gone=gone, open=tuple(told), starter=starter, doubt="words that have not been commenced stand among those in force, and they cannot be told apart here. Read the page" if mixed else doubt,
@@ -346,7 +357,9 @@ def read(asked: str, article: str | None) -> Law:
     shown = max(_law.dates_in(kept[1]))
     node = next((n for n, p in zip(nodes, provisions) if p in chosen), None)
     more = (lambda since: _rules(node, titles, since)) if pid and node is not None else None
-    return Law(found.id, title, link, url, when, body, shown, max(table.current, shown), tuple(chosen), one=bool(pid), limits=(*LIMITS, *_whole(root)), rules=own, more=more, late=LATE)
+    law = Law(found.id, title, link, url, when, body, shown, max(table.current, shown), tuple(chosen), one=bool(pid), limits=(*LIMITS, *_whole(root)), rules=own, more=more, late=LATE)
+    from fazan.ie_revisions import Past
+    return replace(law, older=Past(law, table, titles, tuple(provisions)).wording)
 
 
 def _whole(root: Any) -> list[str]:
@@ -440,4 +453,6 @@ def find_acts(query: str) -> list[dict[str, str]]:
 
 
 def add_parser(top: argparse._SubParsersAction) -> None:
-    add_commands(top, "ie", "Irish acts with a revised text of the Law Reform Commission: today's words, with the days on which they changed", read, find_acts)
+    from fazan import ie_revisions
+    about = "Irish acts with a revised text of the Law Reform Commission: today's words with the days on which they changed, and earlier revisions"
+    ie_revisions.add_parser(add_commands(top, "ie", about, read, find_acts, older="Older words come from the earlier revisions"))

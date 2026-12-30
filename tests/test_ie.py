@@ -74,6 +74,7 @@ class Ireland(CountryCase):
 
     def setUp(self) -> None:
         super().setUp()
+        self.site[f"{ie.REVISED}revacts/chron"] = b'<table><tr data-eli="2011/act/9/en"></tr></table>'  # no earlier revision of this act
         self.site |= {ACT: page(BODY), TABLE: table(), CHANGING: "".join([
             '<html><body><div id="act"><p>5. (1) Section 2 of the Principal Act is amended—</p><p>(a) by the substitution of “the full price” for “a price”, and</p><p>(b) by the insertion of the following:</p><p>“(2) These words belong to the other act.</p><p>(2) And so do these.”.</p>',
             "<p>(2) This section applies to contracts made after 1 July 2024.</p></div></body></html>"]).encode()}
@@ -189,6 +190,10 @@ class Ireland(CountryCase):
             ("Ss. 12(1), (2), 14 amended", "s14", True), ("Sch. 2, para. 7 amended", "sch7", False), ("Schs. 1, 2, 3", "sch3", True), ("Ss.15(3) - (5)", "s15", True), ("S. 34, Table para. 1 amended", "s1", False), ("Act repealed", "s1", None), ("S. 9, Schs. 1, 2", "sch2", True), ("S. 9, Schs. 1, 2", "s9", True), ("S. 9, Schs. 1, 2", "s2", False),
         ):
             self.assertIs(ie.covers(how, pid), wanted, (how, pid))
+
+    def test_a_number_with_a_dot(self) -> None:
+        self.site[ACT] = page(BODY.replace('data-number="3"', 'data-number="3."'))
+        self.assertIn("### s3 — s. 3: Helmets.", self.run_law("text", self.act, "--article", "3")[1])
 
     def test_numbers(self) -> None:
         for said in ("ie/2010/act/90", "https://www.irishstatutebook.ie/eli/2010/act/90/enacted/en/html", "https://revisedacts.lawreform.ie/eli/2010/act/90/section/3A/revised/en/html"):

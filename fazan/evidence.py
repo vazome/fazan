@@ -1031,6 +1031,8 @@ def verify(answer_file: Path, events: dict[str, str], *, general: bool = False) 
                 check.problem(rel, f"{rel} does not match a recomputed `fazan deadline` result: rerun `fazan deadline`")
             else:
                 deadline_records[rel] = src.record
+                if recomp.get("possible_days"):
+                    check.warnings.append(f"{rel}: the law does not say where this period counted back ends ({' or '.join(recomp['possible_days'].values())}): say so in the answer, or choose with --if-day-off and give the reason")
                 if not general and events and str(src.record.get("start") or "").replace("-", "") not in events.values():
                     check.warnings.append(
                         f"{rel}: deadline starts on {src.record.get('start')}, which is not in case.toml events ({', '.join(_law._iso_date(d) for d in events.values())})"
