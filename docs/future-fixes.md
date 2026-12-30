@@ -8,6 +8,12 @@ Small follow-ups and known edge cases left for later passes.
 - **Dates that can be read in two ways:** `9/10/2026` is shown with both days, and blocks as the last day beside a calculation. `9.10.2026` is always read with the day first. `9-10-2026` and `9/10/26` are not read as dates at all.
 - **"del año 2025" in a law:** the check of an answer reads "7 de septiembre del año 2025". `dates_in` in `fazan/_law.py`, which looks for later dates in transitional rules, does not. A correction there changes comparisons of every country, so `EDITION` has to go up with it. On 27 December 2026 the BOE's search gave 8 laws with such a date in five months tried. Four of them were compared, on five sets of dates, with and without the correction: nothing changed. Make it when a law is found where it matters.
 
+## Speaker and paragraph checks (`fazan/doubts.py`, `fazan/paragraphs.py`)
+
+- **EU judgments:** a party's argument is found under its own heading only ("Arguments of the parties"). "The Commission submits that ..." among the reasons, as in most preliminary rulings, raises nothing. Neither does a national court that is called by its name ("the Landgericht Bochum considers"). Other languages than English, Spanish and French have only the general headings.
+- **C-106/89 in Spanish:** CELLAR gives the Report for the Hearing under the number of the judgment. The check says so, the download does not.
+- **Paragraph numbers:** Dutch numbers such as 4.2 and the legal grounds of the Spanish Constitutional Court, which start again at 1, are not compared.
+
 ## Second-reader validator (`fazan/review.py`)
 
 - **A bad verdict in a long cell:** "wrong about the day on which the act came into force", without a colon or a comma behind "wrong" and with more than six words, is taken for a sentence of the answer. Without an `[Rn]` number it is not counted.

@@ -260,6 +260,90 @@ def of_label(label: str, body: str, line: int, quote: str) -> str:
     return ""
 
 
+# "paragraph 24", "paras 24 to 27", "§ 24", "apartado 24", "point 24", "Rn. 24": the place in a judgment that an answer names.
+_PINPOINT = re.compile(
+    r"(?:\b(?:paragraphs?|paras?|points?|apartados?|apdos?|párrafos?|párrs?|puntos?|Rn|Rz|Randnr|Randnummern?|Randziffern?|Tz)\b\.?|[§¶]{1,2})\s*"
+    r"(\d{1,4}(?![\d/]|[a-z]\b|\.\d|\s?%)(?:\s*(?:,|-|\b(?:to|and|y|al?|et|à|und|bis)\b|&)\s*(?:(?:paragraphs?|paras?|points?|apartados?|puntos?|§)\.?\s*)?\d{1,4}(?![\d/]|[a-z]\b|\.\d))*)", re.I
+)
+# "Article 3, paragraph 1", "paragraph 1 of Article 3", "§ 24 BGB", "point 2 of the operative part": places in a law, or in another text.
+_IN_A_LAW = re.compile(
+    r"\b(?:art(?:icles?|[ií]culos?|s?\.)?|artikel[ns]?|section|annex|anexo|annexe|directive|directiva|regulation|reglamento|règlement|charter|carta|charte|schedule|recital)\s*[\w()./-]*(?:\s+\w{1,3})?[\s,(]*$", re.I
+)
+_OF_ANOTHER = re.compile(
+    r"^\s*(?:\([a-z0-9]+\)\s*)?,?\s*(?:(?:of|in|to) (?:the |that |its |this |his |her )?(?:same )?(?:articles?|directive|regulation|charter|treaty|protocol|annex|convention|act|law|code|operative part|contract|opinion|report|judgment (?:under|in|of|delivered)|ruling (?:in|of)|order (?:for|of|in)|decision|case)\b"
+    r"|del? (?:l[ao]s? |este |dicho |mismo )?(?:art[ií]culo|directiva|reglamento|carta|tratado|anexo|ley|c[oó]digo|fallo|contrato|conclusiones|sentencia (?:recurrida|de|dictada)|auto|asunto)\b"
+    r"|(?:de |du |des )(?:la |l['’]|cet |ce )?(?:article|directive|règlement|charte|traité|annexe|loi|code|dispositif|contrat|conclusions|arrêt (?:attaqué|du|de|rendu)|affaire)\b|Abs\.|Nr\.|Satz\b|(?-i:[A-ZÄÖÜ][A-Za-zäöü]*[GBOV])\b)", re.I
+)
+_CASE_NAMED = re.compile(r"\b[CTF]\s?[-\u2010-\u2015]\s?(\d{1,4}/\d{2})\b")
+_CLAUSE_END = re.compile(r"[;:]|\b(?:and|but|while|whereas|y|pero|mientras|et|mais|tandis|und|aber)\b", re.I)
+_PIN_SENTENCE = re.compile(r"(?i:(?<!\bpara)(?<!\bparas)(?<!\brn)(?<!\bno)(?<!\bart)(?<!\bv))[.!?][\"')\]]* (?=[^\W\d_a-zß-öø-ÿ]|\")")
+
+
+def _numbers_named(text: str, own: str, sign: bool) -> list[set[int]]:
+    """The paragraph numbers that each pinpoint of these words names. own: the case that is quoted, "49/14"; a number behind another case is not of this one."""
+    out = []
+    for m in _PINPOINT.finditer(text):
+        before = text[max(0, m.start() - 60) : m.start()]
+        cases = _CASE_NAMED.findall(before)
+        if m[0][0] in "§¶" and not sign or _IN_A_LAW.search(before) or _OF_ANOTHER.match(text[m.end() :]) or own and cases and own not in cases:
+            continue
+        named: set[int] = set()
+        for first, last in re.findall(r"(\d+)(?:\s*(?:-|\b(?:to|al?|à|bis)\b)\s*(?:[^\W\d]+\.?\s*)?(\d+))?", m[1]):
+            named |= set(range(int(first), min(int(last), int(first) + 200) + 1)) if last else {int(first)}
+        out.append(named)
+    return out
+
+
+def _named_beside(paragraph: str, quote: str, own: str, sign: bool) -> list[set[int]]:
+    """The paragraph numbers named in the sentence of a quotation, and nearer to it than to another quotation."""
+    text, words = flat(re.sub(r"^[ \t]*>", "", paragraph, flags=re.M)), flat(quote)
+    if (at := text.find(words)) < 0:
+        return []
+    before = _PIN_SENTENCE.split(text[:at].rstrip("\"'( "))[-1]
+    after = _PIN_SENTENCE.split(text[at + len(words) :].lstrip("\"'.,"))[0]
+    if '"' in before:  # `"A" (para 24), and in para 42 "B"`
+        before = _CLAUSE_END.split(before.rpartition('"')[2])[-1]
+    if '"' in after:
+        after = _CLAUSE_END.split(after.partition('"')[0])[0]
+        if (found := _PINPOINT.search(after)) and found.start() > len(after) - found.end():
+            after = ""
+    return _numbers_named(before, own, sign) + _numbers_named(after, own, sign)
+
+
+def _listed(numbers: set[int]) -> str:
+    some = sorted(numbers)
+    if len(some) == 1:
+        return f"paragraph {some[0]}"
+    if len(some) > 2 and some[-1] - some[0] == len(some) - 1:
+        return f"paragraphs {some[0]} to {some[-1]}"
+    return f"paragraphs {', '.join(map(str, some[:-1]))} and {some[-1]}"
+
+
+def of_paragraph(body: str, places: list[tuple[int, int]], quote: str, paragraph: str, label: str, *, celex: str = "", sign: bool = False) -> str:
+    """Whether an answer names another paragraph of a judgment than the one its quotation stands in. places: (first, last line) of the words.
+    sign: "§ 24" is a paragraph of a judgment here, and not of a law.
+
+    Silent when the publisher prints no numbers, and when it cannot be told that the number is wrong."""
+    numbered = numbering(body)
+    case = re.match(r"6\d\d(\d\d)[A-Z]{2}(\d{4})", celex)
+    own = f"{int(case[2])}/{case[1]}" if case else ""
+    claims = numbered.first and (_numbers_named(flat(label), own, sign) or _named_beside(paragraph, quote, own, sign))
+    if not claims or not places:
+        return ""
+    known: set[int] = set()
+    unsure = False
+    for first, last in places:
+        starts, ends = numbered.at(first), numbered.at(last)
+        if not starts and first >= numbered.end and not numbered.closed:
+            return ""  # another text with numbers of its own, such as a dissent
+        if any(claim & {*starts, *ends} for claim in claims):
+            return ""
+        unsure |= len(starts) > 1
+        known |= set(starts) if len(starts) == 1 else set()
+    where = f"in {_listed(known)}" if known else "in another one, and the numbers in the text do not tell which" if unsure else "outside the numbered paragraphs, such as in a summary or in the operative part"
+    return f"the answer names {' and '.join(dict.fromkeys(map(_listed, claims)))} of the judgment, but these words stand {where}: {cut(quote)}"
+
+
 # The parts of the rulings of Estonia's Supreme Court ("MENETLUSOSALISTE PÕHJENDUSED") and of Czech courts ("II. Dovolání a vyjádření k němu").
 _PARTY_EAST = re.compile(
     rf"{_NUMBERED}(?:asjaolud ja [\w ]*käik|(?:menetlusosaliste|(?:kassatsiooni)?menetluse poolte|poolte) (?:põhjendused|seisukohad)|(?:maa|haldus|ringkonna)kohtu (?:lahend|otsus|määrus)\w*\b[^.]*"

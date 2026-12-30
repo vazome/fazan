@@ -145,6 +145,13 @@ def _finds(body: str, parts: list[str]) -> Iterator[tuple[int, int, str, str, st
             first, end = _place(text, parts[0], first + 1, values=values)
 
 
+def last_lines(body: str, quote: str) -> dict[int, int]:
+    """First line -> last line of each place where these words stand."""
+    lines, end = body.splitlines(), _parts(quote)[-1]
+    # `_finds` gives where the last part starts; it is over on the first line that completes it.
+    return {line: next((n for n in range(last, min(last + 40, len(lines))) if end in flat("\n".join(lines[last : n + 1]))), last) for line, last, *_ in _finds(body, _parts(quote))}
+
+
 def around(body: str, quote: str, line: int) -> tuple[str, str, str]:
     """What stands before a quotation that starts at this line, what its [...] left out, and what stands after it."""
     return next(((before, skipped, after) for at, _, before, skipped, after, _ in _finds(body, _parts(quote)) if at == line), ("", "", ""))

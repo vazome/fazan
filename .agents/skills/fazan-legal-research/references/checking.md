@@ -54,6 +54,10 @@ Exit `0` passed (writes `answer.check.json` automatically), exit `1` blocked. Fi
 
 - **Auditing an existing draft (`review-only`):** keep the user's file untouched as `draft.md`. Refer to draft claims by sentence number or paraphrase without double quotes or `>` (reserve quotation marks strictly for verbatim quotes from official sources; naming `draft.md` does not trigger the unlinked-file error).
 - **Deadlines:** `fazan check` warns if `answer.md` calculates a deadline date without citing a `fazan deadline` record (`sources/deadline_...md`), and blocks if a stated deadline contradicts the linked calculation or the saved calculation fails recomputation.
+- **Dates in numbers:** `9/10/2026` can be 9 October or 10 September. The check shows both, and blocks it as the last day beside a calculation. Write `2026-10-09` or "9 October 2026".
+- **One word in quotation marks** ("must") is not compared. The check lists such words: quote the sentence around each.
+- **EU judgments (English, Spanish, French):** the check warns when the words stand only in a question of the national court or in the arguments of a party. Quote what the Court held, or say who speaks. An argument that the Court tells among its own reasons is not found.
+- **"paragraph 24" beside a quotation from a judgment** is compared with the numbers that the publisher prints. Without such numbers the check says nothing.
 - **Second reader:** `fazan check` automatically checks `review.md` when present, warns when a high-stakes answer lacks one, and blocks under `fazan check --require-review` if `review.md` is missing, stale after edits to `answer.md`/`case.toml`/sources, incomplete, or has undisclosed findings.
 
 `DATES NOT CHECKED` (`dates_not_checked`) names files with the law of a country that has no `fazan law` command, or pages saved with `fazan sources get` instead of that country's `fazan law` command. Only their words were compared: the page can print a repealed section in full. Open the version of each date if the site has one, read the notes under the section, and say in the answer how you know that the wording applied.

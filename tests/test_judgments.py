@@ -7,6 +7,7 @@ import time
 import unittest
 
 from fazan import doubts, evidence
+from fazan.paragraphs import numbering
 from tests.test_round2_hardening import _write_src
 
 ENGLISH = """62090CJ0901
@@ -194,6 +195,88 @@ class TestSpeaker(Judgments):
         self.assertEqual(report["result"], "passed", report["problems"])
         self.assertIn("in a question that the national court asked", " ".join(report["warnings"]))
         self.assertEqual(self.check(f'The Court held that "the shop bears the cost of the string in every case" [C-901/90](./{name}).')["warnings"], [])
+
+
+class TestParagraph(Judgments):
+    COST, GOOD = "the shop bears the cost of the string in every case", "a kite and its string are one good"  # paragraphs 9 and 6
+
+    def told(self, answer: str, text: str = ENGLISH, **record: object) -> list[str]:
+        name = self.saved(text, **record)
+        report = self.check(answer.replace("@", f"(./{name})"))
+        self.assertEqual(report["result"], "passed", report["problems"])
+        return [w for w in report["warnings"] if "the answer names" in w]
+
+    def test_right_numbers_and_numbers_of_other_texts_raise_nothing(self) -> None:
+        for answer in (
+            f'"{self.COST}" [C-901/90, paragraph 9]@.', f'"{self.COST}" [C-901/90]@, para. 9.', f'In paragraph 9 the Court held that "{self.COST}" [C-901/90]@.', f'"{self.COST}" [C-901/90, paras 8 to 10]@.',
+            f'"{self.COST}" [C-901/90, § 9]@.', f'"{self.COST}" [C-901/90, apartado 9]@.', f'"{self.COST}" [C-901/90, point 9]@.', f'"{self.COST}" [C-901/90, Rn. 9]@.', f'"{self.COST}" [C-901/90, paragraphs 3, 5 and 9]@.',
+            f'"{self.COST}" [C-901/90]@.',
+            f'Under paragraph 1 of Article 5, "{self.COST}" [C-901/90]@.', f'Under Article 5, paragraph 1, "{self.COST}" [C-901/90]@.', f'By artículo 5, apartado 1, "{self.COST}" [C-901/90]@.', f'Under § 24 BGB "{self.COST}" [C-901/90]@.',
+            f'As in C-900/79, paragraph 3, "{self.COST}" [C-901/90]@.', f'"{self.COST}" [C-901/90]@, as point 32 of the Opinion says.', f'As paragraph 3 of the judgment in Wind says, "{self.COST}" [C-901/90]@.',
+            f'"{self.COST}" [C-901/90]@. See also paragraph 6.', f'Paragraph 6 speaks of one good. The Court held that "{self.COST}" [C-901/90]@.',
+            f'"{self.GOOD}" (para 6), and in para 9 "{self.COST}" [C-901/90]@.', f'"{self.GOOD}" [C-901/90]@, and in para 9 "{self.COST}" [C-901/90]@.', f'"{self.GOOD}" [C-901/90]@, para 6, and "{self.COST}" [C-901/90]@.',
+        ):
+            self.assertEqual(self.told(answer), [], answer)
+
+    def test_a_wrong_number_is_told_with_the_right_one(self) -> None:
+        """The words were right and stood in paragraph 9. The answer sent its reader to paragraph 7, and nothing told."""
+        for answer in (
+            f'"{self.COST}" [C-901/90, paragraph 7]@.', f'"{self.COST}" [C-901/90, para 7]@.', f'"{self.COST}" [C-901/90]@, para. 7.', f'"{self.COST}." (paragraph 7) [C-901/90]@', f'In paragraph 7 the Court held that "{self.COST}" [C-901/90]@.',
+            f'"{self.COST}" [C-901/90, § 7]@.', f'"{self.COST}" [C-901/90, apartado 7]@.', f'"{self.COST}" [C-901/90, point 7]@.', f'"{self.COST}" [C-901/90, Rn. 7]@.', f"> It follows that {self.COST}.\n\n[C-901/90, paragraph 7]@",
+            f'"{self.COST}" [C-901/90, paragraph 7 of the judgment]@.', f'"{self.COST}" [C-901/90]@, paragraph 7 of the judgment.',
+        ):
+            told = self.told(answer)
+            self.assertEqual(len(told), 1, answer)
+            self.assertIn("names paragraph 7 of the judgment, but these words stand in paragraph 9", told[0])
+        self.assertIn("paragraphs 3 to 5 of", self.told(f'"{self.COST}" [C-901/90, paragraphs 3-5]@.')[0])
+        self.assertEqual(len(self.told(f'"{self.COST}" (para 6), and in para 9 "{self.GOOD}" [C-901/90]@.')), 2)  # two numbers changed round
+
+    def test_words_of_several_paragraphs_name_them_all(self) -> None:
+        text = ENGLISH.replace("It is for the referring court to determine whether", f"As said, {self.GOOD}. It is for the referring court to determine whether")
+        self.assertEqual(self.told(f'"{self.GOOD}" [C-901/90, paragraph 7]@.', text), [])
+        self.assertIn("stand in paragraphs 6 and 7", self.told(f'"{self.GOOD}" [C-901/90, paragraph 9]@.', text)[0])
+
+    def test_words_across_two_paragraphs_have_both_numbers(self) -> None:
+        self.assertEqual(self.told(f'"{self.GOOD} [...] {self.COST}" [C-901/90, paras 6 and 9]@.'), [])
+        for number, count in ((8, 0), (9, 0), (7, 1)):
+            self.assertEqual(len(self.told(f'"no kite flies without wind. 9 It follows that the shop" [C-901/90, para {number}]@.')), count, number)
+
+    def test_the_operative_part_has_no_number(self) -> None:
+        self.assertIn("outside the numbered paragraphs", self.told('"must be interpreted as precluding a national rule that puts" [C-901/90, paragraph 9]@.')[0])
+
+    def test_a_text_without_numbers_raises_nothing(self) -> None:
+        bare = "\n".join(x for x in ENGLISH.splitlines() if not x.isdigit())
+        listed = bare.replace("Costs", "1. a kite\n2. a string\n3. a tail\n4. a reel\n5. a wind\nCosts")  # a short list is no numbering of the text
+        for text in (bare, listed):
+            self.assertEqual(self.told(f'"{self.COST}" [C-901/90, paragraph 7]@.', text), [])
+
+    def test_other_courts_and_what_is_no_judgment(self) -> None:
+        dotted = "\n".join(f"{n}. Sentence {word} of the court says that kite {word} may fly over the field on this day." for n, word in enumerate("one two three four five six seven".split(), 1))
+        told = lambda label, **record: self.told(f'"kite five may fly over the field" [{label}]@.', dotted, **{"celex": None, "act_status": None, **record})  # noqa: E731
+        self.assertIn("stand in paragraph 5", told("Kite, para 3")[0])
+        self.assertEqual(told("Kite, § 3"), [])  # elsewhere "§ 3" is a section of a law
+        self.assertIn("stand in paragraph 5", told("Kite, § 3", itemid="001-999")[0])  # Strasbourg
+
+    def test_a_number_that_is_not_certain_is_never_given(self) -> None:
+        lines = [f"{n}. Paragraph {n} of this long text tells of the kite with number {n} and of its string." for n in range(1, 13)]
+        whole = "\n".join(lines)
+        self.assertEqual([numbering(whole).at(n) for n in (0, 4, 11)], [(1,), (5,), (12,)])
+        cut = "\n".join([*lines[:5], "The string of the kite with no number is red.", *lines[6:]])  # the publisher left out 6, as EUR-Lex does with 72 in the French C-415/93
+        self.assertEqual([numbering(cut).at(n) for n in (4, 5, 6)], [(5,), (5, 6), (7,)])
+        twice = "\n".join([*lines[:5], "4. the red kite", "5. the blue kite", *lines[5:]])  # a list among the paragraphs
+        self.assertEqual(numbering(twice).at(twice.splitlines().index("4. the red kite")), (4, 5))
+        report = self.told('"The string of the kite with no number is red" [Kite, para 2]@.', cut, celex=None, act_status=None)
+        self.assertIn("do not tell which", report[0])
+
+    def test_the_forms_of_eur_lex(self) -> None:
+        """1978: the number runs into the words. 2005: it stands before them. Since about 2010: on a line of its own, like the paragraphs of other judgments that are cited."""
+        words = [f"WHOEVER HOLDS THE STRING NUMBER {'X' * n} ANSWERS FOR THE KITE ." for n in range(1, 9)]
+        for form in ("{}{}", "{} {}", "{} . {}", "{}\n{}", "{}. {}", "[{}] {}"):
+            body = "\n".join(form.format(n, w) for n, w in enumerate(words, 1))
+            line = next(n for n, x in enumerate(body.splitlines()) if f" {'X' * 5} " in x)
+            self.assertEqual(numbering(body).at(line), (5,), form)
+        cited = ENGLISH.splitlines()
+        self.assertEqual(numbering(ENGLISH).at(cited.index("and the case-law cited).")), (6,))
 
 
 if __name__ == "__main__":
