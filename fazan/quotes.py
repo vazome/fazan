@@ -348,8 +348,11 @@ def _pin_links(text: str) -> tuple[str, list[dict[str, Any]]]:
     return LINK.sub(pin, _PINS.sub("", text)), links
 
 
-def _read_quotes(text: str) -> list[tuple[int, int, str, bool]]:
-    """(start, end, words, whether they are too short to be a sentence) of each quotation in pinned text."""
+_FILE_NAME = re.compile(r"\S+\.(?:md|txt|csv|json|xml|pdf|toml)")
+
+
+def _read_quotes(text: str, skipped: list[tuple[int, str]] | None = None) -> list[tuple[int, int, str, bool]]:
+    """(start, end, words, whether they are too short to be a sentence) of each quotation in pinned text. skipped: takes (start, word) of the quotations of one word, which are not compared."""
     out: list[tuple[int, int, str, bool]] = []
 
     def collect(at: int, end: int, span: str) -> None:
@@ -359,6 +362,8 @@ def _read_quotes(text: str) -> list[tuple[int, int, str, bool]]:
             out.append((at, end, words, False))
         elif (re.search(rf"\d|{japanese.DIGITS}|{japanese.CHARACTER}{{4}}", words) or len(words.split()) >= 2) and not (_ID_ONLY.fullmatch(words) or recognise(words)):
             out.append((at, end, words, True))
+        elif skipped is not None and re.search(r"[^\W\d_]", words) and not (_ID_ONLY.fullmatch(words) or recognise(words) or _FILE_NAME.fullmatch(words)):
+            skipped.append((at, words))
 
     def blank(found: re.Match[str]) -> str:  # same length, so positions stay true
         return " " * len(found[0])
@@ -506,6 +511,19 @@ def unread_links(answer: str) -> list[str]:
     """What looks like a link to a stored file and is in no form that is read here. `[label](path#date)` is the only one."""
     rest = LINK.sub(r"\1", answer)
     return [m[0].strip() for form in (_REFERENCE, re.compile(r"(?<!!)\[[^\n]*?\]\([^\n]*|<a\s[^\n]*", re.I)) for m in form.finditer(rest)]
+
+
+def one_word_quotes(answer: str) -> list[str]:
+    """Quotations of one word, such as "must". No program compares them: the word stands in almost every law.
+
+    Left out where the same paragraph also quotes the words around it, and cites one file only."""
+    out: list[str] = []
+    for paragraph in re.split(r"\n\s*\n", answer):
+        text, links = _pin_links(paragraph)
+        skipped: list[tuple[int, str]] = []
+        longer = [words for *_, words, _ in _read_quotes(text, skipped)]
+        out += [word for _, word in sorted(skipped) if len({lk["path"] for lk in links}) != 1 or not any(find_bounded(words, word) >= 0 for words in longer)]
+    return list(dict.fromkeys(out))
 
 
 def named_files(answer: str) -> list[str]:
