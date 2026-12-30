@@ -43,6 +43,14 @@ def _all_root_parsers():
     ]
 
 
+class OneParserForAll(unittest.TestCase):
+    def test_the_menu_is_built_once_and_keeps_nothing_of_the_command_before(self) -> None:
+        self.assertIs(law.build_parser(), law.build_parser())
+        self.assertIs(stats.build_parser(), stats.build_parser())
+        first, second = (law.build_parser().parse_args(["at", "applicable", "x", "--article", "1", *more]) for more in (["--event", "a=2020-01-01", "--event", "b=2021-01-01"], ["--event", "c=2022-01-01"]))
+        self.assertEqual((first.event, second.event), (["a=2020-01-01", "b=2021-01-01"], ["c=2022-01-01"]))
+
+
 def _walk_parsers(parser, path=()):
     seen = set()
 

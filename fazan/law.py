@@ -7,7 +7,7 @@ Not sure which command to use? Run `fazan sources find "<country, court, or law 
 from __future__ import annotations
 
 import argparse
-from functools import partial
+from functools import cache, partial
 import importlib
 from pathlib import Path
 import sys
@@ -62,6 +62,7 @@ def _grouped_help(ap: argparse.ArgumentParser, top: argparse._SubParsersAction) 
     return "\n".join(lines)
 
 
+@cache  # takes a tenth of a second, and one comparison can ask many times
 def build_parser(kind: type[argparse.ArgumentParser] = Parser) -> argparse.ArgumentParser:
     ap = kind(prog="fazan law", description=__doc__)
     top = ap.add_subparsers(dest="source", required=True, metavar="SOURCE")

@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import csv
 from datetime import datetime
+from functools import cache
 import io
 import json
 import re
@@ -396,6 +397,7 @@ def cmd_ine_table(a: argparse.Namespace) -> None:
     )
 
 
+@cache
 def build_parser() -> argparse.ArgumentParser:
     ap = Parser(prog="fazan stats", description=__doc__)
     top = ap.add_subparsers(dest="source", required=True, metavar="SOURCE")
