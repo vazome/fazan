@@ -644,6 +644,11 @@ names = ["French administrative courts", "Conseil d'État", "French Council of S
 homepage = "https://opendata.justice-administrative.fr"
 
 [[body]]
+id = "fr-judicial"
+names = ["Cour de cassation (France)", "French Court of Cassation", "French ordinary courts", "JUDILIBRE", "Cour d'appel (France)", "Tribunal judiciaire", "Conseil de prud'hommes"]
+homepage = "https://www.courdecassation.fr"
+
+[[body]]
 id = "hu-law"
 names = ["Nemzeti Jogszabálytár", "Hungary", "Hungarian", "Magyarország"]
 homepage = "https://njt.hu"
@@ -2291,13 +2296,14 @@ checked = 2026-12-27
 id = "fr/laws"
 bodies = ["fr-law"]
 url = "https://www.legifrance.gouv.fr/"
-holds = "French law with earlier wordings"
+command = "fazan search --in fr <words>, then fazan compare <number> <article>"
+holds = "Codes, laws, ordinances and decrees of France in every version that Légifrance keeps, with the first and last day of each article, the acts that changed it and what those acts say on older cases. Needs a free pair of keys in PISTE_CLIENT_ID and PISTE_CLIENT_SECRET. No acts that stand in the Journal officiel alone"
 law = true
 legalize = "fr"
 automation = "person_only"
-reason = "answers programs with an empty page"
+reason = "the pages of the site show programs a human check: the command asks the publisher's own API"
 routes = ["shared-browser", "user"]
-checked = 2026-12-25
+checked = 2026-12-30
 
 [[source]]
 id = "fr/constitutional-council"
@@ -2316,6 +2322,15 @@ command = "fazan law fr-courts search \"<French words>\""
 holds = "decisions of the Conseil d'État (from 30 September 2021), the administrative appeal courts (from 31 March 2022) and the administrative tribunals (from 30 June 2022). Older ones of interest: https://www.conseil-etat.fr/arianeweb/. No Cour de cassation or other ordinary courts"
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "fr/judicial-courts"
+bodies = ["fr-judicial"]
+url = "https://www.courdecassation.fr/recherche-judilibre"
+command = "fazan law fr-judicial search \"<French words>\""
+holds = "decisions of the Cour de cassation, the appeal courts, the tribunaux judiciaires, the commercial courts (from 2025) and the conseils de prud'hommes (from October 2026), from JUDILIBRE. Needs a free pair of keys in PISTE_CLIENT_ID and PISTE_CLIENT_SECRET. Not every decision is in it"
+automation = "allowed"
+checked = 2026-12-30
 
 [[source]]
 id = "hu/laws"

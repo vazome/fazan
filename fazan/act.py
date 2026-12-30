@@ -173,6 +173,10 @@ COUNTRIES = {
             "Mevzuat Bilgi Sistemi, T.C. Cumhurbaşkanlığı Hukuk ve Mevzuat Genel Müdürlüğü (https://www.mevzuat.gov.tr). A consolidated text: the act itself is the one in the Resmî Gazete.", "Turkish",
         ),
         Country(
+            "fr", "France", "fr/LEGITEXT000006070721", "1240", (".legifrance.gouv.fr", ".api.piste.gouv.fr"),
+            "Légifrance, Direction de l'information légale et administrative (DILA) (https://www.legifrance.gouv.fr), Licence Ouverte 2.0 (https://www.etalab.gouv.fr/licence-ouverte-open-licence). A consolidated text, laid out again here: only the signed PDF of the Journal officiel is binding.", "French",
+        ),
+        Country(
             "mc", "Monaco", "mc/loi/1963/03-16-729", "2", (".legimonaco.mc",),
             "Legimonaco, Direction des Affaires Juridiques, Gouvernement Princier de Monaco (https://legimonaco.mc). Reuse free of charge only. The consolidated text is for information: seule la version imprimée du Journal de Monaco fait foi.", "French",
         ),
@@ -249,6 +253,15 @@ def _korea(part: dict[str, str]) -> str:
 def _liechtenstein(part: dict[str, str]) -> str:
     year, issue = re.fullmatch(r"\D*(\d{4})\D*(\d{1,3})\d*", _number(part)).groups()
     return f"li/{year}.{int(issue):03d}"
+
+
+def _france(part: dict[str, str]) -> str:
+    """Its identifier on Légifrance, the number of an act (fr/loi/89-462), or the name of a code (fr/code-du-travail)."""
+    if part.get("no"):
+        kind = part["kind"].lower().replace("é", "e").replace("ê", "e").replace(" ", "-")
+        return f"fr/{kind}/{part['no'].replace('\u2011', '-')}"
+    number = _number(part)
+    return f"fr/{number.lower() if number[:4].lower() in ('code', 'livr') else number.upper()}"
 
 
 # The first form that a text matches counts.
@@ -427,6 +440,18 @@ _FORMS = (
     _Form("tr", "tr", _ALL, lambda part: f"tr/{part['kind']}.{part['series']}.{part['no']}", re.compile(  # its three fields in any order, each once
         r"https?://(?:www\.)?mevzuat\.gov\.tr/(?:anasayfa/MevzuatFihristDetayIframe|mevzuat)/?\?"
         r"(?=[^#]*MevzuatTur=(?P<kind>\d{1,2})(?!\d))(?=[^#]*MevzuatTertip=(?P<series>\d)(?!\d))(?=[^#]*MevzuatNo=(?P<no>\d+))(?:&?Mevzuat(?:No|Tur|Tertip)=\d+){3}(?:#.*)?", re.I
+    )),
+    # A French text or article by its identifier on Légifrance, an act by its number, "loi n° 89-462", or an address there. Only acts since 1945
+    # have a number with the year before it, which no other country writes in this way. A code goes by its name behind "fr/": others have a Code civil too.
+    _Form("fr", "fr", _ALL, _france, re.compile(
+        r"(?:fr/)?(?P<id>(?:LEGITEXT|JORFTEXT|LEGIARTI|JORFARTI)\d{12}|(?<=fr/)(?:code|livre)-[a-z0-9-]+)(?P<provision>#LEGIARTI\d{12})?"
+        r"|https?://(?:www\.|beta\.)?legifrance\.gouv\.fr/(?:[\w-]+/)*(?:affich\w+\.do\?(?:[^#\s]*?&)??cidTexte=)?(?P<address>(?:LEGITEXT|JORFTEXT|LEGIARTI|JORFARTI)\d{12})(?:[/?&#;]\S*)?", re.I
+    )),
+    _Form("fr", "fr", _ALL, _france, re.compile(
+        r"(?:fr/(?P<kind>loi|loi-organique|loi-constitutionnelle|ordonnance|decret|decret-loi)/(?P<no>\d{2}(?:\d\d)?-\d{1,5}))", re.I
+    )),
+    _Form("fr", "fr", _ALL, _france, re.compile(
+        r"(?P<kind>loi|loi organique|loi constitutionnelle|ordonnance|d[ée]cret|d[ée]cret-loi) (?:n[°ºo.]* ?)?(?P<no>\d{2}(?:\d\d)?[-\u2011]\d{1,5})(?: du \d{1,2}(?:er)? [^\W\d]+ \d{4}(?: .*)?)?", re.I
     )),
     # An act of Monaco by the end of its address: mc/code/code-civil, mc/loi/1963/03-16-729, mc/constitution.
     _Form("mc", "mc", _ALL, _as("mc", str.lower), re.compile(

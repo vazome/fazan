@@ -98,7 +98,8 @@ class TestLegalize(unittest.TestCase):
     def test_every_country_with_a_dataset_leads_to_a_law_whose_dates_check_does_not_claim(self) -> None:
         for s in sources.registry()[1]:
             if s.get("legalize"):
-                self.assertTrue(s.get("law") and not s.get("command"), s["id"])
+                self.assertTrue(s.get("law"), s["id"])
+                self.assertEqual(bool(s.get("command")), s["id"] == "fr/laws", "a lead to a law of a country that we compare names our command")
                 self.assertTrue(sources.is_national_law(s["url"]), s["id"])
 
     def test_text_saved_from_the_dataset_blocks_the_answer(self) -> None:

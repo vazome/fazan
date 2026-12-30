@@ -534,26 +534,29 @@ def _has_sensitive_headers(headers: dict[str, str] | None) -> bool:
 
 
 class _WithSecret(httpx.BaseTransport):
-    """Adds parameters to the address when the request leaves, and nowhere else: the client goes on with the address it was given, and
-    so do its answers, its errors and its log."""
+    """Adds parameters to the address, or an access token to the headers, when the request leaves, and nowhere else: the client goes on with
+    what it was given, and so do its answers, its errors and its log."""
 
-    def __init__(self, inner: httpx.BaseTransport, secret: dict[str, str]) -> None:
-        self._inner, self._secret = inner, secret
+    def __init__(self, inner: httpx.BaseTransport, secret: dict[str, str], bearer: str = "") -> None:
+        self._inner, self._secret, self._bearer = inner, secret, bearer
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
-        sent = httpx.Request(request.method, request.url.copy_merge_params(self._secret), headers=request.headers, stream=request.stream, extensions=request.extensions)
+        url = request.url.copy_merge_params(self._secret) if self._secret else request.url
+        sent = httpx.Request(request.method, url, headers=request.headers, stream=request.stream, extensions=request.extensions)
+        if self._bearer:
+            sent.headers["Authorization"] = f"Bearer {self._bearer}"
         return self._inner.handle_request(sent)
 
     def close(self) -> None:
         self._inner.close()
 
 
-def _carry(client: httpx.Client, secret: dict[str, str]) -> httpx.Client:
-    """The client, sending these parameters with each request, also through a proxy."""
+def _carry(client: httpx.Client, secret: dict[str, str], bearer: str = "") -> httpx.Client:
+    """The client, sending these parameters and this token with each request, also through a proxy."""
     if not hasattr(client, "_transport") or not hasattr(client, "_mounts"):  # httpx has no public place for it
         raise RuntimeError("this version of httpx cannot keep a key out of its addresses")
-    client._transport = _WithSecret(client._transport, secret)
-    client._mounts = {where: transport and _WithSecret(transport, secret) for where, transport in client._mounts.items()}
+    client._transport = _WithSecret(client._transport, secret, bearer)
+    client._mounts = {where: transport and _WithSecret(transport, secret, bearer) for where, transport in client._mounts.items()}
     return client
 
 
@@ -704,8 +707,8 @@ def _part(client: httpx.Client, url: str, most: int, **how: Any) -> httpx.Respon
 
 
 def _limited(client: httpx.Client, url: str, largest: int, tool: str, **how: Any) -> httpx.Response:
-    """The answer, unless its body is larger than this: then the run ends, before the rest is read."""
-    with client.stream("GET", url, **how) as r:
+    """The answer, unless its body is larger than this: then the run ends, before the rest is read. A question in JSON is POSTed."""
+    with client.stream("GET" if how.get("json") is None else "POST", url, **how) as r:
         body = bytearray()
         for piece in r.iter_bytes():
             body += piece
@@ -757,6 +760,7 @@ def cached_get(
     quota: tuple[int, float] | None = None,
     foreign: bool = False,
     secret: dict[str, str] | None = None,
+    token: Callable[[], str] | None = None,
     tool: str = "tool",
 ) -> tuple[int, bytes, dict[str, str], str]:
     """HTTP GET with optional disk cache, shared per-host rate limit, and 429 backoff.
@@ -768,15 +772,17 @@ def cached_get(
     body is POSTed as it is. It may hold a password, so its answer is never cached; use it only for read-only questions.
     span asks for some bytes of a large file: (first, last), or (None, n) for the last n. The answer has status 206 and is kept like
     a 200. A server that ignores the wish ends the run (exit 4) before it can send the whole file.
-    largest ends the run (exit 4) when a GET answer has more bytes than this, without reading on.
+    largest ends the run (exit 4) when an answer to a GET or to a question in JSON has more bytes than this, without reading on.
     quota is (requests, seconds): how many the publisher allows in a time. Answers from the cache do not count.
     foreign marks an address that somebody else wrote, such as one in a catalogue: only https, and only hosts on the open internet,
     also after a redirect.
     secret holds parameters such as a key, for a publisher that takes it in the address only. They go to that address and stand in
     nothing else: no cache file, cache name, record, error or log. A redirect is not followed, and an answer that repeats one comes
     back with "(your key)" in its place and is not cached.
+    token gives the access token of a publisher that wants one in the headers. It is asked for only when a request really leaves, and is
+    kept out of everything in the same way. An answer is kept without it, so it must be one that every user of the publisher gets.
     """
-    if secret:
+    if secret or token:
         if not url.startswith("https://"):
             raise ValueError("a key is sent over https only")
         follow_redirects = False
@@ -858,8 +864,9 @@ def cached_get(
         host = urlsplit(url).hostname or "default"
         last_err: str | None = None
         req_timeout = httpx.Timeout(timeout, connect=20.0)
-        use_pool = make_client is _DEFAULT_MAKE_CLIENT and on_redirect is None and not sensitive and not foreign and not secret
-        hidden = tuple((secret or {}).values())
+        use_pool = make_client is _DEFAULT_MAKE_CLIENT and on_redirect is None and not sensitive and not foreign and not secret and not token
+        bearer = token() if token else ""
+        hidden = (*(secret or {}).values(), *([bearer] if bearer else []))
         for attempt in range(retries + 1):
             # Allow the normal queue, but do not sit out another process's 429 pause with --no-wait.
             if not rate_limit(host, min_interval_s, max_wait_s=30.0 if no_wait_429 else None, tool=tool):
@@ -872,19 +879,19 @@ def cached_get(
                     if span:
                         r = _part(client, url, _most(span), params=params, headers=headers, timeout=req_timeout, follow_redirects=follow_redirects)
                     elif largest:
-                        r = _limited(client, url, largest, tool, params=params, headers=headers, timeout=req_timeout, follow_redirects=follow_redirects)
+                        r = _limited(client, url, largest, tool, params=params, headers=headers, json=json_body, timeout=req_timeout, follow_redirects=follow_redirects)
                     elif json_body is None:
                         r = client.get(url, params=params, headers=headers, timeout=req_timeout, follow_redirects=follow_redirects)
                     else:
                         r = client.post(url, params=params, headers=headers, json=json_body, timeout=req_timeout, follow_redirects=follow_redirects)
                 else:
                     with make_client(timeout=timeout, follow_redirects=follow_redirects, on_redirect=on_redirect, **({"foreign": True} if foreign else {})) as client:
-                        if secret:
-                            _carry(client, secret)
+                        if secret or bearer:
+                            _carry(client, secret or {}, bearer)
                         if span:
                             r = _part(client, url, _most(span), params=params, headers=headers)
                         elif largest:
-                            r = _limited(client, url, largest, tool, params=params, headers=headers)
+                            r = _limited(client, url, largest, tool, params=params, headers=headers, json=json_body)
                         elif body is not None:
                             r = client.post(url, params=params, headers=headers, content=body)
                         elif json_body is None:

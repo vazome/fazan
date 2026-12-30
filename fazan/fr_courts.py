@@ -41,7 +41,7 @@ _NUMBER = re.compile(rf"{APPEAL_NUMBER}|\d{{5,8}}", re.I)
 MOST = 1000  # decisions read for one number
 SCOPE = (
     "The site holds the Conseil d'État from 30 September 2021, the appeal courts from 31 March 2022 and the tribunals from 30 June 2022, as they are put online. "
-    "Older decisions of interest are on ArianeWeb (https://www.conseil-etat.fr/arianeweb/). The ordinary courts, such as the Cour de cassation, are not in it"
+    "Older decisions of interest are on ArianeWeb (https://www.conseil-etat.fr/arianeweb/). The ordinary courts, such as the Cour de cassation, are not in it: `fazan law fr-judicial` reads those"
 )
 
 

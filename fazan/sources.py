@@ -24,7 +24,7 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, at_courts, be_courts, const_courts, cz_courts, de_courts, eba_qa, ee_courts, efta_court, eu, fr_courts, hk_courts, icj, ie_courts, jp_courts, legalize, nl_courts, run_cli, se_courts, uk_tribunals, us_bia, us_cases, us_docs, us_ny_courts, us_scotus, us_state_courts, wipo_panels
+from fazan import _law, at_courts, be_courts, const_courts, cz_courts, de_courts, eba_qa, ee_courts, efta_court, eu, fr_courts, fr_judicial, hk_courts, icj, ie_courts, jp_courts, legalize, nl_courts, run_cli, se_courts, uk_tribunals, us_bia, us_cases, us_docs, us_ny_courts, us_scotus, us_state_courts, wipo_panels
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.args import Parser
 from fazan.pdfium import UNSURE
@@ -68,6 +68,8 @@ IDENTIFIERS = [
     # the supreme courts and the federal administrative court of Austria
     ("Austrian court", r"\d{1,2} ?O[BS](?:A|S)? ?\d{1,5}/\d\d ?[a-z]?|R[ao] ?\d{4}/\d\d/\d{4}|[GILW]\d{3} \d{7}-\d+(?:/\d+[EZ])?", "W101 2345895-1", "TOOL", 'fazan law at-courts text "{id}"'),
     ("ECLI", fr_courts.ECLI, "ECLI:FR:CECHR:2025:467982.20251024", "TOOL", "fazan law fr-courts text {id}"),
+    ("ECLI", fr_judicial.ECLI, "ECLI:FR:CCASS:2020:C300123", "TOOL", "fazan law fr-judicial text {id}"),
+    ("Cour de cassation (France)", fr_judicial.APPEAL, "19-23.456", "TOOL", "fazan law fr-judicial text {id}"),
     ("French appeal court", fr_courts.APPEAL_NUMBER, "22PA01234", "TOOL", "fazan law fr-courts text {id}"),
     ("Conseil constitutionnel", rf"{const_courts.FR_NUMBER}|{const_courts.FR_ECLI}", "2023-849 DC", "TOOL", 'fazan law const-courts text fr "{id}"'),
     ("ECLI", const_courts.IT_ECLI, "ECLI:IT:COST:2020:1", "TOOL", "fazan law const-courts text it {id}"),
@@ -167,7 +169,7 @@ _OTHERS = (
     "Dutch Caribbean", "Netherlands Antilles", "French Polynesia", "French Guiana", "Spanish Town", "Luxembourg Province", "Province of Luxembourg", "South Georgia", "North Korea",
 )
 # The countries of the registry whose law no command of ours compares.
-_BY_HAND = {"es": "Spain", "fr": "France", "it": "Italy", "hu": "Hungary", "ad": "Andorra", "uy": "Uruguay"}
+_BY_HAND = {"es": "Spain", "it": "Italy", "hu": "Hungary", "ad": "Andorra", "uy": "Uruguay"}
 
 
 _BESIDE_A_PLACE = frozenset("the of in law laws act acts legislation statutes court courts judgments state canton province region republic kingdom".split())
@@ -326,6 +328,7 @@ def find(query: str) -> list[dict[str, Any]]:
             (de_courts.ADDRESS, "fazan law de-courts text {}"),
             (rf"^{at_courts.ADDRESS}", "fazan law at-courts text {}"),
             (fr_courts.ADDRESS, "fazan law fr-courts text {}"),
+            (fr_judicial.ADDRESS, "fazan law fr-judicial text {}"),
             (nl_courts.ADDRESS, "fazan law nl-courts text {}"),
             (const_courts.FR_ADDRESS, "fazan law const-courts text fr {}"),
             (const_courts.IT_ADDRESS, 'fazan law const-courts text it "{}"'),
@@ -389,7 +392,7 @@ def find(query: str) -> list[dict[str, Any]]:
 
 
 def find_law(country: str, words: str) -> list[dict[str, Any]]:
-    """Leads to laws of a country, then the place of its official texts. A country without a dataset, or with a command of ours, gets only the latter."""
+    """Leads to laws of a country, then the place of its official texts. A country without a dataset gets only the latter."""
     place = find(country)
     s = next((s for s in registry()[1] if s.get("legalize") and s["id"] == place[0].get("source")), None)
     if not s:
@@ -407,7 +410,8 @@ def find_law(country: str, words: str) -> list[dict[str, Any]]:
             note += f". The dataset lists changes on {', '.join(changes)}, and maybe earlier ones: check them in the official text, days and acts can be wrong or missing"
         elif "changes" in law:
             note += ". The dataset lists no change, which does not prove that there was none"
-        use = ("" if s["automation"] == "person_only" else "fazan sources get ") + shlex.quote(address)
+        named = recognise(address) if s.get("command") else None
+        use = f"fazan law {named.source} text {named.id}" if named else ("" if s["automation"] == "person_only" else "fazan sources get ") + shlex.quote(address)
         rows.append({"answer": "LEAD", "title": law["title"], "number": law["number"], "use": use, "note": note})
     if total > len(laws):
         rows.append({"answer": "MORE", "note": f"{total - len(laws)} more with these words: ask with more words, or with the number of the law"})

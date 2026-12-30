@@ -26,18 +26,18 @@ fazan setup
 - **The law on your dates.** A Madrid lease from February 2019 gets three years. Look it up today and you read five.
 - **Misquotes get blocked.** Change one word of the law and `fazan check` shows you where.
 - **Links to the source.** Every checked quote leads to the official text, with a copy saved on your computer.
-- **No subscription.** The law comes free from official sites. A few sources need a free API key: trademark registers, the laws of Chile and New York, US federal court search, US Census and BEA figures, and saving web pages to the Internet Archive.
+- **No subscription.** The law comes free from official sites. A few sources need a free API key: trademark registers, the laws and ordinary courts of France, the laws of Chile and New York, US federal court search, US Census and BEA figures, and saving web pages to the Internet Archive.
 
 **Coverage**
 
-- **Law compared by date:** Spain (including Catalan acts consolidated in BOE), the EU, the UK, Armenia, Australia, Austria, Belgium, Canada, Chile, Costa Rica, Czechia, Denmark, Estonia, Finland, Georgia, Gibraltar, Hong Kong, Japan, Latvia, Liechtenstein, Luxembourg, Malta, Monaco, the Netherlands, Poland, Portugal, Slovakia, South Korea, Switzerland, Taiwan and the United States.
+- **Law compared by date:** Spain (including Catalan acts consolidated in BOE), the EU, the UK, Armenia, Australia, Austria, Belgium, Canada, Chile, Costa Rica, Czechia, Denmark, Estonia, Finland, France, Georgia, Gibraltar, Hong Kong, Japan, Latvia, Liechtenstein, Luxembourg, Malta, Monaco, the Netherlands, Poland, Portugal, Slovakia, South Korea, Switzerland, Taiwan and the United States.
 - **Laws of regions, by date:** the nine Austrian states, 20 Swiss cantons, Nordrhein-Westfalen and Sachsen, six Australian states and territories (Queensland, Victoria, Tasmania, South Australia, Western Australia, Northern Territory) and three Canadian provinces (Ontario, British Columbia, Manitoba).
 - **US states:** the statutes of Texas, Florida, Pennsylvania, California, Missouri, Utah, Iowa, Indiana, Connecticut, Minnesota, Virginia, Maryland, Louisiana, South Carolina, Delaware, Kansas, South Dakota, West Virginia, Oklahoma, Maine, Montana, Vermont, New York and the District of Columbia. About half of them by date, the others in today's text. For state agency rules, only Iowa is covered.
 - **Today's text only**, with how far back it is proven: Germany and Mexico (federal law), Bayern, the canton of Genève, Ireland (about 600 revised acts), Norway, Sweden and Turkey.
 - **Decisions, one at a time:** the European Court of Human Rights, the International Court of Justice (decision lists and saved PDFs), the EU, EFTA and UN human rights committees; the US Supreme Court, other US federal courts, US immigration appeals and courts of five US states; UK tribunals; courts of Austria, Belgium, Czechia, Estonia, France, Germany, Hong Kong, Ireland, Italy, Japan, the Netherlands, Portugal, Spain and Sweden; domain name disputes at WIPO. In many of these places only some courts are covered.
 - **Also:** US Federal Register documents and public laws as published, and older US cases from a library's scan that is not official.
 
-How far back each place goes, and what is missing there, is in the [coverage list](https://github.com/vazome/fazan/blob/main/docs/research/coverage.md). For other jurisdictions, Fazan points to the official source and checks quotes against what you save, without checking which version applied on your dates. In 4 more countries, among them France and Italy, it can also look up a law by its title or number, in an open dataset with gaps.
+How far back each place goes, and what is missing there, is in the [coverage list](https://github.com/vazome/fazan/blob/main/docs/research/coverage.md). For other jurisdictions, Fazan points to the official source and checks quotes against what you save, without checking which version applied on your dates. In 3 more countries, Andorra, Italy and Uruguay, it can also look up a law by its title or number, in an open dataset with gaps.
 
 It also searches trademark registers, records of US cities and states, open data portals, reports on countries of origin, official statistics and old copies of web pages.
 
