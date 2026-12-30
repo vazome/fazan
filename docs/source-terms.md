@@ -149,6 +149,7 @@ The MIT licence covers Fazan's code. The texts it downloads belong to their publ
 | [ISTAT](https://www.istat.it/en/legal-notice/) (Italy) | Yes | CC BY 4.0: credit the source. At most [5 questions a minute](https://www.istat.it/en/classifications-and-tools/sdmx-web-services/), or it blocks for one or two days. Fazan waits 13 seconds |
 | [Statistics Netherlands](https://www.cbs.nl/en-gb/about-us/website/copyright) | Yes | CC BY 4.0: name CBS |
 | [Statistics Canada](https://www.statcan.gc.ca/en/terms-conditions/open-licence) | Yes | Open Licence: use the notice it prescribes |
+| [Statistics Poland](https://api-dbw.stat.gov.pl/apidocs/) (`api-dbw.stat.gov.pl`) | Yes | CC BY 4.0: credit the source, say what you changed. Without a key 100 requests in 15 minutes, which Fazan counts. Read on 30 December 2026; the address has no `robots.txt` |
 | [Banco de España](https://www.bde.es/wbe/en/pie/aviso-legal/) | Yes | Copy faithfully and cite it. If you sell a document with it, say that it is free on the Bank's site. The Euríbor belongs to EMMI, which has its own terms |
 | [Bundesbank](https://www.bundesbank.de/en/homepage/user-information/terms-of-use-642972?index=6#dossierItem) (Germany) | Yes, for its published ESCB statistics | "Source: Deutsche Bundesbank". Do not alter the figures. Data of others need their permission |
 | [Federal Reserve Board](https://www.federalreserve.gov/disclaimer.htm) (US) | Yes | Public domain unless marked. Cite the Board |

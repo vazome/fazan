@@ -2969,6 +2969,20 @@ command = "fazan stats makstat search \"<words>\""
 automation = "allowed"
 checked = 2026-12-27
 
+[[body]]
+id = "pl-gus"
+names = ["Statistics Poland", "GUS", "Główny Urząd Statystyczny", "DBW", "Knowledge Databases"]
+homepage = "https://stat.gov.pl/en/"
+
+[[source]]
+id = "pl/dbw"
+bodies = ["pl-gus"]
+url = "https://dbw.stat.gov.pl/en/baza-danych"
+holds = "Polish statistics: price indices, also those for indexation, wages, housing"
+command = "fazan stats dbw search \"<words>\""
+automation = "allowed"
+checked = 2026-12-30
+
 # The Swiss cantons whose collections run on LexWork: one module reads them all.
 
 [[body]]

@@ -268,6 +268,7 @@ Tested on 27 December 2026. They are data, never law.
 | [ISTAT (Italy)](https://www.istat.it/en/) | its tables. Slow: five questions a minute are allowed | `fazan stats istat` |
 | [Statistics Netherlands](https://www.cbs.nl/en-gb) | its tables, with Dutch titles | `fazan stats cbs` |
 | [Statistics Canada](https://www.statcan.gc.ca/en/) | its tables | `fazan stats statcan` |
+| [Statistics Poland](https://stat.gov.pl/en/) | its [Knowledge Databases](https://dbw.stat.gov.pl/en/baza-danych) (DBW): prices, also for indexation, wages, housing. One request for each period, at most 40. Figures added up from January are left out. Tested on 30 December 2026 | `fazan stats dbw search`, `dims`, `data` |
 | UN [development goals](https://unstats.un.org/sdgs/dataportal) and [UNdata](https://data.un.org/) | goal series by country; UNdata has only six tables, for few countries | `fazan stats sdg`, `undata` |
 | Open data portals of the [EU](https://data.europa.eu/), 23 countries, 12 regions and cities and one court of Brazil, and 22 more countries through the EU portal | find a set, see its licence and files, save one file | `fazan law open-data` |
 

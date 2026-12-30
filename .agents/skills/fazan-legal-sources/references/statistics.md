@@ -28,6 +28,7 @@
     - Sweden `scb`, Norway `ssb`, Finland `statfin`, Iceland `statice`, Estonia `statee`, Latvia `statlv`, Slovenia `statsi`, North Macedonia `makstat`, Netherlands `cbs` (Dutch words), Canada `statcan`, Italy `istat` (13 seconds between requests).
     - Switzerland: `stats-swiss` for the newer tables, `bfs` for those with a number such as `px-x-0304010000_101` (no search; the names are in German).
     - France: `fazan stats insee search "<words>"`, `insee series <dataset>`, `insee data 001515333 --since 2025-Q4` (that one is the rent index, IRL).
+    - Poland `dbw`: English titles, one request for each period, so at most 40 periods and 100 requests in 15 minutes. A table is VARIABLE/SECTION: `fazan stats dbw data 305/16 --since 2026` is the consumer price index with December 2018 = 100, for indexation; `376/2` has wages in enterprises by voivodeship. `--freq` when a table has months and quarters. Figures added up from January are not read.
   - **UN development goals:** `fazan stats sdg search "homicide"` · `fazan stats sdg data VC_IHR_PSRC --area Spain,France --since 2018`. `nature_of_the_figures` says whether a country counted them or somebody estimated them. **UNdata** (`undata`) has six tables only.
   - **What the record says:** `complete: false` with `notes` means that an area, a period or a value is missing: repeat it when you quote. `several_values_in` means that the file mixes, for example, monthly and quarterly figures.
   - **WHO figures** have no command: the WHO allows the use of its data "for public health purposes" only.

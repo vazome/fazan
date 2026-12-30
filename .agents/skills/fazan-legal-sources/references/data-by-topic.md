@@ -15,7 +15,7 @@ Load this reference before you quote a figure on one of these topics. Search for
 - **SEPE** (registered unemployment, benefits, contracts): `https://www.sepe.es/HomeSepe/que-es-el-sepe/estadisticas.html`
 - **ECB key rates and exchange rates of a day:** `fazan stats ecb rate --on <day>`, `fazan stats ecb fx USD --on <day>`; **Bank of England:** `fazan stats boe rate --on <day>`; **US Federal Reserve:** `fazan stats fed rate --on <day>`; **Germany, Basiszinssatz:** `fazan stats bundesbank rate --on <day>`
 - **UK:** retail prices `fazan stats ons data CHAW --freq months`; **US:** consumer prices `fazan stats bls data CUUR0000SA0 --since 2024`, unemployment `LNS14000000`; income, poverty and population of a county `fazan stats census`, GDP `fazan stats bea`
-- **Rents:** France `fazan stats insee data 001515333` (IRL); Netherlands `fazan stats cbs data 70675ned`
+- **Rents:** Poland, price index for indexation `fazan stats dbw data 305/16 --since 2026`; France `fazan stats insee data 001515333` (IRL); Netherlands `fazan stats cbs data 70675ned`
 - **Other countries:** the national offices in `statistics.md`; `fazan stats worldbank`, `oecd`, `imf`, `ilo` (each has `search`)
 - **Banco de España:** legal interest, late-payment interest and reference rates of home loans `fazan stats bde rate --rate <which> --on <day>`; other series: `https://www.bde.es/wbe/es/estadisticas/`
 
