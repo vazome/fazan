@@ -42,6 +42,9 @@ NO_CACHE = "FAZAN_NO_CACHE"  # set by `fazan evidence recheck`: whatever can cha
 MANIFEST = "manifest.jsonl"
 USER_AGENT = "fazan/0.1 (httpx)"
 MAX_PAUSE_S = 3600.0  # longest wait for a host; a stored time further ahead means the clock was moved back
+MAX_CLOSED_S = 86400.0  # longest time a host is left alone because it said how long it is out of service
+SHORT_WAIT_S = 60.0  # a site that is back within this time is waited for, as after an HTTP 429 without a time; for a longer time the run ends
+TURN_S = 60.0  # longest wait for another process that is fetching the same document
 
 
 def repo_root() -> Path:
@@ -185,40 +188,45 @@ def _host_lock(host: str) -> Path:
     return locks / f"{safe_filename(host)}.lock"
 
 
-def _write_times(fh: Any, next_slot: float, paused_until: float) -> None:
+def _write_times(fh: Any, next_slot: float, paused_until: float, closed_until: float) -> None:
     fh.seek(0)
     fh.truncate()
-    fh.write(f"{next_slot:.6f} {paused_until:.6f}")
+    fh.write(f"{next_slot:.6f} {paused_until:.6f} {closed_until:.6f}")
     fh.flush()
 
 
-def _read_times(fh: Any) -> tuple[float, float]:
-    """(next free request slot, end of the last HTTP 429 pause); older files hold the slot alone."""
+def _read_times(fh: Any) -> tuple[float, float, float]:
+    """(next free request slot, end of the last pause, end of the time the site said it is out of service); older files hold fewer."""
     fh.seek(0)
     try:
-        slot, paused_until = ([float(x) for x in fh.read().split()] + [0.0, 0.0])[:2]
+        slot, paused_until, closed_until = ([float(x) for x in fh.read().split()] + [0.0, 0.0, 0.0])[:3]
     except ValueError:
-        return 0.0, 0.0
-    latest = time.time() + MAX_PAUSE_S
-    return slot if slot <= latest else 0.0, paused_until if paused_until <= latest else 0.0
+        return 0.0, 0.0, 0.0
+    now = time.time()
+    return (slot if slot <= now + MAX_PAUSE_S else 0.0, paused_until if paused_until <= now + MAX_PAUSE_S else 0.0,
+            closed_until if closed_until <= now + MAX_CLOSED_S else 0.0)
 
 
-def rate_limit(host: str, min_interval_s: float, *, max_wait_s: float | None = None) -> bool:
+def rate_limit(host: str, min_interval_s: float, *, max_wait_s: float | None = None, tool: str = "tool") -> bool:
     """Wait for this host's next free slot, shared by all processes through a lock file.
 
     The slot is reserved under the lock but waited for without it. Returns False, without waiting, if it
-    is more than max_wait_s away (another process was told to back off).
+    is more than max_wait_s away (another process was told to back off). Ends the run (exit 4) while the
+    site is out of service by its own word.
     """
     while True:
         with _host_lock(host).open("a+", encoding="utf-8") as fh:
             fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-            slot, paused_until = _read_times(fh)
+            slot, paused_until, closed_until = _read_times(fh)
             now = time.time()
+            if closed_until > now:
+                again = datetime.fromtimestamp(closed_until, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+                die(f"{host} is out of service and asked programs to come back after {again} UTC. Nothing was asked. Try again then", EXIT_UPSTREAM, tool=tool)
             start = max(now, paused_until, slot if min_interval_s > 0 else 0.0)
             if max_wait_s is not None and start - now > max_wait_s:
                 return False
             if min_interval_s > 0:
-                _write_times(fh, start + min_interval_s, paused_until)
+                _write_times(fh, start + min_interval_s, paused_until, closed_until)
         if start <= now:
             return True
         if start - now > 10:
@@ -226,16 +234,48 @@ def rate_limit(host: str, min_interval_s: float, *, max_wait_s: float | None = N
         time.sleep(start - now)
         with _host_lock(host).open("a+", encoding="utf-8") as fh:
             fcntl.flock(fh.fileno(), fcntl.LOCK_SH)
-            if _read_times(fh)[1] <= time.time():  # no new pause began while this process slept
+            if max(_read_times(fh)[1:]) <= time.time():  # no new pause began while this process slept
                 return True
 
 
-def back_off(host: str, seconds: float) -> None:
-    """Make every process wait before its next request to host, not only the one that got the HTTP 429."""
+def back_off(host: str, seconds: float, *, closed: bool = False) -> None:
+    """Make every process wait before its next request to host, not only the one that was told to.
+
+    closed: the site named a long time, so other runs end with a message in place of waiting for it.
+    """
     with _host_lock(host).open("a+", encoding="utf-8") as fh:
         fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-        slot, paused_until = _read_times(fh)
-        _write_times(fh, slot, max(paused_until, time.time() + min(seconds, MAX_PAUSE_S)))
+        slot, paused_until, closed_until = _read_times(fh)
+        if closed:
+            closed_until = max(closed_until, time.time() + min(seconds, MAX_CLOSED_S))
+        else:
+            paused_until = max(paused_until, time.time() + min(seconds, MAX_PAUSE_S))
+        _write_times(fh, slot, paused_until, closed_until)
+
+
+def _take_turn(req_key: str, host: str, tool: str) -> Any:
+    """The lock on one document, so that several processes that miss it in the cache send one request. None after TURN_S: then fetch it too."""
+    path = _host_lock(req_key).with_suffix(".turn")
+    fh, began, said = path.open("a+", encoding="utf-8"), time.monotonic(), False
+    while True:
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fh
+        except BlockingIOError:
+            waited = time.monotonic() - began
+        if waited > TURN_S:
+            fh.close()
+            return None
+        if waited > 10 and not said:
+            info(f"another run is fetching the same document from {host}; waiting for it", tool=tool)
+            said = True
+        time.sleep(0.05)
+
+
+def _end_turn(fh: Any) -> None:
+    """Whoever still waits on the removed file gets its lock, and looks in the cache first."""
+    Path(fh.name).unlink(missing_ok=True)
+    fh.close()
 
 
 def _take_quota(host: str, most: int, window_s: float, tool: str) -> None:
@@ -720,6 +760,7 @@ def cached_get(
                 continue
             # Owner failed or produced a non-200 response and evicted itself; loop to elect a single new owner.
 
+    turn: Any = None
     try:
         entry: Path | None = None
         if ttl_s > 0 and req_key:
@@ -727,6 +768,9 @@ def cached_get(
             entry = cache_dir() / "http" / f"{req_key}.entry"
             entry.parent.mkdir(parents=True, exist_ok=True)
             hit = None if require_live else _read_cache(entry, ttl_s, accept, check)
+            if not hit and not require_live:
+                turn = _take_turn(req_key, urlsplit(url).hostname or "default", tool)
+                hit = _read_cache(entry, ttl_s, accept, check)  # another process may have fetched it meanwhile
             if hit:
                 if run_owner and run_slot is not None and hit[0] in _WHOLE_OR_PART:
                     run_slot.append((hit, True))
@@ -739,7 +783,7 @@ def cached_get(
         hidden = tuple((secret or {}).values())
         for attempt in range(retries + 1):
             # Allow the normal queue, but do not sit out another process's 429 pause with --no-wait.
-            if not rate_limit(host, min_interval_s, max_wait_s=30.0 if no_wait_429 else None):
+            if not rate_limit(host, min_interval_s, max_wait_s=30.0 if no_wait_429 else None, tool=tool):
                 die(f"{host} is in a rate-limit pause started by another process", EXIT_UPSTREAM, tool=tool)
             if quota:
                 _take_quota(host, *quota, tool)
@@ -778,15 +822,22 @@ def cached_get(
             if r.status_code == 429:
                 retry_after = r.headers.get("retry-after")
                 wait = max(_retry_after_s(retry_after), backoff_429_s)
-                back_off(host, wait)  # rate_limit waits for it before the retry
+                back_off(host, wait, closed=wait > MAX_PAUSE_S)  # rate_limit waits for it before the retry
                 if no_wait_429 or attempt >= retries or wait > MAX_PAUSE_S:
                     die(f"HTTP 429 rate-limited by {host} (back off >= {int(wait)}s)", EXIT_UPSTREAM, tool=tool)
                 info(f"HTTP 429 from {host}; backing off {int(wait)}s", tool=tool)
                 continue
 
-            if r.status_code in (502, 503, 504, 520, 521, 522, 523, 524) and attempt < retries:  # 520 to 524: Cloudflare did not reach the site behind it
-                time.sleep(min(15.0, 2.0 ** (attempt + 1)))
-                continue
+            if r.status_code in (502, 503, 504, 520, 521, 522, 523, 524):  # 520 to 524: Cloudflare did not reach the site behind it
+                # What is said about robots.txt alone does not close the site: the document request decides.
+                asked = 0.0 if urlsplit(url).path == "/robots.txt" else _retry_after_s(r.headers.get("retry-after"))
+                if asked:
+                    back_off(host, asked, closed=asked > SHORT_WAIT_S)
+                if asked > SHORT_WAIT_S:
+                    info(f"HTTP {r.status_code} from {host}, which asks programs to wait {int(asked)}s; not asking again", tool=tool)
+                elif attempt < retries:
+                    time.sleep(min(15.0, 2.0 ** (attempt + 1)))
+                    continue
 
             resp_headers = {k.lower(): without(v, hidden) for k, v in r.headers.items()}
             final_url = without(str(r.url), hidden)
@@ -818,6 +869,8 @@ def cached_get(
         die(f"Exhausted retries for {url}: {last_err}", EXIT_UPSTREAM, tool=tool)
         raise AssertionError("unreachable")
     finally:
+        if turn is not None:
+            _end_turn(turn)
         if run_owner and run_state is not None and run_ev is not None and run_slot is not None:
             if not run_slot:
                 with run_state.lock:

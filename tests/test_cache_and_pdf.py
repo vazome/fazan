@@ -133,6 +133,109 @@ class CacheTest(unittest.TestCase):
             self.assertFalse(_http.rate_limit("example.org", 0, max_wait_s=30))
             self.assertTrue(_http.rate_limit("other.example", 0.1, max_wait_s=30))
 
+    def _busy(self, tmp: str, url: str, **headers: str) -> tuple[list[str], object, str]:
+        """The requests sent to a site that answers 503, how the run ended, and what it said."""
+        sent: list[str] = []
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            sent.append(str(request.url))
+            return httpx.Response(503, headers={k.replace("_", "-"): v for k, v in headers.items()})
+
+        with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp}), mock.patch.object(_http.time, "sleep"), contextlib.redirect_stderr(io.StringIO()) as err, \
+             mock.patch.object(_http, "make_client", side_effect=lambda **k: httpx.Client(transport=httpx.MockTransport(answer))):
+            try:
+                end: object = _http.cached_get(url, ttl_s=60, min_interval_s=0)[0]
+            except SystemExit as stop:
+                end = f"exit {stop.code}"
+        return sent, end, err.getvalue()
+
+    def test_a_site_that_says_when_it_is_back_is_left_alone_until_then(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sent, end, err = self._busy(tmp, "https://example.org/a", retry_after="7200")
+            self.assertEqual((len(sent), end), (1, 503))
+            self.assertIn("wait 7200s", err)
+            sent, end, err = self._busy(tmp, "https://example.org/b")  # another question to the same site, with an interval of 0
+            self.assertEqual((sent, end), ([], f"exit {_http.EXIT_UPSTREAM}"))
+            self.assertRegex(err, r"come back after \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC")
+            self.assertEqual(len(self._busy(tmp, "https://other.example/")[0]), 3)
+            now = _http.time.time()
+            for later, asked in ((7000, 0), (7300, 3)):  # the whole time, also beyond an hour
+                with mock.patch.object(_http.time, "time", return_value=now + later):
+                    self.assertEqual(len(self._busy(tmp, "https://example.org/c")[0]), asked)
+
+    def test_a_busy_site_that_names_no_time_or_a_short_one_is_asked_again(self) -> None:
+        for headers in ({}, {"retry_after": "0"}, {"retry_after": "soon"}, {"retry_after": "0.5"}):
+            with tempfile.TemporaryDirectory() as tmp:
+                self.assertEqual([len(self._busy(tmp, f"https://example.org/{i}", **headers)[0]) for i in "ab"], [3, 3], headers)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp}):
+            _http.back_off("example.org", 10)
+            self.assertFalse(_http.rate_limit("example.org", 0, max_wait_s=5))  # waited for, no end of the run
+
+    def test_a_wait_of_a_minute_is_sat_out(self) -> None:
+        """HUDOC answers 502 and asks for 60 seconds. An agent that was sent away tried eight other commands instead."""
+        now = [1_800_000_000.0]
+        starts: list[float] = []
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            starts.append(now[0])
+            return httpx.Response(502, headers={"retry-after": "60"}) if len(starts) == 1 else httpx.Response(200, content=b"report")
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp}), contextlib.redirect_stderr(io.StringIO()), \
+             mock.patch.object(_http.time, "time", side_effect=lambda: now[0]), mock.patch.object(_http.time, "sleep", side_effect=lambda s: now.__setitem__(0, now[0] + s)), \
+             mock.patch.object(_http, "make_client", side_effect=lambda **k: httpx.Client(transport=httpx.MockTransport(answer))):
+            self.assertEqual(_http.cached_get("https://example.org/a")[1], b"report")
+        self.assertEqual(len(starts), 2)
+        self.assertGreaterEqual(starts[1] - starts[0], 60)
+
+    def test_a_429_with_a_very_long_wait_is_kept_whole(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp}):
+            with self.assertRaises(SystemExit):
+                self._get(tmp, httpx.Response(429, headers={"retry-after": "7200"}))
+            with _http._host_lock("example.org").open() as fh:
+                self.assertAlmostEqual(_http._read_times(fh)[2], _http.time.time() + 7200, delta=5)
+
+    def test_a_busy_robots_txt_does_not_close_the_site(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self._busy(tmp, "https://example.org/robots.txt", retry_after="7200")
+            self.assertGreater(len(self._busy(tmp, "https://example.org/a")[0]), 0)
+
+    def test_several_processes_that_miss_the_same_document_send_one_request(self) -> None:
+        script = (
+            "import os, sys, time, httpx\n"
+            "from fazan import _http\n"
+            "def answer(r):\n"
+            "    with open(sys.argv[1], 'a') as f: f.write('x')\n"
+            "    time.sleep(0.5)\n"
+            "    return httpx.Response(200, content=b'law')\n"
+            "_http.make_client = lambda **k: httpx.Client(transport=httpx.MockTransport(answer))\n"
+            "print('ready', flush=True); sys.stdin.readline()\n"
+            "assert _http.cached_get('https://example.org/a', ttl_s=int(sys.argv[2]))[1] == b'law'\n"
+        )
+        for ttl, requests in ((60, 1), (0, 4)):  # 0: each asks for the live text and gets its own
+            with tempfile.TemporaryDirectory() as tmp:
+                sent = Path(tmp) / "sent"
+                runs = [subprocess.Popen([sys.executable, "-c", script, str(sent), str(ttl)], env={**os.environ, "XDG_CACHE_HOME": tmp}, cwd=_http.repo_root(),
+                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(4)]
+                for run in runs:
+                    self.assertEqual(run.stdout.readline(), b"ready\n")
+                for run in runs:
+                    run.stdin.write(b"\n")
+                    run.stdin.flush()
+                for run in runs:
+                    _, err = run.communicate(timeout=60)
+                    self.assertEqual(run.returncode, 0, err.decode())
+                self.assertEqual(len(sent.read_text()), requests)
+                self.assertEqual(list(Path(tmp).rglob("*.turn")), [])
+
+    def test_waiting_for_the_same_document_has_an_end(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp}), mock.patch.object(_http, "TURN_S", 0.2):
+            held = _http._take_turn("k", "example.org", "tool")
+            self.assertIsNone(_http._take_turn("k", "example.org", "tool"))
+            _http._end_turn(held)
+            again = _http._take_turn("k", "example.org", "tool")
+            self.assertIsNotNone(again)
+            _http._end_turn(again)
+
     def test_waiting_for_a_slot_does_not_hold_the_lock(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp}):
             _http.rate_limit("example.org", 100)

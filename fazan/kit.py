@@ -596,7 +596,7 @@ def _main() -> None:
     which.add_argument("--uk", dest="country", action="store_const", const="uk", help="the same as --in uk")
     p.set_defaults(fn=cmd_search)
     p = sub.add_parser("compare", help="The wording of articles on every date of the case, the rules that decide between them, and what is still open")
-    p.add_argument("what", nargs="+", metavar="LAW ARTICLE", help='one law or several, each followed by its articles: BOE-A-2007-20555 102 "66 ter" 32019L0771 15 16')
+    p.add_argument("what", nargs="+", metavar="LAW ARTICLE", help='one law or several, each followed by its articles: BOE-A-2007-20555 102 "66 ter" 32019L0771 15 16. Name them all in one call: it saves requests')
     p.add_argument("--lang", default="ENG", choices=["ENG", "SPA", "FRA"], help="for EU law (default ENG)")
     p.add_argument("--case", default=".", help="folder of the case (default: this one)")
     p.set_defaults(fn=cmd_compare)
