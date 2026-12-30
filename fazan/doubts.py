@@ -3,12 +3,13 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 import re
-from typing import Any, NamedTuple
+from typing import Any, Iterable, NamedTuple
 
 from fazan import japanese, passages, us_reports
 from fazan._law import DAY, MONTHS, _iso_date, dates_in
 from fazan.deadline import REGIMES
-from fazan.quotes import LINK, around, cut, cut_words, flat
+from fazan.paragraphs import numbering
+from fazan.quotes import LINK, around, cut, cut_words, flat, without_quotations
 
 _NO_BEFORE = re.compile(r"\b(?:no(?! obstante)|not|never|nor|neither|cannot|ni|nunca|tampoco|salvo|excepto|unless|except|ne)(?:,? \w+){0,3}\W*$", re.I)
 # "salvo que", "o en que", "unless": what the sentence goes on with can turn it round, or give another way.
@@ -136,6 +137,56 @@ _US_SAID = {
     "chambers": re.compile(r"\bin chambers\b|\bcircuit justice\b|\bsingle justice\b", re.I),
 }
 _US_COURT_SAID = re.compile(r"\b(?:court|majority|justices|judges|panel)\b(?: \w+){0,3}? (?:held|holds|ruled|rules|said|says|found|finds|concluded|concludes|decided|decides|explained|explains|wrote|writes|stated|states|reasoned|recognized|recognised)\b", re.I)
+# Judgments of the EU courts, in English, Spanish and French. The questions of the national court stand below a line that ends with a colon ("decided to refer the
+# following questions"), up to the next numbered paragraph. The heading alone does not tell: "The questions referred for a preliminary ruling" opens in some
+# judgments the questions, and in others the answer of the Court. The Court then repeats each question: "the referring court asks, in essence, whether ...".
+_EU_OPENS = re.compile(
+    r"^(?!.*\b(?:answer|respon[ds]|respuesta|répon|rules|declara|dit pour droit)).*(?:\bquestions?\b.*\b(?:following|as follows|refer(?:red|s)?|worded)\b|\b(?:following|refer(?:red|s)?|submitted)\b.*\bquestions?\b"
+    r"|\bcuesti(?:ón|on|ones)\b.*\b(?:siguientes?|redactadas)\b|\bsiguientes?\b.*\bcuesti(?:ón|on|ones)\b|\bquestions?\b.*\b(?:suivantes?|libellées?)\b|\bsuivantes?\b.*\bquestions?\b).*:\W*$", re.I
+)
+_EU_NUMBER = r"^\W*(?:(?:[IVX]+|[A-Z]|\d{1,2})\s?[.)–—-]\W*)?"
+_EU_PARTY = re.compile(
+    rf"{_EU_NUMBER}(?:(?:main |principal )?(?:arguments?|submissions|observations|contentions) (?:of|by|submitted by|put forward by)\b|forms? of order sought\b|(?:principales )?(?:alegaciones|argumentos|argumentaci[oó]n|observaciones) (?:formulad[ao]s por |presentad[ao]s por |de )"
+    r"|pretensiones de las partes\b|(?:principaux )?(?:arguments?|argumentation|observations) (?:de |des |du |d['’]|présentée?s par )|conclusions des parties\b|moyens et arguments\b|observaciones escritas\b)", re.I
+)
+_EU_COURT = re.compile(
+    rf"{_EU_NUMBER}(?:findings\b|assessment\b|appraisal\b|(?:the )?court['’]s\b|consideration of\b|examination of\b|apreciaci[oó]n\b|appr[eé]ciation\b|(?:decision on )?costs?\b|costas\b|(?:sur les )?d[eé]pens\b|on those grounds\b|en virtud de todo lo expuesto\b|par ces motifs\b"
+    r"|substance\b|merits\b|admissibility\b|grounds\b|law\b|fundamentos de derecho\b|en droit\b|motifs\b|fallo\b|operative part\b|dispositif\b|sobre\b|sur\b|quant\b|en cuanto\b|(?:the )?(?:first|second|third|fourth|fifth|sixth|single)\b.*\b(?:questions?|pleas?|grounds?|parts?|complaints?)\b)", re.I
+)
+_EU_JUDGMENT = re.compile(r"^\W*(?:judgment|sentencia|arrêt|the court|el tribunal de justicia|la cour)\b[^.]*$", re.I)
+_EU_FACTS = re.compile(
+    rf"{_EU_NUMBER}(?:.*\b(?:dispute|proceedings|facts)\b.*\bquestions?\b.*|(?:the )?questions? referred\b.*|(?:the )?(?:dispute in the )?main proceedings|(?:the )?facts\b.*|(?:.*\b(?:litigios?|procedimiento|hechos)\b.*\b)?cuesti(?:ón|on|ones) prejudicial(?:es)?|(?:hechos|litigio)\b.*"
+    r"|(?:.*\b(?:litiges?|faits|procédure)\b.*\b)?(?:les )?questions? préjudicielles?|(?:le |les )?(?:litiges?|faits)\b.*)\W*$", re.I
+)
+_EU_REPORT = re.compile(r"^\W*(?:report for the hearing|informe para la vista|rapport d['’]audience)\b", re.I)
+# Somebody has to ask: "it is for the referring court to determine whether ..." and "the question whether ... is to be assessed by ..." are the Court's own rules.
+_EU_WHETHER = re.compile(
+    r"\b(?:questions?|(?:referring|national) courts?|that court)\b.{0,200}?\b(?:asks?|asked|asking|seeks?|seeking|wishes to|wish to|enquires?|inquires?|raises the question|wonders?|harbours? doubts|is uncertain)\b.{0,200}?\bwhether\b"
+    r"|\b(?:cuesti(?:ón|on|ones)|remitente|jurisdiccional(?:es)? nacional(?:es)?|juez nacional|dicho (?:órgano|tribunal))\b.{0,200}?\b(?:preguntan?|piden?|solicitan?|desean?|pretenden?|plantean?|quieren?)\b.{0,200}?\bsi\b"
+    r"|\b(?:questions?|juridictions? de renvoi|juridictions? nationales?|juge (?:national|de renvoi)|cette juridiction)\b.{0,200}?\b(?:demande(?:nt)?(?! d(?:e|’|'))|invit\w+ [àa] dire|cherche(?:nt)?|souhaite(?:nt)?|vise(?:nt)? à|interroge(?:nt)?|pose)\b.{0,200}?\b(?:si\b|s['’](?=ils?\b))", re.I
+)
+# Here the Court takes the word again, inside the sentence that began with the question: "With regard to the question whether ..., it should be observed that ...".
+_EU_TURN = re.compile(
+    r"\bit (?:must|should|may|can|has to) (?:first |also |therefore |however |thus )?be (?:\w+ )?(?:observed|noted|recalled|borne|held|stated|pointed|remembered|answered|found|concluded)|\bit (?:is (?:necessary|appropriate|important|settled|sufficient|clear|apparent)|follows|suffices)\b|\bsuffice it\b|\bthe Court (?:has|finds|considers|notes|held|holds)\b"
+    r"|\b(?:procede|basta|cabe|es preciso|hay que|debe|ha de) (?:se(?:ñalar|r)|recordar|observar|declarar|destacar|responder|considerar)\w*|\bel Tribunal de Justicia (?:ha|considera|declar)\w*|\bresulta que\b"
+    r"|\bil (?:convient|importe|suffit|y a lieu) (?:de|d['’])|\bil (?:ressort|résulte|découle)\b|\bforce est\b|\bla Cour (?:a|considère|juge)\b", re.I
+)
+_EU_VIEW = re.compile(
+    r"\b(?:(?:referring|national|that) court (?:\w+ ){0,2}?(?:states?|considers?|observes?|takes the view|is of the (?:opinion|view)|notes?|points? out|explains?|submits?|indicates?|expresse[sd] doubts|stated|observed|considered)|according to the (?:referring|national) court|in the view of the (?:referring|national) court"
+    r"|(?:remitente|jurisdiccional nacional|dicho órgano jurisdiccional) (?:\w+ ){0,2}?(?:considera|estima|señala|indica|expone|alberga|observa|opina|afirma|destaca|precisa)|según el (?:órgano jurisdiccional|tribunal|juzgado|juez) (?:remitente|nacional)"
+    r"|(?:juridiction de renvoi|juridiction nationale|cette juridiction) (?:\w+ ){0,2}?(?:considère|estime|indique|relève|expose|précise|observe|nourrit|se demande|souligne)|selon la juridiction (?:de renvoi|nationale))\b", re.I
+)
+_EU_HELD = re.compile(
+    r"(?<!referring )(?<!national )(?<!lower )(?<!spanish )\b(?:court(?: of justice)?|judges|cjeu|ecj|judgment|ruling)\b(?: \w+){0,3}? (?:held|holds|ruled|rules|answer(?:ed|s)|decided|found|finds|said|says|stated|states|concluded|confirmed|declared|explained|clarified|established)\b"
+    r"|\b(?:tribunal(?: de justicia)?(?! remitente)|tjue|sentencia)\b[^.]{0,25}?\b(?:declar|resolv|respond|afirm|dij|dic|sostuv|fall|consider|establec|señal|conclu)\w*|\b(?:la cour|cjue|l['’]arrêt)\b[^.]{0,25}?\b(?:jug|dit|décid|répond|déclar|affirm|considér|statu|estim|conclu)\w*", re.I
+)
+# Who asks, or whose argument it is, in the words of an answer. The second group counts only where the answer does not say that the Court held the words.
+_EU_ASKED = re.compile(
+    r"\b(?:ask(?:s|ed|ing)?|whether|wanted to know|referring court|national court|remitente|pregunt\w*|juridiction de renvoi|demand(?:e|é|ait)|interrog\w*)\b", re.I
+), re.compile(r"\b(?:questions?|refer(?:red|ence)|cuesti(?:ón|ones)|plante\w*|posé\w*)\b", re.I)
+_EU_ARGUED = re.compile(
+    r"\b(?:argu(?:es?|ed|ments?|ing)|submi(?:ts?|tted|ssions?)|claim(?:s|ed)|contend(?:s|ed)?|alleg(?:es?|ed)|maintain(?:s|ed)?|(?:according to|in the view of|según|selon) (?:the |la |el |los |las |le |les |l['’])?(?:\w+ ){0,2}?(?:commission|governments?|applicants?|appellants?|claimants?|defendants?|part(?:y|ies)|comisión|gobiernos?|demandantes?|demandad[ao]s?|recurrentes?|partes?|gouvernements?|requérante?s?|défende\w+|parties)|aleg\w+|sost(?:iene|uvo)\w*|aduc\w+|soutien\w*|soutenu|f(?:ai|on)t valoir)\b", re.I
+), re.compile(r"\b(?:arguments?|part(?:y|ies)|partes?|parties)\b", re.I)
 _WEEKDAYS = {name: n % 7 for n, name in enumerate("monday tuesday wednesday thursday friday saturday sunday lunes martes miércoles jueves viernes sábado domingo lunes martes miercoles jueves viernes sabado domingo lundi mardi mercredi jeudi vendredi samedi dimanche".split())}
 # "7 September 2025", "7 September of 2025", "7 de septiembre del año 2025": without its year a wrong date would be read with the right one.
 _OF_YEAR = r",?\s+(?:(?:of|in|del?|en)\s+)?(?:(?:(?:the|el)\s+)?(?:year|año)\s+|l['’]année\s+)?"
@@ -207,6 +258,90 @@ def of_label(label: str, body: str, line: int, quote: str) -> str:
     if here and named and (number := here[1] or here[2] or here[3]) not in named:
         return f"the link says \"{label}\", but these words stand in Article {number}: {cut(quote)}"
     return ""
+
+
+# "paragraph 24", "paras 24 to 27", "§ 24", "apartado 24", "point 24", "Rn. 24": the place in a judgment that an answer names.
+_PINPOINT = re.compile(
+    r"(?:\b(?:paragraphs?|paras?|points?|apartados?|apdos?|párrafos?|párrs?|puntos?|Rn|Rz|Randnr|Randnummern?|Randziffern?|Tz)\b\.?|[§¶]{1,2})\s*"
+    r"(\d{1,4}(?![\d/]|[a-z]\b|\.\d|\s?%)(?:\s*(?:,|-|\b(?:to|and|y|al?|et|à|und|bis)\b|&)\s*(?:(?:paragraphs?|paras?|points?|apartados?|puntos?|§)\.?\s*)?\d{1,4}(?![\d/]|[a-z]\b|\.\d))*)", re.I
+)
+# "Article 3, paragraph 1", "paragraph 1 of Article 3", "§ 24 BGB", "point 2 of the operative part": places in a law, or in another text.
+_IN_A_LAW = re.compile(
+    r"\b(?:art(?:icles?|[ií]culos?|s?\.)?|artikel[ns]?|section|annex|anexo|annexe|directive|directiva|regulation|reglamento|règlement|charter|carta|charte|schedule|recital)\s*[\w()./-]*(?:\s+\w{1,3})?[\s,(]*$", re.I
+)
+_OF_ANOTHER = re.compile(
+    r"^\s*(?:\([a-z0-9]+\)\s*)?,?\s*(?:(?:of|in|to) (?:the |that |its |this |his |her )?(?:same )?(?:articles?|directive|regulation|charter|treaty|protocol|annex|convention|act|law|code|operative part|contract|opinion|report|judgment (?:under|in|of|delivered)|ruling (?:in|of)|order (?:for|of|in)|decision|case)\b"
+    r"|del? (?:l[ao]s? |este |dicho |mismo )?(?:art[ií]culo|directiva|reglamento|carta|tratado|anexo|ley|c[oó]digo|fallo|contrato|conclusiones|sentencia (?:recurrida|de|dictada)|auto|asunto)\b"
+    r"|(?:de |du |des )(?:la |l['’]|cet |ce )?(?:article|directive|règlement|charte|traité|annexe|loi|code|dispositif|contrat|conclusions|arrêt (?:attaqué|du|de|rendu)|affaire)\b|Abs\.|Nr\.|Satz\b|(?-i:[A-ZÄÖÜ][A-Za-zäöü]*[GBOV])\b)", re.I
+)
+_CASE_NAMED = re.compile(r"\b[CTF]\s?[-\u2010-\u2015]\s?(\d{1,4}/\d{2})\b")
+_CLAUSE_END = re.compile(r"[;:]|\b(?:and|but|while|whereas|y|pero|mientras|et|mais|tandis|und|aber)\b", re.I)
+_PIN_SENTENCE = re.compile(r"(?i:(?<!\bpara)(?<!\bparas)(?<!\brn)(?<!\bno)(?<!\bart)(?<!\bv))[.!?][\"')\]]* (?=[^\W\d_a-zß-öø-ÿ]|\")")
+
+
+def _numbers_named(text: str, own: str, sign: bool) -> list[set[int]]:
+    """The paragraph numbers that each pinpoint of these words names. own: the case that is quoted, "49/14"; a number behind another case is not of this one."""
+    out = []
+    for m in _PINPOINT.finditer(text):
+        before = text[max(0, m.start() - 60) : m.start()]
+        cases = _CASE_NAMED.findall(before)
+        if m[0][0] in "§¶" and not sign or _IN_A_LAW.search(before) or _OF_ANOTHER.match(text[m.end() :]) or own and cases and own not in cases:
+            continue
+        named: set[int] = set()
+        for first, last in re.findall(r"(\d+)(?:\s*(?:-|\b(?:to|al?|à|bis)\b)\s*(?:[^\W\d]+\.?\s*)?(\d+))?", m[1]):
+            named |= set(range(int(first), min(int(last), int(first) + 200) + 1)) if last else {int(first)}
+        out.append(named)
+    return out
+
+
+def _named_beside(paragraph: str, quote: str, own: str, sign: bool) -> list[set[int]]:
+    """The paragraph numbers named in the sentence of a quotation, and nearer to it than to another quotation."""
+    text, words = flat(re.sub(r"^[ \t]*>", "", paragraph, flags=re.M)), flat(quote)
+    if (at := text.find(words)) < 0:
+        return []
+    before = _PIN_SENTENCE.split(text[:at].rstrip("\"'( "))[-1]
+    after = _PIN_SENTENCE.split(text[at + len(words) :].lstrip("\"'.,"))[0]
+    if '"' in before:  # `"A" (para 24), and in para 42 "B"`
+        before = _CLAUSE_END.split(before.rpartition('"')[2])[-1]
+    if '"' in after:
+        after = _CLAUSE_END.split(after.partition('"')[0])[0]
+        if (found := _PINPOINT.search(after)) and found.start() > len(after) - found.end():
+            after = ""
+    return _numbers_named(before, own, sign) + _numbers_named(after, own, sign)
+
+
+def _listed(numbers: set[int]) -> str:
+    some = sorted(numbers)
+    if len(some) == 1:
+        return f"paragraph {some[0]}"
+    if len(some) > 2 and some[-1] - some[0] == len(some) - 1:
+        return f"paragraphs {some[0]} to {some[-1]}"
+    return f"paragraphs {', '.join(map(str, some[:-1]))} and {some[-1]}"
+
+
+def of_paragraph(body: str, places: list[tuple[int, int]], quote: str, paragraph: str, label: str, *, celex: str = "", sign: bool = False) -> str:
+    """Whether an answer names another paragraph of a judgment than the one its quotation stands in. places: (first, last line) of the words.
+    sign: "§ 24" is a paragraph of a judgment here, and not of a law.
+
+    Silent when the publisher prints no numbers, and when it cannot be told that the number is wrong."""
+    numbered = numbering(body)
+    case = re.match(r"6\d\d(\d\d)[A-Z]{2}(\d{4})", celex)
+    own = f"{int(case[2])}/{case[1]}" if case else ""
+    claims = numbered.first and (_numbers_named(flat(label), own, sign) or _named_beside(paragraph, quote, own, sign))
+    if not claims or not places:
+        return ""
+    known: set[int] = set()
+    unsure = False
+    for first, last in places:
+        starts, ends = numbered.at(first), numbered.at(last)
+        if not starts and first >= numbered.end and not numbered.closed:
+            return ""  # another text with numbers of its own, such as a dissent
+        if any(claim & {*starts, *ends} for claim in claims):
+            return ""
+        unsure |= len(starts) > 1
+        known |= set(starts) if len(starts) == 1 else set()
+    where = f"in {_listed(known)}" if known else "in another one, and the numbers in the text do not tell which" if unsure else "outside the numbered paragraphs, such as in a summary or in the operative part"
+    return f"the answer names {' and '.join(dict.fromkeys(map(_listed, claims)))} of the judgment, but these words stand {where}: {cut(quote)}"
 
 
 # The parts of the rulings of Estonia's Supreme Court ("MENETLUSOSALISTE PÕHJENDUSED") and of Czech courts ("II. Dovolání a vyjádření k němu").
@@ -420,8 +555,75 @@ def _of_irish(lines: list[str], places: list[int], quote: str, told: str) -> str
     return f"these words stand under \"{named['how']}, {named['who']}\", so they may not be the court's own: say in the answer whose they are: {cut(quote)}"
 
 
-def of_speaker(body: str, places: list[int], quote: str, paragraph: str) -> str:
-    """Whether words from a judgment are only those of a party, of a court below or of a dissent, and the answer does not say so."""
+def _eu_paragraph(lines: list[str], body: str, line: int) -> str:
+    """The numbered paragraph of this line in one piece. Without numbers only the line, since nothing tells where the paragraph begins."""
+    numbered = numbering(body)
+    if not numbered.at(line):
+        return flat(lines[line])
+    top = next((n for n in range(line, -1, -1) if numbered.begins(n)), line)
+    end = next((n for n in range(line + 1, len(lines)) if numbered.begins(n)), numbered.end)
+    return flat("\n".join(lines[top:end]))
+
+
+def _eu_speaker(lines: list[str], body: str, line: int, quote: str) -> tuple[str, str]:
+    """("asked" or "argued", what the judgment gives here) for words that are not the Court's own, ("", "") for the others."""
+    if any(_EU_REPORT.match(x) for x in lines[:12]):
+        return "argued", "this file is the Report for the Hearing, which tells the facts and what the parties say. It is not the judgment"
+    numbered = numbering(body)
+    # The questions, up to the next numbered paragraph or heading.
+    for n in range(line - 1, -1, -1):
+        if numbered.begins(n + 1) or len(lines[n]) < 200 and (_EU_COURT.match(lines[n]) or _EU_JUDGMENT.match(lines[n])):
+            break
+        if re.search(r":\W*$", lines[n][-20:]) and _EU_OPENS.match(flat(lines[n][-600:])):  # a line of any length must not stall the check
+            if not numbered.at(line):
+                return "asked", "the questions of the national court begin above these words, and the text does not mark where they end"
+            return "asked", "these words stand in a question that the national court asked, and not in the answer of the Court"
+    text, words = _eu_paragraph(lines, body, line), next((part for x in re.split(r"\[(?:\.\.\.|…)\]", quote) if (part := flat(x))), flat(quote))
+    head, found, rest = text.partition(words)
+    before = re.split(rf"(?<=[^\W\d_]{{3}}){_SHORT}[.;] (?=[A-ZÀ-Ý¿])", head + words[:1])[-1][:-1][-1000:] if found else ""
+    sentence_end = re.search(r"\?|[.;:](?= |$)", (words[-1:] if words[-1:] == "?" else "") + rest)
+    if found and sentence_end and sentence_end[0] == "?":
+        return "asked", "these words are a question, and not the answer of the Court"
+    if (asks := _EU_WHETHER.search(before)) and not _EU_TURN.search(before, asks.end()):
+        return "asked", "the Court only repeats here what the national court asks, and answers it further on"
+    heads = [(n, by) for n in range(line, -1, -1) if len(lines[n]) < 200 and not re.search(r"[a-z]{3}\.$", lines[n]) for by, form in (("argued", _EU_PARTY), ("facts", _EU_FACTS), ("court", _EU_COURT)) if form.match(lines[n])][:1]
+    if heads and heads[0][1] == "facts" and _EU_VIEW.search(before):
+        return "asked", "the judgment gives here what the national court says, and not the view of the Court"
+    if heads and heads[0][1] == "argued":
+        at = heads[0][0]
+        name = lines[at].strip()[:60]
+        # A heading that is not known, between the arguments and these words, can be where the Court speaks again.
+        between = next((lines[n].strip() for n in range(at + 1, line) if numbered.begins(n + 1) and re.match(r"[^\W\d_a-zß-öø-ÿ]", lines[n]) and len(lines[n]) < 160 and not re.search(r"[.:;,)»”’'\"]\s*$", lines[n])), "")
+        if between:
+            return "argued", f"\"{name}\" stands above these words, and after it \"{between[:60]}\". The text does not mark whether the Court or a party speaks there"
+        return "argued", f"these words stand under \"{name}\", so they are not the Court's own"
+    return "", ""
+
+
+def _of_eu(lines: list[str], body: str, places: list[int], quote: str, paragraph: str) -> str:
+    """`of_speaker` for a judgment of the EU courts: a question of the national court, or an argument of a party, that the answer gives as what the Court held."""
+    said = [_eu_speaker(lines, body, line, quote) for line in places]
+    if any(not who for who, _ in said):
+        return ""
+    who, what = said[0]
+    before, _, after = flat(paragraph).partition(flat(quote)[:40])
+    after = re.split(r"[.!?][\"')\]]* (?=[^\W\d_a-zß-öø-ÿ])", after[max(0, len(flat(quote)) - 40) :])[0]
+    clear, weak = _EU_ASKED if who == "asked" else _EU_ARGUED
+    if (_EU_WHETHER.search(quote) or _EU_VIEW.search(quote)) if who == "asked" else clear.search(quote):  # the quotation itself says whose words they are
+        return ""
+    held = [m.end() for m in _EU_HELD.finditer(before)]
+    told = [m.end() for m in clear.finditer(before)]
+    if clear.search(after) or told and (not held or told[-1] > held[-1]) or not held and (weak.search(before) or weak.search(after)):
+        return ""
+    return f"{what}: say in the answer whose words they are, or quote what the Court held: {cut(quote)}"
+
+
+def of_speaker(body: str, places: list[int], quote: str, paragraph: str, *, eu_court: bool = False) -> str:
+    """Whether words from a judgment are only those of a party, of a court below or of a dissent, and the answer does not say so.
+
+    eu_court: a judgment of the EU courts in English, Spanish or French."""
+    if eu_court:
+        return _of_eu(body.splitlines(), body, places, quote, paragraph) if places else ""
     whole, told = body.splitlines(), paragraph.replace(quote, " ")  # a speaker named inside the quotation is not named by the answer
     if places and (parts := {n: part for n, line in enumerate(whole) if (part := _US_PART.match(line))}):
         return _of_us(parts, places, quote, told)
@@ -499,10 +701,25 @@ def of_dates(answer: str, events: dict[str, str]) -> list[str]:
         said = re.search(rf"(?<!of the )(?<!de la )(?<!del )\b{re.sub('[-_]+', '[-_ ]', name)}\b(?:\s+[^\W\d]+){{0,3}}:?\s+({DAY})", opening, re.I)
         if said and not re.search(r"\b(?:after|before|until|since|desde|hasta|antes|después|despues)\b", said[0], re.I) and dates_in(said[1]) != [day]:
             out.append(f"the answer says \"{said[0]}\", but {name} is {_iso_date(day)} in the case file")
+    out += _of_slash_dates(text, opening, events)
     known = {(int(d[6:]), int(d[4:6])) for d in events.values()}
     first, later = ({(int(d), MONTHS[m.lower()]) for _, d, m, _ in _DAY.findall(part)} - known for part in (opening, reasons))
     if first and later and not first & later:
         out.append(f"no date of the opening ({', '.join(f'{d}/{m}' for d, m in sorted(first))}) comes back in the reasoning: check which one is right")
+    return out
+
+
+def _of_slash_dates(text: str, opening: str, events: dict[str, str]) -> list[str]:
+    """Facts given in numbers, as 9/10/2026: another date than the case has, or one that is the date of the case in one reading only."""
+    out = []
+    for name, day in events.items():
+        said = re.search(rf"(?<!of the )(?<!de la )(?<!del )\b{re.sub('[-_]+', '[-_ ]', name)}\b(?:\s+[^\W\d]+){{0,3}}:?\s+(\d{{1,2}}/\d{{1,2}}/\d{{4}})\b", without_quotations(opening), re.I)
+        if said and not re.search(r"\b(?:after|before|until|since|desde|hasta|antes|después|despues)\b", said[0], re.I) and (can := _readings(said[1])) and day not in can:
+            out.append(f"the answer says \"{said[0]}\", but {name} is {_iso_date(day)} in the case file")
+    for token, can in _two_readings(without_quotations(_ACT_DATE.sub(" ", text))).items():
+        names = [name for name, day in events.items() if day in can]
+        if names and not set(can) <= set(events.values()):
+            out.append(f"{_both(token, can)}. In the case file {names[0]} is {_iso_date(events[names[0]])}")
     return out
 
 
@@ -519,11 +736,11 @@ _MDY_WORD = rf"(?:(?:{_MONTH_ALT})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?(?:{_OF_YEAR}\d
 _ISO_STR = r"\d{4}-\d\d-\d\d"
 _SLASH_STR = r"\d{1,2}[/.]\d{1,2}[/.]\d{4}"
 _DATE_TOKEN = rf"(?:{_ISO_STR}|{_SLASH_STR}|{_DMY_WORD}|{_MDY_WORD})"
+_NAMED_DAY = rf"(?:{_ISO_STR}|{_DMY_WORD}|{_MDY_WORD})"
 _ANY_DATE_RE = re.compile(rf"\b{_DATE_TOKEN}\b", re.I)
 _DMY_RE = re.compile(rf"\b(?:the |el |le )?(\d{{1,2}})(?:st|nd|rd|th|er|º)?\s+(?:(?:of|de)\s+)?({_MONTH_ALT})\.?(?:{_OF_YEAR}(\d{{4}}))?\b", re.I)
 _MDY_RE = re.compile(rf"\b({_MONTH_ALT})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?(?:{_OF_YEAR}(\d{{4}}))?\b", re.I)
 _SLASH_RE = re.compile(r"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b")
-_QUOTED = re.compile(r'"[^"\n]{2,}"|«[^»\n]{2,}»|“[^”\n]{2,}”')
 # Strip official act enactment dates ("Act of 5 May 2020", "Regulation (EU) 2026/1 of 3 October 2026", "Ley 39/2015, de 1 de octubre")
 # without swallowing prose like "decision sets a deadline of 20 September 2026".
 _ACT_DATE = re.compile(
@@ -594,6 +811,45 @@ def _resolve_month_day(month: int, day: int, default_years: set[int] | None, pre
     return candidates[0]
 
 
+def _readings(token: str) -> tuple[str, ...]:
+    """The days that a date in numbers can mean: with the day first, then with the month first. Between points, as 9.10.2026, the day always comes first."""
+    if not (m := _SLASH_RE.fullmatch(token)):
+        return ()
+    one, two, year = int(m[1]), int(m[2]), int(m[3])
+    out = []
+    for day, month in ((one, two), (two, one)):  # 9/25/2026 can only have the month first
+        try:
+            out.append(date(year, month, day).strftime("%Y%m%d"))
+        except ValueError:
+            continue
+    return tuple(dict.fromkeys(out[:1] if "/" not in token else out))
+
+
+# The same day in words or as YYYY-MM-DD right beside a date in numbers, "9 October 2026 (9/10/2026)", tells which one is meant.
+_SAME_DAY = r"\s*(?:[(\[=]|,?\s*(?:i\.?e|that is|es decir|o sea|c['’]est-à-dire|soit)\b\.?)[\s,(:]*"
+
+
+def _slash_days(text: str) -> dict[str, tuple[str, ...]]:
+    """Dates in numbers that can mean two different days, as written, with both; with one when its weekday, or the same day in words beside it, tells which is meant."""
+    out: dict[str, set[str]] = {}
+    for m in _SLASH_RE.finditer(text):
+        if len(can := _readings(m[0])) < 2:
+            continue
+        near = [found[1] for found in (re.search(rf"({_NAMED_DAY}){_SAME_DAY}$", text[max(0, m.start() - 60) : m.start()], re.I), re.match(rf"{_SAME_DAY}({_NAMED_DAY})", text[m.end() : m.end() + 60], re.I)) if found]
+        weekday = re.search(rf"\b({_WEEKDAY_ALT}),?\s+(?:the |el |le )?$", text[max(0, m.start() - 20) : m.start()], re.I)
+        told = {day for x in near if (day := _parse_date_token(x)) in can} or {d for d in can if weekday and _WEEKDAYS[weekday[1].lower()] == date(int(d[:4]), int(d[4:6]), int(d[6:])).weekday()}
+        out.setdefault(m[0], set()).update(told)
+    return {token: tuple(told) if len(told) == 1 else _readings(token) for token, told in out.items()}
+
+
+def _two_readings(text: str) -> dict[str, tuple[str, ...]]:
+    return {token: can for token, can in _slash_days(text).items() if len(can) > 1}
+
+
+def _both(token: str, can: tuple[str, ...]) -> str:
+    return f"{token} can be {' or '.join(f'{_iso_date(d)} ({how} first)' for d, how in zip(can, ('day', 'month')))}: write it as YYYY-MM-DD, or with the name of the month"
+
+
 def _parse_date_token(token: str, default_years: set[int] | None = None, prefer_dates: set[str] | None = None) -> str | None:
     tok = token.strip()
     if m := re.fullmatch(r"(\d{4})-(\d\d)-(\d\d)", tok):
@@ -602,13 +858,7 @@ def _parse_date_token(token: str, default_years: set[int] | None = None, prefer_
         except ValueError:
             return None
     if m := _SLASH_RE.fullmatch(tok):
-        one, two, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        for d, mo in ((one, two), (two, one)):  # the day first; 9/25/2026 can only have the month first
-            try:
-                return date(y, mo, d).strftime("%Y%m%d")
-            except ValueError:
-                continue
-        return None
+        return next(iter(_readings(tok)), None)
     if m := _DMY_RE.fullmatch(tok):
         mo = _ABBR_MONTHS.get(m.group(2).lower())
         if mo:
@@ -635,7 +885,7 @@ def _no_such_day(token: str, default_years: set[int] | None) -> bool:
     if m := re.fullmatch(r"(\d{4})-(\d\d)-(\d\d)", token):
         years, month, day = {int(m[1])}, int(m[2]), int(m[3])
     elif m := _SLASH_RE.fullmatch(token):
-        if _parse_date_token(token):
+        if _readings(token):
             return False
         month, day = sorted((int(m[1]), int(m[2])))  # neither order gives a day: the larger number is no month
         years = {int(m[3])}
@@ -665,6 +915,12 @@ class _Prose(NamedTuple):
     firsts: set[str]  # given as the first day of the period
     impossible: list[str]  # as written: days that no calendar has
     impossible_deadline: bool  # one of those is given as the last day
+    unclear: dict[str, tuple[str, ...]]  # as written: dates in numbers with two readings. Both stand in the sets above
+
+    def shown(self, dates: Iterable[str]) -> str:
+        """These days for a message, one with two readings as it was written."""
+        written = {d: _both(token, can) for token, can in self.unclear.items() for d in can}
+        return ", ".join(dict.fromkeys(written.get(d) or _iso_date(d) for d in sorted(dates)))
 
 
 def _dates_in_prose(
@@ -673,11 +929,16 @@ def _dates_in_prose(
     default_years: set[int] | None = None,
     prefer_dates: set[str] | None = None,
 ) -> _Prose:
-    clean = _without_verb(_ACT_DATE.sub(" ", _QUOTED.sub(" ", text)))
-    parse = lambda token: _parse_date_token(token, default_years, prefer_dates)  # noqa: E731
+    clean = _without_verb(_ACT_DATE.sub(" ", without_quotations(text)))
+    slashed = _slash_days(clean)
+
+    def parse(token: str) -> set[str]:
+        """Every day the token can mean, so that a wrong one is never passed for a right one."""
+        return set(slashed.get(token.strip()) or filter(None, [_parse_date_token(token, default_years, prefer_dates)]))
+
     impossible = list(dict.fromkeys(m[0].strip() for m in _ANY_DATE_RE.finditer(clean) if _no_such_day(m[0].strip(), default_years)))
-    found = set(dates_in(clean)) | {d for m in _ANY_DATE_RE.finditer(clean) if (d := parse(m[0]))}
-    firsts = {d for m in _FIRST_DAY.finditer(clean) if (d := parse(m[1]))}
+    found = set(dates_in(clean)) | {d for m in _ANY_DATE_RE.finditer(clean) for d in parse(m[0])}
+    firsts = {d for m in _FIRST_DAY.finditer(clean) for d in parse(m[1])}
     # Without these clauses a claim that goes on behind them is still read: "The deadline, because the notice was 1 September, is 9 October".
     claims = _BECAUSE_NOTICE.sub(" ", _FIRST_DAY.sub(lambda m: " " if parse(m[1]) else m[0], clean))
     strong: set[str] = set()
@@ -688,11 +949,11 @@ def _dates_in_prose(
             token = next(filter(None, m.groups()), "")
             if parsed := parse(token):
                 before = _OVER_BEFORE.search(m[0]) and not _NEGATED.search(claims[max(0, m.start() - 25) : m.end()])
-                (over if before else strong).add(parsed)
+                (over if before else strong).update(parsed)
             else:
                 no_deadline |= _no_such_day(token.strip(), default_years)
-    weak = {d for m in _WEAK_DEADLINE_AFTER.finditer(clean) if (d := parse(m[1]))}
-    return _Prose(found, strong, weak, over, firsts, impossible, no_deadline)
+    weak = {d for m in _WEAK_DEADLINE_AFTER.finditer(clean) for d in parse(m[1])}
+    return _Prose(found, strong, weak, over, firsts, impossible, no_deadline, {token: can for token, can in slashed.items() if len(can) > 1})
 
 
 def _years_of(dates: set[str]) -> set[int]:
@@ -733,8 +994,15 @@ def of_deadlines(
         elif prose.impossible:
             warnings.append(f"{said}: check the day, the month and the year")
 
+    def two_readings(place: str, prose: _Prose, right: set[str], told: list[str]) -> None:
+        """Tells of a date in numbers that is right in one reading at most, unless a message for this place shows it already."""
+        for token, can in prose.unclear.items():
+            if not set(can) <= right and not set(can) & event_dates and not any(token in message for message in told):  # `of_dates` tells of one that can be a date of the case
+                warnings.append(f"{place}: {_both(token, can)}")
+
     for number, unit in enumerate(units, 1):
         text = LINK.sub(r"\1", unit.text).replace("*", "")
+        before = len(problems), len(warnings)
         linked_deadlines = [deadline_records[lk["path"]] for lk in unit.links if lk["path"] in deadline_records]
         if linked_deadlines:
             targets: set[str] = set()
@@ -771,19 +1039,25 @@ def of_deadlines(
             # Explicit deadline assertions must match `deadline` or `grace_day` ONLY (never a start date, holiday, or other event).
             bad = sorted((strong - targets) | {d for d in prose.over if not targets or d <= max(targets)} | (prose.firsts - first_days))
             expected = ", ".join(sorted({str(rec.get("deadline")) for rec in linked_deadlines if rec.get("deadline")}))
+            halves = {token: can for token, can in prose.unclear.items() if set(can) & set(bad) and not set(can) <= set(bad)}
+            for token, can in halves.items():  # right in one reading only
+                problems.append((f"paragraph {number}", f"{_both(token, can)}. Only one of them agrees with the linked `fazan deadline` calculation ({expected})"))
+            bad = [d for d in bad if not any(d in can for can in halves.values())]
             if bad:
                 problems.append(
-                    (f"paragraph {number}", f"deadline date ({', '.join(_iso_date(d) for d in bad)}) does not match the linked `fazan deadline` calculation ({expected})")
+                    (f"paragraph {number}", f"deadline date ({prose.shown(bad)}) does not match the linked `fazan deadline` calculation ({expected})")
                 )
-            else:
+            elif not halves:
                 # In a linked deadline paragraph whose prose mentions a deadline/period cue (or weak cue), warn on ANY unexplained date outside context_dates so no wrong deadline passes silently.
-                unquoted = _QUOTED.sub(" ", text)
+                unquoted = without_quotations(text)
                 extra_dates = (claimed - context_dates) if (_DEADLINE_CUE.search(unquoted) or _PERIOD_WORD_RE.search(unquoted)) else (weak - context_dates)
-                odd = sorted(extra_dates)
+                odd = sorted(extra_dates - {d for can in prose.unclear.values() if set(can) & event_dates for d in can})  # `of_dates` tells of those
                 if odd:
                     warnings.append(
-                        f"paragraph {number} mentions another date ({', '.join(_iso_date(d) for d in odd)}) alongside `fazan deadline` ({expected}): check that it does not contradict the calculated deadline"
+                        f"paragraph {number} mentions another date ({prose.shown(odd)}) alongside `fazan deadline` ({expected}): check that it does not contradict the calculated deadline"
                     )
+            if _DEADLINE_CUE.search(text):
+                two_readings(f"paragraph {number}", prose, context_dates, [x for _, x in problems[before[0] :]] + warnings[before[1] :])
             continue
         prose = _dates_in_prose(text, default_years=global_years, prefer_dates=known_all_dates)
         claimed, asserted = prose.found, prose.strong | prose.weak | prose.over | prose.firsts
@@ -792,13 +1066,15 @@ def of_deadlines(
         if not claimed:
             continue
         if _DEADLINE_CUE.search(text) and _PERIOD_CUE.search(text) and not (claimed & known_last_days):
-            warnings.append(f"paragraph {number} appears to calculate a deadline ({', '.join(_iso_date(d) for d in sorted(claimed))}) without citing `fazan deadline`: {hint}")
+            warnings.append(f"paragraph {number} appears to calculate a deadline ({prose.shown(claimed)}) without citing `fazan deadline`: {hint}")
         elif known_last_days and _DEADLINE_CUE.search(text):
             off = sorted((asserted - known_last_days - event_dates) | {d for d in (claimed - known_last_days - event_dates) if not min_start or d > min_start})
             if off and not (claimed & known_last_days):
                 warnings.append(
-                    f"paragraph {number} states a deadline date ({', '.join(_iso_date(d) for d in off)}) that does not match any cited `fazan deadline` calculation ({', '.join(_iso_date(d) for d in sorted(known_last_days))})"
+                    f"paragraph {number} states a deadline date ({prose.shown(off)}) that does not match any cited `fazan deadline` calculation ({', '.join(_iso_date(d) for d in sorted(known_last_days))})"
                 )
+        if _DEADLINE_CUE.search(text):
+            two_readings(f"paragraph {number}", prose, known_all_dates, warnings[before[1] :])
     for text in bare:
         clean = text.replace("*", "")
         prose = _dates_in_prose(clean, default_years=global_years, prefer_dates=known_all_dates)
@@ -808,13 +1084,14 @@ def of_deadlines(
         if not claimed or not _DEADLINE_CUE.search(clean):
             continue
         if _PERIOD_CUE.search(clean) and not (claimed & known_last_days):
-            warnings.append(f"unquoted deadline claim ({', '.join(_iso_date(d) for d in sorted(claimed))}) has no `fazan deadline` citation: {hint}")
+            warnings.append(f"unquoted deadline claim ({prose.shown(claimed)}) has no `fazan deadline` citation: {hint}")
         elif known_last_days:
             off = sorted((asserted - known_last_days - event_dates) | {d for d in (claimed - known_last_days - event_dates) if not min_start or d > min_start})
             if off and not (claimed & known_last_days):
                 warnings.append(
-                    f"unquoted deadline claim ({', '.join(_iso_date(d) for d in off)}) does not match any cited `fazan deadline` calculation ({', '.join(_iso_date(d) for d in sorted(known_last_days))})"
+                    f"unquoted deadline claim ({prose.shown(off)}) does not match any cited `fazan deadline` calculation ({', '.join(_iso_date(d) for d in sorted(known_last_days))})"
                 )
         elif asserted - event_dates:
-            warnings.append(f"unquoted deadline claim ({', '.join(_iso_date(d) for d in sorted(asserted - event_dates))}) has no `fazan deadline` citation: {hint}")
+            warnings.append(f"unquoted deadline claim ({prose.shown(asserted - event_dates)}) has no `fazan deadline` citation: {hint}")
+        two_readings("an unquoted paragraph", prose, known_all_dates, [x for _, x in problems] + warnings)
     return problems, warnings

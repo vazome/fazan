@@ -145,6 +145,13 @@ def _finds(body: str, parts: list[str]) -> Iterator[tuple[int, int, str, str, st
             first, end = _place(text, parts[0], first + 1, values=values)
 
 
+def last_lines(body: str, quote: str) -> dict[int, int]:
+    """First line -> last line of each place where these words stand."""
+    lines, end = body.splitlines(), _parts(quote)[-1]
+    # `_finds` gives where the last part starts; it is over on the first line that completes it.
+    return {line: next((n for n in range(last, min(last + 40, len(lines))) if end in flat("\n".join(lines[last : n + 1]))), last) for line, last, *_ in _finds(body, _parts(quote))}
+
+
 def around(body: str, quote: str, line: int) -> tuple[str, str, str]:
     """What stands before a quotation that starts at this line, what its [...] left out, and what stands after it."""
     return next(((before, skipped, after) for at, _, before, skipped, after, _ in _finds(body, _parts(quote)) if at == line), ("", "", ""))
@@ -319,6 +326,14 @@ _NESTED = (
 )
 
 
+_QUOTED = re.compile(r'"[^"\n]{2,}"|«[^»\n]{2,}»|“[^”\n]{2,}”|„[^“”"\n]{2,}["“”]|^[ \t]*>.*$', re.M)
+
+
+def without_quotations(text: str) -> str:
+    """The answer's own words. A date or a number inside a quotation belongs to its source."""
+    return "\n\n".join(_SINGLE.sub(" ", _QUOTED.sub(" ", paragraph).translate(_SINGLE_QUOTES)) for paragraph in re.split(r"\n\s*\n", text))
+
+
 def _distance(between: str) -> int:
     words = re.findall(r"[^\W_]+", between)
     return len(words) + 3 * sum(bool(_CLAUSE.match(w)) for w in words) + between.count(",") + 2 * between.count(";") + bool(re.search(r"\(\s*\w", between))
@@ -340,8 +355,11 @@ def _pin_links(text: str) -> tuple[str, list[dict[str, Any]]]:
     return LINK.sub(pin, _PINS.sub("", text)), links
 
 
-def _read_quotes(text: str) -> list[tuple[int, int, str, bool]]:
-    """(start, end, words, whether they are too short to be a sentence) of each quotation in pinned text."""
+_FILE_NAME = re.compile(r"\S+\.(?:md|txt|csv|json|xml|pdf|toml)")
+
+
+def _read_quotes(text: str, skipped: list[tuple[int, str]] | None = None) -> list[tuple[int, int, str, bool]]:
+    """(start, end, words, whether they are too short to be a sentence) of each quotation in pinned text. skipped: takes (start, word) of the quotations of one word, which are not compared."""
     out: list[tuple[int, int, str, bool]] = []
 
     def collect(at: int, end: int, span: str) -> None:
@@ -351,6 +369,8 @@ def _read_quotes(text: str) -> list[tuple[int, int, str, bool]]:
             out.append((at, end, words, False))
         elif (re.search(rf"\d|{japanese.DIGITS}|{japanese.CHARACTER}{{4}}", words) or len(words.split()) >= 2) and not (_ID_ONLY.fullmatch(words) or recognise(words)):
             out.append((at, end, words, True))
+        elif skipped is not None and re.search(r"[^\W\d_]", words) and not (_ID_ONLY.fullmatch(words) or recognise(words) or _FILE_NAME.fullmatch(words)):
+            skipped.append((at, words))
 
     def blank(found: re.Match[str]) -> str:  # same length, so positions stay true
         return " " * len(found[0])
@@ -498,6 +518,19 @@ def unread_links(answer: str) -> list[str]:
     """What looks like a link to a stored file and is in no form that is read here. `[label](path#date)` is the only one."""
     rest = LINK.sub(r"\1", answer)
     return [m[0].strip() for form in (_REFERENCE, re.compile(r"(?<!!)\[[^\n]*?\]\([^\n]*|<a\s[^\n]*", re.I)) for m in form.finditer(rest)]
+
+
+def one_word_quotes(answer: str) -> list[str]:
+    """Quotations of one word, such as "must". No program compares them: the word stands in almost every law.
+
+    Left out where the same paragraph also quotes the words around it, and cites one file only."""
+    out: list[str] = []
+    for paragraph in re.split(r"\n\s*\n", answer):
+        text, links = _pin_links(paragraph)
+        skipped: list[tuple[int, str]] = []
+        longer = [words for *_, words, _ in _read_quotes(text, skipped)]
+        out += [word for _, word in sorted(skipped) if len({lk["path"] for lk in links}) != 1 or not any(find_bounded(words, word) >= 0 for words in longer)]
+    return list(dict.fromkeys(out))
 
 
 def named_files(answer: str) -> list[str]:

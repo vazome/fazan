@@ -568,6 +568,27 @@ class TestEvidence(Case):
         self.assertEqual(report["result"], "passed", report["problems"])
         self.assertIn("Art. 7", " ".join(report["warnings"]))
 
+    def test_quotations_of_one_word_are_listed_in_one_line(self) -> None:
+        """The trader "must" pay stood beside a law that says "may", and nothing told that the word was not compared."""
+        link = f"[Art. 5]({self.old}#filed)"
+        word = OLD.split()[3]
+        silent = (
+            f'The rule says "{OLD}" {link}.', f'The rule says "{OLD}" {link}. The word "{word}" decides.',  # the sentence around it is quoted
+            f'The case "BOE-A-2010-1" and the note "draft.md" are not quotations. "{OLD}" {link}.', f'It is "30" days. "{OLD}" {link}.', f"The parties' notice and the shop's reply. \"{OLD}\" {link}.",
+        )
+        for answer in silent:
+            self.assertEqual(quotes.one_word_quotes(answer), [], answer)
+        told = lambda answer: [w for w in self.verify(answer)["warnings"] if "one word" in w]  # noqa: E731
+        for answer, words in (
+            (f'The trader "must" pay {link}.', '"must"'),
+            (f'The trader «debe» pay, and “shall” {link}.\n\nA "Landlord" is anybody. It "must" be so.\n\n> must', '"debe", "shall", "Landlord", "must"'),
+            (f"The trader 'must' pay {link}.", '"must"'), (f'The trader "must." {link}', '"must"'), (f'It "and/or" {link}', '"and/or"'),
+            (f'"{OLD}" {link}, and the other law says "{word}" [B]({self.new}).', f'"{word}"'),  # another file has to say it too
+        ):
+            self.assertEqual([w.partition("nothing: ")[2].partition(". Quote")[0] for w in told(answer)], [words], answer)
+        # The word is no proof, and does not count as a quotation that was compared.
+        self.assertEqual(self.verify(f'The trader "must" pay {link}.')["counted"]["quotations"], 0)
+
     def test_a_long_run_of_numerals_does_not_stall_the_check(self) -> None:
         code = "from fazan import doubts; [doubts.of_speaker((run * 100)[:100] + '!\\nIt ends.', [1], 'x', '') for run in ('c', 'c.', 'c ', 'cc.')]"
         subprocess.run([sys.executable, "-c", code], check=True, timeout=20)

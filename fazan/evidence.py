@@ -30,7 +30,7 @@ from fazan.act import corrected
 from fazan.applicable import NO_RULE, gap_id, parse_events
 from fazan.boe_applicable import doc_key, told_later as _told_later
 from fazan.eu_articles import INSERTED, LANGS, article_lines, article_name
-from fazan.quotes import DOGC_BIS, DOGC_HEADING, LINK, MIN_QUOTE, Superseded, Unit, beside, corrected_pairs, cut, flat, in_note, locate_all, named_files, not_corrected, parse_units, unread_links
+from fazan.quotes import DOGC_BIS, DOGC_HEADING, LINK, MIN_QUOTE, Superseded, Unit, beside, corrected_pairs, cut, flat, in_note, last_lines, locate_all, named_files, not_corrected, one_word_quotes, parse_units, unread_links
 from fazan.recheck import cmd_recheck, standing
 from fazan.sources import is_national_law
 from fazan.stored import Problem, acts, changes_missing, day_of, jurisdiction, kind_of, load_manifest, may_lack, official, read_source
@@ -302,6 +302,11 @@ def _copied_through(record: dict[str, Any]) -> str | None:
 
 def _unchecked_journal(record: dict[str, Any]) -> bool:
     return record["kind"] in ("page", "data") and bool(_JOURNALS.search(f"{record.get('source_url')} ") or _JOURNALS.search(f"{record.get('citation_url')} "))
+
+
+def _of_eu_court(record: dict[str, Any]) -> bool:
+    """Whether a judgment of the EU courts was saved in a language whose headings are known."""
+    return record["kind"] == "judgment" and str(record.get("celex")).startswith("6") and record.get("lang") in LANGS
 
 
 def is_legislation(record: dict[str, Any]) -> bool:
@@ -596,11 +601,21 @@ class _Check:
             doubts.of_quotation(body, quote, line, self.quoted),
             doubts.of_line_end(body, quote, line),
             "" if c.is_rule else doubts.of_label(label, body, line, quote),
-            doubts.of_speaker(body, places, quote, unit.text) if c.source.kind == "judgment" or c.source.record.get("advice") else "",
+            doubts.of_speaker(body, places, quote, LINK.sub(r"\1", unit.text), eu_court=_of_eu_court(c.source.record)) if c.source.kind == "judgment" or c.source.record.get("advice") else "",
+            self._paragraph_doubt(c.source, places, quote, LINK.sub(r"\1", unit.text), label),
             doubts.of_publication(c.source.record, body, places, quote, unit.text) if c.source.record.get("publication") else "",
         ):
             if told:
                 self.warnings.append(f"{where}: {told}")
+
+    @staticmethod
+    def _paragraph_doubt(source: Source, places: list[int], quote: str, paragraph: str, label: str) -> str:
+        """Whether the answer names another paragraph of a judgment, or of the advice to a court, than the one with these words."""
+        record, celex = source.record, str(source.record.get("celex") or "")
+        if source.kind != "judgment" and not record.get("advice") and not celex.startswith("6"):
+            return ""
+        ends = last_lines(source.body, quote)
+        return doubts.of_paragraph(source.body, [(at, ends.get(at, at)) for at in places], quote, paragraph, label, celex=celex, sign=bool(celex or record.get("itemid")))
 
     def _held_by(self, links: list[Citation | None], quote: str, short: bool) -> int | None:
         """The first link of the paragraph that has these words."""
@@ -962,6 +977,8 @@ def verify(answer_file: Path, events: dict[str, str], *, general: bool = False) 
     units, bare = parse_units(answer)
     check.quoted = flat(" ".join(quote for u in units for quote, _ in u.quotes))
     check.warnings += doubts.of_dates(answer, events)
+    if words := one_word_quotes(answer):
+        check.warnings.append(f"not compared, because one word proves nothing: {', '.join(f'\"{word}\"' for word in words)}. Quote the sentence around each, or drop the quotation marks")
     for odd in unread_links(answer):
         check.problem("answer", f"this link cannot be read, so its file is not checked: write `[label](path#date)`: {cut(odd)}")
     for name in named_files(answer):
