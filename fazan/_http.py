@@ -699,7 +699,7 @@ def _part(client: httpx.Client, url: str, most: int, **how: Any) -> httpx.Respon
             body += piece
             if len(body) > most:
                 break
-        kept = [(k, v) for k, v in r.headers.multi_items() if k.lower() not in ("content-length", "content-encoding", "transfer-encoding")]
+        kept = [(k, v) for k, v in r.headers.raw if k.lower() not in (b"content-length", b"content-encoding", b"transfer-encoding")]  # raw: a file name can hold any letters
         return httpx.Response(r.status_code, headers=kept, content=bytes(body), request=r.request)
 
 
@@ -711,7 +711,7 @@ def _limited(client: httpx.Client, url: str, largest: int, tool: str, **how: Any
             body += piece
             if len(body) > largest:
                 die(f"{r.url.host} sent more than {largest // 1_000_000} MB, so the download was stopped: ask for less", EXIT_UPSTREAM, tool=tool)
-        kept = [(k, v) for k, v in r.headers.multi_items() if k.lower() not in ("content-length", "content-encoding", "transfer-encoding")]
+        kept = [(k, v) for k, v in r.headers.raw if k.lower() not in (b"content-length", b"content-encoding", b"transfer-encoding")]  # raw: a file name can hold any letters
         return httpx.Response(r.status_code, headers=kept, content=bytes(body), request=r.request)
 
 

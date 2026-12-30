@@ -301,6 +301,122 @@ class TestOtherForms(PortalCase):
             self.assertNotIn(code_, open_data.THROUGH_EU)
 
 
+KOREAN = "uddi:1111aaaa-22bb"
+
+
+def korean_list(*ids: str, words: str = "연", total: int | None = None, kind: str = "FILE") -> httpx.Response:
+    rows = "".join(f'''<div class="apply-result-item"><span data-ext="CSV">CSV</span><a href="/data/{i}/fileData.do">
+        연날리기부_<em>연</em>날리기 현황 </a><ul><li><strong>제공기관</strong> 연날리기부 </li><li><strong>수정일</strong> 2025-07-25</li></ul></div>''' for i in ids)
+    rows = rows or '<div class="apply-result-item"><div>검색 결과가 없습니다.</div></div>'
+    words = words.replace('"', "&#34;")
+    return httpx.Response(200, headers={"content-type": "text/html;charset=UTF-8"}, text=f'''<html><input type="hidden" id="detail-search-form-keyword" value="{words}" name="keyword">
+        <input type="hidden" id="detail-search-form-d-type" name="dType" value="{kind}"><p>파일데이터 <span>
+        ({len(ids) if total is None else total:,}건) </span></p>{rows}</html>''')
+
+
+def korean_page(files: str, **other: object) -> httpx.Response:
+    about = {"@type": "Dataset", "identifier": "77", "name": "연날리기 현황", "alternateName": "연날리기 현황_20201231", "description": "연도별 <br/>현황", "encodingFormat": "CSV", "creator": {"name": "연날리기부"}, "datePublished": "2020-09-27",
+             "dateModified": "2025-07-25", "license": {"name": "이용허락범위 제한 없음", "url": "https://www.data.go.kr/policy"}, **other}
+    return httpx.Response(200, text=f'<html><script type="application/ld+json">{json.dumps(about, ensure_ascii=False)}</script>{files}</html>')
+
+
+KOREAN_BUTTON = f"""<button onclick="fileDetailObj.fn_fileDataDown('77', '{KOREAN}', '','1',\n '1')">다운로드</button>"""
+
+
+class TestKorea(PortalCase):
+    HOST = "www.data.go.kr"
+
+    def search(self, answer: object, control: object = None, words: str = "연") -> tuple[int, list[dict], str]:
+        def api(request: httpx.Request) -> object:
+            if request.url.params["keyword"] == open_data.NO_WORD:
+                return korean_list(words=open_data.NO_WORD) if control is None else control
+            return answer
+        return self.ask("search", words, "--in", "kr", "--limit", "2", host=self.HOST, api=api)
+
+    def test_search(self) -> None:
+        code, rows, err = self.search(korean_list("77", "78", total=1234))
+        self.assertEqual(code, 0, err)
+        r = rows[0]
+        self.assertEqual((r["id"], r["title"], r["publisher"], r["matches"], r["licence"], len(rows)), ("77", "연날리기부_연날리기 현황", "연날리기부", 1234, "see `show`", 2))
+        self.assertEqual(r["updated"], "not stated")  # the page has only the day when the entry changed
+        self.assertEqual(self.search(korean_list("77", words='"연 날리기"'), words='"연 날리기"')[0], 0)
+
+    def test_nothing_found(self) -> None:
+        code, rows, err = self.search(korean_list())
+        self.assertEqual((code, rows), (EXIT_NOT_FOUND, []), err)
+
+    def test_a_failure_is_not_an_empty_result(self) -> None:
+        for answer in (
+            httpx.Response(200, text="<html>점검 중</html>"), httpx.Response(404, text="<html></html>"), httpx.Response(500), korean_list(words="다른 말"), korean_list("77", kind="API"),
+            korean_list(total=5), korean_list("77", total=0), korean_list("77", "78", "79"), httpx.Response(200, text=korean_list("77").text.replace("/data/77/", "/other/77/")),
+        ):
+            code, rows, err = self.search(answer)
+            self.assertEqual((code, rows), (EXIT_UPSTREAM, []), err)
+
+    def test_a_portal_that_ignores_the_words_shows_nothing(self) -> None:
+        self.assertEqual(self.search(korean_list("77"), control=korean_list("77", words=open_data.NO_WORD))[:2], (EXIT_UPSTREAM, []))
+
+    def show(self, answer: object, set_id: str = "77") -> tuple[int, list[dict], str]:
+        return self.ask("show", "kr", set_id, host=self.HOST, api=answer)
+
+    def test_show(self) -> None:
+        code, (about, file), err = self.show(korean_page(KOREAN_BUTTON * 2))
+        self.assertEqual(code, 0, err)
+        self.assertEqual((about["licence"], about["publisher"], about["updated"], about["entry_changed"], about["about"]), ("이용허락범위 제한 없음 (https://www.data.go.kr/policy)", "연날리기부", "not stated", "2025-07-25", "연도별 현황"))
+        self.assertEqual((file["file"], file["name"], file["format"], file["fetch"]), (KOREAN, "연날리기 현황_20201231", "CSV", f"fazan law open-data get kr 77 {KOREAN}"))
+
+    def test_a_file_that_the_authority_keeps_itself(self) -> None:
+        code, rows, err = self.show(korean_page("""<button onclick="fn_fileDataGoLink('77')"></button><strong class="key">URL</strong><div><a href="#">http://kites.example/a?b=1&amp;amp;c=2</a></div>"""))
+        self.assertEqual((code, rows[1]["url"], rows[1]["host"]), (0, "http://kites.example/a?b=1&c=2", "kites.example"), err)
+
+    def test_show_when_it_fails(self) -> None:
+        self.assertEqual(self.show(httpx.Response(404, text="<p>요청하신 페이지를 찾을 수 없습니다.</p>"))[0], EXIT_NOT_FOUND)
+        for answer in (httpx.Response(404, text="gone"), httpx.Response(200, text="<html>"), korean_page(""), korean_page(KOREAN_BUTTON, identifier="78"), httpx.Response(200, text='<script type="application/ld+json">[1]</script>')):
+            code, rows, err = self.show(answer)
+            self.assertEqual((code, rows), (EXIT_UPSTREAM, []), err)
+        self.assertEqual(self.show(korean_page(KOREAN_BUTTON), "../77")[0], EXIT_USAGE)
+        self.assertEqual(self.requests, [])
+
+    def fetch(self, *, limit: object = None, where: object = None, content: bytes = CSV) -> tuple[int, list[dict], str]:
+        def api(request: httpx.Request) -> object:
+            match request.url.path:
+                case "/data/77/fileData.do":
+                    return korean_page(KOREAN_BUTTON)
+                case "/tcs/dss/selectFileDataDownload.do":
+                    return {"status": True, "atchFileId": "FILE_09", "fileDetailSn": "1"} if where is None else where
+                case "/cmm/cmm/check-limit.json":
+                    self.assertEqual((request.method, request.content), ("POST", b"atchFileId=FILE_09&fileDetailSn=1"))
+                    return {"needCaptcha": False} if limit is None else limit
+                case "/cmm/cmm/fileDownload.do":
+                    name = 'attachment; filename="연날리기.csv"'.encode()  # as it is sent, not in the form of the standard
+                    return httpx.Response(200, content=content, headers=[(b"content-type", b"application/octet-stream"), (b"content-disposition", name)])
+            raise AssertionError(request.url)
+        return self.ask("get", "kr", "77", KOREAN, host=self.HOST, api=api)
+
+    def test_get(self) -> None:
+        code, (record,), err = self.fetch()
+        self.assertEqual(code, 0, err)
+        self.assertTrue(record["path"].endswith(".csv"), record)
+        self.assertEqual((record["source_url"], record["dataset"], record["licence"]), ("https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=FILE_09&fileDetailSn=1", "kr:77", "이용허락범위 제한 없음 (https://www.data.go.kr/policy)"))
+        self.assertNotIn("UTF-8", err)
+
+    def test_letters_that_are_not_utf8_are_told(self) -> None:
+        code, _, err = self.fetch(content="연도,건수\n2020,41\n".encode("cp949"))
+        self.assertEqual(code, 0, err)
+        self.assertIn("not stored as UTF-8", err)
+
+    def test_a_check_for_people_is_never_passed(self) -> None:
+        for limit in ({"needCaptcha": True}, {}, {"needCaptcha": None}, [], httpx.Response(200, text="<html>"), httpx.Response(403, json={"needCaptcha": False})):
+            code, rows, err = self.fetch(limit=limit)
+            self.assertEqual((code, rows, self.files()), (EXIT_UPSTREAM, [], []), err)
+            self.assertNotIn("/cmm/cmm/fileDownload.do", [r.url.path for r in self.requests])
+
+    def test_no_file_behind_the_button(self) -> None:
+        for where in ({"status": False, "error": "x"}, {"status": True}, {"status": True, "atchFileId": "../a", "fileDetailSn": "1"}, [], httpx.Response(200, text="<html>")):
+            code, rows, err = self.fetch(where=where)
+            self.assertEqual((code, rows, self.files()), (EXIT_UPSTREAM, [], []), err)
+
+
 class TestShow(PortalCase):
     def show(self, about: dict, **how: object) -> tuple[int, list[dict], str]:
         return self.ask("show", "uk", KITES, api={"success": True, "result": about}, **how)
