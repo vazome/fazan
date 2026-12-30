@@ -272,6 +272,7 @@ Tested on 27 December 2026. They are data, never law.
 | [Central bank of Türkiye](https://www.tcmb.gov.tr/) | exchange rates of a day since 16 April 1996; discount and advance rate since 1990, and the one-week repo rate. Tested on 30 December 2026 | `fazan stats tcmb rate`, `fx` |
 | [Statistics Dashboard](https://dashboard.e-stat.go.jp/en/) (Japan) | main figures for the country, prefectures and cities; most tables of e-Stat are not in it. Tested on 30 December 2026 | `fazan stats estat search`, `regions`, `data` |
 | [EIA](https://www.eia.gov/) (US) | prices and quantities of oil, fuels and natural gas, one series by its code, without a search. Tested on 30 December 2026 | `fazan stats eia data` |
+| [Diario Oficial de la Federación](https://sidof.segob.gob.mx/) (Mexico) | dollar rate, UDI and TIIE of a day, set by the Banco de México. Tested on 30 December 2026. The older address `www.dof.gob.mx` has a certificate that does not fit its name, so Fazan does not read it | `fazan stats dof rate`, `data` |
 | UN [development goals](https://unstats.un.org/sdgs/dataportal) and [UNdata](https://data.un.org/) | goal series by country; UNdata has only six tables, for few countries | `fazan stats sdg`, `undata` |
 | Open data portals of the [EU](https://data.europa.eu/), 23 countries, 12 regions and cities and one court of Brazil, and 22 more countries through the EU portal | find a set, see its licence and files, save one file | `fazan law open-data` |
 

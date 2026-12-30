@@ -3025,6 +3025,20 @@ command = "fazan stats eia data PET/EMD_EPD2D_PTE_NUS_DPG.W --since 2026"
 automation = "allowed"
 checked = 2026-12-30
 
+[[body]]
+id = "mx-dof"
+names = ["Diario Oficial de la Federación", "DOF", "Official Gazette of Mexico", "Banco de México", "Banxico"]
+homepage = "https://sidof.segob.gob.mx/"
+
+[[source]]
+id = "mx/dof"
+bodies = ["mx-dof"]
+url = "https://sidof.segob.gob.mx/historicoIndicadores"
+holds = "Mexico: dollar rate, UDI and interbank interest rates (TIIE) as the official gazette printed them"
+command = "fazan stats dof rate --rate pago --on 2026-12-22"
+automation = "allowed"
+checked = 2026-12-30
+
 # The Swiss cantons whose collections run on LexWork: one module reads them all.
 
 [[body]]
