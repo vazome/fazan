@@ -485,7 +485,7 @@ class Book(StateBook):
 # ---------------- search ----------------
 
 
-def search(asked: list[str]) -> list[dict[str, str]]:
+def search(code: str, asked: list[str], limit: int) -> list[dict[str, str]]:
     """Laws by the words of their titles, from the lists of the site: those in force, and the repealed ones when none fits."""
     wanted = {_slug(w) for w in asked} - {"and", "or", "not", "the", "of"}
     for status in ("", "?status=repealed"):

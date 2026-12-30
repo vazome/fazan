@@ -1,5 +1,5 @@
 """The US states whose statutes `fazan law us-tx` and the like read: one row for each. It imports nothing of Fazan, since `act`
-knows the numbers of laws by it. The next state of a kind known in `us_states` needs a row here and a line in its `READERS`."""
+knows the numbers of laws by it. The next state of a kind known in `us_states` needs a row here and a module named by its code."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -27,6 +27,11 @@ class State:
     capital_parts: bool = False  # 17C-5A-1a: only the letters behind the last number are small
     prefix: str = ""  # of a code of regulations, in front of the number of its title or agency; a citation leaves it out
     language: str = "English"  # of the words that `fazan search --in` looks through
+
+    @property
+    def reader(self) -> str:
+        """The module of Fazan with its `Section`: us_states_ia for the statutes of Iowa, us_regs_ia for its regulations."""
+        return f"us_{'regs' if self.prefix else 'states'}_{self.code.removeprefix('us-')}"
 
 
 _SECTION_SIGN = r"(?:§+|[Ss]ections?|[Ss]ecs?\.|[Ss]s?\.)\s*"

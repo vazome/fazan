@@ -15,7 +15,7 @@ import html
 import io
 import json
 import re
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 import unicodedata
 from urllib.parse import urlencode
 import zipfile
@@ -25,10 +25,12 @@ from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT,
 from fazan.passages import note
 
 TOOL = "law"
+MOST = 80  # decisions shown by one search: Fazan reads single ones, never the whole list
 IMAGE = "[IMAGE: see the page]"
 SEPARATE = "## Separate opinion, not the decision of the court (heading added by Fazan)"
 BELOW = "## Court below, parties or a draft, not the deciding court (heading added by Fazan)"
 OWN = "## The court's own words (heading added by Fazan)"
+UNMARKED = "## Speaker not marked: the court, a party or a court below (heading added by Fazan)"
 _RAISED = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 _BLOCKS = {"p", "div", "li", "ul", "ol", "tr", "table", "blockquote", "section", "article", "pre", "dl", "dt", "dd", "h1", "h2", "h3", "h4", "h5", "h6", "hr"}
 
@@ -66,8 +68,12 @@ class Court:
     example: str
     parse: Callable[[str], Any]  # the number asked for, or None when it is not one of this court
     read: Callable[[Any], Decision]
-    search: Callable[[Query], Found]
+    search: Callable[[Query], Found] | None  # None: only a person can search there, and `by_hand` says how
     about: str  # how its search takes the words
+    # What its search cannot do. `cmd_search` refuses by these and `register` writes the help from them.
+    by_hand: str = ""
+    undated: str = ""  # why it cannot be asked by days
+    most: int = MOST  # so many decisions it shows at most
 
 
 @dataclass(frozen=True)
@@ -103,6 +109,22 @@ def _get(url: str, court: str, hint: str = "") -> Page:
 
 def _absent(court: str, asked: str, url: str, why: str) -> None:
     die(f"the page of the {court} does not show the decision {asked} ({why}), so nothing was saved: {url}", EXIT_NOT_FOUND, tool=TOOL)
+
+
+def _several(court: str, asked: str, found: Iterable[tuple[str, str]]) -> None:
+    die(f"the {court} has more than one decision with the number {asked}: " + "; ".join(f"{what} (ask with \"{ask}\")" for ask, what in found), EXIT_USAGE, tool=TOOL)
+
+
+_US_DAY = re.compile(rf"\b({'|'.join(list(_law.MONTHS)[:12])}) (\d{{1,2}}), ?(\d{{4}})\b", re.I)
+
+
+def _us_days(text: str) -> list[str]:
+    """The days written as May 8, 2009, in their order, as YYYY-MM-DD."""
+    return [f"{m[3]}-{_law.MONTHS[m[1].lower()]:02d}-{int(m[2]):02d}" for m in _US_DAY.finditer(text)]
+
+
+def _joined(text: str) -> str:
+    return re.sub(r"[\s\u00a0]+", "", text).upper()
 
 
 def lines_of(root: Any) -> list[str]:
@@ -216,6 +238,7 @@ def _pt_read(ref: tuple[int, int]) -> Decision:
 
 PT_SEARCH = "https://acordaosv22.tribunalconstitucional.pt/PesquisaAcordao/ActualizaGridAcordaos"
 PT_MOST = 1000  # the site counts no further, and then leaves decisions out, newer ones too
+PT_SHOWN = 10  # rows on its page of results
 
 
 def _pt_search(q: Query) -> Found:
@@ -235,7 +258,7 @@ def _pt_search(q: Query) -> Found:
             _unread(court, PT_SEARCH, "a row without its number")
         number, year = ref  # type: ignore[misc]
         rows.append({"id": f"Acórdão {number}/{year}", "year": str(year), "title": f"{cells[6]}, {cells[5]}", "file_numbers": cells[2], "citation_url": f"{PT}{year}{number:04d}.html", "ask": f"{number}/{year}"})
-    if not count or len(rows) != min(int(count[1]), 10) or not 0 < int(count[1]) <= PT_MOST:  # a form field that it no longer knows brings every decision it has
+    if not count or len(rows) != min(int(count[1]), PT_SHOWN) or not 0 < int(count[1]) <= PT_MOST:  # a form field that it no longer knows brings every decision it has
         _unread(court, PT_SEARCH, f"{count[1] if count else 'no'} results, {len(rows)} rows")
     if any(q.first and r["year"] < q.first[:4] or q.last and r["year"] > q.last[:4] for r in rows):
         _unread(court, PT_SEARCH, "decisions of other years than those asked for")
@@ -251,6 +274,7 @@ FR_ADDRESS = r"//(?:www\.)?conseil-constitutionnel\.fr/(?:decision/\d{4}/|node/)
 FR_NUMBER = r"\d{2}(?:\d\d)?-\d{1,5}(?:/\d{1,5})* (?:DC|QPC|LP|LOM|FNR|L|AN|SEN|PDR|ELEC|REF|ORGA|RIP|I|D|AR16)"
 FR_ECLI = r"ECLI:FR:CC:\d{4}:\d{2,4}\.\d+\.[A-Z]{1,4}\d{0,2}"
 FR_NOTE = note("Conseil constitutionnel")
+FR_SHOWN = 20  # pages in its list of results, comments and other pages among them
 _FR_HEAD = re.compile(rf"Décision n° ({FR_NUMBER}) du (.+)")
 _FR_EDITORS = re.compile(r"(?:JORF n°|Journal officiel du |Recueil, p\.|ECLI ?:)")
 
@@ -302,8 +326,6 @@ FR_SEARCH = "https://www.conseil-constitutionnel.fr/recherche"
 
 def _fr_search(q: Query) -> Found:
     court = "Conseil constitutionnel"
-    if q.first or q.last:
-        die("the search of the Conseil constitutionnel is not asked by days here: leave out --from and --to, and look at the day of each result", EXIT_USAGE, tool=TOOL)
     page = _results(f"{FR_SEARCH}?{urlencode({'text': q.words})}", court)
     told = " ".join(page.doc.text_content().split())
     if "Il n'y a pas de résultats correspondant à votre recherche" in told:
@@ -595,11 +617,13 @@ COURTS = {
         "Tribunal Constitucional (Portugal)", "Portuguese", "no: the official version is the one in the archives of the court",
         "Tribunal Constitucional, Portugal (https://www.tribunalconstitucional.pt)", "Free to copy without aim of profit, with the source named", "268/2023", _pt_parse, _pt_read, _pt_search,
         "all the words are in the decision, other forms of a word count too, and accents matter; a phrase stands in quotes",
+        most=PT_SHOWN,
     ),
     "fr": Court(
         "Conseil constitutionnel (France)", "French", "published by the court itself; of the laws it reprints, only the Journal officiel counts",
         "Conseil constitutionnel (https://www.conseil-constitutionnel.fr)", "Free to copy: name the site, the number and the day, and do not change the words", "2023-849 DC", _fr_parse, _fr_read, _fr_search,
         "all the words are on the page, and other forms of a word can count too; a phrase stands in quotes",
+        undated="the search of the Conseil constitutionnel is not asked by days here: leave out --from and --to, and look at the day of each result", most=FR_SHOWN,
     ),
     "it": Court(
         "Corte costituzionale (Italy)", "Italian", "not said: open data of the court",
@@ -641,11 +665,16 @@ def _asked_words(query: str) -> str:
 def cmd_search(a: argparse.Namespace) -> None:
     court = a.table[a.country]
     first, last = (_law._check_date8(d, flag) or "" for d, flag in ((a.frm, "--from"), (a.to, "--to")))
-    if not 1 <= a.limit <= 80:
-        die("--limit goes from 1 to 80: read single decisions, never the whole list", EXIT_USAGE, tool=TOOL)
+    if not 1 <= a.limit <= MOST:
+        die(f"--limit goes from 1 to {MOST}: read single decisions, never the whole list", EXIT_USAGE, tool=TOOL)
     if first and last and first > last:
         die("--from is later than --to", EXIT_USAGE, tool=TOOL)
-    found = court.search(Query(_asked_words(a.query), first, last, a.limit))
+    words = _asked_words(a.query)
+    if court.search is None:
+        die(court.by_hand, EXIT_USAGE, tool=TOOL)
+    if court.undated and (first or last):
+        die(court.undated, EXIT_USAGE, tool=TOOL)
+    found = court.search(Query(words, first, last, min(a.limit, court.most)))  # type: ignore[misc]
     how = f"{court.about}" + (f". {found.note[:1].upper()}{found.note[1:]}" if found.note else "")
     if not found.rows:
         none = "has no decision for this search" if not found.total else f"found {found.total} page{'s' * (found.total > 1)} with these words, and no decision among the first ones"
@@ -691,16 +720,24 @@ def cmd_text(a: argparse.Namespace) -> None:
     )
 
 
-def register(top: Any, name: str, prefix: str, courts: dict[str, Court], about: str, notes: dict[str, str]) -> None:
-    """The commands `fazan law <name> search|text` over a table of courts. notes: what the help of country, --from, --limit has to add."""
+def _and(codes: list[str]) -> str:
+    return " and ".join(filter(None, (", ".join(codes[:-1]), codes[-1])))
+
+
+def register(top: Any, name: str, prefix: str, courts: dict[str, Court], about: str) -> None:
+    """The commands `fazan law <name> search|text` over a table of courts."""
+    by_hand, undated = ([code for code, c in courts.items() if held(c)] for held in (lambda c: c.search is None, lambda c: c.undated))
+    days = f" (not for {_and(undated)})" if undated else ""
+    first, *more = sorted((c.most, code) for code, c in courts.items() if c.most < MOST)
+    shown = f"; {first[1]} shows {first[0]} at most" + "".join(f", {code} {most}" for most, code in more)
     names = "; ".join(f"{code} = {c.name}" for code, c in courts.items())
     sub = top.add_parser(name, help=f"{about}, by words or by number ({', '.join(courts)})").add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("search", help="Find decisions by words in their text", description=f"Lists the first decisions that the site finds. {names}. " + " ".join(f"{code}: {c.about}." for code, c in courts.items()))
-    p.add_argument("country", choices=list(courts))
+    p.add_argument("country", choices=list(courts), help=f"{_and(by_hand)} cannot be searched here: a person has to search on the site, and `text` reads what was found" if by_hand else None)
     p.add_argument("query", help="words in the language of the court; a phrase, and what holds a sign, in quotes: '\"čl. 36\" soud'")
-    p.add_argument("--from", dest="frm", help=f"YYYYMMDD: decided on or after this day{notes['days']}")
-    p.add_argument("--to", help=f"YYYYMMDD: decided on or before this day{notes['days']}")
-    p.add_argument("--limit", type=int, default=20, help=f"1 to 80 (default: 20){notes['limit']}")
+    p.add_argument("--from", dest="frm", help=f"YYYYMMDD: decided on or after this day{days}")
+    p.add_argument("--to", help=f"YYYYMMDD: decided on or before this day{days}")
+    p.add_argument("--limit", type=int, default=20, help=f"1 to {MOST} (default: 20){shown}")
     p.set_defaults(fn=cmd_search, table=courts, name=name)
     p = sub.add_parser("text", help="Download one decision (the page of the court and its text)", description=f"Saves one decision, when its number, court and day can be read in it. {names}")
     p.add_argument("country", choices=list(courts))
@@ -710,4 +747,4 @@ def register(top: Any, name: str, prefix: str, courts: dict[str, Court], about: 
 
 
 def add_parser(top: Any) -> None:
-    register(top, "const-courts", "CC_", COURTS, "Decisions of constitutional courts", {"days": " (not for fr)", "limit": "; pt shows 10 at most, fr those among its first 20 pages"})
+    register(top, "const-courts", "CC_", COURTS, "Decisions of constitutional courts")

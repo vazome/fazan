@@ -67,6 +67,11 @@ def find_laws(query: str, lang: str) -> list[dict[str, str]]:
     return sorted(acts.values(), key=lambda r: ("vigencia_agotada" in r, not exact.search(r["title"].lower()), len(r["title"])))
 
 
+def asked(article: str) -> str:
+    """The provision as this module names it. Zürich writes "§ 17 a" for what others print as § 17a, and has annexes in the same file."""
+    return re.sub(r"^(\W*(?:art\w*\.?\s*)?\d+) ([a-z])(?![\w.])", r"\1\2", re.sub(r"^(anh[aä]nge?)\s+(\w+)$", r"\1-\2", article.strip(), flags=re.I), flags=re.I)
+
+
 class Law(ch_cantons.Law):
     def __init__(self, canton: Region, number: str, lang: str) -> None:
         self.canton, self.number, self.lang = canton, number, lang

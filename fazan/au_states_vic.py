@@ -736,7 +736,7 @@ def _said(body: bytes) -> str:
 # ---------------- search ----------------
 
 
-def search(asked: list[str]) -> list[dict[str, str]]:
+def search(code: str, asked: list[str], limit: int) -> list[dict[str, str]]:
     """Laws by the words of their titles: those in force, and the repealed ones when none fits."""
     wanted = [w for w in asked if w.lower() not in ("and", "or", "not", "the", "of")]
     rows = _asked(" AND ".join(["type:(act_in_force OR sr_in_force)", *(f'title:"{w}"' for w in wanted)]), "title,url,type,field_act_sr_status", 200)

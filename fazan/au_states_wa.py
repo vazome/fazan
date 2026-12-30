@@ -292,7 +292,7 @@ def _next(day: str) -> str:
 # ---------------- search ----------------
 
 
-def search(asked: list[str]) -> list[dict[str, str]]:
+def search(code: str, asked: list[str], limit: int) -> list[dict[str, str]]:
     """Laws by the words of their titles, in force or not."""
     today = _law._today8()
     said = " and ".join(f'"{w}"' for w in asked if w.lower() not in ("and", "or", "not"))

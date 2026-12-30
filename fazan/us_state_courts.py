@@ -1,6 +1,6 @@
 """Decisions of the appeal courts of single US states, each from the site of its courts: rows of `fazan law courts search|text us-il ...`.
 
-New York stands in `courts`, since its reporter gives web pages. The courts here give PDFs. `us_lower` reads them, and each state adds how its
+New York stands in `us_ny_courts`, since its reporter gives web pages. The courts here give PDFs. `us_lower` reads them, and each state adds how its
 judges open an opinion: a heading before each opinion says whose it is, and `doubts` reads these headings.
 
 A list names the day on which an opinion was put on the site, which can be a day later, so the day of decision is the one printed in the opinion.
@@ -113,11 +113,6 @@ def _opinions(pages: list[list[Line]], page: Page, opens: Callable[[str], Part |
     return [f"# {title}", *reading.text.split("\n\n")], {"separate_opinions": len(aside), "later_history": LATER, **({"doubts": "; ".join(doubts)} if doubts else {})}
 
 
-def _no_days(q: Query, state: str) -> None:
-    if q.first or q.last:
-        die(f"the list of {state} is not asked by days here: leave out --from and --to, and look at the day of each result", EXIT_USAGE, tool=TOOL)
-
-
 def _plain(words: str) -> list[str]:
     return [w.lower() for w in re.findall(r"\w[\w’'.-]*", words)]
 
@@ -223,6 +218,7 @@ def _il_search(q: Query) -> Found:
 
 SD = "https://ujs.sd.gov/supreme-court/opinions/"
 SD_COURT = "Supreme Court of South Dakota"
+SD_SHOWN = 20  # ten opinions on a page, and a page of the new ones and of the archive is looked through
 SD_NUMBER = r"(?:199[6-9]|20\d\d) S\. ?D\. \d{1,3}|(?:199[6-9]|20\d\d) SD \d{1,3}"
 _SD_TITLE = re.compile(r"(?:\[Archive\] )?(?P<name>.+?),? (?P<year>\d{4}) ?S\.? ?D\.? ?(?P<number>\d{1,3})\W*", re.I)
 _SD_TITLED = r"(?:(?:Retired|Acting|Surrogate|Circuit|Chief|Court|Supreme) )*(?:Justice|Judge)"
@@ -294,7 +290,6 @@ def _sd_read(ref: tuple[int, int]) -> Decision:
 
 
 def _sd_search(q: Query) -> Found:
-    _no_days(q, "South Dakota")
     words = _plain(q.words)
     rows: list[dict[str, str]] = []
     total = 0
@@ -355,10 +350,6 @@ def _me_read(ref: tuple[int, int]) -> Decision:
     if name:
         lines[0] = f"# {name}, {asked}"
     return Decision(asked, day, "opinion", lines, page, url, ".pdf", fields={"court": ME_COURT, **({"parties": name} if name else {}), **told})
-
-
-def _me_search(q: Query) -> Found:
-    die(f"the list of opinions of the {ME_COURT} does not reach programs whole, so Fazan does not search there: ask the user to look at {ME}opinions.html, and read the decision here by its number, such as 2024 ME 10", EXIT_USAGE, tool=TOOL)
 
 
 # ---------------- Washington State ----------------
@@ -455,11 +446,13 @@ COURTS = {
         "Supreme Court of South Dakota", "English", "no: the bound volumes of the North Western Reporter are official",
         "South Dakota Unified Judicial System (https://ujs.sd.gov)", "No terms of reuse found", "2009 S.D. 41", _sd_parse, _sd_read, _sd_search,
         "all the words are in the name of the case, not in the opinion",
+        undated="the list of South Dakota is not asked by days here: leave out --from and --to, and look at the day of each result", most=SD_SHOWN,
     ),
     "us-me": Court(
         "Supreme Judicial Court of Maine", "English", "not said: published by the court",
-        "State of Maine Judicial Branch (https://www.courts.maine.gov)", "No terms of reuse found", "2024 ME 10", _me_parse, _me_read, _me_search,
+        "State of Maine Judicial Branch (https://www.courts.maine.gov)", "No terms of reuse found", "2024 ME 10", _me_parse, _me_read, None,
         "no search here, only reading by number, from 2019 on: the list of the court does not reach programs whole",
+        by_hand=f"the list of opinions of the {ME_COURT} does not reach programs whole, so Fazan does not search there: ask the user to look at {ME}opinions.html, and read the decision here by its number, such as 2024 ME 10",
     ),
     "us-wa": Court(
         "Courts of Washington State", "English", "no: these are slip opinions, and the printed Washington Reports are official",

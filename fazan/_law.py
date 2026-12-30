@@ -1,6 +1,7 @@
 """What the law sources share: dates, page parsing and how long an answer may be reused."""
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date
 import re
 import shutil
@@ -137,6 +138,12 @@ def _check_date8(val: str | None, flag: str) -> str | None:
 
 def _iso_date(date8: str) -> str:
     return f"{date8[:4]}-{date8[4:6]}-{date8[6:8]}"
+
+
+def which(kind: str, places: Iterable[Any]) -> None:
+    """Ends a search that got the name of a group, such as ch-cantons, in place of the code of one of its places."""
+    places = list(places)
+    die(f"which {kind}? Write `fazan search --in {places[0].code} WORDS`; the {kind}s are {', '.join(f'{p.code} ({p.name})' for p in places)}", EXIT_USAGE, tool=TOOL)
 
 
 def _today8() -> str:
