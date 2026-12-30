@@ -5,7 +5,7 @@ Small follow-ups and known edge cases left for later passes.
 ## Deadline checker (`fazan/doubts.py`)
 
 - **Sentences that still block beside a right calculation:** "The deadline expires before 10 September 2026" (only the past, "expired before", is compared with the last day), and "The first day of the period is ..." when the rules start counting on a later working day. Say the last day itself.
-- **Dates that can be read in two ways:** `9/10/2026` is read with the day first, 9 October, also in an answer on US law. `9/25/2026` can only be 25 September, and is read so.
+- **Dates that can be read in two ways:** `9/10/2026` is shown with both days, and blocks as the last day beside a calculation. `9.10.2026` is always read with the day first. `9-10-2026` and `9/10/26` are not read as dates at all.
 - **"del año 2025" in a law:** the check of an answer reads "7 de septiembre del año 2025". `dates_in` in `fazan/_law.py`, which looks for later dates in transitional rules, does not. A correction there changes comparisons of every country, so `EDITION` has to go up with it. On 27 December 2026 the BOE's search gave 8 laws with such a date in five months tried. Four of them were compared, on five sets of dates, with and without the correction: nothing changed. Make it when a law is found where it matters.
 
 ## Second-reader validator (`fazan/review.py`)

@@ -319,6 +319,14 @@ _NESTED = (
 )
 
 
+_QUOTED = re.compile(r'"[^"\n]{2,}"|«[^»\n]{2,}»|“[^”\n]{2,}”|„[^“”"\n]{2,}["“”]|^[ \t]*>.*$', re.M)
+
+
+def without_quotations(text: str) -> str:
+    """The answer's own words. A date or a number inside a quotation belongs to its source."""
+    return "\n\n".join(_SINGLE.sub(" ", _QUOTED.sub(" ", paragraph).translate(_SINGLE_QUOTES)) for paragraph in re.split(r"\n\s*\n", text))
+
+
 def _distance(between: str) -> int:
     words = re.findall(r"[^\W_]+", between)
     return len(words) + 3 * sum(bool(_CLAUSE.match(w)) for w in words) + between.count(",") + 2 * between.count(";") + bool(re.search(r"\(\s*\w", between))

@@ -3,12 +3,12 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 import re
-from typing import Any, NamedTuple
+from typing import Any, Iterable, NamedTuple
 
 from fazan import japanese, passages, us_reports
 from fazan._law import DAY, MONTHS, _iso_date, dates_in
 from fazan.deadline import REGIMES
-from fazan.quotes import LINK, around, cut, cut_words, flat
+from fazan.quotes import LINK, around, cut, cut_words, flat, without_quotations
 
 _NO_BEFORE = re.compile(r"\b(?:no(?! obstante)|not|never|nor|neither|cannot|ni|nunca|tampoco|salvo|excepto|unless|except|ne)(?:,? \w+){0,3}\W*$", re.I)
 # "salvo que", "o en que", "unless": what the sentence goes on with can turn it round, or give another way.
@@ -499,10 +499,25 @@ def of_dates(answer: str, events: dict[str, str]) -> list[str]:
         said = re.search(rf"(?<!of the )(?<!de la )(?<!del )\b{re.sub('[-_]+', '[-_ ]', name)}\b(?:\s+[^\W\d]+){{0,3}}:?\s+({DAY})", opening, re.I)
         if said and not re.search(r"\b(?:after|before|until|since|desde|hasta|antes|después|despues)\b", said[0], re.I) and dates_in(said[1]) != [day]:
             out.append(f"the answer says \"{said[0]}\", but {name} is {_iso_date(day)} in the case file")
+    out += _of_slash_dates(text, opening, events)
     known = {(int(d[6:]), int(d[4:6])) for d in events.values()}
     first, later = ({(int(d), MONTHS[m.lower()]) for _, d, m, _ in _DAY.findall(part)} - known for part in (opening, reasons))
     if first and later and not first & later:
         out.append(f"no date of the opening ({', '.join(f'{d}/{m}' for d, m in sorted(first))}) comes back in the reasoning: check which one is right")
+    return out
+
+
+def _of_slash_dates(text: str, opening: str, events: dict[str, str]) -> list[str]:
+    """Facts given in numbers, as 9/10/2026: another date than the case has, or one that is the date of the case in one reading only."""
+    out = []
+    for name, day in events.items():
+        said = re.search(rf"(?<!of the )(?<!de la )(?<!del )\b{re.sub('[-_]+', '[-_ ]', name)}\b(?:\s+[^\W\d]+){{0,3}}:?\s+(\d{{1,2}}/\d{{1,2}}/\d{{4}})\b", without_quotations(opening), re.I)
+        if said and not re.search(r"\b(?:after|before|until|since|desde|hasta|antes|después|despues)\b", said[0], re.I) and (can := _readings(said[1])) and day not in can:
+            out.append(f"the answer says \"{said[0]}\", but {name} is {_iso_date(day)} in the case file")
+    for token, can in _two_readings(without_quotations(_ACT_DATE.sub(" ", text))).items():
+        names = [name for name, day in events.items() if day in can]
+        if names and not set(can) <= set(events.values()):
+            out.append(f"{_both(token, can)}. In the case file {names[0]} is {_iso_date(events[names[0]])}")
     return out
 
 
@@ -519,11 +534,11 @@ _MDY_WORD = rf"(?:(?:{_MONTH_ALT})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?(?:{_OF_YEAR}\d
 _ISO_STR = r"\d{4}-\d\d-\d\d"
 _SLASH_STR = r"\d{1,2}[/.]\d{1,2}[/.]\d{4}"
 _DATE_TOKEN = rf"(?:{_ISO_STR}|{_SLASH_STR}|{_DMY_WORD}|{_MDY_WORD})"
+_NAMED_DAY = rf"(?:{_ISO_STR}|{_DMY_WORD}|{_MDY_WORD})"
 _ANY_DATE_RE = re.compile(rf"\b{_DATE_TOKEN}\b", re.I)
 _DMY_RE = re.compile(rf"\b(?:the |el |le )?(\d{{1,2}})(?:st|nd|rd|th|er|º)?\s+(?:(?:of|de)\s+)?({_MONTH_ALT})\.?(?:{_OF_YEAR}(\d{{4}}))?\b", re.I)
 _MDY_RE = re.compile(rf"\b({_MONTH_ALT})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?(?:{_OF_YEAR}(\d{{4}}))?\b", re.I)
 _SLASH_RE = re.compile(r"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b")
-_QUOTED = re.compile(r'"[^"\n]{2,}"|«[^»\n]{2,}»|“[^”\n]{2,}”')
 # Strip official act enactment dates ("Act of 5 May 2020", "Regulation (EU) 2026/1 of 3 October 2026", "Ley 39/2015, de 1 de octubre")
 # without swallowing prose like "decision sets a deadline of 20 September 2026".
 _ACT_DATE = re.compile(
@@ -594,6 +609,45 @@ def _resolve_month_day(month: int, day: int, default_years: set[int] | None, pre
     return candidates[0]
 
 
+def _readings(token: str) -> tuple[str, ...]:
+    """The days that a date in numbers can mean: with the day first, then with the month first. Between points, as 9.10.2026, the day always comes first."""
+    if not (m := _SLASH_RE.fullmatch(token)):
+        return ()
+    one, two, year = int(m[1]), int(m[2]), int(m[3])
+    out = []
+    for day, month in ((one, two), (two, one)):  # 9/25/2026 can only have the month first
+        try:
+            out.append(date(year, month, day).strftime("%Y%m%d"))
+        except ValueError:
+            continue
+    return tuple(dict.fromkeys(out[:1] if "/" not in token else out))
+
+
+# The same day in words or as YYYY-MM-DD right beside a date in numbers, "9 October 2026 (9/10/2026)", tells which one is meant.
+_SAME_DAY = r"\s*(?:[(\[=]|,?\s*(?:i\.?e|that is|es decir|o sea|c['’]est-à-dire|soit)\b\.?)[\s,(:]*"
+
+
+def _slash_days(text: str) -> dict[str, tuple[str, ...]]:
+    """Dates in numbers that can mean two different days, as written, with both; with one when its weekday, or the same day in words beside it, tells which is meant."""
+    out: dict[str, set[str]] = {}
+    for m in _SLASH_RE.finditer(text):
+        if len(can := _readings(m[0])) < 2:
+            continue
+        near = [found[1] for found in (re.search(rf"({_NAMED_DAY}){_SAME_DAY}$", text[max(0, m.start() - 60) : m.start()], re.I), re.match(rf"{_SAME_DAY}({_NAMED_DAY})", text[m.end() : m.end() + 60], re.I)) if found]
+        weekday = re.search(rf"\b({_WEEKDAY_ALT}),?\s+(?:the |el |le )?$", text[max(0, m.start() - 20) : m.start()], re.I)
+        told = {day for x in near if (day := _parse_date_token(x)) in can} or {d for d in can if weekday and _WEEKDAYS[weekday[1].lower()] == date(int(d[:4]), int(d[4:6]), int(d[6:])).weekday()}
+        out.setdefault(m[0], set()).update(told)
+    return {token: tuple(told) if len(told) == 1 else _readings(token) for token, told in out.items()}
+
+
+def _two_readings(text: str) -> dict[str, tuple[str, ...]]:
+    return {token: can for token, can in _slash_days(text).items() if len(can) > 1}
+
+
+def _both(token: str, can: tuple[str, ...]) -> str:
+    return f"{token} can be {' or '.join(f'{_iso_date(d)} ({how} first)' for d, how in zip(can, ('day', 'month')))}: write it as YYYY-MM-DD, or with the name of the month"
+
+
 def _parse_date_token(token: str, default_years: set[int] | None = None, prefer_dates: set[str] | None = None) -> str | None:
     tok = token.strip()
     if m := re.fullmatch(r"(\d{4})-(\d\d)-(\d\d)", tok):
@@ -602,13 +656,7 @@ def _parse_date_token(token: str, default_years: set[int] | None = None, prefer_
         except ValueError:
             return None
     if m := _SLASH_RE.fullmatch(tok):
-        one, two, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        for d, mo in ((one, two), (two, one)):  # the day first; 9/25/2026 can only have the month first
-            try:
-                return date(y, mo, d).strftime("%Y%m%d")
-            except ValueError:
-                continue
-        return None
+        return next(iter(_readings(tok)), None)
     if m := _DMY_RE.fullmatch(tok):
         mo = _ABBR_MONTHS.get(m.group(2).lower())
         if mo:
@@ -635,7 +683,7 @@ def _no_such_day(token: str, default_years: set[int] | None) -> bool:
     if m := re.fullmatch(r"(\d{4})-(\d\d)-(\d\d)", token):
         years, month, day = {int(m[1])}, int(m[2]), int(m[3])
     elif m := _SLASH_RE.fullmatch(token):
-        if _parse_date_token(token):
+        if _readings(token):
             return False
         month, day = sorted((int(m[1]), int(m[2])))  # neither order gives a day: the larger number is no month
         years = {int(m[3])}
@@ -665,6 +713,12 @@ class _Prose(NamedTuple):
     firsts: set[str]  # given as the first day of the period
     impossible: list[str]  # as written: days that no calendar has
     impossible_deadline: bool  # one of those is given as the last day
+    unclear: dict[str, tuple[str, ...]]  # as written: dates in numbers with two readings. Both stand in the sets above
+
+    def shown(self, dates: Iterable[str]) -> str:
+        """These days for a message, one with two readings as it was written."""
+        written = {d: _both(token, can) for token, can in self.unclear.items() for d in can}
+        return ", ".join(dict.fromkeys(written.get(d) or _iso_date(d) for d in sorted(dates)))
 
 
 def _dates_in_prose(
@@ -673,11 +727,16 @@ def _dates_in_prose(
     default_years: set[int] | None = None,
     prefer_dates: set[str] | None = None,
 ) -> _Prose:
-    clean = _without_verb(_ACT_DATE.sub(" ", _QUOTED.sub(" ", text)))
-    parse = lambda token: _parse_date_token(token, default_years, prefer_dates)  # noqa: E731
+    clean = _without_verb(_ACT_DATE.sub(" ", without_quotations(text)))
+    slashed = _slash_days(clean)
+
+    def parse(token: str) -> set[str]:
+        """Every day the token can mean, so that a wrong one is never passed for a right one."""
+        return set(slashed.get(token.strip()) or filter(None, [_parse_date_token(token, default_years, prefer_dates)]))
+
     impossible = list(dict.fromkeys(m[0].strip() for m in _ANY_DATE_RE.finditer(clean) if _no_such_day(m[0].strip(), default_years)))
-    found = set(dates_in(clean)) | {d for m in _ANY_DATE_RE.finditer(clean) if (d := parse(m[0]))}
-    firsts = {d for m in _FIRST_DAY.finditer(clean) if (d := parse(m[1]))}
+    found = set(dates_in(clean)) | {d for m in _ANY_DATE_RE.finditer(clean) for d in parse(m[0])}
+    firsts = {d for m in _FIRST_DAY.finditer(clean) for d in parse(m[1])}
     # Without these clauses a claim that goes on behind them is still read: "The deadline, because the notice was 1 September, is 9 October".
     claims = _BECAUSE_NOTICE.sub(" ", _FIRST_DAY.sub(lambda m: " " if parse(m[1]) else m[0], clean))
     strong: set[str] = set()
@@ -688,11 +747,11 @@ def _dates_in_prose(
             token = next(filter(None, m.groups()), "")
             if parsed := parse(token):
                 before = _OVER_BEFORE.search(m[0]) and not _NEGATED.search(claims[max(0, m.start() - 25) : m.end()])
-                (over if before else strong).add(parsed)
+                (over if before else strong).update(parsed)
             else:
                 no_deadline |= _no_such_day(token.strip(), default_years)
-    weak = {d for m in _WEAK_DEADLINE_AFTER.finditer(clean) if (d := parse(m[1]))}
-    return _Prose(found, strong, weak, over, firsts, impossible, no_deadline)
+    weak = {d for m in _WEAK_DEADLINE_AFTER.finditer(clean) for d in parse(m[1])}
+    return _Prose(found, strong, weak, over, firsts, impossible, no_deadline, {token: can for token, can in slashed.items() if len(can) > 1})
 
 
 def _years_of(dates: set[str]) -> set[int]:
@@ -733,8 +792,15 @@ def of_deadlines(
         elif prose.impossible:
             warnings.append(f"{said}: check the day, the month and the year")
 
+    def two_readings(place: str, prose: _Prose, right: set[str], told: list[str]) -> None:
+        """Tells of a date in numbers that is right in one reading at most, unless a message for this place shows it already."""
+        for token, can in prose.unclear.items():
+            if not set(can) <= right and not set(can) & event_dates and not any(token in message for message in told):  # `of_dates` tells of one that can be a date of the case
+                warnings.append(f"{place}: {_both(token, can)}")
+
     for number, unit in enumerate(units, 1):
         text = LINK.sub(r"\1", unit.text).replace("*", "")
+        before = len(problems), len(warnings)
         linked_deadlines = [deadline_records[lk["path"]] for lk in unit.links if lk["path"] in deadline_records]
         if linked_deadlines:
             targets: set[str] = set()
@@ -771,19 +837,25 @@ def of_deadlines(
             # Explicit deadline assertions must match `deadline` or `grace_day` ONLY (never a start date, holiday, or other event).
             bad = sorted((strong - targets) | {d for d in prose.over if not targets or d <= max(targets)} | (prose.firsts - first_days))
             expected = ", ".join(sorted({str(rec.get("deadline")) for rec in linked_deadlines if rec.get("deadline")}))
+            halves = {token: can for token, can in prose.unclear.items() if set(can) & set(bad) and not set(can) <= set(bad)}
+            for token, can in halves.items():  # right in one reading only
+                problems.append((f"paragraph {number}", f"{_both(token, can)}. Only one of them agrees with the linked `fazan deadline` calculation ({expected})"))
+            bad = [d for d in bad if not any(d in can for can in halves.values())]
             if bad:
                 problems.append(
-                    (f"paragraph {number}", f"deadline date ({', '.join(_iso_date(d) for d in bad)}) does not match the linked `fazan deadline` calculation ({expected})")
+                    (f"paragraph {number}", f"deadline date ({prose.shown(bad)}) does not match the linked `fazan deadline` calculation ({expected})")
                 )
-            else:
+            elif not halves:
                 # In a linked deadline paragraph whose prose mentions a deadline/period cue (or weak cue), warn on ANY unexplained date outside context_dates so no wrong deadline passes silently.
-                unquoted = _QUOTED.sub(" ", text)
+                unquoted = without_quotations(text)
                 extra_dates = (claimed - context_dates) if (_DEADLINE_CUE.search(unquoted) or _PERIOD_WORD_RE.search(unquoted)) else (weak - context_dates)
-                odd = sorted(extra_dates)
+                odd = sorted(extra_dates - {d for can in prose.unclear.values() if set(can) & event_dates for d in can})  # `of_dates` tells of those
                 if odd:
                     warnings.append(
-                        f"paragraph {number} mentions another date ({', '.join(_iso_date(d) for d in odd)}) alongside `fazan deadline` ({expected}): check that it does not contradict the calculated deadline"
+                        f"paragraph {number} mentions another date ({prose.shown(odd)}) alongside `fazan deadline` ({expected}): check that it does not contradict the calculated deadline"
                     )
+            if _DEADLINE_CUE.search(text):
+                two_readings(f"paragraph {number}", prose, context_dates, [x for _, x in problems[before[0] :]] + warnings[before[1] :])
             continue
         prose = _dates_in_prose(text, default_years=global_years, prefer_dates=known_all_dates)
         claimed, asserted = prose.found, prose.strong | prose.weak | prose.over | prose.firsts
@@ -792,13 +864,15 @@ def of_deadlines(
         if not claimed:
             continue
         if _DEADLINE_CUE.search(text) and _PERIOD_CUE.search(text) and not (claimed & known_last_days):
-            warnings.append(f"paragraph {number} appears to calculate a deadline ({', '.join(_iso_date(d) for d in sorted(claimed))}) without citing `fazan deadline`: {hint}")
+            warnings.append(f"paragraph {number} appears to calculate a deadline ({prose.shown(claimed)}) without citing `fazan deadline`: {hint}")
         elif known_last_days and _DEADLINE_CUE.search(text):
             off = sorted((asserted - known_last_days - event_dates) | {d for d in (claimed - known_last_days - event_dates) if not min_start or d > min_start})
             if off and not (claimed & known_last_days):
                 warnings.append(
-                    f"paragraph {number} states a deadline date ({', '.join(_iso_date(d) for d in off)}) that does not match any cited `fazan deadline` calculation ({', '.join(_iso_date(d) for d in sorted(known_last_days))})"
+                    f"paragraph {number} states a deadline date ({prose.shown(off)}) that does not match any cited `fazan deadline` calculation ({', '.join(_iso_date(d) for d in sorted(known_last_days))})"
                 )
+        if _DEADLINE_CUE.search(text):
+            two_readings(f"paragraph {number}", prose, known_all_dates, warnings[before[1] :])
     for text in bare:
         clean = text.replace("*", "")
         prose = _dates_in_prose(clean, default_years=global_years, prefer_dates=known_all_dates)
@@ -808,13 +882,14 @@ def of_deadlines(
         if not claimed or not _DEADLINE_CUE.search(clean):
             continue
         if _PERIOD_CUE.search(clean) and not (claimed & known_last_days):
-            warnings.append(f"unquoted deadline claim ({', '.join(_iso_date(d) for d in sorted(claimed))}) has no `fazan deadline` citation: {hint}")
+            warnings.append(f"unquoted deadline claim ({prose.shown(claimed)}) has no `fazan deadline` citation: {hint}")
         elif known_last_days:
             off = sorted((asserted - known_last_days - event_dates) | {d for d in (claimed - known_last_days - event_dates) if not min_start or d > min_start})
             if off and not (claimed & known_last_days):
                 warnings.append(
-                    f"unquoted deadline claim ({', '.join(_iso_date(d) for d in off)}) does not match any cited `fazan deadline` calculation ({', '.join(_iso_date(d) for d in sorted(known_last_days))})"
+                    f"unquoted deadline claim ({prose.shown(off)}) does not match any cited `fazan deadline` calculation ({', '.join(_iso_date(d) for d in sorted(known_last_days))})"
                 )
         elif asserted - event_dates:
-            warnings.append(f"unquoted deadline claim ({', '.join(_iso_date(d) for d in sorted(asserted - event_dates))}) has no `fazan deadline` citation: {hint}")
+            warnings.append(f"unquoted deadline claim ({prose.shown(asserted - event_dates)}) has no `fazan deadline` citation: {hint}")
+        two_readings("an unquoted paragraph", prose, known_all_dates, [x for _, x in problems] + warnings)
     return problems, warnings

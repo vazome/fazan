@@ -262,9 +262,43 @@ class TestDeadline(unittest.TestCase):
         self.assertSays("warned", "2026-09-25", sentences=("The deadline is 7 September 2026, and the shop wrote on 9/25/2026.",))
         self.assertSays("passed", "", "--from", "2026-09-11", "--days", "14", "--regime", "eu", sentences=("The deadline is 9/25/2026.", "The deadline is 25/9/2026."))
         self.assertSays("blocked", "2026-07-09", sentences=("The deadline is 9/7/2026.",))
-        self.assertSays("passed", sentences=("The deadline is 7/9/2026.",))  # where both can be the month, the day is first, as before
         self.assertSays("blocked", "does not exist", sentences=("The deadline is 31/09/2026.", "The deadline is 2/30/2026."))
         self.assertSays("passed", sentences=("The deadline is 7 September 2026, see file 40/50/2026.",))
+
+    def test_a_deadline_in_numbers_that_can_be_two_days_does_not_pass(self) -> None:
+        """9/10/2026 was read as 9 October without a word. The calculation here ends on 7 September 2026."""
+        self.assertSays("passed", sentences=(
+            "The deadline is 7 September 2026.", "The deadline is 2026-09-07.", "The deadline is 7.9.2026.",  # points: the day comes first
+            "The deadline is Monday 7/9/2026.", "The deadline is Monday 9/7/2026.",  # 9 July and 7 September 2026: only one is a Monday
+            "The deadline is 7 September 2026 (7/9/2026).", "The deadline is 9/7/2026 (7 September 2026).", "The deadline is 9/7/2026, that is, 2026-09-07.", "The deadline is 9/7/2026, i.e. 7 September 2026.",
+            'The deadline is 7 September 2026. The form says "Last day: Monday 7 September 2026".', "The deadline is 7 September 2026, by a decision of 3/4/2020.",
+        ))
+        self.assertSays("passed", "", "--from", "2026-08-22", "--days", "14", "--regime", "civil", sentences=("The deadline is 5 September 2026.",))
+        self.assertSays("passed", "", "--from", "2026-04-21", "--days", "14", "--regime", "civil", sentences=("The deadline is 5/5/2026.",))
+        self.assertSays("passed", "", "--from", "2026-12-11", "--days", "14", "--regime", "civil", sentences=("The deadline is 25/12/2026.", "The deadline is 12/25/2026."))
+        for said in ("7/9/2026", "9/7/2026"):
+            self.assertSays("blocked", f"{said} can be 2026-", sentences=(f"The deadline is {said}.", f"You must file by {said}.", f"The last day is Thursday or {said}: the deadline is {said}."))
+        self.assertSays("blocked", "2026-10-08 (month first)", sentences=("The deadline is 8/10/2026 or 10/8/2026.", "The deadline is 10/8/2026."))
+        self.assertSays("warned", "3/4/2026 can be 2026-04-03 (day first) or 2026-03-04 (month first)", sentences=("The deadline is 7 September 2026, and the shop wrote on 3/4/2026.",))
+
+    def test_a_date_of_the_case_in_numbers_is_told_with_both_readings(self) -> None:
+        events = {"delivery": "20261009"}
+        silent = ("Delivery on 9 October 2026.", "Delivery was 9 October 2026 (9/10/2026).", "Delivery on Friday 9/10/2026.", "The shop wrote on 3/4/2026.", "Delivery on 9.10.2026.", 'The form says "delivered on 9/10/2026".', "> Delivered on 9/10/2026")
+        for answer in silent:
+            self.assertEqual(doubts.of_dates(answer, events), [], answer)
+        for answer in ("Delivery on 9/10/2026.", "The kite came on 10/9/2026."):
+            told = doubts.of_dates(answer, events)
+            self.assertEqual(len(told), 1, told)
+            self.assertIn("In the case file delivery is 2026-10-09", told[0])
+        self.assertIn("in the case file", " ".join(doubts.of_dates("The delivery on 3/4/2026 was late.", events)))
+        self.assertEqual(doubts.of_dates("Delivery on 9/10/2026, notice on 10/9/2026.", {**events, "notice": "20260910"}), [])  # both are dates of the case
+
+    def test_two_readings_of_a_date_are_told_without_a_calculation_too(self) -> None:
+        for said, count in (("The deadline is 9/10/2026.", 1), ("The deadline is 25/12/2026.", 0), ("The kite cost 9/10/2026 euros.", 0)):
+            problems, warnings = doubts.of_deadlines([], [said], {}, events={"delivery": "20260101"})
+            self.assertEqual((problems, sum("can be" in w for w in warnings)), ([], count), said)
+        report = self.judged(said="The deadline is 7/9/2026")["said"]  # told once, not again for the sentence without a quotation
+        self.assertEqual(sum("can be" in x for x in [*(p["problem"] for p in report["problems"]), *report["warnings"]]), 1, report)
 
     def test_a_day_that_no_calendar_has_is_no_deadline(self) -> None:
         self.assertSays("blocked", "does not exist", sentences=("The deadline is 31 September 2026.", "The deadline is 31 September.", "The deadline is 29 February.", "El plazo termina el 31 de septiembre.", "Deadline: 2026-09-31."))
