@@ -1,4 +1,4 @@
-"""What places share whose official source keeps whole versions of an act, each with the day it began: Monaco, Gibraltar and Malta.
+"""What places share whose official source keeps whole versions of an act, each with the day it began: Monaco, Gibraltar, Malta and Chile.
 
 A place reads the list of versions and the text of one, and says which acts changed a provision and what they say on older cases. Here
 that is turned into the wording of a day, the comparison and the saved file. A day that no version covers has no words and blocks.
@@ -21,6 +21,8 @@ TOOL = "law"
 NO_WORDS = "[no words on this date]"
 IMAGE = "[IMAGE: see the page]"
 NEVER = "99999999"  # a start that has no day yet
+ALONE = "CHECK: something about these words is open, ask for this provision alone"
+LONG_RECENT = 50000  # five years, for YYYYMMDD
 MAX_RULES = 6  # changing acts read for the rules of one comparison
 MAX_BETWEEN = 5  # versions between the dates of a case that are read for their notes
 
@@ -53,6 +55,8 @@ class Unit:
     open: tuple[str, ...] = ()  # for the reader to judge
     starts: str = ""  # when it started later than the act: the day, or NEVER
     doubt: str = ""  # why these may not be its words: blocks
+    until: str = ""  # steps of a change, or a rule that the source only hints at, can still send a case to other words until this day
+    ended_by: tuple[By, ...] = ()  # acts that took it out later, or put another in its place
 
 
 @dataclass(frozen=True)
@@ -89,6 +93,13 @@ class Act:
     limits: tuple[str, ...] = ()  # what the source never tells, for every answer
     missing: dict[str, bool] = field(default_factory=dict)  # changes that today's text lacks: True when that is certain
     staged: tuple[str, str] = ("", "")  # (day, rule): until this day some provisions had not started, by this rule of the act
+    unclear: tuple[tuple[str, str], ...] = ()  # (day, why): from this day on the words are there, and may not be the law. Each blocks
+    before: str = ""  # where the law stood until the act started
+    ended_by: Callable[[], list[By]] = list  # the acts that repealed it, asked for only by a comparison
+
+    def told(self, day: str) -> list[str]:
+        """Why the text of a day may not be the law."""
+        return [why for since, why in self.unclear if since <= day]
 
     def at(self, day: str) -> Version | None:
         return next((v for v in reversed(self.versions) if v.begins <= day), None)
@@ -106,6 +117,10 @@ class Place:
     rules: Callable[[By], "list[Unit] | None"]  # what a changing act says on its start and on older cases; None when it could not be read
     refine: Callable[[Act, Version, list[Unit]], list[Unit]] = lambda act, version, units: units  # adds the first day of each provision
     all_noted: bool = False  # the notes of one version name every change of a provision, also the older ones
+    name: str = ""  # of the source, when it asks to be named with the day on which its text was read
+    # Four more things are looked at: a new date of a provision without new words, rules of an older act itself that name a day after the
+    # first date, acts that changed the provision up to five years before, and the open points of a provision when its text alone is asked for.
+    strict: bool = False
 
     @property
     def source(self) -> str:
@@ -196,7 +211,7 @@ def wording(place: Place, act: Act, article: str, day: str) -> Wording:
         "\n\n".join("\n".join([u.title, *u.lines]) for u in units),
         tuple(units),
         version,
-        (*version.text.doubts, *(u.doubt for u in units if u.doubt), *came, *([f"some provisions of {act.id} started only later than the others, and it is not known here whether this one had on {_iso(day)}: read {act.staged[1]}"] if early and not gone else [])),
+        (*version.text.doubts, *act.told(day), *(u.doubt for u in units if u.doubt), *came, *([f"some provisions of {act.id} started only later than the others, and it is not known here whether this one had on {_iso(day)}: read {act.staged[1]}"] if early and not gone else [])),
     )
 
 
@@ -224,6 +239,8 @@ def _comparison(place: Place, a: argparse.Namespace, days: dict[str, str]) -> ap
         body += [*(f"{SECTION}{day} ({name})" for day in same for name, d in days.items() if d == day), "", words, ""]
     gaps: dict[str, bool] = dict.fromkeys(act.limits, False) | {told: True for w in found.values() for told in w.unread} | act.missing
     gaps |= {told: False for w in found.values() for u in w.units for told in u.open}
+    if act.before and first < act.began:
+        gaps[act.before] = False
     if any(len(w.units) > 1 and len({u.key for u in w.units}) < len(w.units) for w in found.values()):
         gaps[f"{act.id} has several provisions with the number {a.article}: say which one is about your case"] = True
     if any(IMAGE in w.plain for w in found.values()) and len({w.version for w in found.values()}) > 1:
@@ -236,27 +253,33 @@ def _comparison(place: Place, a: argparse.Namespace, days: dict[str, str]) -> ap
     units += [u for v in between[-MAX_BETWEEN:] for u in place.find(v.text.units, a.article)]
     if between[:-MAX_BETWEEN]:
         gaps[f"the source has {len(between)} more versions of the act between the dates, and only the newest {MAX_BETWEEN} were read: an act that changed the provision before {_iso(between[-MAX_BETWEEN].begins)} can be missing here. Look at {act.link}"] = False
-    recent = str(int(first) - applicable.RECENT)
-    named = {b.id: b for u in units for b in u.changed_by}
+    recent = str(int(first) - (LONG_RECENT if place.strict else applicable.RECENT))
+    named = {b.id: b for b in [*(b for u in units for b in (*u.changed_by, *u.ended_by)), *(act.ended_by() if act.over and act.over <= last else [])]}
     near = sorted((b for b in named.values() if recent < b.day <= last), key=lambda b: b.day, reverse=True)
+    plains = {(w.state, w.plain) for w in found.values()}
+    unread = place.strict and len(plains) == 1  # equal words prove little while the rules of an act that changed them are not known
     rules: list[tuple[By, list[Unit]]] = []
     for b in near[:MAX_RULES]:
         if held := place.rules(b):
             rules.append((b, held))
         else:
             why = "shows no rule on its start or on older cases that a program can read" if held is not None else "could not be read here"
-            gaps[f"{b.name}, which changed the provision, {why}{f': open {b.page}' if b.page else ': look for it in the official gazette'}"] = False
+            gaps[f"{b.name}, which changed the provision, {why}{f': open {b.page}' if b.page else ': look for it in the official gazette'}"] = unread and held is None
     if near[MAX_RULES:]:
-        gaps[f"these acts, which changed the provision, were not read: {'; '.join(b.name for b in near[MAX_RULES:])}"] = False
+        gaps[f"these acts, which changed the provision, were not read: {'; '.join(b.name for b in near[MAX_RULES:])}"] = unread
     newest = next((w.version for w in reversed(found.values()) if w.version), None)
     start = act.began or act.made
-    own = [u for u in newest.text.units if u.speaks and not u.gone and u.pid not in {x.pid for x in units}] if newest and start > recent else []
+    own = [u for u in newest.text.units if u.speaks and not u.gone and u.pid not in {x.pid for x in units}] if newest and (start > recent or place.strict) else []
+    if start <= recent:
+        own = [u for u in own if any(day > first for day in applicable.rule_dates(" ".join(u.lines), place.code))]
     if own:
         rules.append((By(act.id, act.title, start), own))
-    plains = {(w.state, w.plain) for w in found.values()}
     states = {w.state for w in found.values()}
     if len(plains) > 1 and states == {"in_force"} and not any(first < b.day for b in named.values()):
         gaps["the words differ, and the source names no act that changed them between these dates: look at the difference, and for the act that made it"] = False
+    if place.strict and len(plains) == 1 and states == {"in_force"}:
+        for day in sorted({u.since for u in units if u.since > first}):
+            gaps[f"{place.name or place.source} dates new words of {a.article} from {_iso(day)}, and gives the same words before and after that day: look at both versions on {act.link}, and at the act that changed them"] = True
     label = " / ".join(dict.fromkeys(u.label for w in reversed(found.values()) if w.units for u in w.units)) or a.article
     end = found[last].version or newest
     return applicable.Comparison(
@@ -272,12 +295,19 @@ def _comparison(place: Place, a: argparse.Namespace, days: dict[str, str]) -> ap
         citation_url=end.link if end else act.link,
         recent=[b.id for b, _ in rules],
         own={"official": True},
+        rule_days=tuple(u.until for u in [*units, *(u for _, held in rules for u in held)] if u.until),
+        notes=[f"The text was read on {_read_on(place, end.text)}"] if place.name and end else [],
     )
+
+
+def _read_on(place: Place, text: Text) -> str:
+    return f"{text.retrieved[:10]}, from {place.name}"
 
 
 def _text(place: Place, a: argparse.Namespace) -> None:
     day = _law.day_asked(a.as_of)
     act = place.open(a.id)
+    notes: list[str] = []
     if a.article:
         w = wording(place, act, a.article, day)
         _absent(place, act, a.article, [w])
@@ -285,19 +315,20 @@ def _text(place: Place, a: argparse.Namespace) -> None:
             die(w.unread[0], EXIT_UPSTREAM, tool=TOOL)
         label = " / ".join(dict.fromkeys(u.label for u in w.units)) or a.article
         version, state, printed, gaps = w.version, w.state, w.printed, list(w.unread)
+        notes = [told for u in w.units for told in u.open] if place.strict else []
     else:
         version, state, mark, unread = _version(act, day)
         if version is None:
             die(f"{act.id}: {unread or f'{mark}. See {act.link}'}", EXIT_UPSTREAM if unread else EXIT_NOT_FOUND, tool=TOOL)
-        label, gaps = "", list(version.text.doubts)
-        printed = "\n\n".join(_printed(place, u, _marks(act, u, version, day, 1)) for u in place.refine(act, version, list(version.text.units)))
+        label, gaps = "", [*version.text.doubts, *act.told(day)]
+        printed = "\n\n".join(_printed(place, u, [*([ALONE] if u.doubt or u.until > day else []), *_marks(act, u, version, day, 1)]) for u in place.refine(act, version, list(version.text.units)))
     # A change that the text of today lacks is no fault of the text of an older day.
-    lacks = act.missing if version is act.versions[-1] else {}
-    told = [*act.limits, *gaps, *lacks]
+    lacks = (act.missing if act.versions and version is act.versions[-1] else {}) | dict.fromkeys(notes, False)
+    told = [*act.limits, *gaps, *([act.before] if act.before and day < act.began else []), *lacks]
     for line in (*told, *([] if state == "in_force" else [state.replace("_", " ").upper()])):
         info(f"WARNING: {act.id}: {line}", tool=TOOL)
     text = version.text if version else None
-    head = [f"# {act.title}{f', {label}' if label else ''}", "", f"- **Act:** `{act.id}`", f"- **Citation URL:** {version.link if version else act.link}", f"- **Text of:** {_iso(day)}", f"- **Source:** {_law.CREDITS[place.code]}", *(f"- **WARNING:** {t}" for t in told)]
+    head = [f"# {act.title}{f', {label}' if label else ''}", "", f"- **Act:** `{act.id}`", f"- **Citation URL:** {version.link if version else act.link}", f"- **Text of:** {_iso(day)}", f"- **Source:** {_law.CREDITS[place.code]}", *([f"- **Read on:** {_read_on(place, text)}"] if place.name and text else []), *(f"- **WARNING:** {t}" for t in told)]
     write_artifact(
         a.out,
         safe_filename(f"{act.id}{f'_{a.article}' if a.article else ''}_asof_{day}.md"),

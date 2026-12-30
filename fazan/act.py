@@ -147,6 +147,10 @@ COUNTRIES = {
             "Sistema Nacional de Legislación Vigente (SINALEVI), Procuraduría General de la República de Costa Rica (https://sinalevi.go.cr). A consolidated text: the act itself is the one in La Gaceta.", "Spanish",
         ),
         Country(
+            "cl", "Chile", "cl/207436", "2", (".bcn.cl", ".leychile.cl"),
+            "Ley Chile – Biblioteca del Congreso Nacional (https://www.bcn.cl/leychile). A consolidated text without the notes of the Library, laid out again here: the act itself is the one in the Diario Oficial.", "Spanish",
+        ),
+        Country(
             "mx", "Mexico", "mx/lft", "76", (".diputados.gob.mx",),
             "Cámara de Diputados del H. Congreso de la Unión, Leyes Federales Vigentes (https://www.diputados.gob.mx/LeyesBiblio/). A compilation for information only (sólo de carácter informativo): the act itself is the one in the Diario Oficial de la Federación. Federal law only.", "Spanish",
         ),
@@ -374,6 +378,10 @@ _FORMS = (
     )),
     # A law of Costa Rica by the number of its record in SINALEVI, or its address there. The number of the law itself is not enough: decrees have theirs too.
     _Form("cr", "cr", _ALL, _as("cr"), re.compile(r"(?:cr/|https?://(?:www\.)?sinalevi\.go\.cr/ResultadosNormativa/Informacion\?(?:[^#\s]*&)?param1=)(?P<id>\d{1,7})(?:&[^#\s]*)?(?:#.*)?", re.I)),
+    # A law of Chile by the number of its record in Ley Chile (idNorma), or its address there. The number of the law itself is not enough: decrees have theirs too.
+    _Form("cl", "cl", _ALL, _as("cl"), re.compile(
+        r"(?:cl/|https?://(?:www\.)?(?:bcn\.cl/leychile|leychile\.cl)/(?:(?:consulta/)?navegar\?(?:[^#\s]*&)?idNorma|N\?(?:[^#\s]*&)?i)=)(?P<id>\d{1,9})(?:&[^#\s]*)?(?:#.*)?", re.I
+    )),
     # A federal law of Mexico by the name of its page at the Chamber of Deputies, which is mostly its abbreviation, or the address of that page.
     _Form("mx", "mx", _ALL, _as("mx", str.lower), re.compile(r"(?:mx/|https?://(?:www\.)?diputados\.gob\.mx/LeyesBiblio/ref/)(?P<id>[a-z][a-z0-9_]*)(?:\.htm)?(?:[?#].*)?", re.I)),
     # An Irish act by year and number, as its address on both sites has it: ie/2004/act/27 for No. 27 of 2004.

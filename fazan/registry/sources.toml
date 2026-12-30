@@ -749,6 +749,11 @@ names = ["SINALEVI", "Procuraduría General de la República de Costa Rica", "Co
 homepage = "https://sinalevi.go.cr"
 
 [[body]]
+id = "cl-law"
+names = ["Ley Chile", "Biblioteca del Congreso Nacional de Chile", "BCN Chile", "Chile", "Chilean", "Diario Oficial de Chile"]
+homepage = "https://www.bcn.cl/leychile"
+
+[[body]]
 id = "mx-law"
 names = ["Cámara de Diputados", "LeyesBiblio", "Leyes Federales de México", "Mexico", "Mexican", "México"]
 homepage = "https://www.diputados.gob.mx/LeyesBiblio/index.htm"
@@ -2470,6 +2475,16 @@ holds = "Laws of Costa Rica with the text after each change, and the day of star
 law = true
 automation = "allowed"
 checked = 2026-12-28
+
+[[source]]
+id = "cl/laws"
+bodies = ["cl-law"]
+url = "https://www.bcn.cl/leychile"
+command = "fazan search --in cl <words>, then fazan compare <number> <article>"
+holds = "Laws, codes, decrees and regulations of Chile in every version, with the days on which each was in force and the acts that changed each article. Needs a free key in LEYCHILE_API_KEY. Older laws that exist only as a PDF are not read"
+law = true
+automation = "allowed"
+checked = 2026-12-29
 
 [[source]]
 id = "mx/laws"
