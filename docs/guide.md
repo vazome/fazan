@@ -213,6 +213,8 @@ A command that saves a file ends with one line of JSON: the path, the state of t
 | `fazan law trademark` | Check trademark registers (EU, EU countries in TMview, Spain, France/WIPO, US single records; UK and WIPO in a browser) |
 | `fazan sources` | Look up the official command or URL for a body, or a law of another country (`find COUNTRY --law WORDS`); fetch a public document |
 | `fazan coi` | Country-of-origin reports (ecoi.net) |
+| `fazan law lei` | Companies with an LEI: register number, status, successor and parent companies, as of today |
+| `fazan law ted` | EU public procurement notices: search, and save one with later corrections and awards |
 | `fazan law open-data` | Data sets in the open data portals of the EU, of countries, of some regions and of a court of Brazil: search, show, save one file |
 | `fazan law treaty` | Whether a state is bound by a Hague convention or a UN treaty, and since when |
 | `fazan stats` | Official figures: Eurostat, INE, UNHCR, World Bank, OECD, IMF, ILO, UNdata, UN SDG, ECB, Bank of England, ONS (UK), BLS, US Census and BEA (US), Banco de España, Bundesbank, US Federal Reserve, Statistics Poland, the central bank of Türkiye, Japan's Statistics Dashboard, the EIA (US energy), Mexico's official gazette (dollar rate, UDI, TIIE), the offices of 13 more countries, and DBnomics (unofficial copies of ~90 offices). Use `<bank> rate` for one day's interest rate (`ecb`, `boe`, `bde`, `bundesbank`, `fed`, `tcmb`, `dof`), and `ecb fx` for euro exchange rates |

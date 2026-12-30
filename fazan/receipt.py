@@ -27,6 +27,7 @@ _EXPECTED: dict[str, Callable[[Any], bool]] = {
     "blocks_removed": lambda v: v == 0,
     "blocks_undated": lambda v: v == 0,
     "gaps": lambda v: v == [],
+    "told_later": lambda v: v == [],
     "unmerged_changes": lambda v: v == [],
     "corrigenda": lambda v: isinstance(v, list) and all(c.get("listed_in_text") for c in v),  # the text holds them
     "language_fallback": lambda v: v is None,
