@@ -110,8 +110,12 @@ _POLISH_MONTHS = "stycznia lutego marca kwietnia maja czerwca lipca sierpnia wrz
 _POLISH = re.compile(rf"\b(\d{{1,2}}) ({'|'.join(_POLISH_MONTHS)}) (\d{{4}})\b", re.I)
 
 
+# "2021년 1월 1일"
+_KOREAN = re.compile(r"(?<!\d)(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일")
+
+
 def dates_in(text: str) -> list[str]:
-    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Danish, Norwegian, Swedish, Finnish, Estonian, Czech, Slovak, Latvian, Polish, Turkish, Georgian, Armenian, Japanese or Chinese (years of the Republic), as YYYYMMDD."""
+    """Dates written out in English, Spanish, French, German, Dutch, Italian, Portuguese, Danish, Norwegian, Swedish, Finnish, Estonian, Czech, Slovak, Latvian, Polish, Turkish, Georgian, Armenian, Korean, Japanese or Chinese (years of the Republic), as YYYYMMDD."""
     text = text.replace(pdfium.UNSURE, "")  # a line end of a PDF can cut the name of a month
     estonian = {f"{before or after}{_ESTONIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for before, d, m, after in _ESTONIAN.findall(text) if before or after}
     czech = {f"{y}{_CZECH_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _CZECH.findall(text)}
@@ -120,7 +124,8 @@ def dates_in(text: str) -> list[str]:
     georgian = {f"{y}{GEORGIAN_MONTHS.index(m) + 1:02d}{int(d):02d}" for y, d, m in _GEORGIAN.findall(" ".join(text.split()))}
     polish = {f"{y}{_POLISH_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for d, m, y in _POLISH.findall(text)}
     armenian = {f"{y}{ARMENIAN_MONTHS.index(m.lower()) + 1:02d}{int(d):02d}" for y, m, d in _ARMENIAN.findall(text)}
-    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)} | estonian | czech | slovak | latvian | polish | georgian | armenian | japanese.dates(text))
+    korean = {f"{y}{int(m):02d}{int(d):02d}" for y, m, d in _KOREAN.findall(text)}
+    return sorted({f"{y}{MONTHS[m.lower()]:02d}{int(d):02d}" for d, m, y in re.findall(DATE, text, re.I)} | estonian | czech | slovak | latvian | polish | georgian | armenian | korean | japanese.dates(text))
 
 
 _US_MONTHS = "January February March April May June July August September October November December".split()

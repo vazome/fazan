@@ -734,6 +734,11 @@ names = ["e-Gov", "e-Gov法令検索", "Japan", "Japanese", "日本"]
 homepage = "https://laws.e-gov.go.jp"
 
 [[body]]
+id = "kr-law"
+names = ["Korean Law Information Center", "South Korea", "Korea", "Korean", "Republic of Korea", "국가법령정보센터", "법제처", "대한민국", "한국"]
+homepage = "https://www.law.go.kr"
+
+[[body]]
 id = "lv-law"
 names = ["Likumi.lv", "Latvia", "Latvian", "Latvija"]
 homepage = "https://likumi.lv"
@@ -2445,6 +2450,16 @@ holds = "Japanese acts, cabinet orders, ordinances and rules in Japanese, with e
 law = true
 automation = "allowed"
 checked = 2026-12-26
+
+[[source]]
+id = "kr/laws"
+bodies = ["kr-law"]
+url = "https://www.law.go.kr/"
+command = "fazan search --in kr <words>, then fazan compare <number> <article>"
+holds = "Acts, presidential decrees and ministerial rules of South Korea in Korean, each article as it stood on a day, back to the first text, with the rules on older cases of the acts that changed it. Names are searched in Korean only. When the official service fails, an unofficial copy is read and marked as one. No court rulings, no local ordinances, no notices of ministries"
+law = true
+automation = "allowed"
+checked = 2026-12-30
 
 [[source]]
 id = "lv/laws"

@@ -164,7 +164,7 @@ def is_national_law(url: str) -> bool:
 # Places that Fazan has no law of, though a part of their name is the name of one that it has.
 _OTHERS = (
     "New South Wales", "New Mexico", "Baja California", "British Virgin Islands", "British Indian Ocean Territory", "American Samoa", "US Virgin Islands",
-    "Dutch Caribbean", "Netherlands Antilles", "French Polynesia", "French Guiana", "Spanish Town", "Luxembourg Province", "Province of Luxembourg", "South Georgia",
+    "Dutch Caribbean", "Netherlands Antilles", "French Polynesia", "French Guiana", "Spanish Town", "Luxembourg Province", "Province of Luxembourg", "South Georgia", "North Korea",
 )
 # The countries of the registry whose law no command of ours compares.
 _BY_HAND = {"es": "Spain", "fr": "France", "it": "Italy", "hu": "Hungary", "ad": "Andorra", "uy": "Uruguay"}

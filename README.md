@@ -30,7 +30,7 @@ fazan setup
 
 **Coverage**
 
-- **Law compared by date:** Spain (including Catalan acts consolidated in BOE), the EU, the UK, Armenia, Australia, Austria, Belgium, Canada, Chile, Costa Rica, Czechia, Denmark, Estonia, Finland, Georgia, Gibraltar, Hong Kong, Japan, Latvia, Liechtenstein, Luxembourg, Malta, Monaco, the Netherlands, Poland, Portugal, Slovakia, Switzerland, Taiwan and the United States.
+- **Law compared by date:** Spain (including Catalan acts consolidated in BOE), the EU, the UK, Armenia, Australia, Austria, Belgium, Canada, Chile, Costa Rica, Czechia, Denmark, Estonia, Finland, Georgia, Gibraltar, Hong Kong, Japan, Latvia, Liechtenstein, Luxembourg, Malta, Monaco, the Netherlands, Poland, Portugal, Slovakia, South Korea, Switzerland, Taiwan and the United States.
 - **Laws of regions, by date:** the nine Austrian states, 20 Swiss cantons, Nordrhein-Westfalen and Sachsen, six Australian states and territories (Queensland, Victoria, Tasmania, South Australia, Western Australia, Northern Territory) and three Canadian provinces (Ontario, British Columbia, Manitoba).
 - **US states:** the statutes of Texas, Florida, Pennsylvania, California, Missouri, Utah, Iowa, Indiana, Connecticut, Minnesota, Virginia, Maryland, Louisiana, South Carolina, Delaware, Kansas, South Dakota, West Virginia, Oklahoma, Maine, Montana, Vermont, New York and the District of Columbia. About half of them by date, the others in today's text. For state agency rules, only Iowa is covered.
 - **Today's text only**, with how far back it is proven: Germany and Mexico (federal law), Bayern, the canton of Genève, Ireland (about 600 revised acts), Norway, Sweden and Turkey.
