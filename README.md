@@ -26,7 +26,7 @@ fazan setup
 - **The law on your dates.** A Madrid lease from February 2019 gets three years. Look it up today and you read five.
 - **Misquotes get blocked.** Change one word of the law and `fazan check` shows you where.
 - **Links to the source.** Every checked quote leads to the official text, with a copy saved on your computer.
-- **No subscription.** The law comes free from official sites. A few sources need a free API key: trademark registers, the laws of France, Chile and New York, US federal court search, US Census and BEA figures, and saving web pages to the Internet Archive.
+- **No subscription.** The law comes free from official sites. A few sources need a free API key: trademark registers, the laws and ordinary courts of France, the laws of Chile and New York, US federal court search, US Census and BEA figures, and saving web pages to the Internet Archive.
 
 **Coverage**
 

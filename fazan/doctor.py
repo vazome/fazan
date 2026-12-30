@@ -135,7 +135,7 @@ def _keys() -> Iterator[Finding]:
     wanted.append(("Wayback Machine Save Page Now", ARCHIVE_KEYS, "Free Internet Archive account: https://archive.org/account/s3.php"))
     wanted.append(("Search of US federal courts (GovInfo)", (us_lower.KEY,), us_lower.GET_KEY))
     wanted.append(("Laws of Chile (Ley Chile)", (cl.KEY,), cl.GET_KEY))
-    wanted.append(("Laws of France (Légifrance, on PISTE)", fr.KEYS, fr.GET_KEY))
+    wanted.append(("Laws of France (Légifrance) and its ordinary courts (JUDILIBRE), both on PISTE", fr.KEYS, f"{fr.GET_KEY}. For the courts do the same with JUDILIBRE"))
     wanted.append(("Laws of New York (Open Legislation)", (us_states_ny.KEY,), us_states_ny.GET_KEY))
     wanted.append(("More US labour statistics a day (BLS)", (stats_national.BLS_KEY,), f"Free (raises the daily limit from 25 to 500 requests): {stats_national.BLS_GET_KEY}"))
     wanted.append(("Figures of the US Census Bureau", (stats_census.KEY,), stats_census.GET_KEY))

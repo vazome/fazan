@@ -201,7 +201,7 @@ class TestRouting(EsCase):
         self.assertEqual(sources.find(f"https://{HOST}/recherche/shareFile/TA76/DTA_2399001_20240203")[0]["use"], "fazan law fr-courts text TA76/DTA_2399001_20240203")
         for name in ("Conseil d'État", "French administrative courts", "Tribunaux administratifs"):
             self.assertIn("fr-courts search", sources.find(name)[0]["use"], name)
-        self.assertEqual(sources.find("ECLI:FR:CCASS:2021:C100123")[0]["answer"], "PERSON")
+        self.assertIn("fazan law fr-judicial text", sources.find("ECLI:FR:CCASS:2021:C100123")[0]["use"])
         self.assertEqual(sources.find("France")[0]["source"], "fr/laws")
 
 

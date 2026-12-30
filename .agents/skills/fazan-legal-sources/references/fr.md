@@ -54,10 +54,29 @@ fazan law fr-courts text 24DA00814        # or an ECLI:FR:CE..., an id from the 
 
 ## What it does not cover
 
-- **The ordinary courts** (Cour de cassation, cours d'appel, tribunaux judiciaires), and the asylum court (CNDA). Say in the answer that they were not searched.
+- **The ordinary courts:** see the next part. **The asylum court** (CNDA): say in the answer that it was not searched.
 - **Older decisions:** those of interest are on [ArianeWeb](https://www.conseil-etat.fr/arianeweb/), which the user opens.
 - **Later steps:** the site does not say whether a decision was appealed, quashed or corrected. Search its number to find decisions that name it, and say what you could not check.
 - **The search is that of the site's own page** and is not documented. If its answers change, the command fails and does not say "not found".
+
+# Decisions of the ordinary courts (JUDILIBRE)
+
+Cour de cassation, appeal courts, tribunaux judiciaires, commercial courts (from 2025) and conseils de prud'hommes (from October 2026), from the open data of the Cour de cassation. Not every decision is in it.
+
+```bash
+fazan law fr-judicial search "dépôt de garantie restitution" --reasons
+fazan law fr-judicial search '"congé pour vente"' --court "CA Lyon" --from 20240101
+fazan law fr-judicial text 19-23.456          # or ECLI:FR:CCASS:..., the id from the search, the address on courdecassation.fr
+```
+
+- **Keys:** the same pair as for Légifrance. The user must also accept the terms of JUDILIBRE on PISTE and tick it in the application. "Refused the question" means that this is missing.
+- **Search:** without `--court` only the Cour de cassation. All words must be there, in any form and place. `--reasons` looks only where the court gives its own reasons, and leaves out older decisions. A phrase in quotation marks is looser than it seems.
+- **Numbers:** `19-23.456` belongs to the Cour de cassation alone. `21/01234` is used by every court: add `--court "CA Lyon"`, or choose from the list by court and day.
+- **Whose words:** Fazan adds a heading above each part that the court marks. Quote as the court only what stands under `Reasons of the court` or `Ruling`. The reasons first repeat the judgment under appeal ("Pour rejeter la demande, l'arrêt retient que ..."), and only then answer it ("En statuant ainsi ..."). Older decisions have no marks and print the pleas below the ruling.
+- **Later steps:** the tool names later decisions that the record knows, such as a decision that the Cour de cassation quashed. When it names none, that proves nothing.
+- **Summary and key words** (`note_by_editors`) are not the words of the court.
+- **People:** letters in brackets stand for names that the court took out. Never try to find out who it is. French law forbids to rate, compare or predict single judges from these decisions: refuse such a request.
+- **Say with a quotation** the court, its chamber or formation, the number and the day, and link the decision.
 
 # Conseil constitutionnel
 

@@ -24,7 +24,7 @@ import unicodedata
 from urllib import robotparser
 from urllib.parse import unquote, urlsplit
 
-from fazan import _law, at_courts, be_courts, const_courts, cz_courts, de_courts, eba_qa, ee_courts, efta_court, eu, fr_courts, hk_courts, icj, ie_courts, jp_courts, legalize, nl_courts, run_cli, se_courts, uk_tribunals, us_bia, us_cases, us_docs, us_ny_courts, us_scotus, us_state_courts, wipo_panels
+from fazan import _law, at_courts, be_courts, const_courts, cz_courts, de_courts, eba_qa, ee_courts, efta_court, eu, fr_courts, fr_judicial, hk_courts, icj, ie_courts, jp_courts, legalize, nl_courts, run_cli, se_courts, uk_tribunals, us_bia, us_cases, us_docs, us_ny_courts, us_scotus, us_state_courts, wipo_panels
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, now_iso, USER_AGENT, cached_get, die, info, rate_limit, safe_filename, write_artifact
 from fazan.args import Parser
 from fazan.pdfium import UNSURE
@@ -68,6 +68,8 @@ IDENTIFIERS = [
     # the supreme courts and the federal administrative court of Austria
     ("Austrian court", r"\d{1,2} ?O[BS](?:A|S)? ?\d{1,5}/\d\d ?[a-z]?|R[ao] ?\d{4}/\d\d/\d{4}|[GILW]\d{3} \d{7}-\d+(?:/\d+[EZ])?", "W101 2345895-1", "TOOL", 'fazan law at-courts text "{id}"'),
     ("ECLI", fr_courts.ECLI, "ECLI:FR:CECHR:2025:467982.20251024", "TOOL", "fazan law fr-courts text {id}"),
+    ("ECLI", fr_judicial.ECLI, "ECLI:FR:CCASS:2020:C300123", "TOOL", "fazan law fr-judicial text {id}"),
+    ("Cour de cassation (France)", fr_judicial.APPEAL, "19-23.456", "TOOL", "fazan law fr-judicial text {id}"),
     ("French appeal court", fr_courts.APPEAL_NUMBER, "22PA01234", "TOOL", "fazan law fr-courts text {id}"),
     ("Conseil constitutionnel", rf"{const_courts.FR_NUMBER}|{const_courts.FR_ECLI}", "2023-849 DC", "TOOL", 'fazan law const-courts text fr "{id}"'),
     ("ECLI", const_courts.IT_ECLI, "ECLI:IT:COST:2020:1", "TOOL", "fazan law const-courts text it {id}"),
@@ -326,6 +328,7 @@ def find(query: str) -> list[dict[str, Any]]:
             (de_courts.ADDRESS, "fazan law de-courts text {}"),
             (rf"^{at_courts.ADDRESS}", "fazan law at-courts text {}"),
             (fr_courts.ADDRESS, "fazan law fr-courts text {}"),
+            (fr_judicial.ADDRESS, "fazan law fr-judicial text {}"),
             (nl_courts.ADDRESS, "fazan law nl-courts text {}"),
             (const_courts.FR_ADDRESS, "fazan law const-courts text fr {}"),
             (const_courts.IT_ADDRESS, 'fazan law const-courts text it "{}"'),
