@@ -156,6 +156,12 @@ class TestWhatIsMissing(unittest.TestCase):
         self.assertIn("fazan new: something is missing. Add:\n", text)
         self.assertNotIn("Add all of this", text)
 
+    def test_options_that_came_as_one_word(self):
+        code, text = said(_capture(kit._main, ["fazan"]), "deadline", "--from 2026-01-10 --months 1 --regime eu")
+        self.assertEqual(code, 2)
+        self.assertIn("came as one word", text)
+        self.assertNotIn("something is missing", text)
+
     def test_a_wrong_choice_names_the_right_ones(self):
         code, text = said(stats.build_parser(), "unhcr", "FRA")
         self.assertEqual(code, 2)

@@ -267,6 +267,15 @@ class TestInfringements(Cli):
                 self.assertEqual((code, rows, files), (want, [], {}))
         self.assertEqual(self.infr("text", "2022/2158")[0], EXIT_USAGE)
 
+    def test_a_register_that_never_answers_is_asked_once_and_said_so(self) -> None:
+        def serve(request: httpx.Request) -> httpx.Response:
+            raise httpx.ReadTimeout("no answer", request=request)
+
+        code, rows, err, files = self.run_cli("infringements", "text", REF, serve=serve)
+        self.assertEqual((code, rows, files, len(self.asked)), (EXIT_UPSTREAM, [], {}, 1))
+        self.assertIn("seconds to answer", err)
+        self.assertIn("ReadTimeout", err)
+
     def test_search_sends_the_filters_the_register_really_applies(self) -> None:
         for args, want in (
             (["consumer", "--country", "ESP"], {"title": "consumer", "memberState": "ES"}),

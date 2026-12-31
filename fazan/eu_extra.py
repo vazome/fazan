@@ -292,6 +292,7 @@ def cmd_ep_text(a: argparse.Namespace) -> None:
 # ---------------- Commission infringement register ----------------
 
 INFR = "https://ec.europa.eu/implementing-eu-law/search-infringement-decisions/"
+INFR_WAIT_S = 45
 INFR_MAX = 200
 INFR_PAGE = 500
 _ISO3 = dict(
@@ -311,7 +312,11 @@ def _infr_post(path: str, query: dict[str, Any]) -> tuple[list[dict[str, Any]], 
         ok = isinstance(data, dict) and isinstance(data.get("totalRows"), int) and isinstance(data.get("records") or [], list)
         return None if ok else "an unknown answer format"
 
-    status, body, headers, url = cached_post_json(INFR + "api/" + path, query, headers={"Accept": "application/json"}, timeout=90.0, ttl_s=FRESH_S, min_interval_s=1.0, check=check, tool=TOOL)
+    # When it is out of order it takes the question and never answers. Asked again at once, it does the same.
+    info(f"asking the infringement register for {path}; it gets {INFR_WAIT_S} seconds to answer", tool=TOOL)
+    status, body, headers, url = cached_post_json(
+        INFR + "api/" + path, query, headers={"Accept": "application/json"}, timeout=float(INFR_WAIT_S), retries=0, ttl_s=FRESH_S, min_interval_s=1.0, check=check, tool=TOOL
+    )
     if status != 200:
         die(f"the infringement register answered HTTP {status} for {path}", EXIT_UPSTREAM, tool=TOOL)
     data = parse_json(body, "the infringement register", tool=TOOL)

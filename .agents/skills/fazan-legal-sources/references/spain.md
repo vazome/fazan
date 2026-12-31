@@ -1,7 +1,7 @@
 # Spain Law & Case Law
 - **BOE Consolidated Legislation & Daily Sumario (CLI):**
   - `fazan law boe search "<terms>"` (`--field titulo|texto`, `--from`, `--to`, `--raw`)
-  - `fazan law boe text <BOE-ID> [--as-of YYYYMMDD] [--article "10,66 ter" | --block ID] [--out ./sources]`
+  - `fazan law boe text <BOE-ID> [--as-of YYYYMMDD] [--article "10,66 ter" | --block ID,ID] [--out ./sources]`
     - Prefer `--article` over guessing `--block` (normalizes non-breaking spaces/accents and resolves against the full index). If the act has no consolidated version (metadata 404), `fazan law boe text` falls back to the original `diario_boe/xml.php` publication (rejecting `--as-of`/`--block`/`--article`). Check `estado_consolidacion` in the JSON output and any stderr warning if not `Finalizado`.
   - `fazan law boe index <BOE-ID> [--limit N]` · `meta <BOE-ID> [--analysis]` · `sumario YYYYMMDD`
   - **Point-in-time rule:** Always pass `--as-of YYYYMMDD` when analyzing historical decisions or past legal regimes—otherwise BOE returns today’s latest consolidated wording. Always record `act_status` and the **ELI** (`citation_url`).

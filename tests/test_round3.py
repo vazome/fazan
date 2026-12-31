@@ -302,11 +302,11 @@ class TestRound3(Case):
 
     # -- the final check of the round; the numbers are those of its findings
 
-    def eu(self, changing: dict[str, str], *, event: str = "20160101", versions: dict[str, list[dict[str, str]]] | None = None, texts: dict[str, str] | None = None, **events: str) -> dict:
+    def eu(self, changing: dict[str, str], *, event: str = "20160101", versions: dict[str, list[dict[str, str]]] | None = None, texts: dict[str, str] | None = None, article: str = "1", **events: str) -> dict:
         """`fazan law eu applicable` on an act changed by 32014L0052 before the event."""
         texts = {"02011L0092-20140515": "Article 1\nScope\nOne wording.\nArticle 2\nEntry into force\nIt shall enter into force in 2012.", **changing, **(texts or {})}
         versions = {"32011L0092": [{"cons_celex": "02011L0092-20140515", "date": "2014-05-15"}], **(versions or {})}
-        argv = ["eu", "applicable", "32011L0092", "--article", "1", "--event", f"facts={event}"]
+        argv = ["eu", "applicable", "32011L0092", "--article", article, "--event", f"facts={event}"]
         for name, day in events.items():
             argv += ["--event", f"{name}={day}"]
         with (
@@ -334,6 +334,38 @@ class TestRound3(Case):
             r = self.eu({"32014L0052": amends + harmless + end.format(*((3, 4) if harmless else (2, 3)))})
             self.assertEqual((r["decision"], r["gaps"]), ("same", []), harmless)
             self.assertIn("32014L0052", r["notes"][0])
+
+    def test_the_article_compared_is_one_of_the_act_and_whole(self) -> None:
+        text = "Article 1\nAct X is amended as follows:\n(1) Article 6 is replaced by the following:\nArticle 2\nWicks\nA wick shall be long.\n(2) Annex I is deleted.\n{}Article {}\nEntry into force\nIt shall enter into force in 2012.\nDone at Brussels, 1 May 2010."
+        r = self.eu({}, texts={"02011L0092-20140515": text.format("", 2)})
+        body = Path(r["path"]).read_text().partition(passages.RULES)[0]
+        self.assertNotIn("also prints articles", " ".join(r["gaps"]))
+        self.assertIn("(2) Annex I is deleted.", body)
+
+        r = self.eu({}, texts={"02011L0092-20140515": text.format("", 2)}, article="2")
+        self.assertIn("one of them has the number 2", " ".join(r["gaps"]))
+        self.assertNotIn("A wick shall be long.", Path(r["path"]).read_text().partition(passages.RULES)[0])
+
+    def test_where_an_article_stands(self) -> None:
+        def words(text: str, number: str) -> str:
+            found = eu_articles.find_article(text, number)
+            self.assertIsNotNone(found, number)
+            self.assertEqual((found.twin, found.inside), (None, ""), number)
+            return "\n".join(text.splitlines()[found.start : found.end])
+
+        end = "Done at Brussels, 1 May 2020."
+        for heading in ("SECTION 4\nRight to object", "CHAPTER II\nJURISDICTION\nSection 1\nGeneral provisions"):
+            act = f"Article 1\nScope\nOne.\nArticle 2\nData\nTwo.\n{heading}\nArticle 3\nObjecting\nThree.\n{end}"
+            self.assertEqual(words(act, "2"), "Article 2\nData\nTwo.", heading)
+        inserted = f"Article 1\nScope\nOne.\nArticle 1a\nMore\nOne a.\nArticle 2\nEntry\nTwo.\n{end}"
+        self.assertEqual((words(inserted, "1"), words(inserted, "1a")), ("Article 1\nScope\nOne.", "Article 1a\nMore\nOne a."))
+        # An act that writes another article into an older act, between its own 1 and 2.
+        amending = f"Article 1\nAct X is amended:\nArticle 5 is replaced:\nArticle 6\nInserted\nSix.\n;\n(2) more of article 1;\nArticle 2\nEntry into force\nTwo.\n{end}"
+        self.assertIn("(2) more of article 1;", words(amending, "1"))
+        self.assertEqual(words(amending, "2"), "Article 2\nEntry into force\nTwo.")
+        self.assertEqual(eu_articles.find_article(amending, "6").inside, "1")
+        self.assertIsNone(eu_articles.find_article(amending, "7"))
+        self.assertEqual((list(eu_articles.act_articles(amending)), list(eu_articles.act_articles(inserted))), (["1", "2"], ["1", "1a", "2"]))
 
     def test_1_own_articles_of_an_act_that_inserts_others(self) -> None:
         text = "Article 1\nAct X is amended:\nArticle 9a\nInserted\nArticle 9b\nInserted\nArticle 2\nOwn rule.\nArticle 3\nEntry\nDone at Brussels, 1 May 2020.\nANNEX\nArticle 1\nArticle 1\nArticle 12\nArticle 11"
@@ -829,7 +861,7 @@ class TestRound3(Case):
     def test_a_date_in_the_sentence_of_a_rule_of_the_same_act_claims_its_words(self) -> None:
         body = f"{passages.SECTION}20230501 (filed)\n\n### 32010L0001 Article 2\n{OLD}\n\n{passages.RULES}\n\n## 32010L0001\n\n### 02010L0001-20250101 Article 2\n{RULE}\n"
         name = _write_src(self.dir, "app.md", f"# x\n\n---\n\n{body}", {
-            "kind": "comparison", "id": "32010L0001", "lang": "ENG", "article": "2", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261222", "events": self.events,
+            "kind": "comparison", "id": "32010L0001", "lang": "ENG", "article": "2", "version_or_as_of": "applicable", "edition": passages.edition("eu"), "today": "20261222", "events": self.events,
             "decision": "choose", "act_status": {"filed": "in_force", "today": "in_force"}, "rules_found": 1, "changing_acts": [], "gaps": [], "retrieved_at": NOW}).name
         dated = _write_src(self.dir, "act.md", f"# x\n\n---\n\nArticle 1\nx\nArticle 2\n{OLD}\n", {
             "celex": "32010L0001", "lang": "ENG", "act_status": "in_force", "amended": False, "requested_as_of": "20230501", "language_fallback": None, "corrigenda": []}).name

@@ -348,6 +348,11 @@ def _eu_identity(celex: str, base_celex: str, dated: str, doc: Any) -> str:
     labelled = f"({year}/{n}/" in text[:2000] or re.search(
         rf"\bC/{year}/{n}(?!\d)" + (rf"|\({year}\) ?{n}(?!\d)" if celex.startswith("5") else ""), text[:500]
     )
+    # The summary above a judgment names the acts it is about before its own case, "In Case C-123/30". A provisional text has no CELEX number.
+    if (court := celex[5]) in "CTF" and celex.startswith("6"):
+        cases = _numbers(doc, rf"(?<!\w){court}\s?[-\u2010-\u2013]\s?(\d{{1,5}}/\d\d)(?!\d)")
+        if cases and int(cases[0].partition("/")[0]) == n and cases[0].partition("/")[2] == year[2:]:
+            return "confirmed" if right_date else "unconfirmed"
     # A corrigendum may show its own Official Journal number first.
     if labelled or forms & set(found[: 2 if "R(" in celex else 1]):
         return "confirmed" if right_date else "unconfirmed"

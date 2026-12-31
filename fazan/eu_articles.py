@@ -3,7 +3,7 @@ which cases it applies. CELLAR gives these texts without any mark for an article
 from __future__ import annotations
 
 import re
-from typing import Iterable
+from typing import Iterable, NamedTuple
 
 from fazan._law import DAY, LATIN, LIMIT, ORDINAL
 from fazan.passages import FOOTNOTES
@@ -120,8 +120,14 @@ def articles(text: str) -> dict[str, str]:
 
 
 def own_articles(text: str) -> dict[str, str]:
-    """The articles of an act that amends others. Those it inserts elsewhere stand between its own and break the count
-    from the start, so this counts down from the last one."""
+    """The articles of an act that amends others."""
+    own, lines = _own_lines(text), text.splitlines()
+    return articles(text) if own is None else {number: "\n".join(lines[a:b]) for number, (a, b) in own.items()}
+
+
+def _own_lines(text: str) -> dict[str, tuple[int, int]] | None:
+    """Article number -> (first line, line after its last) of an act that amends others. The articles it inserts elsewhere stand between
+    its own and break the count from the start, so this counts down from the last one. None when the count stops too early."""
     lines = text.splitlines()
     end = max((i for i, line in enumerate(lines) if re.match(r"(?:Done at|Hecho en|Fait à)\b", line.strip())), default=len(lines))
     heads = []
@@ -141,10 +147,46 @@ def own_articles(text: str) -> dict[str, str]:
                 break
     counted = {start for start, _ in article_lines(text).values()} & {i for i, _ in heads}
     if not own or max(counted, default=0) > own[-1][0]:
-        return articles(text)  # an article is missing, so the count from the end stopped too early
+        return None  # an article is missing, so the count from the end stopped too early
     end = next((i for i in range(own[-1][0], end) if re.match(r"(?:ANNEXE?|ANEXO|Done at|Hecho en|Fait à)\b|" + FOOTNOTES, lines[i].strip())), end)
     ends = [i for i, _ in own[1:]] + [end]
-    return {str(number): "\n".join(lines[i:stop]) for (i, number), stop in zip(own, ends)}
+    return {str(number): (i, stop) for (i, number), stop in zip(own, ends)}
+
+
+class Found(NamedTuple):
+    """Where an article stands in a text: its first line and the line after its last."""
+
+    start: int
+    end: int
+    twin: int | None = None  # the first line of the other article with this number, when two have it
+    inside: str = ""  # the article of this act that writes this one into another act
+
+
+def act_articles(text: str) -> dict[str, tuple[int, int]]:
+    """Article number -> (first line, line after its last) of the articles that are this act's own, in the order of the text."""
+    found = {n: find_article(text, n) for n in {**article_lines(text), **(_own_lines(text) or {})}}
+    return dict(sorted(((n, (f.start, f.end)) for n, f in found.items() if f and f.twin is None and not f.inside), key=lambda kv: kv[1]))
+
+
+def find_article(text: str, asked: str) -> Found | None:
+    """The article with this number. One with a `twin` or `inside` another cannot be given as the article of this act."""
+    number, places, own = article_name(asked), article_lines(text), _own_lines(text)
+    place = places.get(number)
+    if own is None or not number.isdigit():  # an inserted article such as 5a is not counted in `own`
+        return Found(*place) if place else None
+    if number not in own:
+        if place is None:
+            return None
+        return Found(*place, inside=next((n for n, (a, b) in own.items() if a < place[0] < b), "") or "another")
+    start, stop = own[number]
+    if place and place[0] != start:
+        return Found(*place, twin=start)
+    if place:
+        after = min((a for a, _ in places.values() if a > start), default=None)
+        inserted = after is not None and not next(n for n, (a, _) in places.items() if a == after).isdigit()
+        if after is None or after >= stop or inserted:
+            return Found(*place)
+    return Found(start, _before_heading(text.splitlines(), start, stop))  # the articles printed in it belong to another act
 
 
 def in_english(own: Iterable[str], english: Iterable[str]) -> dict[str, str]:

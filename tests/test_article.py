@@ -219,6 +219,14 @@ class Command(unittest.TestCase):
         self.assertIn("two articles have the number 3", err)
         self.assertNotIn("A wick shall be long.", out)
 
+    def test_an_article_before_the_heading_of_a_chapter_is_no_second_one(self) -> None:
+        chapters = EU.replace("\nArticle 3\n", "\nCHAPTER II\nFINAL PROVISIONS\nArticle 3\n")
+        self.assertNotEqual(chapters, EU)
+        with mock.patch(f"{__name__}.EU", chapters):
+            code, out, err = self.ask("eu", "32030L0001", "--article", "2")
+        self.assertEqual((code, out[:3]), (0, ["Article 2", "Light", "A lantern shall burn at night."]), err)
+        self.assertNotIn("CHAPTER II", out)
+
     def test_an_eu_text_in_a_language_whose_articles_are_not_known(self) -> None:
         code, _, err = self.ask("eu", "32030L0001", "--article", "2", "--lang", "DEU")
         self.assertEqual((code, self.runs), (_http.EXIT_USAGE, []))

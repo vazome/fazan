@@ -42,7 +42,7 @@ def parse_events(values: list[str]) -> dict[str, str]:
         name, sep, day = value.partition("=")
         name = name.strip()
         if name == "today":
-            die("--event today is not needed: today is always compared", EXIT_USAGE, tool=_law.TOOL)
+            die(f"leave out {value!r}: today is always compared, and no date of a case can have the name `today`", EXIT_USAGE, tool=_law.TOOL)
         if not sep or not re.fullmatch(r"[\w-]+", name):
             die(f"--event must be name=YYYY-MM-DD, such as application=2025-03-01, got {value!r}", EXIT_USAGE, tool=_law.TOOL)
         if name in events:

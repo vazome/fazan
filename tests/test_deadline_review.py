@@ -117,6 +117,11 @@ class TestDeadline(unittest.TestCase):
                 (f'The deadline expires at midnight on 20 September 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-20"),
                 (f'The withdrawal period ends on 20 September 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-20"),
                 (f'You must withdraw no later than 20 September 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-20"),
+                (f'You must act no later than 20 September 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-20"),
+                (f'You have to tell the seller by 20 September 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-20"),
+                (f'The appeal must be lodged on or before 20 September 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-20"),
+                (f'Debes actuar a más tardar el 20 de septiembre de 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-20"),
+                (f'Vous devez agir au plus tard le 20 septembre 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-20"),
                 (f'Deadline: 2026-09-20 [deadline](sources/{saved[0].name}).\n', "2026-09-20"),
                 (f'The deadline ends 20 September 2026 [deadline](sources/{saved[0].name}).\n', "2026-09-20"),
                 (f'The deadline is 20 September [deadline](sources/{saved[0].name}).\n', "2026-09-20"),
@@ -166,6 +171,10 @@ class TestDeadline(unittest.TestCase):
                 f'You tried to withdraw on 10 September 2026, too late: "Last day: Monday 7 September 2026 (2026-09-07)." [deadline](sources/{saved[0].name}).\n',
                 f'The appeal lodged on 10 September 2026 was late: "Last day: Monday 7 September 2026 (2026-09-07)." [deadline](sources/{saved[0].name}).\n',
                 f'This version of the rule applies until 31 December 2026; "Last day: Monday 7 September 2026 (2026-09-07)." [deadline](sources/{saved[0].name}).\n',
+                f'You must act no later than 7 September 2026: "Last day: Monday 7 September 2026 (2026-09-07)." [deadline](sources/{saved[0].name}).\n',
+                f'You must act before 8 September 2026: "Last day: Monday 7 September 2026 (2026-09-07)." [deadline](sources/{saved[0].name}).\n',
+                f'The seller must refund you by 21 September 2026: "Last day: Monday 7 September 2026 (2026-09-07)." [deadline](sources/{saved[0].name}).\n',
+                f'You must keep the goods until 30 September 2026: "Last day: Monday 7 September 2026 (2026-09-07)." [deadline](sources/{saved[0].name}).\n',
                 f'That refund is due by 15 September 2026; "Last day: Monday 7 September 2026 (2026-09-07)." [deadline](sources/{saved[0].name}).\n',
             ):
                 with self.subTest(ok_prose=ok_prose[:50]):

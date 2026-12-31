@@ -13,6 +13,7 @@ from lxml import etree
 from fazan import _law, applicable, boe
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, cached_get, die, run_memo, with_ctx
 from fazan.applicable import Comparison
+from fazan.args import Once
 from fazan.passages import ANNULLED, BOE_NOTE, COURTS, NO_RULES, RULES, SECTION, judgments, read, rulings
 
 _BOE_START = re.compile(
@@ -638,5 +639,5 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
 def add_parser(sub: Any) -> None:
     p = applicable.add_parser(sub, "Which wording applied to a case: compares dated events and prints the transitional rules", comparison)
     p.add_argument("id", help="BOE ID, e.g. BOE-A-1995-25444")
-    p.add_argument("--article", help="Article number, title, or short block alias (e.g. 248, dt5, df7; optional for non-consolidated diario acts)")
-    p.add_argument("--block", help="Exact BOE block ID, e.g. a248 or df-7")
+    p.add_argument("--article", action=Once, help="Article number, title, or short block alias (e.g. 248, dt5, df7; optional for non-consolidated diario acts)")
+    p.add_argument("--block", action=Once, help="Exact BOE block ID, e.g. a248 or df-7")

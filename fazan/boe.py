@@ -453,6 +453,10 @@ def _resolve_boe_articles(blocks: list[dict[str, Any]], spec: str, boe_id: str) 
             candidates |= {f"articulo {norm}", f"art {norm}"}
         if norm in ("unico", "articulo unico"):
             candidates.add("articulo unico")
+        if kind := re.fullmatch(r"(?:disposicion )?(transitoria|final|adicional|derogatoria) (\d{1,2})", norm):
+            norm = f"d{kind[1][0] if kind[1] != 'derogatoria' else 'd'}{kind[2]}"
+        if named := re.fullmatch(r"(dt|df|da|dd|transitoria|final|adicional|derogatoria)[-\s]([a-z]+(?: [a-z]+)?)", norm):  # DF cuarta, transitoria decimotercera
+            candidates.add(f"{_DISP_PREFIX.get(named[1]) or f'disposicion {named[1]}'} {named[2]}")
         dm = re.fullmatch(r"(dt|df|da|dd)[-\s]?(\d{1,2}|unica)?", norm)
         if dm:
             prefix = _DISP_PREFIX[dm[1]]
@@ -642,10 +646,12 @@ def _write_boe_consolidated_artifact(
             hints = [
                 f"{b.get('id')} ({b.get('titulo')})"
                 for b in idx_blocks
-                if norm_b and (norm_b in _normalize_boe_title(str(b.get("id") or "")) or norm_b.lstrip("a") in _normalize_boe_title(str(b.get("titulo") or "")))
+                if norm_b and (norm_b.replace("-", "") in _normalize_boe_title(str(b.get("id") or "")).replace("-", "") or norm_b.lstrip("a") in _normalize_boe_title(str(b.get("titulo") or "")))
             ][:5]
             if hints:
                 hint_s = f" Try --article or one of: {', '.join(hints)}"
+            elif re.fullmatch(r"(?:dt|df|da|dd)-?\d{1,2}", norm_b):
+                hint_s = f" That is a short name and no ID: use --article {norm_b}"
         except SystemExit:
             pass
         die(f"BOE block not found: {path}.{hint_s}", EXIT_NOT_FOUND, tool=TOOL)
@@ -741,6 +747,9 @@ def _write_boe_consolidated_artifact(
 def cmd_boe_text(a: argparse.Namespace) -> None:
     if a.block and a.article:
         die("Specify either --block or --article, not both", EXIT_USAGE, tool=TOOL)
+    wanted = dict.fromkeys(b.strip() for given in a.block or [] for b in given.split(",") if b.strip())
+    if a.block and not wanted:
+        die("--block needs the ID of a block", EXIT_USAGE, tool=TOOL)
     as_of = _law.day_asked(a.as_of) if a.as_of else None
     if as_of and a.all_versions:
         die("--all-versions prints every wording and cannot be combined with --as-of", EXIT_USAGE, tool=TOOL)
@@ -855,7 +864,8 @@ def cmd_boe_text(a: argparse.Namespace) -> None:
             _write_boe_consolidated_artifact(a, meta, as_of=as_of, block_id=str(blk["id"]))
         return
 
-    _write_boe_consolidated_artifact(a, meta, as_of=as_of, block_id=a.block)
+    for block in wanted or [None]:
+        _write_boe_consolidated_artifact(a, meta, as_of=as_of, block_id=block)
 
 
 def cmd_boe_index(a: argparse.Namespace) -> None:

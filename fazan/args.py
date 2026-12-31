@@ -15,6 +15,15 @@ FEW = 15  # so many choices are explained one by one; more are only named
 _WORDS = {"id": "its number or code, as `search` gives it", "query": "the words to look for", "words": "the words to look for"}
 
 
+class Once(argparse.Action):
+    """An option that takes one value. argparse would keep the last of several and say nothing."""
+
+    def __call__(self, parser: argparse.ArgumentParser, namespace: argparse.Namespace, values: Any, option_string: str | None = None) -> None:
+        if getattr(namespace, self.dest, None) is not None:
+            parser.error(f"{option_string} is given twice, and one run takes only one: run the command once for each")
+        setattr(namespace, self.dest, values)
+
+
 class Parser(argparse.ArgumentParser):
     typed: list[str] = []
 
@@ -29,10 +38,18 @@ class Parser(argparse.ArgumentParser):
         return super().parse_known_args(args, namespace)
 
     def error(self, message: str) -> NoReturn:
-        lines = self._missing(message) or self._unknown(message)
+        lines = self._one_word() or self._missing(message) or self._unknown(message)
         if not lines:
             super().error(message)
         self.exit(2, "\n".join([*lines, "", f"More: {self.prog} --help", ""]))
+
+    def _one_word(self) -> list[str]:
+        """Several options that a shell passed on as one word, as zsh does with a variable: `fazan deadline $options`."""
+        known = {o for a in self._actions for o in a.option_strings}
+        glued = next((w for w in self.typed if w.startswith("--") and w.split()[0] in known and len(w.split()) > 1), "")
+        if not glued:
+            return []
+        return [f"{self.prog}: {glued!r} came as one word, with its spaces inside.", "Write each option and each value apart, without quotation marks around them all. In zsh, a variable that holds several is split only as ${=name}."]
 
     def _missing(self, message: str) -> list[str]:
         m = re.fullmatch(r"the following arguments are required: (.+)", message, re.S)

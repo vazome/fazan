@@ -756,6 +756,14 @@ _PERIOD_WORD_RE = re.compile(r"\b(?:periods?|plazos?|d[eé]lais?)\b", re.I)
 # - Tight imperative filing/notice instructions with `by`/`before`/`on or before`/`no later than`/`until`
 _NO_START_CROSS = r"(?:(?!\b(?:desde|starts?|started|begins?|began|empieza|comienza|inicia|pero|but|as\s+the)\b)[^.;\n])"
 _OPT_ADV = r"(?:\s+(?:therefore|thus|now|actually|por\s+tanto|entonces))?"
+# "You must act no later than 9 September": what the reader has to do, with any verb, or what must be filed, and the last day for it.
+# Not "before", because "act before 8 September" is right when the last day is the 7th, nor "until", which also tells how long to go on with something.
+# What somebody else has to do ("the seller must refund you by ...") can have another time limit, and is only shown as another date.
+_YOU_HAVE_TO = (
+    r"\b(?:you\s+(?:must|should|have\s+to|need\s+to)|must\s+be\s+(?:filed|lodged|submitted|sent|made|brought|received|given|exercised)"
+    r"|debes|deber[aá]s|tienes\s+que|usted\s+(?:debe|deber[aá]|tiene\s+que)|deb(?:e|er[aá])\s+(?:presentar|enviar|interponer|ejercer|ser\s+presentad)\w*|vous\s+dev(?:ez|rez))\b"
+)
+_AT_THE_LATEST = r"(?:no\s+later\s+than|not\s+later\s+than|at\s+the\s+latest\s+(?:on|by)|on\s+or\s+before|by|a\s+m[aá]s\s+tardar\s+el|como\s+(?:muy\s+tarde|m[aá]ximo)\s+el|au\s+plus\s+tard\s+le)"
 _STRONG_DEADLINE_AFTER = re.compile(
     rf"\b(?:deadlines?|last day|final day|time limits?|plazos?|vencimientos?|último día|ultimo dia|d[eé]lais?|date limite)\s*(?:of|:)\s*{_OPT_WEEKDAY}({_DATE_TOKEN})\b"
     rf"|\b(?:deadlines?|last day|final day|time limits?|withdrawal\s+period|appeal\s+period|limitation\s+period|grace\s+period|right\s+to\s+(?:withdraw|appeal|claim|file)|plazos?|vencimientos?|último día|ultimo dia|d[eé]lais?|date limite)\b"
@@ -764,7 +772,8 @@ _STRONG_DEADLINE_AFTER = re.compile(
     rf"{_OPT_WEEKDAY}({_DATE_TOKEN})\b"
     rf"|\b(?:expires?|expired|lapses?)\s+(?:(?:at\s+\w+\s+)?on\s+)?{_OPT_WEEKDAY}({_DATE_TOKEN})\b"
     rf"|\b(?:must\s+(?:file|submit|send|appeal|respond|withdraw)|(?:file|submit|send)\s+(?:the\s+|your\s+)?(?:notice|claim|appeal|application|withdrawal|form))\s+"
-    rf"(?:on\s+or\s+before|no\s+later\s+than|by|before|until)\s+{_OPT_WEEKDAY}({_DATE_TOKEN})\b",
+    rf"(?:on\s+or\s+before|no\s+later\s+than|by|before|until)\s+{_OPT_WEEKDAY}({_DATE_TOKEN})\b"
+    rf"|{_YOU_HAVE_TO}{_NO_START_CROSS}{{0,40}}?\b{_AT_THE_LATEST}\s+{_OPT_WEEKDAY}({_DATE_TOKEN})\b",
     re.I,
 )
 _STRONG_DEADLINE_BEFORE = re.compile(
