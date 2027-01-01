@@ -584,6 +584,10 @@ def cmd_eu_text(a: argparse.Namespace) -> None:
             f"NOT THE WORDING OF {iso_cutoff}: {wanted} has no {lang3} text (languages: {wanted_langs}); "
             f"this is {target_celex}" + (", an older version" if consolidated_on else ", the act as first published")
         )
+    if not as_of and target_celex == base_celex and amended:
+        notes.insert(0, f"NOT TODAY'S WORDING: this is the act as first published, and later acts amended it, so its words and dates can have changed. Add --as-of {iso_cutoff} for the law of today, or the date of the case")
+    elif not as_of and target_celex == base_celex and amended is None and base_celex.startswith("3") and not corrigendum:
+        notes.insert(0, f"CHECK: the search for acts that amended {base_celex} failed, and this is the act as first published")
     if consolidated_on:
         version_tag = f"consolidated:{consolidated_on}"
     elif corrigendum:

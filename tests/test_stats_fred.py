@@ -207,7 +207,7 @@ class NothingIsKeptTest(FredCase):
     def test_no_other_command_keeps_a_page_of_fred(self) -> None:
         page = Path(self.out) / "page.html"
         page.write_text("<html>Kites Sold</html>")
-        refused = ("https://fred.stlouisfed.org/series/KITES", "https://api.stlouisfed.org/fred/series?series_id=KITES", "https://alfred.stlouisfed.org/series?seid=KITES", "https://geofred.stlouisfed.org/",
+        refused = ("https://fred.stlouisfed.org/series/KITES", "https://api.stlouisfed.org/fred/series?series_id=KITES", "https://alfred.stlouisfed.org/series?seid=KITES", "https://geofred.stlouisfed.org/", "https://fred.stlouisfed.org./series/KITES",
                    "https://research.stlouisfed.org/fred2/series/KITES", "https://web.archive.org/web/2026/https%3A%2F%2Ffred.stlouisfed.org/series/KITES")
         with mock.patch.object(_http, "make_client", side_effect=AssertionError("asked")), mock.patch.dict(os.environ, {"IA_S3_ACCESS_KEY": "a", "IA_S3_SECRET_KEY": "b"}):
             for url in refused:
@@ -218,7 +218,7 @@ class NothingIsKeptTest(FredCase):
                     self.assertEqual(stop.exception.code, _http.EXIT_UPSTREAM)
                     self.assertIn("terms of FRED", err.getvalue())
         self.assertFalse((Path(self.out) / "sources").exists())
-        for url in ("https://www.stlouisfed.org/about-us", "https://research.stlouisfed.org/wp/2020-001", "https://fred.example.org/"):
+        for url in ("https://www.stlouisfed.org/about-us", "https://research.stlouisfed.org/wp/2020-001", "https://fred.example.org/", "https://fred.stlouisfed.org.example.org/"):
             self.assertEqual(sources.never_kept(url), "")
 
     def test_the_day_in_st_louis(self) -> None:

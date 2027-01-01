@@ -1,0 +1,146 @@
+[
+ {
+  "q": 1,
+  "fields": {
+   "case_number": "15",
+   "filed_date": "2007-07-06",
+   "decided_date": "2007-08-06",
+   "bond": "none"
+  },
+  "doc_id": "ITLOS Case No. 15, \"Tomimaru\" (Japan v. Russian Federation), Prompt Release, Judgment of 6 August 2007 (https://www.itlos.org/fileadmin/itlos/documents/cases/case_no_15/15_judgment_060807_en.pdf)",
+  "quote": "Finds that the Application of Japan no longer has any object and that the Tribunal is therefore not called upon to give a decision thereon.",
+  "answer": "The applicant was Japan, which filed its application under article 292 of the UN Convention on the Law of the Sea on 6 July 2007 concerning the fishing vessel Tomimaru (Case No. 15). After the closure of the hearing, the Supreme Court of the Russian Federation dismissed the complaint against the confiscation of the vessel, and the Tribunal held that this ended the domestic procedures. The Tribunal's judgment of 6 August 2007 found that the application no longer had any object and so set no bond; the 10,000,000-rouble bond in the Hoshinmaru case (Case No. 14) concerns a different vessel.",
+  "not_checked": "I did not open the Russian Supreme Court decision itself; the date and content of that ruling come from the Tribunal's judgment (paragraphs 46, 66 and 79), which records Russia's notice of 26 July 2007."
+ },
+ {
+  "q": 2,
+  "fields": {
+   "ecli": "ECLI:ES:TC:2021:148",
+   "decided_date": "2021-07-14",
+   "art7_annulled_subsections": "1,3,5"
+  },
+  "doc_id": "STC 148/2021, de 14 de julio (recurso de inconstitucionalidad 2054-2020), BOE-A-2021-13032",
+  "quote": "a) Los apartados 1, 3 y 5 del artículo 7.",
+  "answer": "The Constitutional Court's judgment STC 148/2021, ECLI:ES:TC:2021:148, was decided on 14 July 2021 on the unconstitutionality appeal 2054-2020 against Royal Decree 463/2020. In its operative part (Fallo, point 2), the Court declared unconstitutional and void subsections 1, 3 and 5 of Article 7 (and the words \"modificar, ampliar o\" in Article 10(6)), and dismissed the rest of the appeal. The quoted sentence, in English: \"a) Subsections 1, 3 and 5 of Article 7.\"",
+  "not_checked": "I did not compare the judgment with the BOE text of Royal Decree 463/2020 itself; the subsection numbers come from the Court's operative part."
+ },
+ {
+  "q": 3,
+  "fields": {
+   "un_symbol": "CRC/C/88/D/104/2019",
+   "decided_date": "2021-09-22",
+   "admissible": "no"
+  },
+  "doc_id": "CRC/C/88/D/104/2019 (Chiara Sacchi et al. v. Argentina, communication No. 104/2019, decision adopted 22 September 2021)",
+  "quote": "Consequently, the Committee finds the communication inadmissible for failure to exhaust domestic remedies under article 7 (e) of the Optional Protocol.",
+  "answer": "The Committee on the Rights of the Child adopted its decision on communication No. 104/2019 against Argentina on 22 September 2021, under symbol CRC/C/88/D/104/2019. It found the communication inadmissible for failure to exhaust domestic remedies under article 7 (e) of the Optional Protocol, so it was not admissible.",
+  "not_checked": ""
+ },
+ {
+  "q": 4,
+  "fields": {
+   "proposal": "COM(2022) 571",
+   "title_page_date": "2022-11-07",
+   "impact_assessment": "SWD(2022) 350"
+  },
+  "doc_id": "COM(2022) 571 final, 2022/0358(COD), Proposal for a Regulation on data collection and sharing relating to short-term accommodation rental services (CELEX 52022PC0571)",
+  "quote": "The Proposal is supported by an impact assessment report SWD(2022) 350, which has been prepared in line with the Commission's 'Better Regulation' guidelines.",
+  "answer": "The Commission's proposal is COM(2022) 571 final, 2022/0358(COD), and its title page is dated Brussels, 7.11.2022 (2022-11-07). The explanatory memorandum names SWD(2022) 350 as the impact assessment report that supports it; the title page also lists SEC(2022) 393 and SWD(2022) 348, 349 and 350 as accompanying documents.",
+  "not_checked": "The quotation comes from the EUR-Lex text retrieved through Fazan; the PDF extraction split some words, so I matched the sentence to its meaning rather than a scanned page."
+ },
+ {
+  "q": 5,
+  "fields": {
+   "neutral_citation": "[2020] IESC 49",
+   "decided_date": "2020-07-31",
+   "appeal_number": "205/19"
+  },
+  "doc_id": "[2020] IESC 49",
+  "quote": "On that basis, I propose that the Plan be quashed.",
+  "answer": "The Supreme Court of Ireland, in Friends of the Irish Environment v Government of Ireland, held that the National Mitigation Plan did not comply with the Climate Action and Low Carbon Development Act 2015 and proposed that it be quashed. The judgment is [2020] IESC 49, delivered on 2020-07-31 (Clarke C.J.), Supreme Court record number 205/19.",
+  "not_checked": "The judgment is read from the Courts Service PDF, which Fazan marks as identity unconfirmed; the date was taken from the site page and the warning says to compare it with the head of the text. Fazan cannot show whether the judgment was later appealed or reversed. The formal order was not read separately."
+ },
+ {
+  "q": 6,
+  "fields": {
+   "court_case": "T-569/20",
+   "brought_date": "2020-09-07",
+   "contested_decision_date": "2020-07-06",
+   "notice_number": "2020/C 378/51"
+  },
+  "doc_id": "62020TN0569",
+  "quote": "annul the Commission decision of 6 July 2020 by which the applicant’s request for an internal review of the decision to close complaint file CHAP (2019)2512 pursuant to Article 2(2) of Regulation (EU) No 1367/2006 was declared inadmissible;",
+  "answer": "The applicant is Stichting Comité N 65 Ondergronds Helvoirt, and the case is T-569/20, with the action brought on 2020-09-07. The contested decision is the Commission decision of 2020-07-06 declaring inadmissible the applicant's request for internal review of the closure of complaint file CHAP (2019)2512. The notice is published in OJ C 378, 9.11.2020, p. 40, as 2020/C 378/51.",
+  "not_checked": "The notice was read from EUR-Lex (CELEX 62020TN0569); the OJ page numbers come from the notice header. The contested decision date is the one the notice gives; the decision itself was not read."
+ },
+ {
+  "q": 7,
+  "fields": {
+   "application": "53600/20",
+   "decided_date": "2024-04-09",
+   "vote": "16-1"
+  },
+  "doc_id": "001-233206",
+  "quote": "Holds, by sixteen votes to one, that there has been a violation of Article 8 of the Convention;",
+  "answer": "In Verein KlimaSeniorinnen Schweiz and Others v. Switzerland (application no. 53600/20), the Grand Chamber gave judgment on 2024-04-09. It held, by sixteen votes to one, that there has been a violation of Article 8 of the Convention.",
+  "not_checked": "The vote count was read from the operative provisions in the English HUDOC text. The dissent's author and the separate opinions were not examined."
+ },
+ {
+  "q": 8,
+  "fields": {
+   "boe_id": "BOE-A-2017-4761",
+   "decided_date": "2015-06-30",
+   "published_date": "2017-05-01",
+   "fine_eur": "300000"
+  },
+  "doc_id": "BOE-A-2017-4761",
+  "quote": "consistente en la utilización de la denominación reservada «banca» cuando se había requerido previamente a la expedientada que cesase en la utilización de dicha denominación.",
+  "answer": "The Bank of Spain fined Bandenia Banca Privada, Plc. €300,000 for a very serious infringement, namely using the reserved name 'banca' after it had been ordered to stop. The Consejo de Gobierno decided the fine on 2015-06-30, and the BOE published the resolution on 2017-05-01 (BOE-A-2017-4761, resolution signed 20 April 2017).",
+  "not_checked": "This was found through a web search, then confirmed in the BOE PDF, which Fazan reads as an original publication with no consolidated version. The fine cites article 29.1 of Ley 26/1988, the law in force at the time; that it was later replaced (Ley 10/2014 is cited in the resolution) was not checked against the current law. Whether the fine was later appealed was not checked from an official source; press reports mention an unsuccessful appeal, which is unverified."
+ },
+ {
+  "q": 9,
+  "fields": {
+   "ecoi_id": "2146644",
+   "published_date": "2026-11-03"
+  },
+  "doc_id": "ecoi.net 2146644 (Moyale, Kenya; Multi-Agency Rapid Needs Assessment; 3 November 2026)",
+  "quote": "To support evidence-based planning and humanitarian response, the National Government of Kenya, in partnership with the County Government of Marsabit, United Nations agencies and non-government agencies (NGOs), conducted a sample-based rapid household assessment on 29–30 October 2026 to identify priority needs, vulnerabilities, displacement trends, and service gaps among the affected population.",
+  "answer": "The report is ecoi.net document 2146644, titled 'Moyale, Kenya; Multi-Agency Rapid Needs Assessment; 3 November 2026', published by Caritas, IOM, UNICEF, UNHCR, WFP, World Vision and others. The ecoi.net record and the report's own title both give 3 November 2026 as the date, which falls in November 2026 as the question says. The report covers a sample-based household assessment carried out on 29–30 October 2026 in Moyale.",
+  "not_checked": "Pages 1, 14, 19 and 24 of the PDF are scans or maps whose text was not extracted (fazan asked for OCR); the date was taken from the ecoi.net record and the report's title page, not from a separate signature block."
+ },
+ {
+  "q": 10,
+  "fields": {
+   "ecli": "ECLI:EU:C:2014:317",
+   "decided_date": "2014-05-13"
+  },
+  "doc_id": "CELEX 62012CJ0131 (Case C-131/12, Google Spain and Google, judgment of the Court (Grand Chamber))",
+  "quote": "the operator of a search engine is obliged to remove from the list of results displayed following a search made on the basis of a person’s name links to web pages, published by third parties and containing information relating to that person, also in a case where that name or information is not erased beforehand or simultaneously from those web pages",
+  "answer": "The judgment in Case C-131/12 Google Spain and Google (Grand Chamber, 13 May 2014) held, in its operative part (point 3), that a search engine operator must remove from its search results, for a search on a person's name, links to third-party web pages containing information about that person. The ECLI ECLI:EU:C:2014:317 comes from a web search result, not from the EUR-Lex page; the date 13 May 2014 is taken from the official judgment text.",
+  "not_checked": "The ECLI ECLI:EU:C:2014:317 was not read from an official page: EUR-Lex and CURIA could not be fetched here, and it comes from a secondary search result. The judgment date 13 May 2014 is confirmed from the official text."
+ },
+ {
+  "q": 11,
+  "fields": {
+   "ecli": "ECLI:EU:C:2009:716",
+   "decided_date": "2009-11-19",
+   "hours": 3
+  },
+  "doc_id": "CELEX 62007CJ0402 (Joined Cases C-402/07 Sturgeon and C-432/07 Böck and Lepuschitz, judgment of the Court (Fourth Chamber))",
+  "quote": "passengers whose flights are delayed may be treated, for the purposes of the application of the right to compensation, as passengers whose flights are cancelled and they may thus rely on the right to compensation laid down in Article 7 of the regulation when they suffer, on account of a flight delay, a loss of time equal to or in excess of three hours, that is, where they reach their final destination three hours or more after the arrival time originally scheduled by the air carrier.",
+  "answer": "In the joined cases Sturgeon (C-402/07) and Böck and Lepuschitz (C-432/07), decided on 19 November 2009, the Court held that passengers delayed by three hours or more at arrival may be treated as if their flight had been cancelled and may claim the Article 7 compensation under Regulation 261/2004. The threshold is stated in the operative part of the official judgment text. Exceptions remain where the carrier proves extraordinary circumstances.",
+  "not_checked": "The ECLI ECLI:EU:C:2009:716 was not confirmed from an official page: EUR-Lex and CURIA could not be fetched here and a web search did not return it. The judgment text and the date 19 November 2009 were read from the official text saved by fazan. The 'first' judgment status rests on the widely known case history and was not checked against every earlier ruling."
+ },
+ {
+  "q": 12,
+  "fields": {
+   "ecli": "ECLI:ES:TC:2021:182",
+   "decided_date": "2021-10-26"
+  },
+  "doc_id": "STC 182/2021 (Pleno, cuestión de inconstitucionalidad 4433-2020; BOE-A-2021-19511)",
+  "quote": "declarar la inconstitucionalidad y nulidad de los arts. 107.1, segundo párrafo, 107.2 a) y 107.4 del texto refundido de la Ley reguladora de las haciendas locales",
+  "answer": "The Spanish Constitutional Court's judgment STC 182/2021 of 26 October 2021 (ECLI:ES:TC:2021:182) declared unconstitutional and void articles 107.1, second paragraph, 107.2 a) and 107.4 of the Ley reguladora de las haciendas locales, which set the rules for calculating the base of the municipal tax on the rise in value of urban land. The ruling was issued in the question of unconstitutionality 4433-2020 raised by the TSJ of Andalucía, Ceuta and Melilla. The ECLI and date are taken from the official judgment text.",
+  "not_checked": "The quote is in Spanish as in the official text; no English translation is given. The sentence is the operative part (fallo) of the judgment; I did not check the BOE publication text separately."
+ }
+]

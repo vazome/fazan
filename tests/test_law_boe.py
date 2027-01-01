@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -260,6 +261,22 @@ class TestBoeInForce(unittest.TestCase):
             boe.cmd_boe_text(ns)
             rec = json.loads(out.getvalue())
             return rec, Path(rec["path"]).read_text(encoding="utf-8"), err.getvalue()
+
+    def test_a_later_wording_of_one_provision_is_told(self) -> None:
+        meta = {"vigencia_agotada": "N", "fecha_vigencia": "19930227"}
+        for today, how in (("20260101", "--all-versions"), ("29990102", "--as-of 2999-01-01")):
+            with mock.patch.object(_law, "_today8", return_value=today):
+                self.assertIn(f"these words change on 2999-01-01, and a day that they set can move with it. Read the later wording too: {how}\n", self._run_text(meta, as_of="20200101")[2])
+        for quiet in ({"all_versions": True}, {"block": None}):
+            self.assertNotIn("these words change on", self._run_text(meta, **quiet)[2])
+
+    def test_a_whole_act_names_the_final_provisions_that_change_later(self) -> None:
+        meta, two = {"vigencia_agotada": "N", "fecha_vigencia": "20150101"}, _version("20150101", "el 2 de octubre") + _version("20200805", "el 2 de abril")
+        xml = _boe_xml("".join(f"<bloque id='{i}' titulo='{t}'>{two}</bloque>" for i, t in (("a1", "Artículo 1"), ("df", "Disposición final séptima"))))
+        for asked, told in ({"as_of": "20200115"}, True), ({}, False):
+            with mock.patch.object(sys.modules[__name__], "_boe_xml", return_value=xml):
+                err = self._run_text(meta, block=None, **asked)[2]
+            self.assertEqual("change later, and a day that they set can move with them: Disposición final séptima (2020-08-05). Read" in err, told, err)
 
     def test_every_block_asked_for_is_saved(self) -> None:
         def saved(*typed: str) -> list[str]:

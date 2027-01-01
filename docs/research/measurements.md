@@ -14,7 +14,7 @@ All of it on 23 to 25 December 2026, with invented cases. Runs were few and most
 | Second reader | Found 20 of 20 planted errors, questioned at most 3 of 20 correct sentences | One run; planted errors are cleaner than real ones |
 | `fazan check` alone | Stopped 8 of 27 planted errors | Before the present warnings were added |
 
-**29 December 2026, the large test:** 43 questions with known answers, seven models, with and without Fazan, scored by program. Fazan helped the cheap model Haiku a lot, made GPT-6 Luna worse at quoting, and did not make strong models more right on well-known laws. See [the benchmark results](../benchmarks.md).
+**29 December 2026, the large test:** 43 questions with known answers, seven models, with and without Fazan, scored by program. Fazan helped the cheap model Haiku a lot, made GPT-6 Luna worse at quoting (corrected on 1 January 2027: now about the same as without Fazan), and did not make strong models more right on well-known laws. See [the benchmark results](../benchmarks.md).
 
 The limit of 10 to 25 quoted lines in the part "The words of the law" came after the small test below.
 

@@ -118,11 +118,11 @@ Write your answer in `answer.md`, put the `Cite:` link from `compare` right afte
 
 On 29 December 2026, seven models got 43 questions with known answers, once without and once with Fazan. Both sides could search the web. A program checked that the facts, the document and a word-for-word quote were all right.
 
-<a href="https://github.com/vazome/fazan/blob/main/docs/benchmarks.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-answers-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-answers.svg" alt="43 questions, each asked once without and once with Fazan. Right answers and cost: Haiku 5.5 from 25 to 40, $1.19 to $0.44. Gemini 4 Neon from 38 to 43, $3.50 to $5.04. GPT-6.3 Astra from 42 to 43, $2.85 to $4.03. Opus 5.6 42 both times, $5.83 to $6.13. Sonnet 5.6 43 both times, $2.89 to $3.08. GPT-6.2 Sol 42 both times, $1.71 to $2.01. GPT-6 Luna from 35 to 28, $0.09 to $0.14: 5 right only with Fazan, 12 only without." width="720"></picture></a>
+<a href="https://github.com/vazome/fazan/blob/main/docs/benchmarks.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-answers-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-answers.svg" alt="43 questions, each asked once without and once with Fazan. Right answers and cost: Haiku 5.5 from 25 to 40, $1.19 to $0.44. Gemini 4 Neon from 38 to 43, $3.50 to $5.04. GPT-6.3 Astra from 42 to 43, $2.85 to $4.03. Opus 5.6 42 both times, $5.83 to $6.13. Sonnet 5.6 43 both times, $2.89 to $3.08. GPT-6.2 Sol 42 both times, $1.71 to $2.01. GPT-6 Luna from 35 to 34, $0.09 to $0.11: 4 right only with Fazan, 5 only without." width="720"></picture></a>
 
 - **Haiku, a cheap model, gained most:** 15 more right answers for about a third of the cost.
 - **Strong models were right almost every time without Fazan.** With it they cost more.
-- **Luna got worse.** Its facts were as good, but it joined separate sentences into one quote.
+- **Luna stayed about the same:** 35 right without Fazan, 34 with it.
 
 We wrote the questions and the answers ourselves, and the test is small. Costs leave out web search fees, which change the result for some models: see the [full report](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md#cost-and-time).
 

@@ -96,8 +96,8 @@ Two rulings that BOE ties to no article were not opened [open point](sources/<fi
 ```
 
 - Double quotation marks and lines that begin with `>` are read as quotations from a source: do not use them for names of forms, notes or emphasis.
-- Quote word for word (`[...]` for a gap) and put each quotation **right beside its own link**, in the same sentence. Paraphrase without quotation marks.
-- The quotation must carry **every point of its sentence**: who, number, condition, exception, may or must. Otherwise quote more, split the sentence, or say it is your own conclusion.
+- **One quotation is one unbroken passage of one text**, word for word. Never join two passages in one pair of marks: give each its own quotation, or write `[...]` where words between them are left out. Where only one fits, take the whole sentence that decides, with its number or date. Put each quotation **right beside its own link**, in the same sentence. Paraphrase without quotation marks.
+- The quotation must carry **every point of its sentence**: who, number, condition, exception, may or must. Otherwise add a second quotation, split the sentence, or say it is your own conclusion.
 - After `#`: the name of the date (or `today`), `rule`, `gap-...`, `annulment`, or `copy` for a copy from a web archive. Judgments and other documents need nothing after the file name.
 
 ## 6. Check, and check again later

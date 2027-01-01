@@ -767,6 +767,16 @@ _YOU_HAVE_TO = (
     r"|(?<![\w,)”»\"] )\bdeb(?:e|er[aá])\s+[^\W\d_]+[aei]r(?:l[aeo]s?)?\b|\b(?:consumidora?|compradora?|interesad[oa]|recurrente)\s+deb(?:e|er[aá])\b"
     r"|\bvous\s+dev(?:ez|rez)\b(?!\s+pas\b)|\bdoi(?:t|vent)\s+[eê]tre\s+(?:d[eé]pos|introdui|form|pr[eé]sent|envoy|exerc)\w*)"
 )
+# "You have until 9 September", "you can withdraw up to 9 September": the reader's own last day, with no duty in it. After "can", only what has
+# a last day by law, because "you can keep using it until 9 September" has none. "The seller has until ..." is somebody else's.
+_YOU_CAN_UNTIL = (
+    r"(?:\b(?:you|the\s+(?:consumer|buyer|tenant|appellant|applicant))\s+(?:still\s+|only\s+)?(?:have|has|had)\s+(?:only\s+|time\s+)?(?:until|up\s+to|till)"
+    r"|\byou\s+(?:can|may|could)\s+(?:still\s+|only\s+)?(?:withdraw|appeal|cancel|claim|complain|object|file|lodge|submit|apply|sue)\b(?:(?!\b(?:and|but|or|if|as\s+the)\b)[^.,;\n]){0,60}?"
+    r"\b(?:until|till|up\s+to|by|no\s+later\s+than|on\s+or\s+before)(?:\s+and\s+including)?"
+    r"|(?<!\bno )\b(?:tienes|dispones|usted\s+(?:tiene|dispone)|(?:consumidora?|compradora?|interesad[oa]|recurrente)\s+(?:tiene|dispone))\s+(?:de\s+)?(?:plazo\s+|tiempo\s+)?hasta\s+el"
+    r"|(?<!\bno )\b(?:puedes|usted\s+puede|(?:consumidora?|compradora?|interesad[oa]|recurrente)\s+puede)\s+(?:desistir|recurrir|reclamar|apelar|impugnar|demandar|presentar|interponer|ejercer)\b(?:(?!\b(?:y|pero|o|si)\b)[^.,;\n]){0,60}?\bhasta\s+el"
+    r"|\bvous\s+(?:avez|disposez)\s+jusqu['’]au|\bvous\s+pouvez\s+(?:vous\s+r[eé]tracter|faire\s+appel|contester|r[eé]clamer)\b[^.,;\n]{0,60}?\bjusqu['’]au)"
+)
 # Between the two, nobody else may begin to have a duty: "You must send it back, and the seller must refund you by ...".
 _SAME_DUTY = r"(?:(?!\b(?:must|shall|will|has\s+to|have\s+to|debe|deber[aá]|doit|devra|desde|as\s+the)\b)[^.;\n])"
 _NOT_AFTER = r"(?:no\s+later\s+than|not\s+later\s+than|at\s+the\s+latest\s+(?:on|by)|on\s+or\s+before|a\s+m[aá]s\s+tardar\s+el|como\s+(?:muy\s+tarde|m[aá]ximo)\s+el|au\s+plus\s+tard\s+le)"
@@ -780,7 +790,8 @@ _STRONG_DEADLINE_AFTER = re.compile(
     rf"|\b(?:must\s+(?:file|submit|send|appeal|respond|withdraw)|(?:file|submit|send)\s+(?:the\s+|your\s+)?(?:notice|claim|appeal|application|withdrawal|form))\s+"
     rf"(?:on\s+or\s+before|no\s+later\s+than|by|before|until)\s+{_OPT_WEEKDAY}({_DATE_TOKEN})\b"
     rf"|{_YOU_HAVE_TO}(?:{_SAME_DUTY}{{0,120}}?\b{_NOT_AFTER}|{_SAME_DUTY}{{0,40}}?\bby)\s+{_OPT_WEEKDAY}({_DATE_TOKEN})\b"
-    rf"|\byou\s+(?:must|should)\s+not\b{_SAME_DUTY}{{0,80}}?\blater\s+than\s+{_OPT_WEEKDAY}({_DATE_TOKEN})\b",
+    rf"|\byou\s+(?:must|should)\s+not\b{_SAME_DUTY}{{0,80}}?\blater\s+than\s+{_OPT_WEEKDAY}({_DATE_TOKEN})\b"
+    rf"|{_YOU_CAN_UNTIL}\s+{_OPT_WEEKDAY}({_DATE_TOKEN})\b",
     re.I,
 )
 _STRONG_DEADLINE_BEFORE = re.compile(

@@ -162,6 +162,16 @@ class EuTextTest(CliCase):
             self.assertEqual(told(words), [])
             self.assertIn("not found", told(words.replace("sunset", "midnight"))[0]["problem"])
 
+    def test_an_amended_act_without_a_day_is_not_taken_for_the_law_of_today(self) -> None:
+        for amended, told in ((True, "NOT TODAY'S WORDING: this is the act as first published"), (None, "CHECK: the search for acts that amended 32011L0083 failed"), (False, "")):
+            with self.subTest(amended=amended), mock.patch.object(eu, "_eu_amended", return_value=amended):
+                code, rec, err, _ = self.eu("32011L0083", {"32011L0083": self.DIRECTIVE}, langs={})
+                self.assertEqual(code, 0, err)
+                text = Path(rec["path"]).read_text(encoding="utf-8")
+                for shown in (err, text):
+                    self.assertEqual("as first published" in shown, bool(told), shown)
+                    self.assertIn(told, shown)
+
     def test_wrong_page_exits_4_and_is_not_cached(self) -> None:
         code, rec, err, _ = self.eu("32011L0083", {"32011L0083": page("Service unavailable")}, langs={})
         self.assertEqual((code, rec, self.cached), (EXIT_UPSTREAM, None, b""))
@@ -184,7 +194,8 @@ class EuTextTest(CliCase):
         self.assertEqual([c["celex"] for c in rec["corrigenda"]], list(langs))
         for text in (err, saved):
             self.assertIn("32011L0083R(02) (2016-07-23); other languages only: 32011L0083R(01) (2015-02-05: ELL)", text)
-        _, rec, err, saved = self.eu("32011L0083", {"32011L0083": self.DIRECTIVE}, langs={})
+        with mock.patch.object(eu, "_eu_amended", return_value=False):
+            _, rec, err, saved = self.eu("32011L0083", {"32011L0083": self.DIRECTIVE}, langs={})
         self.assertEqual((rec["corrigenda"], "WARNING" in err + saved), ([], False))
 
     def test_failed_corrigenda_lookup_is_stated(self) -> None:
