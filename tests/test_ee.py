@@ -106,7 +106,7 @@ class Ee(CountryCase):
         self.assertIn(RULE, rules)
         self.assertIn(STARTS, rules)
         self.assertNotIn("kuuskümmend", rules, "what the act changed is no rule")
-        self.assertIn(f'"{RULE}"', kit.describe(self.dir, {**record, "path": self.file(record)}, set()), "a rule is shown in whole sentences: the year in \"2020. aasta\" ends none")
+        self.assertIn(f'"{RULE}"', kit.describe(self.dir, {**record, "path": self.file(record)}, {}), "a rule is shown in whole sentences: the year in \"2020. aasta\" ends none")
         file, days = self.file(record), ("2010-01-01", "2022-01-01")
         rule = f'"{RULE}" [§ 20]({file}#rule).'
         self.assertEqual(self.check(f'"{OLD}" [§ 4]({file}#day1). {rule}', *days), "passed ")

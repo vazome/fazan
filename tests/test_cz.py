@@ -428,5 +428,5 @@ class Czech(CountryCase):
         record, _ = self.compare("2015-01-01", "2021-01-01")
         (self.dir / "sources").mkdir(exist_ok=True)
         lines = (self.dir / self.file(record)).read_text(encoding="utf-8").partition("\n---\n")[2].splitlines()
-        shown = "\n".join(kit._rules({**record, "path": self.file(record)}, lines, passages.read("\n".join(lines)), set()))
+        shown = "\n".join(kit._rules({**record, "path": self.file(record)}, lines, passages.read("\n".join(lines)), {}, False))
         self.assertIn(f'"{RULE}"', shown, "a sentence does not end at the day of a date")

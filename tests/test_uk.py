@@ -125,7 +125,7 @@ class Uk(unittest.TestCase):
         self.site[f"{CHANGER}/section/2"] = page(CHANGER, provision("section-2", "This Act binds the Crown."), title="Harbours Act 2020")
         self.site[f"{ACT}/section/4"] = self.site[f"{ACT}/section/4"].replace(b"</CitationSubRef>);", b'</CitationSubRef>, <CitationSubRef URI="http://www.legislation.gov.uk/id/ukpga/2020/9/section/2">s. 2</CitationSubRef>);')
         record, _ = self.compare("2010-01-01")
-        shown = kit.describe(self.dir, {**record, "path": f"sources/{Path(str(record['path'])).name}"}, set())
+        shown = kit.describe(self.dir, {**record, "path": f"sources/{Path(str(record['path'])).name}"}, {})
         main, _, other = shown.partition("Other rules")
         self.assertIn("Section 4", main)
         self.assertIn(SAVING, main)

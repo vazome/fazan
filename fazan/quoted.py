@@ -1,0 +1,138 @@
+"""Compare quotations with the texts saved in a folder: `fazan quotes`. It needs no case, and it asks no site.
+
+It says where the words stand and on which dates they were the law, or which words of the law come nearest. Whether the sentence
+supports what is said with it is not checked, and neither is the choice between two wordings."""
+from __future__ import annotations
+
+from collections.abc import Iterator
+from difflib import SequenceMatcher
+import json
+from pathlib import Path
+import re
+import sys
+from typing import Any
+
+from fazan import passages, quotes
+from fazan.stored import Problem, load_manifest, read_source
+
+NAMES = re.compile(r"quot|sentence|cita|zitat|passage|verbatim", re.I)  # of the fields of a JSON file that hold quotations
+NEAR = 0.6  # of the words in common: below this a passage says something else
+
+
+def asked(given: list[str]) -> list[str]:
+    """The quotations: each argument is one, or a file of them. `-` reads the standard input."""
+    found: list[str] = []
+    for word in given:
+        path = Path(word)
+        if word == "-":
+            found += in_text(sys.stdin.read())
+        elif len(word) < 250 and "\n" not in word and path.is_file():
+            text = path.read_text(encoding="utf-8")
+            found += in_text(text, json_file=path.suffix in (".json", ".jsonl"))
+        else:
+            found.append(word)
+    return list(dict.fromkeys(f for f in found if f.strip()))
+
+
+def in_text(text: str, *, json_file: bool = False) -> list[str]:
+    if json_file or text.lstrip()[:1] in ("[", "{"):
+        try:
+            return list(_strings(json.loads(text)))
+        except ValueError:
+            pass  # a draft can begin with a bracket too
+    return [words for *_, words, short in quotes._read_quotes(quotes._pin_links(text)[0]) if not short]
+
+
+def _strings(value: Any, named: bool = False) -> Iterator[str]:
+    if isinstance(value, str) and named:
+        yield value
+    elif isinstance(value, dict):
+        for name, inner in value.items():
+            yield from _strings(inner, named or bool(NAMES.search(name)))
+    elif isinstance(value, list):
+        for inner in value:
+            yield from _strings(inner, named)
+
+
+def _texts(folder: Path) -> list[tuple[str, str, dict[str, Any]]]:
+    """(file, its text, its record) of everything saved here. A file that was changed by hand is left out, and told."""
+    out = []
+    for name in load_manifest(folder):
+        if (folder / name).suffix != ".md" or not (folder / name).is_file():
+            continue
+        try:
+            body, record = read_source(folder / name)
+        except Problem as problem:
+            print(f"NOT READ {name}: {problem}", file=sys.stderr)
+            continue
+        above = len((folder / name).read_text(encoding="utf-8").splitlines()) - len(body.splitlines())  # our header: the line numbers are those of the file
+        out.append((name, body, {**record, "above": above}))
+    return out
+
+
+def _place(name: str, body: str, record: dict[str, Any], line: int) -> tuple[str, str]:
+    """(the provision and the dates of its wording, the file and line)"""
+    here = passages.at(passages.read(body), line)
+    act = here.act or str(record.get("celex") or record.get("id") or name)
+    title = re.sub(r"^### (?:\S+ — )?", "", here.heading).partition(" [")[0]
+    title = re.sub(rf"^(?:{re.escape(act)}|0\d{{4}}[A-Z]\d{{4}}-\d{{8}})\s+", "", title)
+    called = {day: event for event, day in {**(record.get("events") or {}), "today": record.get("today")}.items()}
+    days = ", ".join(f"{called.get(d, '')} {d[:4]}-{d[4:6]}-{d[6:]}".strip() for d in here.days)
+    return f"{act}{f', {title}' if title else ''}{passages.plain_marks(here.heading)}" + (f", compared for {days}" if days else ""), f"{name} line {record['above'] + line + 1}"
+
+
+def look(quote: str, texts: list[tuple[str, str, dict[str, Any]]]) -> tuple[bool, list[str]]:
+    """(whether the words stand in a saved text, what to say about them)"""
+    found: dict[str, str] = {}
+    why = ""
+    for name, body, record in texts:
+        try:
+            for line in quotes.locate_all(body, quote):
+                found.setdefault(*_place(name, body, record, line))
+        except Problem as problem:
+            why = why if str(problem).startswith("not found") else str(problem)
+    if found:
+        return True, [f"{where}, {at}" for where, at in found.items()]
+    if why:
+        return False, [why]
+    near = nearest(quote, texts)
+    return False, near or ["no saved text has words like these: fetch the law first, or it says something else"]
+
+
+def nearest(quote: str, texts: list[tuple[str, str, dict[str, Any]]]) -> list[str]:
+    """The passage that shares most words with a quotation that is not there, and the words that differ."""
+    wanted = quotes.flat(quote).split()
+    bag = set(w.lower() for w in wanted)
+    best: tuple[float, str, str, dict[str, Any], int, list[str]] | None = None
+    for name, body, record in texts:
+        for n, line in enumerate(body.splitlines()):
+            words = quotes.flat(line).split()
+            if not words or line.startswith("#") or len(bag & {w.lower() for w in words}) < NEAR * len(bag):
+                continue
+            pairs = SequenceMatcher(None, wanted, words, autojunk=False).get_matching_blocks()
+            share = sum(p.size for p in pairs) / len(wanted)
+            if best is None or share > best[0]:
+                real = [p for p in pairs if p.size]
+                before, after = (real[0].a, len(wanted) - real[-1].a - real[-1].size) if real else (0, 0)  # words at its ends that differ
+                best = (share, name, body, record, n, words[max(0, real[0].b - before) : real[-1].b + real[-1].size + after] if real else [])
+    if best is None or best[0] < NEAR:
+        return []
+    _, name, body, record, line, words = best
+    changes = [f"{' '.join(wanted[a:b]) or '(nothing)'!r} is {' '.join(words[c:d]) or '(nothing)'!r} there" for op, a, b, c, d in SequenceMatcher(None, wanted, words, autojunk=False).get_opcodes() if op != "equal"]
+    where, at = _place(name, body, record, line)
+    return [f"nearest: {where}, {at}", *(f"  {c}" for c in changes[:6]), f"  there: \"{' '.join(words)[:600]}\""]
+
+
+def report(given: list[str], folder: Path) -> tuple[list[str], int]:
+    """(lines to print, how many quotations are not there)"""
+    texts = _texts(folder)
+    out, missing = [], 0
+    for n, quote in enumerate(wanted := asked(given), 1):
+        there, said = look(quote, texts)
+        missing += not there
+        out.append(f"{n} {'FOUND word for word' if there else 'NOT FOUND'}: \"{quotes.flat(quote)[:70]}{'...' if len(quotes.flat(quote)) > 70 else ''}\"")
+        out += [f"    {line}" for line in said[:6 if there else 9]]
+    if not wanted:
+        return ["No quotation found in what was given. Give the words themselves, or a file with quotations in quotation marks."], 1
+    out.append(f"{len(wanted) - missing} of {len(wanted)} stand word for word in the texts of {folder}/." + ("" if missing else " Whether each supports its claim is for the reader."))
+    return out, missing

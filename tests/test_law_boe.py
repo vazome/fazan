@@ -420,6 +420,13 @@ class TestBoeInForce(unittest.TestCase):
         self.assertIn("fechado", body)
         self.assertIn("CHECK: newer wording published 20260218", body)
         self.assertEqual(counts["undated"], 1)
+        # In October 2026 two decrees of one day changed Article 10 of the rent act from two days on. BOE put both into one wording without a date,
+        # and the older wording was printed alone, as "the same words as before".
+        self.assertIn("sinfecha", body)
+        self.assertIn("no effective date in BOE data, published 20260218", body)
+        self.assertEqual(body.count("CHECK: newer wording"), 1, "only the older wording needs the warning")
+        body, _ = boe._extract_boe_xml(_boe_xml("<bloque id='n'>" + dated + _version("", "sinfecha", "20260218") + "</bloque>"), as_of="20260101")
+        self.assertNotIn("sinfecha", body, "before its publication it cannot have applied")
         _, counts = boe._extract_boe_xml(_boe_xml("<bloque id='n'>" + dated + _version("", "sinfecha", "20000518") + "</bloque>"))
         self.assertEqual(counts["undated"], 0)
 

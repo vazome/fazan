@@ -235,3 +235,13 @@ def read(body: str) -> tuple[Passage, ...]:
 
 def at(passages: tuple[Passage, ...], line: int) -> Passage:
     return next(p for p in reversed(passages) if p.start <= line)
+
+
+def plain_marks(heading: str) -> str:
+    """What the brackets of a heading say, in plain words."""
+    marks = re.search(r"\[(.*)\]", heading)
+    if not marks:
+        return ""
+    plain = marks[1].replace("vigente desde", "in force since").replace("norma BOE", "written by BOE").replace("new wording from", "a newer wording starts on").replace("original diario publication", "as first published").replace("publicada", "published")
+    plain = re.sub(r"text of the act on \d{8}", "the law on this day; the source does not tell since when", plain)
+    return " [" + re.sub(r"\b(\d{4})(\d\d)(\d\d)\b", r"\1-\2-\3", plain) + "]"

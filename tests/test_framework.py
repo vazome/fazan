@@ -172,7 +172,7 @@ class TestApplicable(Case):
             with mock.patch("fazan.applicable.RECENT", limit):
                 r = self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", "5", "--event", "filed=2026-06-01")
             self.assertEqual((r["decision"], r["recent"], bool(r["rules_found"])), ("same", recent, bool(recent)))
-            shown = kit.describe(self.dir, {**r, "path": Path(r["path"]).name}, set())
+            shown = kit.describe(self.dir, {**r, "path": Path(r["path"]).name}, {})
             self.assertEqual((RULE in shown, "add its date and compare again" in shown), (bool(recent),) * 2)
 
     def test_a_later_start_in_the_acts_own_rules_is_never_the_same(self) -> None:

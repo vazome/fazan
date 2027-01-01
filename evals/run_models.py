@@ -29,9 +29,10 @@ import time
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from evals import gate, official, paired  # noqa: E402
+from fazan import doctor  # noqa: E402
 from evals.agent_logs import CLAUDE, CODEX, HOME, limit, login, no_answers, used  # noqa: E402
 
-KIT = HOME / ".cache" / "fazan-kit"  # the version under test: made by kit(), outside every hidden folder
+KIT = HOME / ".cache" / f"fazan-kit{os.getenv('FAZAN_EVAL_KIT', '')}"  # the version under test: made by kit(), outside every hidden folder. Two versions at a time need two names
 SKILLS = ("fazan-legal-research", "fazan-legal-sources", "fazan-web-archives")
 EFFORT = "medium"
 SETUP = "lean-1"  # raise it when the sandbox or what it hides changes: sessions of another setup are never reused or scored together
@@ -52,6 +53,9 @@ def kit() -> None:
     shutil.rmtree(KIT, ignore_errors=True)
     KIT.mkdir(parents=True)
     shutil.copytree(ROOT / ".agents/skills", KIT / "skills")
+    for name, text in doctor.helper_files().items():
+        (KIT / name).parent.mkdir(parents=True)
+        (KIT / name).write_text(text, encoding="utf-8")
     subprocess.run(["uv", "venv", "-q", KIT / "venv"], check=True)
     subprocess.run(["uv", "pip", "install", "-q", "--python", KIT / "venv/bin/python", ROOT], check=True)
     (KIT / "bin").mkdir()
@@ -98,7 +102,7 @@ def sandbox(work: Path, fazan: bool) -> list[str]:
     side, out = work.parents[2], work.parents[3]
     answers = [ROOT.parent, QUESTIONS, HOME / "github/fazan", HOME / ".cache/fazan-evals", official.KEPT, out, *(p for d in (".claude", ".claude_personal") for p in (HOME / d / "projects").glob("*fazan*")), HOME / ".cache/fazan", HOME / ".cache/uv/git-v2", Path("/var/tmp"), Path("/tmp"),
                HOME / ".t3/worktrees", HOME / ".t3/userdata", HOME / ".codex/archived_sessions", HOME / ".codex/memories_v2", *(HOME / ".gemini/antigravity-cli" / d for d in ("brain", "conversations"))]
-    tool = [KIT, HOME / ".local/share/uv/tools/fazan", *(HOME / ".agents/skills" / s for s in SKILLS)]
+    tool = [*{KIT, *(HOME / ".cache").glob("fazan-kit*")}, HOME / ".local/share/uv/tools/fazan", *(HOME / ".agents/skills" / s for s in SKILLS)]
     (side / "empty.json").write_text("{}")
     (side / "hosts").write_text(Path("/etc/hosts").read_text() + "".join(f"0.0.0.0 {name}\n:: {name}\n" for name in SHUT))
     cmd_hosts = ["--ro-bind", str(side / "hosts"), str(Path("/etc/hosts").resolve())]
@@ -113,6 +117,10 @@ def sandbox(work: Path, fazan: bool) -> list[str]:
         for home in dict.fromkeys(p for p in personal() if p.name == "skills" and ".gemini" not in p.parts):
             for skill in SKILLS:
                 cmd += ["--ro-bind", str(KIT / "skills" / skill), str(home / skill)]
+        for name in doctor.helper_files():  # into a folder that stands empty in the sandbox
+            home = Path(os.getenv("CLAUDE_CONFIG_DIR") or HOME / ".claude") if name.startswith(".claude") else HOME / ".codex"
+            if (KIT / name).exists():
+                cmd += ["--ro-bind", str(KIT / name), str(home / "agents" / Path(name).name)]
         cache = side / "cache"
         cache.mkdir(exist_ok=True)
         (HOME / ".cache/fazan/locks").mkdir(parents=True, exist_ok=True)

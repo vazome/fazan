@@ -64,7 +64,7 @@ class SavedSource(unittest.TestCase):
         shown = passages.read(passages.heading("a12 — Article 12", [mark]))[0]
         self.assertEqual((shown.marked, shown.begins), (False, "20260102"))
         self.assertEqual(self.problems(passages.heading("a12 — Article 12", ["text of the act on 20261225"]) + f"\n{WORDS}"), "")
-        said = kit._heading_marks(shown.heading)
+        said = passages.plain_marks(shown.heading)
         self.assertIn("does not tell since when", said)
         self.assertNotIn("2026", said)
 

@@ -157,7 +157,7 @@ class Swiss(CountryCase):
         self.assertEqual((record["decision"], record["act_status"]["day1"]), ("incomplete", "unknown"))
         self.assertIn(self.file(f"{ACT}/20100101", "pdf-a"), record["gaps"][0])
         self.assertNotIn("NOT IN FORCE", saved)
-        shown = kit.describe(self.dir, {**record, "path": self.file(record)}, set())
+        shown = kit.describe(self.dir, {**record, "path": self.file(record)}, {})
         self.assertNotIn("The same words as on", shown)
         self.assertEqual(self.stopped("text", self.act, "--article", "4", "--as-of", "2015-01-01"), EXIT_UPSTREAM)
 
@@ -371,7 +371,7 @@ class Shown(unittest.TestCase):
     def test_a_german_date_does_not_end_a_sentence(self) -> None:
         record = {"path": "x.md", "decision": "choose", "id": "ch/1", "events": {"day1": "20240101"}, "article": "Art. 1", "jurisdiction": "ch"}
         lines = [passages.RULES, "## ch/1: Gesetz", "### a — Schluss", "Es gilt ab dem 1. März 2024. Der Bundesrat regelt den Rest."]
-        shown = "\n".join(kit._rules(record, lines, passages.read("\n".join(lines)), set()))
+        shown = "\n".join(kit._rules(record, lines, passages.read("\n".join(lines)), {}, False))
         self.assertIn('"Es gilt ab dem 1. März 2024."', shown)
 
 

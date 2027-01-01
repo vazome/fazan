@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+from datetime import date
 import hashlib
 import io
 import json
@@ -110,7 +111,7 @@ class Kit(unittest.TestCase):
         record["events"] = {"order": "20251202", "reply": "20260811", "pending": "20261224"}
         file = self.case / "sources" / NAME
         file.write_text(file.read_text().replace(f"{SECTION}20261224 (today)", f"{SECTION}20261224 (pending)\n{SECTION}20261224 (today)"))
-        text = kit.describe(self.case, record, set())
+        text = kit.describe(self.case, record, {})
         self.assertIn("--- reply 2026-08-11, pending 2026-12-24, today 2026-12-24 [", text)
         self.assertIn("#reply)  or #pending #today", text)
 
@@ -129,6 +130,24 @@ class Kit(unittest.TestCase):
             kit._requests(["BOE-A-2009-1", "29,21", "66 ter", "29", "32022R2065", "79", "BOE-A-2026-1"]),
             [("BOE-A-2009-1", "29"), ("BOE-A-2009-1", "21"), ("BOE-A-2009-1", "66 ter"), ("32022R2065", "79"), ("BOE-A-2026-1", None)],
         )
+        for written, wanted in {
+            "boe:BOE-A-1995-25444#a248": ("BOE-A-1995-25444", "a248"),
+            "es/BOE-A-1994-26003": ("BOE-A-1994-26003", None),
+            "https://www.boe.es/buscar/act.php?id=BOE-A-1994-26003#a9": ("BOE-A-1994-26003", "a9"),
+            "https://www.boe.es/buscar/doc.php?id=BOE-A-1994-26003": ("BOE-A-1994-26003", None),
+            "nl/BWBR0005290": ("BWBR0005290", None),
+            "uk/ukpga/1996/18": ("ukpga/1996/18", None),
+            "celex:32016R0679": ("32016R0679", None),
+            "https://eur-lex.europa.eu/eli/reg/2016/679/oj": ("32016R0679", None),
+            "http://data.europa.eu/eli/dir/2019/771/2026-07-31/eng": ("32019L0771", None),
+            "https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX%3A02019L0771-20260731": ("32019L0771", None),
+            "ee/13198023": ("ee/13198023", None),
+        }.items():
+            self.assertEqual(kit._requests([written]), [wanted], written)
+        for cited, said in {"2016/679": "32016R0679", "1371/2007": "32007R1371", "2019/771/EU": "32019L0771", "29/1994": "fazan search Ley 29/1994"}.items():
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()) as told:
+                kit._requests([cited, "9"])
+            self.assertIn(said, told.getvalue(), cited)
         self.run_kit("new", self.case, "reply=2026-08-11")
         code, _, err = self.run_kit("compare", "--case", self.case, "Ley", "16/2011")
         self.assertEqual(code, EXIT_USAGE)
@@ -154,8 +173,10 @@ class Kit(unittest.TestCase):
             code, out, err = self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29", "order=2025-12-02", "reply=2026-08-11")
         self.assertEqual(code, EXIT_OK, err)
         self.assertEqual([a for a in ran.call_args.args[0] if "=" in a], ["order=2025-12-02", "reply=2026-08-11"])
-        for wanted in ("un mes", "dos meses", RULE, f"(sources/{NAME}#order)"):
+        for wanted in ("un mes", "dos meses", RULE, "COMPLETE: every law, date and rule"):
             self.assertIn(wanted, out)
+        for only_with_a_case in ("Cite: ", "OPEN POINT", "#order", "#rule"):  # links that only `fazan check` reads; agents took them for more work
+            self.assertNotIn(only_with_a_case, out)
         self.assertFalse((self.case / "case.toml").exists())
         self.assertFalse((self.case / "compared.txt").exists(), "its list tells which comparison has the dates of case.toml, and there is none")
         self.assertEqual((self.case / "compared/.gitignore").read_text(), "*\n")  # dates of a case are private
@@ -169,6 +190,16 @@ class Kit(unittest.TestCase):
         self.assertIn("2025-12-02=2025-12-02", ran.call_args.args[0])
         self.assertIn("--- 2025-12-02 [", out)
         self.assertIn("Dates: 2025-12-02, 2026-08-11, today.", out)
+
+    def test_without_a_date_the_law_of_today_is_shown(self) -> None:
+        """A cheap model asked for an article without a date, was refused, and asked again."""
+        today = f"{date.today():%Y%m%d}"
+        record = {**self.store(), "events": {f"{date.today()}": today}, "today": today}
+        with mock.patch("fazan.law.run", return_value=Call([record])) as ran:
+            code, out, err = self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29")
+        self.assertEqual(code, EXIT_OK, err)
+        self.assertIn(f"{date.today()}={date.today()}", ran.call_args.args[0])
+        self.assertIn("No date was given, so this is the law of today only", out)
 
     def test_a_date_called_today_is_one_more_date(self) -> None:
         """Questions that say "today is 22 December 2026" were compared with today=2026-12-22. The refusal cost 18 of 40 sessions their first call."""
@@ -193,9 +224,9 @@ class Kit(unittest.TestCase):
         file = self.case / "sources" / NAME
         rule = "### dtprimera — Disposición transitoria primera [vigente desde 20260802; norma BOE-A-2026-1]"
         older = "### dtprimera — Disposición transitoria primera [new wording from 20260802; vigente desde 20250301; norma BOE-A-2025-7]"
-        self.assertNotIn("Disposición transitoria primera [", kit.describe(self.case, record, set()), "one wording needs no mark")
+        self.assertNotIn("Disposición transitoria primera [", kit.describe(self.case, record, {}), "one wording needs no mark")
         file.write_text(file.read_text().replace(f"{rule}\n{RULE}", f"{rule}\n{RULE}\n\n{older}\n{RULE.replace('2026', '2025')}"))
-        shown = kit.describe(self.case, record, set())
+        shown = kit.describe(self.case, record, {})
         self.assertIn("Disposición transitoria primera [in force since 2026-08-02; written by BOE-A-2026-1]", shown)
         self.assertIn("Disposición transitoria primera [a newer wording starts on 2026-08-02; in force since 2025-03-01; written by BOE-A-2025-7]", shown)
 
@@ -214,7 +245,7 @@ class Kit(unittest.TestCase):
 
     def test_a_comparison_that_cannot_start_leaves_no_folder(self) -> None:
         self.case.mkdir()
-        for words, told in ((("BOE-A-2009-1", "29"), "on which dates"), (("BOE-A-2009-1", "reply=2026-13-45"), "a real date"), (("Ley", "16/2011", "reply=2026-08-11"), "fazan search"), (("reply=2026-08-11",), "which law")):
+        for words, told in ((("BOE-A-2009-1", "reply=2026-13-45"), "a real date"), (("Ley", "16/2011", "reply=2026-08-11"), "fazan search"), (("reply=2026-08-11",), "which law")):
             code, _, err = self.run_kit("compare", "--case", self.case, *words)
             self.assertEqual((code, list(self.case.iterdir())), (EXIT_USAGE, []), words)
             self.assertIn(told, err)
@@ -246,7 +277,7 @@ class Kit(unittest.TestCase):
         (self.case / "sources").mkdir(parents=True, exist_ok=True)
         (self.case / "sources/eu.md").write_text(body, encoding="utf-8")
         record = {"path": "sources/eu.md", "kind": "comparison", "id": "32031R0045", "jurisdiction": "eu", "article": article, "today": "20340101", "edition": EDITION, "events": {"sold": "20330901"}, "act_status": {}, "decision": "choose", "notes": [], "rules_found": len(rules), "gaps": []}
-        return kit.describe(self.case, record, set())
+        return kit.describe(self.case, record, {})
 
     def test_a_day_in_a_list_is_shown_with_its_opening_words(self) -> None:
         """The extract of Regulation 2024/1689 ended at "shall apply from:", and left out the day that decides."""
@@ -285,7 +316,7 @@ class Kit(unittest.TestCase):
         record = self.store()
         file = self.case / "sources" / NAME
         file.write_text(file.read_text().replace(f"{BOE_NOTE}BOE-A-2020-1 on BOE-A-2009-1: Cuestión 1/2020", "\n".join(BOE_NOTE + case for case in cases)))
-        shown = kit.describe(self.case, record, set())
+        shown = kit.describe(self.case, record, {})
         line = next(n for n, text in enumerate(file.read_text().splitlines(), 1) if text.startswith("### 2 that BOE"))
         self.assertIn(f"  * 2 more name only other articles. They are listed in sources/{NAME} from line {line}", shown)
         self.assertIn("los arts. 20 a 35", shown)
@@ -382,7 +413,7 @@ class Kit(unittest.TestCase):
             "### df5 — Disposición final quinta [vigente desde 20260802; norma BOE-A-2026-1]", "Esta ley entrará en vigor el día siguiente al de su publicación.", "",
         ])
         (self.case / "sources" / NAME).write_text(body, encoding="utf-8")
-        shown, aside = kit.describe(self.case, record, set()).split("Other rules, which look older than the case")
+        shown, aside = kit.describe(self.case, record, {}).split("Other rules, which look older than the case")
         for name in ("transitoria segunda", "final cuarta", "final quinta"):
             self.assertIn(name, shown)
         for name in ("transitoria primera", "final tercera"):

@@ -375,6 +375,6 @@ class Lv(CountryCase):
     def test_dates_in_latvian(self) -> None:
         self.assertEqual(_law.dates_in("līdz 2022. gada 31. jūlijam un no 2024.gada 1.janvāra"), ["20220731", "20240101"])
         record, text = self.compare("2010-01-01", "2021-01-01")
-        shown = kit.describe(self.dir, {**record, "path": self.file(record)}, set())
+        shown = kit.describe(self.dir, {**record, "path": self.file(record)}, {})
         self.assertIn(f'"{RULE}"', shown, "a rule is not cut after 2020. gada or 4. panta")
         self.assertFalse(re.search(r"\[in force since 2020\d{4}", shown))

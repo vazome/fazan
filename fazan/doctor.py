@@ -37,6 +37,37 @@ def _places() -> list[Path]:
     return [home / ".agents" / "skills", *([home / ".claude" / "skills"] if (home / ".claude").is_dir() else [])]
 
 
+CHEAP = "gpt-6-luna"  # what the helper runs on in Codex; in Claude Code its own file says it
+
+
+def helper_files() -> dict[str, str]:
+    """The helper agent, in the form of each program that can start one: {path below the home folder: content}. It does the research on a cheap
+    model and in a context of its own, so that the agent the user talks to reads only the result."""
+    packed = Path(__file__).resolve().parent / "agents"
+    text = next(iter((packed if packed.is_dir() else repo_root() / ".agents" / "agents").glob("fazan-researcher.md"))).read_text(encoding="utf-8")
+    _, head, body = text.split("---\n", 2)
+    told = dict(line.split(": ", 1) for line in head.splitlines())
+    codex = "".join(f"{name} = {json.dumps(value, ensure_ascii=False)}\n" for name, value in (("name", told["name"]), ("description", told["description"]), ("model", CHEAP), ("model_reasoning_effort", told["effort"]), ("developer_instructions", body.strip())))
+    return {".claude/agents/fazan-researcher.md": text, ".codex/agents/fazan-researcher.toml": codex}
+
+
+def _setup_helper(remove: bool) -> None:
+    for name, content in helper_files().items():
+        file = Path.home() / name
+        if not file.parents[1].is_dir():  # that program is not here
+            continue
+        ours = file.is_file() and 'fazan quotes' in file.read_text(encoding="utf-8")
+        if file.exists() and not ours:
+            print(f"LEFT ALONE: {file} is your own")
+        elif remove:
+            file.unlink(missing_ok=True)
+            print(f"Removed {file}")
+        else:
+            file.parent.mkdir(exist_ok=True)
+            file.write_text(content, encoding="utf-8")
+            print(f"Wrote {file}")
+
+
 def cmd_setup(a: argparse.Namespace) -> None:
     code = EXIT_OK
     for place in _places():
@@ -60,6 +91,7 @@ def cmd_setup(a: argparse.Namespace) -> None:
             place.mkdir(parents=True, exist_ok=True)
             link.symlink_to(skill, target_is_directory=True)
             print(f"Linked {link}")
+    _setup_helper(a.remove)
     if not a.remove:
         print("\nRestart your agent session to pick up the skills, then run `fazan doctor` (in your terminal and inside your agent).")
     raise SystemExit(code)

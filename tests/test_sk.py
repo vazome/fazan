@@ -355,7 +355,7 @@ class Slovak(CountryCase):
         self.put(HARBOUR, "20200601", "", par("4", "Poplatok", NEW), par("20a", "Prechodné ustanovenie účinné od 1. júna 2020", rule), self.last, by=f"{CHANGER}/20200601")
         record, _ = self.compare("2015-01-01", "2021-01-01")
         lines = (self.dir / self.file(record)).read_text(encoding="utf-8").partition("\n---\n")[2].splitlines()
-        shown = "\n".join(kit._rules({**record, "path": self.file(record)}, lines, passages.read("\n".join(lines)), set()))
+        shown = "\n".join(kit._rules({**record, "path": self.file(record)}, lines, passages.read("\n".join(lines)), {}, False))
         self.assertIn(f'"{rule}"', shown, "a sentence does not end at an abbreviation or at the day of a date")
 
     def test_search(self) -> None:

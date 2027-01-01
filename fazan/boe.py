@@ -326,6 +326,8 @@ def _extract_boe_xml(
             newer = [v for v in published if (v.get("fecha_publicacion") or "") > (chosen[0].get("fecha_publicacion") or "")]
             if newer:
                 notes.append(f"CHECK: newer wording published {newer[-1].get('fecha_publicacion')} has no effective date in BOE data")
+                # Two decrees of one day that start on two days make one wording without a date. The older one alone would pass for the law of this day.
+                chosen = [*chosen, newer[-1]]
             if newer or not chosen[0].get("fecha_vigencia"):
                 counts["undated"] += 1
 
@@ -333,7 +335,7 @@ def _extract_boe_xml(
         for v in chosen:
             fv = v.get("fecha_vigencia") or ""
             norma = v.get("id_norma") or ""
-            meta_bits = list(notes)
+            meta_bits = list(notes) if v is chosen[0] or all_versions else []
             # BOE leaves annulled words in the article and says so only in a note.
             if any(judgments(" ".join("".join(n.itertext()).split())) for n in v.iter("{*}blockquote") if n.get("class") != "sangrado"):
                 meta_bits.append(f"{ANNULLED} or limited by a court, see the BOE note below")
