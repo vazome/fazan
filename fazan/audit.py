@@ -344,6 +344,16 @@ def _on(wordings: list[Wording], day: str) -> list[Wording]:
     return begun[-2:] if begun and begun[-1].later > day else begun[-1:]
 
 
+def _since(wordings: list[Wording], w: Wording, words: str) -> str:
+    """Since when these words are the law: an article can be written anew later without a change in them."""
+    first = w
+    for older in reversed(wordings[: next((n for n, other in enumerate(wordings) if other is w), 0)]):
+        if older.gone or not _holds(older.text, words):
+            break
+        first = older
+    return first.since() + (f"; the article as it stands since {_iso_date(w.begins)}" if first is not w else "")
+
+
 _GONE = re.compile(r"^\W*(?:derogad[oa]|suprimid[oa]|sin contenido|anulad[oa]|repealed|deleted|omitted|weggefallen|aufgehoben|abrogé)\W*$", re.I)
 _COUNTED = ("", *("uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince".split()))
 
@@ -459,8 +469,8 @@ def _older(item: _Item, law: Law, found: Finding, today: str, mentioned: list[st
     at, listed = list(days.items())[-1]
     old = next(w for w in law.articles[key] if id(w) == at)
     near = _nearest(item.quotes[0], [(key, old)]) if item.quotes else None
-    return replace(found, kind="read", why=f"LOOK FIRST: THESE WORDS ARE NEWER THAN A DAY IN THE TEXT, which speaks of {', '.join(map(_iso_date, listed[-4:]))}. They are the law {now[-1].since()}",
-                   more=[*(found.more or [f"Claim: {item.claim[:SAID]}"]), f"On {_iso_date(listed[-1])} ({old.since()}): {near[4][:600] if near else said(old)}"])
+    return replace(found, kind="read", why=f"LOOK FIRST: THESE WORDS ARE NEWER THAN A DAY IN THE TEXT, which speaks of {', '.join(map(_iso_date, listed[-4:]))}. They are the law {_since(law.articles[key], now[-1], item.quotes[0] if item.quotes else said(now[-1]))}",
+                   more=[*(found.more or [f"Claim: {item.claim[:SAID]}"]), f"On {_iso_date(listed[-1])} ({_since(law.articles[key], old, near[4] if near else said(old))}): {near[4][:600] if near else said(old)}"])
 
 
 def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str] | None = None) -> Finding:
@@ -508,7 +518,7 @@ def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str
             return say(worst[0], worst[1], *worst[2], *notes)
         if not _own_words(item):
             return say("exact", worst[1], *notes, _around(item, next(iter(live.values()))[-1]))
-    return _in_own_words(item, live, say, shown_days, notes, bool(item.quotes))
+    return _in_own_words(item, live, wordings, say, shown_days, notes, bool(item.quotes))
 
 
 def _last_words(wordings: list[Wording], item: _Item) -> str:
@@ -557,21 +567,21 @@ def _quoted(quote: str, c: cited.Cited, law: Law, key: str, live: dict[str, list
                 wrong_paragraph = f"THE WORDS STAND IN PARAGRAPH {stands[0]}, not {c.paragraph}"
         if wrong_paragraph:
             return "wrong", wrong_paragraph, []
-        return "exact", f"word for word, {has[good[0]].since()}" + (f"; CHECK: a part of this wording has effect only from {_iso_date(doubt.later)}" if doubt else ""), []
+        return "exact", f"word for word, {_since(law.articles[key], has[good[-1]], quote)}" + (f"; CHECK: a part of this wording has effect only from {_iso_date(doubt.later)}" if doubt else ""), []
     cut = quote if len(quote) < 90 else quote[:87] + "..."
     if good:
         bad = [name for name in days if name not in good]
         other = next((live[n][-1] for n in bad if n in live), None)
         near = _nearest(quote, [(key, other)]) if other else None
-        return "wrong", f"DEPENDS ON THE DATE: \"{cut}\" is the law on {shown_days(good)} ({has[good[0]].since()}), and not on {shown_days(bad)}", [
-            f"On {shown_days([bad[0]])} ({other.since()}): \"{near[4]}\"" if near else f"On {shown_days([bad[0]])} it said: \"{_beside(quote, other.lines, 400)}\"" if other else "On that day the article was not in force"]
+        return "wrong", f"DEPENDS ON THE DATE: \"{cut}\" is the law on {shown_days(good)} ({_since(law.articles[key], has[good[0]], quote)}), and not on {shown_days(bad)}", [
+            f"On {shown_days([bad[0]])} ({_since(law.articles[key], other, near[4])}): \"{near[4]}\"" if near else f"On {shown_days([bad[0]])} it said: \"{_beside(quote, other.lines, 400)}\"" if other else "On that day the article was not in force"]
     past = [w for w in law.articles[key] if _holds(w.text, quote)]
     now = next(iter(live.values()))[-1]
     if past:
         until = next((w.begins for w in law.articles[key] if w.begins > past[-1].begins), "")
         near = _nearest(quote, [(key, now)])
         return "wrong", f"WORDS OF ANOTHER DATE: \"{cut}\" was the law from {_iso_date(past[0].begins)}" + (f" to {_iso_date(until)}" if until else "") + f", not on {shown_days(days)}", [
-            f"The law on {shown_days(list(live)[:1])} ({now.since()}): \"{near[4] if near else _beside(quote, now.lines, 400)}\""]
+            f"The law on {shown_days(list(live)[:1])} ({_since(law.articles[key], now, near[4] if near else now.text)}): \"{near[4] if near else _beside(quote, now.lines, 400)}\""]
     if law.whole:
         others = [(name, w) for name, ws in law.articles.items() if name != key for day in days.values() for w in _on(ws, day)]
         if where := [(name, w) for name, w in others if _holds(w.text, quote)]:
@@ -583,7 +593,7 @@ def _quoted(quote: str, c: cited.Cited, law: Law, key: str, live: dict[str, list
         best = max(near.values(), key=lambda f: f[0])
         said: dict[str, list[str]] = {}
         for name, found in near.items():
-            said.setdefault(f"({found[2].since()}): \"{found[4][:600]}\"", []).append(name)
+            said.setdefault(f"({_since(law.articles[key], found[2], found[4])}): \"{found[4][:600]}\"", []).append(name)
         return "wrong", f"NOT WORD FOR WORD: {'; '.join(best[3][:5])}", [f"The law on {shown_days(names)} {words}" for words, names in said.items()]
     if law.whole and (far := _nearest(quote, others)):
         return "wrong", f"NOT IN THIS ARTICLE. Nearest in {far[1].partition('\t')[2]}: {'; '.join(far[3][:4])}", [f"There: \"{far[4][:500]}\""]
@@ -592,7 +602,7 @@ def _quoted(quote: str, c: cited.Cited, law: Law, key: str, live: dict[str, list
     return "wrong", f"THESE WORDS ARE NOT THERE: \"{cut}\"", [f"The article ({now.since()}): \"{_beside(quote, now.lines, 500)}\""]
 
 
-def _in_own_words(item: _Item, live: dict[str, list[Wording]], say: Any, shown_days: Any, notes: list[str], quoted: bool) -> Finding:
+def _in_own_words(item: _Item, live: dict[str, list[Wording]], wordings: list[Wording], say: Any, shown_days: Any, notes: list[str], quoted: bool) -> Finding:
     """The law beside what the writer says of it. Numbers that the article does not have are named first: they are the usual mistake."""
     shown: dict[str, list[str]] = {}
     for name, ws in live.items():
@@ -612,11 +622,11 @@ def _in_own_words(item: _Item, live: dict[str, list[Wording]], say: Any, shown_d
     flag = "LOOK FIRST: " + "; ".join(dict.fromkeys(flags)) if flags else "the quotation is exact; the rest is in the writer's words" if quoted else "in the writer's words"
     more = [f"Claim: {item.claim[:SAID]}{'...' if len(item.claim) > SAID else ''}"]
     (first, names), *others = shown.items()
-    more.append(f"Law{f' on {shown_days(names)}' if others else ''} ({live[names[0]][-1].since()}): {first}")
+    more.append(f"Law{f' on {shown_days(names)}' if others else ''} ({_since(wordings, live[names[0]][-1], first)}): {first}")
     for words, names in others:  # only what is different on the other days, when most of it is the same
         changes = [(a, b) for a, b in _changed(first, words)]
         size = sum(len(a) + len(b) for a, b in changes)
-        where = f"Law on {shown_days(names)} ({live[names[0]][-1].since()}): "
+        where = f"Law on {shown_days(names)} ({_since(wordings, live[names[0]][-1], words)}): "
         more.append(where + (words if size > len(words) / 2 else "the same, but " + "; ".join(f"{a[:160] or '(nothing)'!r} is {b[:160] or '(nothing)'!r}" for a, b in changes[:6])))
     return say("read", flag, *more, *notes)
 

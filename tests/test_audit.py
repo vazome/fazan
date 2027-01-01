@@ -28,6 +28,11 @@ Artículo 9. Duración.
 1. La duración será libremente pactada. Si esta fuera inferior a cinco años, se prorrogará.
 2. El plazo comienza el día de la firma.
 
+### a9 — Artículo 9 [vigente desde 20250101; norma BOE-A-2024-4]
+Artículo 9. Duración.
+1. La duración será libremente pactada. Si esta fuera inferior a cinco años, se prorrogará.
+2. El plazo comienza el día de la entrega.
+
 ### a10 — Artículo 10 [vigente desde 19950101; norma BOE-A-1994-26003]
 Artículo 10. Fianza.
 La fianza será de una mensualidad de renta, salvo pacto de las partes sobre garantías adicionales.
@@ -101,9 +106,18 @@ class Case(unittest.TestCase):
 
 class Quotations(Case):
     def test_a_right_quotation_is_exact_in_any_print(self) -> None:
-        for words in ("Si esta fuera inferior a cinco años, se prorrogará", "Si ésta fuera inferior a cinco años se prorrogará", "La duración será libremente pactada. (...) se prorrogará"):
+        for words, since in {"Si esta fuera inferior a cinco años, se prorrogará": "2019-03-06", "Si ésta fuera inferior a cinco años se prorrogará": "2019-03-06", "La duración será libremente pactada. (...) se prorrogará": "1995-01-01"}.items():
             found = self.one(f"Según el artículo 9.1 LAU, «{words}».")
-            self.assertEqual((found.kind, "2019-03-06" in found.why), ("exact", True), found)
+            self.assertEqual((found.kind, f"since {since}" in found.why), ("exact", True), found)
+
+    def test_since_when_the_words_are_the_law_and_not_the_article(self) -> None:
+        why = self.one("Según el artículo 9.1 LAU, «Si esta fuera inferior a cinco años, se prorrogará».").why
+        self.assertIn("in force since 2019-03-06, written by BOE-A-2019-8; the article as it stands since 2025-01-01", why)
+        newer = self.one("Según el artículo 9.2 LAU, «El plazo comienza el día de la entrega».").why
+        self.assertIn("in force since 2025-01-01, written by BOE-A-2024-4", newer)
+        self.assertNotIn("the article as it stands", newer)
+        claim = self.one("El contrato dura al menos 5 años (artículo 9.1 LAU).").more[1]
+        self.assertTrue(claim.startswith("Law (in force since 2019-03-06"), claim)
 
     def test_a_changed_word_is_named_with_the_word_of_the_law(self) -> None:
         found = self.one("Según el artículo 9.1 LAU, «Si esta fuera inferior a seis años, se prorrogará».")
@@ -135,8 +149,8 @@ class Quotations(Case):
         found = self.one("El artículo 9 LAU dice: «El aviso se dará con treinta días de antelación».", left="20190501")
         self.assertIn("WRONG ARTICLE", found.why)
         self.assertIn("Artículo 11. Aviso. / the article cited: Artículo 9. Duración.", found.more[0])
-        self.assertIn("in Artículo 9 of this act, paragraph 2", self.one("El artículo 10 LAU dice: «El plazo comienza el día de la firma».").why)
-        self.assertIn("THE WORDS STAND IN PARAGRAPH 2, not 1", self.one("El artículo 9.1 LAU dice: «El plazo comienza el día de la firma».").why)
+        self.assertIn("in Artículo 9 of this act, paragraph 2", self.one("El artículo 10 LAU dice: «El plazo comienza el día de la entrega».").why)
+        self.assertIn("THE WORDS STAND IN PARAGRAPH 2, not 1", self.one("El artículo 9.1 LAU dice: «El plazo comienza el día de la entrega».").why)
 
     def test_words_that_stand_nowhere(self) -> None:
         found = self.one("El artículo 10 LAU dice: «Queda prohibido tocar la trompeta después de las once de la noche».")
@@ -186,7 +200,7 @@ class Provisions(Case):
         found = self.one("El artículo 10 LAU dice: «La fianza será de una mensualidad de renta», sin excepción.")
         self.assertEqual(found.kind, "exact")
         self.assertIn("salvo pacto de las partes sobre garantías", found.more[0])
-        self.assertEqual(self.one("El artículo 9.2 LAU dice: «El plazo comienza el día de la firma».").more, [])
+        self.assertEqual(self.one("El artículo 9.2 LAU dice: «El plazo comienza el día de la entrega».").more, [])
 
     def test_the_law_of_regions_with_the_same_number(self) -> None:
         self.assertIn("[art. 10 BOE-A-1994-26003]", self.one("El artículo 10 de la Ley 29/1994, de 24 de noviembre, de Arrendamientos Urbanos, lo dice.").what)
@@ -248,7 +262,7 @@ class Command(Case):
 
     def test_faults_come_first_and_everything_is_counted(self) -> None:
         letter = self.dir / "letter.md"
-        letter.write_text("1. La fianza es de una mensualidad (artículo 10 LAU).\n\n2. El artículo 99 LAU lo permite.\n\n3. Así la STS 494/2020.\n\n4. El artículo 9.2 LAU dice: «El plazo comienza el día de la firma».\n\n5. Véase la Ley 29/1994, de Arrendamientos Urbanos.\n\n6. Dura siete años (artículo 9.1 LAU).\n")
+        letter.write_text("1. La fianza es de una mensualidad (artículo 10 LAU).\n\n2. El artículo 99 LAU lo permite.\n\n3. Así la STS 494/2020.\n\n4. El artículo 10 LAU dice: «La fianza será de una mensualidad de renta».\n\n5. Véase la Ley 29/1994, de Arrendamientos Urbanos.\n\n6. Dura siete años (artículo 9.1 LAU).\n")
         code, out = self.call(str(letter), "signed=2019-02-10")
         self.assertEqual(code, EXIT_BLOCKED)
         self.assertIn("5 citations of law and judgments found: 1 wrong, 2 for you to compare, 1 not checked, 1 exact. Read on signed 2019-02-10, today", out)

@@ -868,6 +868,12 @@ def _cmd_deadline(a: argparse.Namespace) -> None:
     deadline.cmd_deadline(a)
 
 
+def _cmd_mcp(_: argparse.Namespace) -> None:
+    from fazan import mcp
+
+    mcp.serve()
+
+
 def _cmd_review(a: argparse.Namespace) -> None:
     from fazan import review
 
@@ -881,7 +887,7 @@ def _main() -> None:
     from fazan.deadline import REGIMES
 
     ap = Parser(prog=TOOL, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = ap.add_subparsers(dest="cmd", required=True, metavar="{new,search,compare,deadline,check,review,recheck,setup,doctor}")
+    sub = ap.add_subparsers(dest="cmd", required=True, metavar="{new,search,compare,audit,quotes,deadline,check,review,recheck,mcp,setup,doctor}")
     ap.add_argument("--version", action="version", version=f"fazan {version('fazan')}")
     p = sub.add_parser("new", help="Make the folder of a case, with its dates")
     p.add_argument("folder", help="folder to create for the case, e.g. studies/my-case")
@@ -946,6 +952,8 @@ def _main() -> None:
     p = sub.add_parser("recheck", help="Download the sources of a checked answer again and say what changed")
     p.add_argument("answer", nargs="?", default="answer.md")
     p.set_defaults(fn=cmd_recheck)
+    p = sub.add_parser("mcp", help="Serve the tools check_citations, law_on_dates and find_law to an app without a command line, such as Claude Desktop (Model Context Protocol, standard input and output)")
+    p.set_defaults(fn=_cmd_mcp)
     p = sub.add_parser("setup", help="Link Fazan's skills for your coding agents (~/.agents/skills and ~/.claude/skills)")
     p.add_argument("--remove", action="store_true", help="remove the skill symlinks")
     p.set_defaults(fn=_cmd_setup)
