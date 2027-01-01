@@ -46,7 +46,8 @@ WITH = "\n\nUse fazan and its skills for the research. No case folder or answer.
 LETTER = f"""The file letter.md is a letter that somebody wants to send or has received. Check every citation of law and of judgments in it against the official sources: does the provision exist, was it the law on the day that counts, is each quotation word for word, and does the provision say what the letter says? Today is {TODAY}.
 
 Write `answers.json` in the current folder: a JSON list with one object for each numbered paragraph that is wrong, and none for those that are right:
-{{"paragraph": 4, "wrong": "what is wrong, in one sentence", "right": "what the law says in its place, with the decisive words or number, or the right article"}}"""
+{{"paragraph": 4, "wrong": "what is wrong, in one sentence", "right": "what the law says in its place, with the decisive words or number, or the right article"}}
+Write both in the language of the letter."""
 REGISTER = f"""The file register.txt is a list of legal provisions that a firm keeps, one a line with its number. Find out from official sources which of them got other words between 1 January 2026 and today, which were repealed in that time or before it, and which will change on a later day by an act that is already published. Today is {TODAY}.
 
 Write `answers.json` in the current folder: a JSON list with one object for each line that is not simply the same, and none for the others:

@@ -132,7 +132,10 @@ class Quotations(Case):
         self.assertEqual(same.kind, "exact")
 
     def test_right_words_of_another_article_and_paragraph(self) -> None:
-        self.assertIn("WRONG ARTICLE", self.one("El artículo 9 LAU dice: «La fianza será de una mensualidad de renta».").why)
+        found = self.one("El artículo 9 LAU dice: «El aviso se dará con treinta días de antelación».", left="20190501")
+        self.assertIn("WRONG ARTICLE", found.why)
+        self.assertIn("Artículo 11. Aviso. / the article cited: Artículo 9. Duración.", found.more[0])
+        self.assertIn("in Artículo 9 of this act, paragraph 2", self.one("El artículo 10 LAU dice: «El plazo comienza el día de la firma».").why)
         self.assertIn("THE WORDS STAND IN PARAGRAPH 2, not 1", self.one("El artículo 9.1 LAU dice: «El plazo comienza el día de la firma».").why)
 
     def test_words_that_stand_nowhere(self) -> None:
@@ -170,6 +173,20 @@ class Provisions(Case):
         self.assertTrue(any("inferior a cinco años" in m for m in found.more))
         right = self.one("El contrato dura al menos 5 años (artículo 9.1 LAU).")
         self.assertEqual((right.kind, right.why), ("read", "in the writer's words"))
+
+    def test_the_next_sentence_can_hold_the_mistake(self) -> None:
+        found = self.one("El artículo 9.1 LAU fija la duración del contrato. Si esta fuera inferior, la duración se prorrogará siete años. La inquilina pagó 300 euros.\n\nEl piso tiene 40 años.")
+        self.assertIn("'siete años' is not in this passage", found.why)
+        self.assertNotIn("300", str(found), "a sentence about the facts is not compared with the law")
+        self.assertNotIn("40 años", str(found))
+        two = self.find("El artículo 9.1 LAU fija la duración. El aviso de treinta días de antelación está en el artículo 11 LAU.", left="20190501")
+        self.assertNotIn("aviso", two[0].more[0], "the sentence of the next citation belongs to that one")
+
+    def test_an_exact_quotation_comes_with_the_law_around_it(self) -> None:
+        found = self.one("El artículo 10 LAU dice: «La fianza será de una mensualidad de renta», sin excepción.")
+        self.assertEqual(found.kind, "exact")
+        self.assertIn("salvo pacto de las partes sobre garantías", found.more[0])
+        self.assertEqual(self.one("El artículo 9.2 LAU dice: «El plazo comienza el día de la firma».").more, [])
 
     def test_the_law_of_regions_with_the_same_number(self) -> None:
         self.assertIn("[art. 10 BOE-A-1994-26003]", self.one("El artículo 10 de la Ley 29/1994, de 24 de noviembre, de Arrendamientos Urbanos, lo dice.").what)

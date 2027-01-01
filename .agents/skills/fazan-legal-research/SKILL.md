@@ -31,10 +31,11 @@ fazan sources find "Germany"               # the command for any other law, cour
 - Nothing from memory, and no day counted in your head. Say what you could not check.
 - Today's law without dates: `fazan law boe text BOE-A-1994-26003 --article 9,10`, `fazan law eu text 32011L0083 --article 9 --as-of <today> --lang ENG`. Judgments, treaties, reports, statistics: the skill `fazan-legal-sources`.
 
-**A text to check.** `fazan audit` reads .md, .txt, .docx and .pdf, finds each citation of a law or a judgment, and asks the official source for it. Work through what it prints, and fetch nothing again that is there:
+**A text to check.** `fazan audit` reads .md, .txt, .docx and .pdf, finds each citation of a law or a judgment, and asks the official source for it. Give it every day of the case that counts. One call is mostly enough: it prints the law beside each citation, copied word for word, so **write your result from that**. Do not fetch or compare those articles again.
 
-- `WRONG`: tell it, with the words of the law it shows.
+- `WRONG`: tell it, with the words of the law it shows. `DEPENDS ON THE DATE`: say which day counts here, and take the words of that day.
 - `IN THE WRITER'S WORDS`: the program cannot judge these. Compare each claim with the law printed beside it: who is bound, number, condition, exception. `LOOK FIRST` names a number or a date that does not fit.
+- `EXACT`: the words are right. Read the law around them for a condition that the letter leaves out.
 - `NOT CHECKED`: say so, or name the law (`--act "the Act=ukpga/1988/50"`) and run it again. A judgment that no source here has is never called right or invented.
 - What the text does not cite, and whether a rule fits the facts, is not in its count.
 

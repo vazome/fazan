@@ -26,7 +26,8 @@ Run = Callable[..., Call]
 SHOWN = 900  # characters of a paragraph of the law beside what a writer says of it
 NEAR = 0.55  # of the words in the same order: below this a quotation is not a changed copy of a passage
 MENTIONED = 6  # days that a text speaks of, for which an EU act is read too: each can be another consolidated text
-SAID = 230  # characters of the writer's own sentence
+SAID = 420  # characters of the writer's own sentences
+AROUND = 480  # characters of the law around an exact quotation
 
 
 @dataclass
@@ -399,6 +400,7 @@ class _Item:
     place: str
     quotes: list[str]
     claim: str  # the writer's sentence without its quotations
+    after: list[str] = field(default_factory=list)  # the sentences that follow it, up to the next citation or the end of the paragraph
 
 
 def _place(text: str, at: int) -> str:
@@ -432,7 +434,10 @@ def _items(text: str, known: dict[str, str]) -> tuple[list[_Item], list[cited.Ac
         before = max(marked.rfind("\n", 0, c.start), *(m.end() for m in re.finditer(r"[.;!?]\s+(?=[A-ZÁÉÍÓÚÄÖÜ¿«\"“\0])", marked[: c.start]) if not re.search(r"\b(?:arts?|n[úu]m|Abs|Nr|No|Art|ss?|Sr|Sra|D|Dr|Mr|Mrs|S|pp?|apdo)\.\s*$", marked[: m.end()], re.I)), -1, 0)
         ends = next((m.end() for m in re.finditer(r"[.;!?](?=\s+[A-ZÁÉÍÓÚÄÖÜ¿«\"“\0]|\s*\n|\s*$)", marked[c.end :])), len(marked) - c.end) + c.end
         claim = " ".join(re.sub(r"\0+", " ... ", marked[max(0, before) : ends]).replace("\0", "").split())
-        items.append(_Item(c, _place(text, c.start), held.get(n, []), claim))
+        stop = min([end for end in (marked.find("\n\n", ends),) if end >= 0] + [o.start for o in outside if o.start >= ends] + [len(marked)])
+        rest = re.sub(r"\0+", " ... ", marked[ends:stop]).replace("\0", "")
+        after = [" ".join(s.split()) for s in re.split(r"(?<=[.;!?])\s+(?=[A-ZÁÉÍÓÚÄÖÜ¿«\"“])", rest) if s.strip()]
+        items.append(_Item(c, _place(text, c.start), held.get(n, []), claim, after if stop == len(marked) or marked[stop] == "\n" else after[:-1]))  # the last one belongs to the next citation
     return items, alone
 
 
@@ -483,11 +488,13 @@ def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str
         first = next((w.begins for w in wordings if w.begins), "")
         return say("wrong", f"NOT IN FORCE on {', '.join(f'{n} {_iso_date(d)}' for n, d in days.items())}" + (f": its first wording starts on {_iso_date(first)}" if first else ""))
     over = {name: w[-1] for name, w in there.items() if w[-1].gone or _GONE.match(" ".join(w[-1].lines[1:] or w[-1].lines))}
-    shown_days = lambda names: ", ".join(name if name == _iso_date(days[name]) else f"{name} {_iso_date(days[name])}" for name in names)  # noqa: E731
+    called = lambda names: ", ".join(name if name == _iso_date(days[name]) else f"{name} {_iso_date(days[name])}" for name in names)  # noqa: E731
+    shown_days = lambda names: f"all {len(days)} days" if len(names := list(names)) == len(days) > 2 else called(names)  # noqa: E731
     if len(over) == len(there):
         w = next(iter(over.values()))
         return say("wrong", f"REPEALED on {shown_days(over)}: {w.gone or w.since()}" + (f", and not yet on {shown_days(n for n in days if n not in over)}" if len(over) < len(days) else ""), _last_words(wordings, item))
     live = {name: w for name, w in there.items() if name not in over}
+    item = _goes_on(item, [w for ws in live.values() for w in ws])
     notes = [f"REPEALED on {shown_days(over)}, but the law on {shown_days(live)}"] if over else []
     if c.paragraph:
         counts = {name: _paragraphs(w[-1].lines) for name, w in live.items()}
@@ -500,7 +507,7 @@ def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str
         if worst[0] != "exact":
             return say(worst[0], worst[1], *worst[2], *notes)
         if not _own_words(item):
-            return say("exact", worst[1], *notes)
+            return say("exact", worst[1], *notes, _around(item, next(iter(live.values()))[-1]))
     return _in_own_words(item, live, say, shown_days, notes, bool(item.quotes))
 
 
@@ -509,12 +516,28 @@ def _last_words(wordings: list[Wording], item: _Item) -> str:
     return f"Before that it said: \"{_beside(item.claim, old.lines, 300)}\"" if old else ""
 
 
+def _goes_on(item: _Item, wordings: Iterable[Wording]) -> _Item:
+    """With the sentences that go on about the rule: those that share words with it. The others tell the facts of the case."""
+    law = {cited.plain(word)[:6] for w in wordings for word in re.findall(r"[^\W\d_]{4,}", w.text)}
+    about = [s for s in item.after if len({cited.plain(word)[:6] for word in re.findall(r"[^\W\d_]{4,}", s)} & law) >= 3]
+    return replace(item, claim=" ".join([item.claim, *about]), after=[]) if about else item
+
+
 def _own_words(item: _Item) -> bool:
     """Whether the sentence says more than that the article says this."""
     rest = item.claim
     for c in cited.laws(rest):
         rest = rest.replace(c.words, " ")
     return bool(_terms(rest))
+
+
+def _around(item: _Item, w: Wording) -> str:
+    """The paragraph of an exact quotation, when it says more: what the writer builds on the words can be compared at once."""
+    lines = _paragraphs(w.lines).get(item.cite.paragraph, w.lines)
+    there = " ".join(" ".join(lines).split())
+    if len(there) < sum(map(len, item.quotes)) + 60:
+        return ""
+    return f"Around it: {_beside(' '.join([*item.quotes, *item.quotes, item.claim]), lines, AROUND)}"
 
 
 def _best(item: _Item, lines: list[str]) -> str:
@@ -551,8 +574,10 @@ def _quoted(quote: str, c: cited.Cited, law: Law, key: str, live: dict[str, list
             f"The law on {shown_days(list(live)[:1])} ({now.since()}): \"{near[4] if near else _beside(quote, now.lines, 400)}\""]
     if law.whole:
         others = [(name, w) for name, ws in law.articles.items() if name != key for day in days.values() for w in _on(ws, day)]
-        if where := [name for name, w in others if _holds(w.text, quote)]:
-            return "wrong", f"WRONG ARTICLE: \"{cut}\" stands in {' and '.join(dict.fromkeys(n.partition('\t')[2] for n in where))[:120]} of this act", []
+        if where := [(name, w) for name, w in others if _holds(w.text, quote)]:
+            part = next((n for n, lines in _paragraphs(where[0][1].lines).items() if _holds("\n".join(lines), quote)), "")
+            return "wrong", f"WRONG ARTICLE: \"{cut}\" stands in {' and '.join(dict.fromkeys(n.partition('\t')[2] for n, _ in where))[:120]} of this act" + (f", paragraph {part}" if part else ""), [
+                f"{' '.join(where[0][1].lines[0].split())[:120]} / the article cited: {' '.join(now.lines[0].split())[:120]}"]
     near = {name: found for name, ws in live.items() if (found := _nearest(quote, [(key, w) for w in ws]))}
     if near:
         best = max(near.values(), key=lambda f: f[0])
@@ -757,8 +782,8 @@ def report(findings: list[Finding], days: dict[str, str], folder: Path) -> list[
             told = f.more[0] if f.more else ""
             out += [f"* {f.place}: {f.what}", *([f"  {f.why}"] if f.why != "in the writer's words" else []), *(f"  {m}" for m in more)]
     if by["exact"]:
-        out += ["", _TITLES["exact"], *(f"* {f.place}: {f.what}: {f.why}" for f in by["exact"])]
+        out += ["", _TITLES["exact"], *(line for f in by["exact"] for line in (f"* {f.place}: {f.what}: {f.why}", *(f"  {m}" for m in f.more)))]
     if by["named"]:
         out += ["", "Named without an article: " + "; ".join(f"{f.what} ({f.place})" for f in by["named"])]
-    out += ["", f"The texts are in {folder / 'sources'}. Whether a rule fits the facts, and what the text leaves out, was not checked."]
+    out += ["", f"The passages of the law above are copied from the official texts by program, for the days named: quote them as they stand ([...] marks what is left out; the whole texts are in {folder / 'sources'}). Whether a rule fits the facts, and what the text leaves out, was not checked."]
     return out

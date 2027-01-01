@@ -308,6 +308,8 @@ def _spelled(word: str) -> list[str]:
 
 def _requests(words: list[str]) -> list[tuple[str, str | None]]:
     """(act, article) for each comparison asked for: BOE-A-2007-20555 102 103 32019L0771 15."""
+    from fazan._law import ORDINAL
+
     asked: list[tuple[str, list[str]]] = []
     for word in [w for given in words for w in _spelled(given)]:
         if named := recognise(word):
@@ -329,8 +331,10 @@ def _requests(words: list[str]) -> list[tuple[str, str | None]]:
                 EXIT_USAGE,
                 tool=TOOL,
             )
+        elif asked[-1][1] and re.fullmatch(ORDINAL, word, re.I) and asked[-1][1][-1][-1].isdigit():  # `60 ter` without quotation marks
+            asked[-1][1][-1] += f" {word}"
         else:
-            asked[-1][1].extend(part.strip() for part in word.split(",") if part.strip())
+            asked[-1][1].extend(re.sub(rf"(?<=\d)\.(?={ORDINAL}$)", " ", part.strip(), flags=re.I) for part in word.split(",") if part.strip())  # 31.bis
     return list(dict.fromkeys((act, article) for act, articles in asked for article in articles or [None]))
 
 

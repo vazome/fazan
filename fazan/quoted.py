@@ -46,6 +46,8 @@ def in_text(text: str, *, json_file: bool = False) -> list[str]:
 def _strings(value: Any, named: bool = False) -> Iterator[str]:
     if isinstance(value, str) and named:
         yield value
+    elif isinstance(value, str):
+        yield from in_text(value) if value.lstrip()[:1] not in ("[", "{") else ()
     elif isinstance(value, dict):
         for name, inner in value.items():
             yield from _strings(inner, named or bool(NAMES.search(name)))
