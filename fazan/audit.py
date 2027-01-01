@@ -1,0 +1,764 @@
+"""Check every citation of law and of judgments in a text against the official sources: `fazan audit`.
+
+It finds the citations by program, reads each act once, and tells four things apart: what is wrong, what the writer says in own words
+(the words of the law stand beside it, for the reader to compare), what could not be checked, and what is exact. It does not judge an
+argument, and a citation that it does not recognise as one is not in its count."""
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field, replace
+from difflib import SequenceMatcher
+from functools import lru_cache
+from pathlib import Path
+import re
+import sys
+from typing import Any
+
+from fazan import cited, passages, quotes
+from fazan._http import EXIT_NOT_FOUND, EXIT_USAGE, Call, die, run_cache, with_ctx
+from fazan._law import _iso_date
+from fazan.act import recognise
+from fazan.stored import read_source
+
+TOOL = "fazan"
+Run = Callable[..., Call]
+SHOWN = 900  # characters of a paragraph of the law beside what a writer says of it
+NEAR = 0.55  # of the words in the same order: below this a quotation is not a changed copy of a passage
+MENTIONED = 6  # days that a text speaks of, for which an EU act is read too: each can be another consolidated text
+SAID = 230  # characters of the writer's own sentence
+
+
+@dataclass
+class Wording:
+    """An article as it stood from one day on."""
+
+    lines: list[str]
+    at: str  # file and line
+    begins: str = ""  # "" when the source does not tell it
+    by: str = ""
+    days: tuple[str, ...] = ()  # the days it was read for, when the source gives the law of a day and not its history
+    gone: str = ""  # why it is no law, such as "REMOVED since 20130101, NOT IN FORCE"
+    later: str = ""  # the day from which a part of it has effect, when that is not the day it begins
+
+    @property
+    def text(self) -> str:
+        return "\n".join(self.lines)
+
+    def since(self) -> str:
+        return (f"in force since {_iso_date(self.begins)}" if self.begins else f"as read for {', '.join(map(_iso_date, self.days))}" if self.days else "") + (f", written by {self.by}" if self.by else "")
+
+
+@dataclass
+class Law:
+    id: str
+    title: str = ""
+    articles: dict[str, list[Wording]] = field(default_factory=dict)  # name of the article -> its wordings, the oldest first
+    whole: bool = False  # every article is here, so that words can be looked for in all of them
+    dated: bool = False  # each wording has the day it begins: the whole history is here
+    notes: list[str] = field(default_factory=list)  # about the act as a whole
+    faults: dict[str, str] = field(default_factory=dict)  # article -> why it was not found
+    unread: str = ""  # why the act could not be read at all
+
+
+@dataclass
+class Finding:
+    """What is told about one citation. kind: wrong, read, unchecked, exact."""
+
+    kind: str
+    place: str
+    what: str
+    why: str
+    more: list[str] = field(default_factory=list)
+
+
+# ---------------- the text that is checked ----------------
+
+
+def draft(path: str) -> str:
+    """The words of a letter: a text or Markdown file, a .docx, a .pdf, or `-` for the standard input."""
+    if path == "-":
+        return sys.stdin.read()
+    file = Path(path)
+    if not file.is_file():
+        die(f"{path}: no such file. Give the letter, brief or answer to check: .md, .txt, .docx or .pdf, or - for the standard input", EXIT_USAGE, tool=TOOL)
+    body = file.read_bytes()
+    if file.suffix.lower() == ".docx":
+        from fazan import docx
+
+        text = "\n\n".join([*(p.text for p in docx.paragraphs(body)), *docx.endnotes(body)])
+    elif file.suffix.lower() == ".pdf":
+        from fazan._law import pdf_text
+
+        text = pdf_text(body)
+    else:
+        text = body.decode("utf-8", "replace")
+    if not text.strip():
+        die(f"{path}: no words could be read in it. Save it as text and try again", EXIT_USAGE, tool=TOOL)
+    return text
+
+
+_LANGUAGES = {
+    "SPA": "el la los las de del que se por con para una no su al lo como contrato", "ENG": "the of and to in that is for by with shall not was on as this be", "FRA": "le la les des du et que dans pour par une est qui sur aux ne pas",
+    "DEU": "der die das und des den nicht mit ist von zu dem ein eine auf nach für", "ITA": "il la di che del della per non una con le dei sono alla gli", "POR": "o a os as do da que em não uma com para dos das ao por", "NLD": "de het een van en dat in te is op niet voor met zijn aan",
+}
+
+
+@lru_cache(maxsize=64)
+def language(text: str) -> str:
+    """The language of a text by its small words, in the three letters of the EU office."""
+    words = re.findall(r"[^\W\d_]+", text.lower())
+    return max(_LANGUAGES, key=lambda lang: sum(w in set(_LANGUAGES[lang].split()) for w in words))
+
+
+def days_in(text: str, today: str) -> list[str]:
+    """The days that a text speaks of, until today. Nobody has said which of them decides, so they only raise a question."""
+    from fazan import _law
+
+    found = {*_law.dates_in(text), *_law.us_dates(text), *_law.numeric_dates(text, day_first=language(text) != "ENG")}
+    return sorted(d for d in found if "1900" < d < today)
+
+
+# ---------------- words ----------------
+
+_EDGE = " \t\"'.,;:!?()[]{}«»“”„‘’‚-–—*_"
+
+
+def _words(text: str) -> list[str]:
+    """The words for a comparison: without accents and the signs at their ends, which each print of a law sets in its own way, and with the signs inside a number."""
+    return [w for raw in quotes.flat(text).split() if (w := _fold(raw.strip(_EDGE)))]
+
+
+def _fold(word: str) -> str:
+    return "".join("ñ" if letter in "ñÑ" else cited.plain(letter) for letter in word)
+
+
+def _holds(text: str, quote: str) -> bool:
+    """Whether the words of a quotation stand in this text, in order and without a gap; [...] stands for a gap."""
+    have = " " + " ".join(_words(text)) + " "
+    at = 0
+    parts = [p for p in re.split(r"\[\s?(?:\.\.\.|…)\s?\]|\(\s?(?:\.\.\.|…)\s?\)|\.\.\.|…", quote) if _words(p)]
+    for part in parts:
+        found = have.find(" " + " ".join(_words(part)) + " ", at)
+        if found < 0:
+            return False
+        at = found + 1
+    return bool(parts)
+
+
+def _nearest(quote: str, wordings: Iterable[tuple[str, Wording]]) -> tuple[float, str, Wording, list[str], str] | None:
+    """(share of the words in order, article, its wording, what differs, the passage) of the passage most like a quotation."""
+    wanted = [w for w in quotes.flat(quote).split() if w.strip(_EDGE)]
+    keys = [_fold(w.strip(_EDGE)) for w in wanted]
+    bag = set(keys)
+    best = None
+    for name, wording in wordings:
+        for line in wording.lines:
+            there = [w for w in quotes.flat(line).split() if w.strip(_EDGE)]
+            plain = [_fold(w.strip(_EDGE)) for w in there]
+            if len(bag & set(plain)) < NEAR * len(bag):
+                continue
+            blocks = [b for b in SequenceMatcher(None, keys, plain, autojunk=False).get_matching_blocks() if b.size]
+            share = sum(b.size for b in blocks) / len(keys) if blocks else 0
+            if best is None or share > best[0]:
+                first, last = max(0, blocks[0].b - blocks[0].a), min(len(there), blocks[-1].b + blocks[-1].size + len(keys) - blocks[-1].a - blocks[-1].size)
+                passage = there[first:last]
+                changes = [
+                    f"{' '.join(wanted[a:b]) or '(nothing)'!r} is {' '.join(passage[c:d]) or '(nothing)'!r} there"
+                    for op, a, b, c, d in SequenceMatcher(None, keys, plain[first:last], autojunk=False).get_opcodes() if op != "equal"
+                ]
+                best = (share, name, wording, changes, " ".join(passage))
+    return best if best and best[0] >= NEAR else None
+
+
+_SPELLED = {
+    word: n
+    for n, words in {
+        1: "un uno una one ein eine einen einem einer", 2: "dos two zwei", 3: "tres three drei", 4: "cuatro four vier", 5: "cinco five fünf", 6: "seis six sechs", 7: "siete seven sieben", 8: "ocho eight acht", 9: "nueve nine neun",
+        10: "diez ten zehn", 11: "once eleven elf", 12: "doce twelve zwölf", 13: "trece thirteen dreizehn", 14: "catorce fourteen vierzehn", 15: "quince fifteen fünfzehn", 16: "dieciséis sixteen", 18: "dieciocho eighteen achtzehn", 20: "veinte twenty zwanzig",
+        21: "veintiún veintiuno", 24: "veinticuatro", 25: "veinticinco", 30: "treinta thirty dreißig", 40: "cuarenta forty vierzig", 45: "cuarenta y cinco", 48: "cuarenta y ocho", 50: "cincuenta fifty fünfzig", 60: "sesenta sixty sechzig", 90: "noventa ninety neunzig", 100: "cien ciento hundert",
+    }.items()
+    for word in ([words] if " y " in words else words.split())
+}
+_UNIT = (
+    r"(?P<day>d[ií]as?|days?|tagen?|tage)|(?P<month>mes(?:es)?|mensualidad(?:es)?|months?|monaten?|monate)|(?P<year>años?|anualidad(?:es)?|years?|jahren?|jahre)|(?P<hour>horas?|hours?|stunden?)|(?P<week>semanas?|weeks?|wochen?)"
+    r"|(?P<share>%|por ciento|por 100|per cent|percent|prozent|vom hundert)|(?P<money>euros?|€|eur\b|pesetas)"
+)
+_TERM = re.compile(rf"\b(?P<n>{'|'.join(sorted(map(re.escape, _SPELLED), key=len, reverse=True))}|\d[\d., ]*)\s?(?:\(\d+\)\s?)?(?:(?:primeros|primeras|first|ersten|calendar|working|business|full|whole)\s)?(?:{_UNIT})", re.I)
+_MONEY = re.compile(r"(?P<money>€|EUR)\s?(?P<n>\d[\d., ]*)")
+_UNITS = {"day": "days", "month": "months", "year": "years", "hour": "hours", "week": "weeks", "share": "%", "money": "euros"}
+
+
+def _terms(text: str) -> dict[tuple[float, str], str]:
+    """Each number with its unit -> as it is written: {(5, "year"): "cinco años"}."""
+    out: dict[tuple[float, str], str] = {}
+    for m in [*_TERM.finditer(text), *_MONEY.finditer(text)]:
+        said = m["n"].strip(" .,").lower()
+        n: float | None = _SPELLED.get(said)
+        if n is None:
+            plain = said.replace(" ", "")
+            plain = re.sub(r"[.,](?=\d{3}(?!\d))", "", plain)
+            try:
+                n = float(plain.replace(",", "."))
+            except ValueError:
+                continue
+        unit = next(k for k, v in m.groupdict().items() if k != "n" and v)
+        out.setdefault((n, unit), " ".join(m[0].split()))
+    return out
+
+
+# ---------------- reading the law ----------------
+
+
+def _marks(p: passages.Passage) -> tuple[str, str, str]:
+    """(written by, why it is no law, the day from which a part has effect) from the heading of a passage."""
+    by = next((m.removeprefix("norma ") for m in p.marks if m.startswith("norma ")), "")
+    gone = next((m for m in p.marks if "NOT IN FORCE" in m and not m.startswith("ACT ")), "")
+    later = next((m.rpartition(" ")[2] for m in p.marks if m.startswith("a part has effect only from ")), "")
+    return by, gone, later
+
+
+def _spain(act: str, out: Path, run: Run) -> Law:
+    """Every wording of every article of a Spanish act, in one request."""
+    got = run(["boe", "text", act, "--all-versions"], out=out)
+    law = Law(act, whole=True, dated=True)
+    if got.code:
+        law.unread = got.error
+        return law
+    path = Path(got.records[-1]["path"])
+    body, record = read_source(path)
+    law.title = path.read_text(encoding="utf-8").partition("\n")[0].removeprefix("# ")
+    if record.get("act_status") not in ("in_force", None):
+        law.notes.append(next((line for line in got.said if act in line and "WARNING" in line), f"the act is {record['act_status']}").partition("WARNING: ")[2] or f"the act is {record['act_status']}")
+    above = len(path.read_text(encoding="utf-8").splitlines()) - len(body.splitlines())
+    lines = body.splitlines()
+    for p in passages.read(body):
+        if not p.heading:
+            continue
+        name = re.sub(r"^### (?:\S+ — )?", "", p.heading).partition(" [")[0]
+        by, gone, later = _marks(p)
+        begins = p.begins or next((m.rpartition("published ")[2] for m in p.marks if m.startswith("no effective date")), "")
+        words = [line for line in lines[p.start + 1 : p.end] if line.strip() and not passages.is_note(line)]
+        law.articles.setdefault(f"{p.provision}\t{name}", []).append(Wording(words, f"{path.name} line {above + p.start + 1}", begins, by, (), gone, later))
+    return law
+
+
+_OTHER_HEADING = re.compile(r"(?:Artikel|Articolo|Artigo)\s+(\d{1,3}[a-z]?)")
+
+
+def _eu(act: str, lang: str, days: dict[str, str], out: Path, run: Run) -> Law:
+    """An EU act as it stood on each day: one text for all its articles."""
+    from fazan import eu_articles
+
+    law = Law(act, whole=True)
+    texts: dict[str, list[str]] = {}
+    for day in sorted(set(days.values())):
+        got = run(["eu", "text", act, "--as-of", day, "--lang", lang], out=out)
+        if got.code:
+            law.faults[day] = got.error
+            continue
+        texts.setdefault(str(got.records[-1]["path"]), []).append(day)
+    if not texts:
+        law.unread = next(iter(law.faults.values()), "nothing was read")
+        return law
+    for path, read_for in texts.items():
+        body, record = read_source(Path(path))
+        above = len(Path(path).read_text(encoding="utf-8").splitlines()) - len(body.splitlines())
+        lines = body.splitlines()
+        if lang in eu_articles.LANGS:
+            spans = eu_articles.article_lines(body)
+        else:
+            starts: list[tuple[int, str]] = []
+            for n, line in enumerate(lines):
+                if (found := _OTHER_HEADING.fullmatch(line.strip())) and int(re.match(r"\d+", found[1])[0]) in ((last := int(re.match(r"\d+", starts[-1][1])[0]) if starts else 0), last + 1):
+                    starts.append((n, found[1]))
+            spans = {name: (at, end) for (at, name), end in zip(starts, [*(n for n, _ in starts[1:]), len(lines)])}
+        for name, (a, b) in spans.items():
+            law.articles.setdefault(f"{name}\tArticle {name}", []).append(Wording([x for x in lines[a + 1 : b] if x.strip()], f"{Path(path).name} line {above + a + 1}", days=tuple(read_for)))
+        annexes = [n for n, line in enumerate(lines) if re.match(r"(?:ANNEXE?|ANEXO|ANHANG|ALLEGATO)\b", line.strip())]
+        for a, b in zip(annexes, [*annexes[1:], len(lines)]):
+            name = " ".join(lines[a].split()[:2])
+            law.articles.setdefault(f"{name}\t{name}", []).append(Wording([x for x in lines[a:b] if x.strip()], f"{Path(path).name} line {above + a + 1}", days=tuple(read_for)))
+        law.title = law.title or next((line for line in lines if re.match(r"(?:COMMISSION |COUNCIL )?(?:REGULATION|DIRECTIVE|DECISION|REGLAMENTO|DIRECTIVA|DECISIÓN|VERORDNUNG|RICHTLINIE|RÈGLEMENT)", line)), "")[:160]
+    return law
+
+
+def _elsewhere(act: str, articles: list[str], days: dict[str, str], out: Path, run: Run) -> Law:
+    """The articles of any other country's act on each day, in the way `compare` reads them."""
+    from fazan import article as article_names
+
+    law, kind = Law(act), recognise(act).source
+    events = [part for name, day in days.items() if name != "today" for part in ("--event", f"{name}={_iso_date(day)}")] or ["--event", f"today={_iso_date(days['today'])}"]
+    for name in articles:
+        got = run([kind, "applicable", act, "--article", name, *events], out=out)
+        if got.code:
+            near = article_names.nearest(kind, act, name, got, run)
+            law.faults[name] = " ".join([got.error.partition("ERROR: ")[2] or got.error, *near])[:400]
+            if got.code != EXIT_NOT_FOUND:
+                law.unread = law.faults[name]
+            continue
+        path = Path(got.records[-1]["path"])
+        body, _ = read_source(path)
+        above, lines = len(path.read_text(encoding="utf-8").splitlines()) - len(body.splitlines()), body.splitlines()
+        law.title = law.title or path.read_text(encoding="utf-8").partition("\n")[0].removeprefix("# Which law applied: ").rpartition(",")[0]
+        last: tuple[str, ...] = ()
+        for p in passages.read(body):
+            if p.heading and not p.rule:
+                last = p.days or last
+                by, gone, later = _marks(p)
+                words = [line for line in lines[p.start + 1 : p.end] if line.strip() and not passages.is_note(line)]
+                only_then = any(m.startswith("text of the act on ") for m in p.marks)  # the source does not say since when
+                if words and words != ["[not known]"]:
+                    law.articles.setdefault(f"{name}\t{name}", []).append(Wording(words, f"{path.name} line {above + p.start + 1}", "" if only_then else p.begins, by, last, gone, later))
+    return law
+
+
+def _article_of(law: Law, asked: str) -> tuple[str, str]:
+    """(key of the article in law.articles, or "" and why not)"""
+    from fazan import boe
+
+    if law.id.startswith("BOE-") or law.dated:
+        blocks = [{"id": key.partition("\t")[0], "titulo": key.partition("\t")[2]} for key in law.articles]
+        from fazan._http import call_command
+
+        found: list[dict[str, Any]] = []
+        call = call_command([], lambda: found.extend(boe._resolve_boe_articles(blocks, asked, law.id)))
+        return (f"{found[0]['id']}\t{found[0]['titulo']}", "") if found else ("", call.error.partition("ERROR: ")[2])
+    low = " ".join(asked.lower().split())
+    for key in law.articles:
+        if low in (key.partition("\t")[0].lower(), key.partition("\t")[2].lower()):
+            return key, ""
+    if law.faults.get(asked):
+        return "", law.faults[asked]
+    numbers = [key.partition("\t")[0] for key in law.articles if key[:1].isdigit()]
+    return "", f"{law.id} has no article {asked}" + (f": its last one is {numbers[-1]}" if numbers else "")
+
+
+def _on(wordings: list[Wording], day: str) -> list[Wording]:
+    """The wording of a day. Two of them when a part of the newer one has effect later."""
+    read_for = [w for w in wordings if day in w.days]
+    if read_for or any(w.days for w in wordings):
+        return read_for
+    begun = [w for w in wordings if not w.begins or w.begins <= day]
+    return begun[-2:] if begun and begun[-1].later > day else begun[-1:]
+
+
+_GONE = re.compile(r"^\W*(?:derogad[oa]|suprimid[oa]|sin contenido|anulad[oa]|repealed|deleted|omitted|weggefallen|aufgehoben|abrogé)\W*$", re.I)
+_COUNTED = ("", *("uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince".split()))
+
+
+def _paragraphs(lines: list[str]) -> dict[str, list[str]]:
+    """The numbered paragraphs of an article: "1", "2" ... -> their lines. Only numbers that count up from one."""
+    out: dict[str, list[str]] = {}
+    for line in lines:
+        m = re.match(r"\W?\(?(?:Abs\. )?(\d{1,2}|[A-Z][a-zé]+)(?:[.)ºª°]|\.[ºª°])(?:\s|$|-)", line)
+        number = m and (m[1] if m[1].isdigit() else str(_COUNTED.index(m[1].lower())) if m[1].lower() in _COUNTED[1:] else "")
+        if number and (int(number) == len(out) + 1 or number not in out and out and int(number) > len(out)):
+            out[number] = [line]
+        elif out:
+            out[next(reversed(out))].append(line)
+    return out
+
+
+def _told(law: Law, c: cited.Cited) -> str:
+    return f"{'art. ' if re.match(r'[\dLRD]', c.article) and not law.id.startswith('de/') else '§ ' if c.article[:1].isdigit() else ''}{c.article}{f'({c.paragraph})' if c.paragraph else ''} {law.id}".strip()
+
+
+def _beside(claim: str, lines: list[str], size: int = SHOWN) -> str:
+    """The sentences of an article that what a writer says is about: the whole of it when it is short."""
+    whole = " ".join(" ".join(lines).split())
+    if len(whole) <= size:
+        return whole
+    stems = lambda text: {cited.plain(w)[:6] for w in re.findall(r"[^\W\d_]{4,}", text)}  # noqa: E731
+    parts = [s for line in lines for s in re.split(r"(?<=[.;:])\s+(?=[A-ZÁÉÍÓÚÄÖÜ¿«(])", line) if s.strip()]
+    asked, held = stems(claim), [stems(p) for p in parts]
+    weight = {w: 1 / sum(w in h for h in held) for w in asked if any(w in h for h in held)}
+    units = {u for _, u in _terms(claim)}
+    score = [sum(weight[w] for w in asked & h) + (0.7 if units & {u for _, u in _terms(p)} else 0) for p, h in zip(parts, held)]
+    chosen: set[int] = set()
+    left = size
+    for n in sorted(range(len(parts)), key=lambda n: -score[n]):
+        if len(parts[n]) + 4 <= left and (score[n] > 0 or not chosen):
+            chosen.add(n)
+            left -= len(parts[n]) + 4
+        elif not chosen:
+            return parts[n][:size] + "..."
+    out, last = [], -1
+    for n in sorted(chosen):
+        out += (["[...]"] if n != last + 1 else []) + [parts[n]]
+        last = n
+    return " ".join([*out, *(["[...]"] if last != len(parts) - 1 else [])])
+
+
+# ---------------- one citation ----------------
+
+
+@dataclass
+class _Item:
+    cite: cited.Cited
+    place: str
+    quotes: list[str]
+    claim: str  # the writer's sentence without its quotations
+
+
+def _place(text: str, at: int) -> str:
+    """Where a citation stands: the number of its paragraph, when the letter counts them, and its line."""
+    above = text[:at]
+    line = above.count("\n") + 1
+    block = text[above.rfind("\n\n") + 1 :].lstrip()
+    start = re.match(r"(?:#+\s*)?(\d{1,3}(?:\.\d{1,2})?)[.)]\s", text[above.rfind("\n") + 1 :].lstrip("*> ")) or re.match(r"(?:#+\s*|\*+)?(\d{1,3})[.)]\s", block)
+    return f"point {start[1]}, line {line}" if start else f"line {line}"
+
+
+def _items(text: str, known: dict[str, str]) -> tuple[list[_Item], list[cited.Act]]:
+    """Each provision cited, with the quotations and the sentence that belong to it, and the acts named without one."""
+    found = cited.laws(text, known)
+    alone = [c.act for c in found if not c.article and c.act]
+    cites = [c for c in found if c.article]
+    spans = [(a, b, words) for a, b, words, short in quotes._read_quotes(text) if not short or len(words.split()) > 3]
+    marked = text
+    for a, b, _ in spans:
+        marked = marked[:a] + re.sub(r"[^\n]", "\0", marked[a:b]) + marked[b:]
+    outside = [c for c in cites if "\0" not in marked[c.start : c.start + 4]]  # an article named inside a quotation is the law's own reference
+    held: dict[int, list[str]] = {}
+    for a, b, words in spans:
+        low, high = text.rfind("\n\n", 0, a), text.find("\n\n", b)
+        near = [n for n, c in enumerate(outside) if low <= c.start and (high < 0 or c.start < high)] or [n for n, c in enumerate(outside) if c.start < a][-1:]
+        if near:
+            best = min(near, key=lambda n: (a - outside[n].end if outside[n].end <= a else outside[n].start - b + 15 if outside[n].start >= b else 0))
+            held.setdefault(best, []).append(words)
+    items = []
+    for n, c in enumerate(outside):
+        before = max(marked.rfind("\n", 0, c.start), *(m.end() for m in re.finditer(r"[.;!?]\s+(?=[A-ZÁÉÍÓÚÄÖÜ¿«\"“\0])", marked[: c.start]) if not re.search(r"\b(?:arts?|n[úu]m|Abs|Nr|No|Art|ss?|Sr|Sra|D|Dr|Mr|Mrs|S|pp?|apdo)\.\s*$", marked[: m.end()], re.I)), -1, 0)
+        ends = next((m.end() for m in re.finditer(r"[.;!?](?=\s+[A-ZÁÉÍÓÚÄÖÜ¿«\"“\0]|\s*\n|\s*$)", marked[c.end :])), len(marked) - c.end) + c.end
+        claim = " ".join(re.sub(r"\0+", " ... ", marked[max(0, before) : ends]).replace("\0", "").split())
+        items.append(_Item(c, _place(text, c.start), held.get(n, []), claim))
+    return items, alone
+
+
+def _older(item: _Item, law: Law, found: Finding, today: str, mentioned: list[str]) -> Finding:
+    """Without dates of the case: whether the words found are newer than a day that the text speaks of."""
+    key = _article_of(law, item.cite.article)[0]
+    now = _on(law.articles.get(key, []), today)
+    if found.kind not in ("exact", "read") or not now:
+        return found
+    said = lambda w: _beside(item.claim, _paragraphs(w.lines).get(item.cite.paragraph, w.lines))  # noqa: E731
+    days: dict[int, list[str]] = {}
+    for day in mentioned:
+        if (then := _on(law.articles[key], day)) and then[-1] is not now[-1] and not then[-1].gone:
+            other = not all(_holds(then[-1].text, q) for q in item.quotes) if item.quotes else _terms(said(then[-1])) != _terms(said(now[-1]))
+            if other:
+                days.setdefault(id(then[-1]), []).append(day)
+    if not days:
+        return found
+    at, listed = list(days.items())[-1]
+    old = next(w for w in law.articles[key] if id(w) == at)
+    near = _nearest(item.quotes[0], [(key, old)]) if item.quotes else None
+    return replace(found, kind="read", why=f"LOOK FIRST: THESE WORDS ARE NEWER THAN A DAY IN THE TEXT, which speaks of {', '.join(map(_iso_date, listed[-4:]))}. They are the law {now[-1].since()}",
+                   more=[*(found.more or [f"Claim: {item.claim[:SAID]}"]), f"On {_iso_date(listed[-1])} ({old.since()}): {near[4][:600] if near else said(old)}"])
+
+
+def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str] | None = None) -> Finding:
+    c, _all_days = item.cite, _all_days or days
+    guess = f" (the text does not say of which act: taken for {law.id}, named before)" if c.guessed else ""
+    what = f"{c.words[:110]} [{_told(law, c)}]{guess}"
+    say = lambda kind, why, *more: Finding(kind, item.place, what, why, [m for m in more if m])  # noqa: E731
+    if law.unread and not law.articles:
+        return say("unchecked", f"{law.id} could not be read: {law.unread.partition('ERROR: ')[2] or law.unread}"[:400])
+    key, missing = _article_of(law, c.article)
+    if not key:
+        if law.unread:
+            return say("unchecked", missing[:400])
+        where = [name for name in law.articles if any(_holds(w.text, q) for q in item.quotes for w in law.articles[name])]
+        return say("wrong", f"NO SUCH ARTICLE: {missing}"[:400], f"The quoted words stand in {', '.join(w.partition('\t')[2] for w in where[:3])}" if where else "")
+    wordings = law.articles[key]
+    named = {name: _on(wordings, day) for name, day in days.items()}
+    there = {name: w for name, w in named.items() if w}
+    if there and not law.dated and not law.whole and len(there) < len(named):  # a source with the law of today only
+        days = {name: day for name, day in days.items() if name in there}
+        unknown = ", ".join(f"{name} {_iso_date(day)}" for name, day in _all_days.items() if name not in there)
+        found = _check(item, law, days, _all_days)
+        return replace(found, kind="read" if found.kind == "exact" else found.kind, why=f"{found.why}. NOT KNOWN here what it said on {unknown}: look whether it changed")
+    if not there:
+        first = next((w.begins for w in wordings if w.begins), "")
+        return say("wrong", f"NOT IN FORCE on {', '.join(f'{n} {_iso_date(d)}' for n, d in days.items())}" + (f": its first wording starts on {_iso_date(first)}" if first else ""))
+    over = {name: w[-1] for name, w in there.items() if w[-1].gone or _GONE.match(" ".join(w[-1].lines[1:] or w[-1].lines))}
+    shown_days = lambda names: ", ".join(name if name == _iso_date(days[name]) else f"{name} {_iso_date(days[name])}" for name in names)  # noqa: E731
+    if len(over) == len(there):
+        w = next(iter(over.values()))
+        return say("wrong", f"REPEALED on {shown_days(over)}: {w.gone or w.since()}" + (f", and not yet on {shown_days(n for n in days if n not in over)}" if len(over) < len(days) else ""), _last_words(wordings, item))
+    live = {name: w for name, w in there.items() if name not in over}
+    notes = [f"REPEALED on {shown_days(over)}, but the law on {shown_days(live)}"] if over else []
+    if c.paragraph:
+        counts = {name: _paragraphs(w[-1].lines) for name, w in live.items()}
+        if all(n and c.paragraph not in n for n in counts.values()):
+            last = list(next(iter(counts.values())))
+            return say("wrong", f"NO PARAGRAPH {c.paragraph} in this article: it has {last[0]} to {last[-1]}" + (f" on {shown_days(live)}" if len(days) > 1 else ""), _best(item, next(iter(live.values()))[-1].lines))
+    if item.quotes:
+        told = [_quoted(q, c, law, key, live, days, shown_days) for q in item.quotes]
+        worst = next((t for kind in ("wrong", "read", "exact") for t in told if t[0] == kind))
+        if worst[0] != "exact":
+            return say(worst[0], worst[1], *worst[2], *notes)
+        if not _own_words(item):
+            return say("exact", worst[1], *notes)
+    return _in_own_words(item, live, say, shown_days, notes, bool(item.quotes))
+
+
+def _last_words(wordings: list[Wording], item: _Item) -> str:
+    old = next((w for w in reversed(wordings) if not w.gone and not _GONE.match(" ".join(w.lines[1:] or w.lines))), None)
+    return f"Before that it said: \"{_beside(item.claim, old.lines, 300)}\"" if old else ""
+
+
+def _own_words(item: _Item) -> bool:
+    """Whether the sentence says more than that the article says this."""
+    rest = item.claim
+    for c in cited.laws(rest):
+        rest = rest.replace(c.words, " ")
+    return bool(_terms(rest))
+
+
+def _best(item: _Item, lines: list[str]) -> str:
+    return f"The law: \"{_beside(item.claim, lines)}\""
+
+
+def _quoted(quote: str, c: cited.Cited, law: Law, key: str, live: dict[str, list[Wording]], days: dict[str, str], shown_days: Callable[[Iterable[str]], str]) -> tuple[str, str, list[str]]:
+    """(kind, why, more) for one quotation."""
+    has = {name: next((w for w in reversed(ws) if _holds(w.text, quote)), None) for name, ws in live.items()}
+    good = [name for name, w in has.items() if w]
+    if len(good) == len(days):
+        doubt = next((w for w in has.values() if w and w.later), None)
+        wrong_paragraph = ""
+        if c.paragraph and (counts := _paragraphs(has[good[0]].lines)) and c.paragraph in counts and not _holds("\n".join(counts[c.paragraph]), quote):
+            stands = [n for n, lines in counts.items() if _holds("\n".join(lines), quote)]
+            if stands:
+                wrong_paragraph = f"THE WORDS STAND IN PARAGRAPH {stands[0]}, not {c.paragraph}"
+        if wrong_paragraph:
+            return "wrong", wrong_paragraph, []
+        return "exact", f"word for word, {has[good[0]].since()}" + (f"; CHECK: a part of this wording has effect only from {_iso_date(doubt.later)}" if doubt else ""), []
+    cut = quote if len(quote) < 90 else quote[:87] + "..."
+    if good:
+        bad = [name for name in days if name not in good]
+        other = next((live[n][-1] for n in bad if n in live), None)
+        near = _nearest(quote, [(key, other)]) if other else None
+        return "wrong", f"DEPENDS ON THE DATE: \"{cut}\" is the law on {shown_days(good)} ({has[good[0]].since()}), and not on {shown_days(bad)}", [
+            f"On {shown_days([bad[0]])} ({other.since()}): \"{near[4]}\"" if near else f"On {shown_days([bad[0]])} it said: \"{_beside(quote, other.lines, 400)}\"" if other else "On that day the article was not in force"]
+    past = [w for w in law.articles[key] if _holds(w.text, quote)]
+    now = next(iter(live.values()))[-1]
+    if past:
+        until = next((w.begins for w in law.articles[key] if w.begins > past[-1].begins), "")
+        near = _nearest(quote, [(key, now)])
+        return "wrong", f"WORDS OF ANOTHER DATE: \"{cut}\" was the law from {_iso_date(past[0].begins)}" + (f" to {_iso_date(until)}" if until else "") + f", not on {shown_days(days)}", [
+            f"The law on {shown_days(list(live)[:1])} ({now.since()}): \"{near[4] if near else _beside(quote, now.lines, 400)}\""]
+    if law.whole:
+        others = [(name, w) for name, ws in law.articles.items() if name != key for day in days.values() for w in _on(ws, day)]
+        if where := [name for name, w in others if _holds(w.text, quote)]:
+            return "wrong", f"WRONG ARTICLE: \"{cut}\" stands in {' and '.join(dict.fromkeys(n.partition('\t')[2] for n in where))[:120]} of this act", []
+    near = {name: found for name, ws in live.items() if (found := _nearest(quote, [(key, w) for w in ws]))}
+    if near:
+        best = max(near.values(), key=lambda f: f[0])
+        said: dict[str, list[str]] = {}
+        for name, found in near.items():
+            said.setdefault(f"({found[2].since()}): \"{found[4][:600]}\"", []).append(name)
+        return "wrong", f"NOT WORD FOR WORD: {'; '.join(best[3][:5])}", [f"The law on {shown_days(names)} {words}" for words, names in said.items()]
+    if law.whole and (far := _nearest(quote, others)):
+        return "wrong", f"NOT IN THIS ARTICLE. Nearest in {far[1].partition('\t')[2]}: {'; '.join(far[3][:4])}", [f"There: \"{far[4][:500]}\""]
+    if language(quote) != language(now.text):
+        return "read", "QUOTED IN ANOTHER LANGUAGE than this text of the law: a translation cannot be compared word for word", [f"The law: \"{_beside(quote, now.lines)}\""]
+    return "wrong", f"THESE WORDS ARE NOT THERE: \"{cut}\"", [f"The article ({now.since()}): \"{_beside(quote, now.lines, 500)}\""]
+
+
+def _in_own_words(item: _Item, live: dict[str, list[Wording]], say: Any, shown_days: Any, notes: list[str], quoted: bool) -> Finding:
+    """The law beside what the writer says of it. Numbers that the article does not have are named first: they are the usual mistake."""
+    shown: dict[str, list[str]] = {}
+    for name, ws in live.items():
+        for w in ws:
+            lines = _paragraphs(w.lines).get(item.cite.paragraph, w.lines) if item.cite.paragraph else w.lines
+            shown.setdefault(_beside(item.claim, lines), []).append(name)
+    terms = _terms(re.sub(r"\b\d{1,2} de \w+ de \d{4}\b|\b\d{4}-\d\d-\d\d\b", " ", item.claim))
+    flags = []
+    for words, names in shown.items():
+        there = _terms(words)
+        every = _terms(" ".join(x for n in names for w in live[n] for x in w.lines))
+        for term, said in terms.items():
+            if term not in there and (same := [s for t, s in there.items() if t[1] == term[1]]):
+                flags.append(f"{said!r} is not in this passage, which has {', '.join(map(repr, same[:4]))}" + ("; another part of the article has it" if term in every else ""))
+            elif term not in every:
+                flags.append(f"{said!r} is not in this article")
+    flag = "LOOK FIRST: " + "; ".join(dict.fromkeys(flags)) if flags else "the quotation is exact; the rest is in the writer's words" if quoted else "in the writer's words"
+    more = [f"Claim: {item.claim[:SAID]}{'...' if len(item.claim) > SAID else ''}"]
+    (first, names), *others = shown.items()
+    more.append(f"Law{f' on {shown_days(names)}' if others else ''} ({live[names[0]][-1].since()}): {first}")
+    for words, names in others:  # only what is different on the other days, when most of it is the same
+        changes = [(a, b) for a, b in _changed(first, words)]
+        size = sum(len(a) + len(b) for a, b in changes)
+        where = f"Law on {shown_days(names)} ({live[names[0]][-1].since()}): "
+        more.append(where + (words if size > len(words) / 2 else "the same, but " + "; ".join(f"{a[:160] or '(nothing)'!r} is {b[:160] or '(nothing)'!r}" for a, b in changes[:6])))
+    return say("read", flag, *more, *notes)
+
+
+def _changed(old: str, new: str) -> list[tuple[str, str]]:
+    a, b = old.split(), new.split()
+    return [(" ".join(a[i:j]), " ".join(b[k:l])) for op, i, j, k, l in SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if op != "equal"]
+
+
+# ---------------- judgments ----------------
+
+
+_SUBJECT = re.compile(r"\bEn (?:el|la|los|las) (?:recursos?|cuesti[oó]n|cuestiones|conflictos?|impugnaci[oó]n)\b|\(?Reference for a preliminary ruling|\bREQUEST for a preliminary ruling|\bAPPEAL (?:under|pursuant)|\bACTION (?:for|under)|Petici[oó]n de decisi[oó]n prejudicial|Procedimiento prejudicial")
+
+
+def _decision(j: cited.Judgment, out: Path, run: Run) -> Finding:
+    say = lambda kind, why, *more: Finding(kind, "", j.words, why, [m for m in more if m])  # noqa: E731
+    if not j.command:
+        return say("unchecked", "no source that Fazan may ask has this court. Look it up at the court's own site: this says nothing on whether it exists")
+    got = run(list(j.command), out=out)
+    said = [line.partition("] ")[2] for line in got.said]
+    if got.code == EXIT_NOT_FOUND:
+        return say("wrong", f"NO SUCH DECISION FOUND: {(got.error.partition('ERROR: ')[2] or got.error)[:300]}", f"Around it: {j.beside[:260]}")
+    if got.code or not got.records:
+        return say("unchecked", f"it could not be asked: {(got.error.partition('ERROR: ')[2] or got.error)[:260]}")
+    record = got.records[-1]
+    if record.get("path"):
+        body = read_source(Path(record["path"]))[0]
+    else:  # a search result
+        body = ""
+    title = str(record.get("title") or record.get("docname") or record.get("parties") or "")
+    day = str(record.get("decision_date") or record.get("date") or record.get("version_or_as_of") or "")
+    about = " ".join(re.sub(r"^#.*$", " ", body, flags=re.M).split())
+    if not title and (m := re.search(r"\b(?:in the (?:proceedings|procedure|case)(?: brought by)?|en el (?:procedimiento|litigio|asunto) entre|en los procedimientos entre):? (.{4,160}?)(?:,? (?:THE COURT|EL TRIBUNAL|interveners?|con intervenci[oó]n|joined parties|en el que interviene)|$)", about[:12000])):
+        title = m[1].strip(" ,")
+    if subject := _SUBJECT.search(about[:5000]):  # behind the names of the judges
+        about = about[subject.start() :]
+    first = f"{title}{f', {day}' if re.match(r'\d{4}', day) else ''}".strip(", ")
+    if inside := next((s for s in said if s.startswith("no case begins on page")), ""):
+        return say("wrong", f"NO CASE BEGINS THERE: {inside}", f"That one is {first}", f"Around it: {j.beside[:260]}")
+    if other := _other_name(j, f"{title} {about[:600]}"):
+        return say("wrong", f"ANOTHER CASE STANDS THERE: the text calls it {other!r}", f"There: {first}", f"It begins: {about[:260]}" if about else "")
+    later = next((s for s in said if re.match(r"WARNING: (?:a later decision|.*(?:overruled|reversed|vacated) by)", s)), "")
+    return say("read", "it exists. Is it the case, the day and the subject the text says?", f"There: {first or about[:200]}", f"It begins: {about[:420]}" if about and not record.get("parties") else "", f"Text: {j.beside[:260]}", later[:260])
+
+
+_PARTIES = re.compile(r"(?P<a>(?:[A-Z][\w.'’&-]*,?\s(?:(?:of|the|de|and|&|ex|rel\.|in|for|et|al\.)\s)*){1,7})(?P<v>vs?\.?|c\.|gegen|contra)\s(?P<b>(?:[A-Z][\w.'’&-]*,?\s?(?:(?:of|the|de|and|&|et|al\.)\s)*){1,7})$")
+_COMMON = frozenset("the and inc ltd llc corp company state states united people commission case see also in re ex rel city county department board no versus others et al of for airlines bank".split())
+
+
+def _other_name(j: cited.Judgment, there: str) -> str:
+    """The parties as the text names them right before the number, when not one of their names is in the decision that bears it."""
+    before = re.split(r"[;:(]|\.\s(?=[A-Z][a-z]+\s[a-z])", j.before)[-1].strip(" ,\"“”*_")
+    m = _PARTIES.search(before.removeprefix("See ").removeprefix("Case ") + " ") or _PARTIES.search(before)
+    if not m:
+        return ""
+    names = {w for w in re.findall(r"[^\W\d_]{3,}", cited.plain(f"{m['a']} {m['b']}")) if w not in _COMMON}
+    held = cited.plain(there)
+    return "" if not names or any(re.search(rf"\b{w}", held) for w in names) else f"{m['a'].strip()} {m['v']} {m['b'].strip()}"
+
+
+# ---------------- the whole ----------------
+
+
+def _number(act: cited.Act, text: str, run: Run) -> tuple[str, str]:
+    """(number of a Spanish act in the BOE, or "" and why) for "Ley 29/1994". Regions count their laws too, so the words behind it decide."""
+    kind, _, number = act.number.rpartition(" ")
+    if len(number.partition("/")[2]) == 2:
+        number = f"{number.partition('/')[0]}/{'19' if int(number[-2:]) > 50 else '20'}{number[-2:]}"
+    got = run(["boe", "search", "--raw", f'numero_oficial:"{number}"', "--limit", "60"])
+    if got.code:
+        return "", (got.error.partition("ERROR: ")[2] or got.error)[:200]
+    plain = lambda s: cited.plain(s).replace("-", " ")  # noqa: E731
+    same = [r for r in got.records if plain(r["titulo"]).startswith(plain(f"{kind} {number}"))]
+    if len(same) > 1:
+        words = lambda s: set(re.findall(r"[^\W\d_]{4,}|\b\d{1,2}(?= de )", plain(s)))  # noqa: E731
+        beside = words(text[act.end : act.end + 200])
+        score = {r["id"]: len(beside & words(r["titulo"].partition(number)[2])) for r in same}
+        most = max(score.values())
+        best = [r for r in same if score[r["id"]] == most]
+        state = [r for r in best if r["id"].startswith("BOE-A") and not re.search(r"Comunidad|Catalu|Andaluc|Galicia|Arag|Canari|Balear|Navarra|Euskadi|Pa[ií]s Vasco|Valencia|Castilla|Extremadura|Asturias|Cantabria|Rioja|Murcia|Madrid|Generalitat|Illes", r["titulo"])]
+        same = best if len(best) == 1 else state if len(state) == 1 else best
+    if len(same) == 1:
+        return same[0]["id"], ""
+    return "", f"{len(same)} laws bear this number: " + "; ".join(f"{r['id']} {r['titulo'][:70]}" for r in same[:4]) if same else f"the BOE's consolidated laws have no {act.number}"
+
+
+def audit(text: str, days: dict[str, str], folder: Path, run: Run, known: dict[str, str] | None = None) -> list[Finding]:
+    """What is found about each citation of the text. days: name -> YYYYMMDD, with "today"."""
+    items, alone = _items(text, known or {})
+    mentioned = days_in(text, days["today"]) if len(days) == 1 else []
+    courts = cited.judgments(text)
+    out = folder / "sources"
+    lang = language(text)
+    findings: list[tuple[int, Finding]] = []
+    with run_cache(), ThreadPoolExecutor(6) as pool:
+        numbers = {a.number: a for a in [*(i.cite.act for i in items if i.cite.act), *alone] if not a.id}
+        solved = dict(zip(numbers, pool.map(with_ctx(lambda a: _number(a, text, run)), numbers.values())))
+        act_id = lambda a: a.id or solved[a.number][0]  # noqa: E731
+        wanted: dict[str, list[str]] = {}
+        for item in items:
+            if item.cite.act and (number := act_id(item.cite.act)):
+                wanted.setdefault(number, []).append(item.cite.article)
+
+        def load(number: str) -> Law:
+            place = recognise(number)
+            if not place:
+                return Law(number, unread=f"{number} is not the number of a law that Fazan reads")
+            if place.source == "boe":
+                return _spain(number, out, run)
+            if place.source == "eu":
+                return _eu(number, lang, days | {d: d for d in mentioned[-MENTIONED:]}, out, run)
+            return _elsewhere(number, list(dict.fromkeys(wanted[number])), days, out, run)
+
+        reading = {number: pool.submit(with_ctx(load), number) for number in wanted}
+        decided = [(j, pool.submit(with_ctx(_decision), j, out, run)) for j in courts]
+        laws = {number: f.result() for number, f in reading.items()}
+        for item in items:
+            act = item.cite.act
+            if not act:
+                findings.append((item.cite.start, Finding("unchecked", item.place, item.cite.words, "NO ACT NAMED with it that is recognised here. Say which one: --act \"its name in the text=NUMBER\"")))
+            elif not (number := act_id(act)):
+                findings.append((item.cite.start, Finding("unchecked", item.place, item.cite.words[:140], f"{solved[act.number][1]}. Say which one: --act \"{act.words}=BOE-A-...\"")))
+            else:
+                findings.append((item.cite.start, _older(item, laws[number], _check(item, laws[number], days), days["today"], mentioned)))
+        for j, f in decided:
+            found = f.result()
+            found.place = _place(text, j.start)
+            findings.append((j.start, found))
+    for act in alone:
+        number = act_id(act)
+        why = f"named without an article, so nothing of it was compared{f' ({number})' if number else ''}" if number else solved[act.number][1]
+        findings.append((act.start, Finding("unchecked" if not number else "named", _place(text, act.start), act.words, why)))
+    for law in laws.values():
+        findings += [(0, Finding("note", "", law.id, note)) for note in law.notes]
+    return [f for _, f in sorted(findings, key=lambda pair: pair[0])]
+
+
+_TITLES = {
+    "wrong": "WRONG, by program:", "unchecked": "NOT CHECKED, look yourself:",
+    "read": "IN THE WRITER'S WORDS: compare each claim with the law beside it. Nothing was found against it unless it says LOOK FIRST:", "exact": "EXACT:",
+}
+
+
+def report(findings: list[Finding], days: dict[str, str], folder: Path) -> list[str]:
+    """The lines to print, the faults first."""
+    by = {kind: [f for f in findings if f.kind == kind] for kind in ("wrong", "read", "unchecked", "exact", "named", "note")}
+    count = sum(len(by[k]) for k in ("wrong", "read", "unchecked", "exact"))
+    out = [f"{count} citations of law and judgments found: {len(by['wrong'])} wrong, {len(by['read'])} for you to compare, {len(by['unchecked'])} not checked, {len(by['exact'])} exact. Read on {', '.join(f'{n} {_iso_date(d)}' if n != _iso_date(d) else n for n, d in days.items())}"]
+    if len(days) == 1:
+        out.append("No date of the case was given, so this is the law of today. Where the words are newer than a day in the text, it says so. To read the law of a day add it: signed=2019-02-10")
+    out += [f"LOOK AT THIS: {f.what}: {f.why}" for f in by["note"]]
+    for kind in ("wrong", "unchecked"):
+        if by[kind]:
+            out += ["", _TITLES[kind]]
+            for f in by[kind]:
+                out += [f"* {f.place}: {f.what}", f"  {f.why}", *(f"  {m}" for m in f.more)]
+    if by["read"]:
+        out += ["", _TITLES["read"]]
+        told = ""
+        for f in sorted(by["read"], key=lambda f: not f.why.startswith("LOOK FIRST")):
+            more = f.more[1:] if f.more[:1] == [told] else f.more  # one sentence can cite two provisions
+            told = f.more[0] if f.more else ""
+            out += [f"* {f.place}: {f.what}", *([f"  {f.why}"] if f.why != "in the writer's words" else []), *(f"  {m}" for m in more)]
+    if by["exact"]:
+        out += ["", _TITLES["exact"], *(f"* {f.place}: {f.what}: {f.why}" for f in by["exact"])]
+    if by["named"]:
+        out += ["", "Named without an article: " + "; ".join(f"{f.what} ({f.place})" for f in by["named"])]
+    out += ["", f"The texts are in {folder / 'sources'}. Whether a rule fits the facts, and what the text leaves out, was not checked."]
+    return out

@@ -803,6 +803,29 @@ def cmd_quotes(a: argparse.Namespace) -> None:
     raise SystemExit(EXIT_BLOCKED if missing else EXIT_OK)
 
 
+def cmd_audit(a: argparse.Namespace) -> None:
+    from fazan import audit, cited, law
+    from fazan.applicable import parse_events
+
+    rest, given = _own_dates(a.what)
+    if len(rest) != 1:
+        die("give one file to check, and the dates of the case: `fazan audit letter.md signed=2019-02-10`", EXIT_USAGE, tool=TOOL)
+    try:
+        known = cited.known_names(a.act or [])
+    except ValueError as problem:
+        die(str(problem), EXIT_USAGE, tool=TOOL)
+    days = {**(parse_events(given) if given else {}), "today": f"{date.today():%Y%m%d}"}
+    text = audit.draft(rest[0])
+    folder = Path(a.folder)
+    _own_folder(folder / "sources")
+    found = audit.audit(text, days, folder, law.run, known)
+    if a.json:
+        print(json.dumps([vars(f) for f in found], ensure_ascii=False, indent=1))
+    else:
+        print("\n".join(audit.report(found, days, folder)))
+    raise SystemExit(EXIT_BLOCKED if any(f.kind == "wrong" for f in found) else EXIT_OK)
+
+
 def cmd_recheck(a: argparse.Namespace) -> None:
     answer = Path(a.answer)
     events, general = read_case(answer.parent)
@@ -899,6 +922,13 @@ def _main() -> None:
     p.add_argument("what", nargs="+", metavar="QUOTATION|FILE", help="each quotation in quotation marks, or a file that holds them: a draft, or JSON with fields such as `quote`; - reads the standard input")
     p.add_argument("--sources", default="sources", help="folder of the saved texts (default: ./sources)")
     p.set_defaults(fn=cmd_quotes)
+    p = sub.add_parser("audit", help="Check every citation of law and judgments in a letter, a brief or an answer of a model: wrong, to compare, not checked, exact. Needs no case folder and no links")
+    p.add_argument("what", nargs="+", metavar="FILE [NAME=YYYY-MM-DD]", help="the text (.md, .txt, .docx, .pdf, or - for the standard input), and the days of the case that count, such as signed=2019-02-10: each citation is read on all of them and today")
+    p.add_argument("--act", action="append", metavar="NAME=NUMBER", help="which law a name in the text means, when it is not recognised: --act \"the Housing Act=ukpga/1988/50\". Can be given several times")
+    p.add_argument("--folder", default=".", help="where ./sources is made for the texts (default: here)")
+    p.add_argument("--json", action="store_true", help="the findings for a program")
+    p.set_defaults(fn=cmd_audit)
+
     p = sub.add_parser("check", help="Check answer.md against the saved sources and the dates of the case; exit 1 if blocked")
     p.add_argument("answer", nargs="?", default="answer.md")
     p.add_argument("--require-review", action="store_true", help="also require a valid, up-to-date review.md matching answer.md")

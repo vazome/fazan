@@ -374,6 +374,8 @@ def _extract_boe_xml(
                 meta_bits.append(f"{ANNULLED} or limited by a court, see the BOE note below")
             if all_versions and fv > cutoff:
                 meta_bits.append(f"NOT YET IN FORCE, starts {fv}")
+            if all_versions and fv and (late := [d for d in _effects(v) if d > fv]):
+                meta_bits.append(f"a part has effect only from {late[0]}")
             if fv:
                 meta_bits.append(f"vigente desde {fv}")
             elif vers:

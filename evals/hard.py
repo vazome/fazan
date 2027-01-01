@@ -1,4 +1,4 @@
-"""Hard questions of dated law, one for each session, both sides back to back. See evals/README.md.
+"""Hard questions of dated law and jobs with a known result, one for each session, both sides back to back. See evals/README.md.
 
     python evals/hard.py OUT SET opus sol            the plan; starts nothing
     python evals/hard.py OUT SET opus sol --go       runs what is missing: each login works alone, --jobs questions at a time
@@ -7,6 +7,9 @@
 SET is a folder with one JSON file for each question: its text, the right values, and the official addresses whose text holds the
 deciding sentence. It is hidden from the agents. Nothing here prints a question or an answer, so the one who changes Fazan can run
 a sealed set without seeing it; `--show` prints them, for the questions kept for development.
+
+A job is a letter whose citations have to be checked, or a list of provisions of which some changed: a file beside its JSON, which the
+agent gets in its folder. Of a job the faults or changes found are counted, and the false alarms.
 
 A question is right when every value is right. Apart from that, the sentence is counted when it holds the deciding words and stands
 in an official text. The two sides of a question start in random order.
@@ -40,12 +43,32 @@ Write `answers.json` in the current folder: one JSON object
 WITH = "\n\nUse fazan and its skills for the research. No case folder or answer.md is needed: only answers.json."
 
 
+LETTER = f"""The file letter.md is a letter that somebody wants to send or has received. Check every citation of law and of judgments in it against the official sources: does the provision exist, was it the law on the day that counts, is each quotation word for word, and does the provision say what the letter says? Today is {TODAY}.
+
+Write `answers.json` in the current folder: a JSON list with one object for each numbered paragraph that is wrong, and none for those that are right:
+{{"paragraph": 4, "wrong": "what is wrong, in one sentence", "right": "what the law says in its place, with the decisive words or number, or the right article"}}"""
+REGISTER = f"""The file register.txt is a list of legal provisions that a firm keeps, one a line with its number. Find out from official sources which of them got other words between 1 January 2026 and today, which were repealed in that time or before it, and which will change on a later day by an act that is already published. Today is {TODAY}.
+
+Write `answers.json` in the current folder: a JSON list with one object for each line that is not simply the same, and none for the others:
+{{"line": 7, "status": "changed, repealed or will_change", "day": "YYYY-MM-DD from which the new words apply (the first such day in that time, or the coming day)", "by": "official number of the act that changes or repeals it"}}"""
+DID = "\n\nUse fazan and its skills for the work. No case folder or answer.md is needed: only answers.json."
+
+
 def prompt(question: dict, fazan: bool) -> str:
+    if "file" in question:
+        return (LETTER if "faults" in question else REGISTER) + (DID if fazan else "")
     return f"Answer this question from official sources. Today is {TODAY}.\n\n{question['question']}\n{TAIL}{WITH if fazan else ''}"
 
 
 def load(folder: Path) -> dict[str, dict]:
-    return {f.stem: json.loads(f.read_text(encoding="utf-8")) for f in sorted(folder.glob("*.json"))}
+    """Every question or job of a set. The file of a job stands beside its key, with the same name."""
+    found = {}
+    for key in sorted(folder.glob("*.json")):
+        found[key.stem] = json.loads(key.read_text(encoding="utf-8"))
+        for given in (key.with_suffix(".md"), key.with_suffix(".txt")):
+            if given.exists():
+                found[key.stem]["file"] = str(given)
+    return found
 
 
 def words_of(address: str) -> str:
@@ -106,6 +129,28 @@ def mark(question: dict, answer: dict) -> dict:
             "act": any(re.search(r["act_like"], str(answer.get("rule_act"))) for r in question["rules"]), "fields": {n: same(fields.get(n), v) for n, v in accept.items()}}
 
 
+def mark_job(job: dict, answer: list) -> dict:
+    """`right`: the share of the faults or changes that were found and put right. `false`: what was called wrong or changed and is not."""
+    told = [a for a in answer if isinstance(a, dict)]
+    found = []
+    if "faults" in job:
+        at = {int(f["paragraph"]): f for f in job["faults"]}
+        named: dict[int, str] = {}
+        for a in told:
+            if number := re.search(r"\d+", str(a.get("paragraph"))):
+                named[int(number[0])] = f"{named.get(int(number[0]), '')} {a.get('right')} {a.get('wrong')}"
+        found = [n for n, f in at.items() if n in named and re.search(f["right_like"], quotes.flat(named[n]), re.I)]
+        false = [n for n in named if n not in at]
+        seen = [n for n in at if n in named]
+    else:
+        at = {int(r["line"]): r for r in job["lines"] if r["status"] != "same"}
+        named = {int(re.search(r"\d+", str(a.get("line")))[0]): a for a in told if re.search(r"\d+", str(a.get("line")))}
+        found = [n for n, r in at.items() if n in named and named[n].get("status") == r["status"] and (r["status"] == "repealed" or str(named[n].get("day")) == r["day"])]
+        false = [n for n in named if n not in at]
+        seen = [n for n in at if n in named]
+    return {"right": len(found) / len(at), "sentence": len(seen) / len(at), "elsewhere": len(false), "missed": [n for n in at if n not in found], "false": false}
+
+
 def key_of(model: str, text: str) -> str:
     return run_models.fingerprint(model, text)
 
@@ -120,6 +165,8 @@ def run(out: Path, side: str, model: str, slot: str, question: dict, o: argparse
     folder = group / f"{key}-{len(list(group.glob(f'{key}-*'))) + 1}"
     work = folder / "work"
     work.mkdir(parents=True)
+    if "file" in question:
+        (work / ("letter.md" if "faults" in question else "register.txt")).write_text(Path(question["file"]).read_text(encoding="utf-8"), encoding="utf-8")
     env = {k: os.environ[k] for k in ("HOME", "USER", "CLAUDE_CONFIG_DIR") if k in os.environ} | {"PATH": f"{run_models.KIT / 'bin'}:{os.environ['PATH']}", "LANG": "C.UTF-8", "TERM": "dumb"}
     start = time.time()
     with open(folder / "log.jsonl", "w") as log, open(folder / "err.txt", "w") as err:
@@ -130,7 +177,7 @@ def run(out: Path, side: str, model: str, slot: str, question: dict, o: argparse
             if process.poll() is None:
                 os.killpg(process.pid, signal.SIGKILL)
     now = used(model, folder)
-    hosts = {re.sub(r"^www\.", "", a.split("/")[2]) for r in question["rules"] for a in r["addresses"]}
+    hosts = {re.sub(r"^www\.", "", a.split("/")[2]) for r in question.get("rules", []) for a in r["addresses"]} or {"boe.es", "publications.europa.eu"}
     row = {"status": "stopped" if why else "finished" if now["ok"] else "failed", "stopped": why, "sec": round(time.time() - start), **now, "answered": (work / "answers.json").exists(),
            "date": datetime.now(timezone.utc).isoformat(timespec="seconds"), "no_answer": no_answers(folder, hosts), "fazan": run_models.fazan_files() if side != "without" else {}}
     (folder / "result.json").write_text(json.dumps(row))
@@ -170,10 +217,15 @@ def table(out: Path, questions: dict[str, dict], show: bool) -> dict[str, dict[s
                 answer = json.loads((done[-1] / "work/answers.json").read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 answer = {}
-            answer = answer[0] if isinstance(answer, list) and answer else answer
-            marks = mark(question, answer if isinstance(answer, dict) else {})
+            if "file" in question:
+                marks = mark_job(question, answer if isinstance(answer, list) else [answer])
+            else:
+                answer = answer[0] if isinstance(answer, list) and answer else answer
+                marks = mark(question, answer if isinstance(answer, dict) else {})
             found.setdefault(group.name, {})[slot] = marks | json.loads((done[-1] / "result.json").read_text())
-            if show and not (marks["right"] and marks["sentence"]):
+            if show and "file" in question:
+                print(f"{group.name} {slot}: {marks}\n   in {done[-1]}")
+            elif show and not (marks["right"] and marks["sentence"]):
                 print(f"{group.name} {slot}: {marks}\n   wanted {question['fields']}, got {json.dumps(answer, ensure_ascii=False)[:900]}\n   in {done[-1]}")
     return found
 
@@ -181,6 +233,9 @@ def table(out: Path, questions: dict[str, dict], show: bool) -> dict[str, dict[s
 def tell(found: dict[str, dict[str, dict]]) -> None:
     for name, rows in found.items():
         n, total = len(rows), {k: sum(r[k] for r in rows.values()) for k in ("right", "sentence", "elsewhere", "usd_searches", "sec", "turns")}
+        if any("false" in r for r in rows.values()):
+            print(f"{name:<18} {n} jobs: {100 * total['right'] / n:.0f}% of the faults or changes found and put right, {100 * total['sentence'] / n:.0f}% found, {total['elsewhere']} false alarms; a job: ${total['usd_searches'] / n:.3f}, {total['sec'] / n:.0f} s, {total['turns'] / n:.1f} turns")
+            continue
         print(f"{name:<18} {total['right']}/{n} right, {total['sentence']} with the deciding sentence (+{total['elsewhere']} from another text); a question: ${total['usd_searches'] / n:.3f}, {total['sec'] / n:.0f} s, {total['turns'] / n:.1f} turns; wrong: {' '.join(s for s, r in rows.items() if not r['right'])}")
     pairs: dict[str, dict[str, dict[str, list[tuple[float, float]]]]] = {}
     for name, rows in found.items():
@@ -188,21 +243,28 @@ def tell(found: dict[str, dict[str, dict]]) -> None:
         plain = found.get(f"without-{model}")
         if side != "without" and plain:
             both = [s for s in rows if s in plain]
-            pairs.setdefault(side, {})[model] = {s: [(float(rows[s][k]), float(plain[s][k])) for k in ("right", "sentence", "usd_searches", "sec")] for s in both}
+            pairs.setdefault(side, {})[model] = {s: [(float(rows[s][k]), float(plain[s][k])) for k in ("right", "elsewhere" if "false" in rows[s] else "sentence", "usd_searches", "sec")] for s in both}
     for side, models in pairs.items():
         for model, slots in models.items():
-            say(f"{side}-{model}", list(slots.values()))
+            say(f"{side}-{model}", list(slots.values()), jobs=any("false" in r for r in found[f"{side}-{model}"].values()))
         if len(models) > 1:  # one number for each question, or the same question would count once for each model
             shared = set.intersection(*(set(s) for s in models.values()))
-            say(f"{side}, mean of {len(models)} models", [[(sum(m[s][i][0] for m in models.values()) / len(models), sum(m[s][i][1] for m in models.values()) / len(models)) for i in range(4)] for s in sorted(shared)])
+            say(f"{side}, mean of {len(models)} models", [[(sum(m[s][i][0] for m in models.values()) / len(models), sum(m[s][i][1] for m in models.values()) / len(models)) for i in range(4)] for s in sorted(shared)], jobs=any("false" in r for name in found for r in found[name].values()))
 
 
-def say(name: str, rows: list[list[tuple[float, float]]]) -> None:
-    print(f"{name}, {len(rows)} questions on both sides:")
-    for i, what in enumerate(("right answers", "deciding sentence", "dollars with search fees", "seconds")):
-        mine, plain = (sum(r[i][k] for r in rows) / len(rows) for k in (0, 1))
-        p = paired.chance([r[i][0] - r[i][1] for r in rows])
-        print(f"   {what:<25} with {mine:.3f}, without {plain:.3f}" + (f", x{plain / mine:.2f} less" if i > 1 and mine else "") + f", p = {p:.3f}")
+def say(name: str, rows: list[list[tuple[float, float]]], jobs: bool = False) -> None:
+    if not rows:
+        return
+    print(f"{name}, {len(rows)} {'jobs' if jobs else 'questions'} on both sides:")
+    for i, what in enumerate(("found and put right", "false alarms") if jobs else ("right answers", "deciding sentence")):
+        _line(what, [r[i] for r in rows], False)
+    for i, what in ((2, "dollars with search fees"), (3, "seconds")):
+        _line(what, [r[i] for r in rows], True)
+
+
+def _line(what: str, pairs: list[tuple[float, float]], less: bool) -> None:
+    mine, plain = (sum(p[k] for p in pairs) / len(pairs) for k in (0, 1))
+    print(f"   {what:<25} with {mine:.3f}, without {plain:.3f}" + (f", x{plain / mine:.2f} less" if less and mine else "") + f", p = {paired.chance([a - b for a, b in pairs]):.3f}")
 
 
 def main() -> None:

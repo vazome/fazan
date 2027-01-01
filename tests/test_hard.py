@@ -49,6 +49,18 @@ class Marks(unittest.TestCase):
         self.assertEqual((other["sentence"], other["elsewhere"]), (False, False))
 
 
+class Jobs(unittest.TestCase):
+    def test_a_fault_counts_when_it_is_named_and_put_right(self) -> None:
+        job = {"file": "x", "faults": [{"paragraph": 2, "right_like": r"three years|3 years"}, {"paragraph": 5, "right_like": "article 32"}]}
+        marks = hard.mark_job(job, [{"paragraph": 2, "wrong": "not five", "right": "Three years"}, {"paragraph": "point 5", "wrong": "wrong", "right": "article 31"}, {"paragraph": 7, "wrong": "x", "right": "y"}])
+        self.assertEqual((marks["right"], marks["sentence"], marks["elsewhere"], marks["missed"], marks["false"]), (.5, 1, 1, [5], [7]))
+
+    def test_a_change_counts_with_its_kind_and_day(self) -> None:
+        job = {"file": "x", "lines": [{"line": 1, "status": "same"}, {"line": 2, "status": "changed", "day": "2026-05-01"}, {"line": 3, "status": "repealed", "day": "2020-01-01"}, {"line": 4, "status": "will_change", "day": "2027-02-01"}]}
+        marks = hard.mark_job(job, [{"line": 2, "status": "changed", "day": "2026-05-02"}, {"line": 3, "status": "repealed", "day": ""}, {"line": 1, "status": "changed", "day": "2026-05-01"}])
+        self.assertEqual((marks["missed"], marks["false"]), ([2, 4], [1]))
+
+
 class Chance(unittest.TestCase):
     def test_many_pairs_are_tried_at_random_and_few_exactly(self) -> None:
         self.assertEqual(paired.chance([1.0] * 8), paired.flip_test([1.0] * 8))
