@@ -29,7 +29,7 @@ from fazan.args import Parser
 from fazan.act import corrected
 from fazan.applicable import NO_RULE, gap_id, parse_events
 from fazan.boe_applicable import doc_key, told_later as _told_later
-from fazan.eu_articles import INSERTED, LANGS, article_lines, article_name
+from fazan.eu_articles import INSERTED, LANGS, act_articles, article_name
 from fazan.quotes import DOGC_BIS, DOGC_HEADING, LINK, MIN_QUOTE, Superseded, Unit, beside, corrected_pairs, cut, flat, in_note, last_lines, locate_all, named_files, not_corrected, one_word_quotes, parse_units, unread_links
 from fazan.recheck import cmd_recheck, standing
 from fazan.sources import is_national_law
@@ -185,7 +185,7 @@ def same_provision(comparison: tuple[str, dict[str, Any]], body: str, record: di
         return ""
     quoted = passages.at(passages.read(body), line).provision
     if not quoted and not headed:
-        quoted = next((num for num, (a, b) in article_lines(body).items() if a <= line < b), "")
+        quoted = next((num for num, (a, b) in act_articles(body).items() if a <= line < b), "")
     return "" if quoted in wanted else f"compares {', '.join(sorted(wanted))}, but the quotation is from {quoted or 'outside the articles'}"
 
 

@@ -348,8 +348,18 @@ def _eu_identity(celex: str, base_celex: str, dated: str, doc: Any) -> str:
     labelled = f"({year}/{n}/" in text[:2000] or re.search(
         rf"\bC/{year}/{n}(?!\d)" + (rf"|\({year}\) ?{n}(?!\d)" if celex.startswith("5") else ""), text[:500]
     )
+    # The summary above a judgment names the acts it is about, and sometimes other cases, before its own: "In Case C-123/30". A provisional
+    # text has no CELEX number. Further down an appeal names the judgment under appeal, and any text the cases it cites.
+    case = None
+    if celex.startswith("6") and celex[5] in "CTF":
+        one = r"(?<!\w)([CTF])\s?[-\u2010-\u2013]\s?(\d{1,5})/(\d\d)(?!\d)"
+        of = r"\b(?:In (?:Joined )?Cases?|En (?:el asunto|los asuntos)(?: acumulados)?|Dans (?:l['’] ?affaire|les affaires)(?: jointes)?) "
+        case = re.search(of + one, text[:5000]) or re.search(one, text[:5000])
+    if case and (case[1], int(case[2]), case[3]) == (celex[5], n, year[2:]):
+        return "confirmed" if right_date else "unconfirmed"
     # A corrigendum may show its own Official Journal number first.
-    if labelled or forms & set(found[: 2 if "R(" in celex else 1]):
+    cited = celex.startswith("6") and not re.search(rf"(?<!\d){n}\s?[/-]\s?{year[2:]}(?!\d)", text[:5000])
+    if not case and not cited and (labelled or forms & set(found[: 2 if "R(" in celex else 1])):
         return "confirmed" if right_date else "unconfirmed"
     reliable = celex.startswith("6") or re.match(r"3\d{4}[RLDF]\d{4}(R\(\d+\))?$", base_celex)
     return "wrong" if reliable and not forms & set(_numbers(doc, r"(?<!\d)\d{1,5}[/-]\d{1,5}(?!\d)")) else "unconfirmed"

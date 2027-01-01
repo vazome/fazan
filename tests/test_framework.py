@@ -1114,6 +1114,17 @@ class TestSources(unittest.TestCase):
                 sources.cmd_add(args)
             self.assertEqual({(r["via"], r["official"]) for r in stored.load_manifest(Path(tmp)).values()}, {("t3-browser", True)})
 
+    def test_a_file_of_a_site_that_needs_a_browser_is_downloaded(self) -> None:
+        for path, direct, opened in (("/doc/Figures_01.PDF", 1, 0), ("/en/decisions", 0, 1)):
+            args = argparse.Namespace(url=f"https://www.ombudsman.europa.eu{path}", lang="ENG", out="unused", expect=None)
+            with (
+                mock.patch.object(sources, "_robots_allow", return_value=True), mock.patch.object(sources, "rate_limit", return_value=True),
+                mock.patch.object(sources, "_get_direct") as get, mock.patch.object(sources, "_headless", return_value=(None, "blocked")) as browser,
+                contextlib.redirect_stderr(io.StringIO()), contextlib.suppress(SystemExit),
+            ):
+                sources.cmd_get(args)
+            self.assertEqual((get.call_count, browser.call_count), (direct, opened), path)
+
     def test_browser_is_not_used_around_a_pause_or_for_a_missing_page(self) -> None:
         for code, pause, opened in ((_http.EXIT_UPSTREAM, False, 0), (_http.EXIT_NOT_FOUND, True, 0), (_http.EXIT_UPSTREAM, True, 1)):
             args = argparse.Namespace(url="https://example.org/a", lang="ENG", out="unused", expect=None)

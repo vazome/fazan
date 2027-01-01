@@ -83,7 +83,7 @@ def build_parser(kind: type[argparse.ArgumentParser] = Parser) -> argparse.Argum
     p = bs.add_parser("text", help="Download BOE consolidated text (supports --as-of, --article, and diario fallback)")
     p.add_argument("id", help="BOE ID, e.g. BOE-A-2007-20555")
     p.add_argument("--as-of", help="Point-in-time date YYYY-MM-DD (or YYYYMMDD; selects version active on that date)")
-    p.add_argument("--block", help="Single block ID (from `fazan law boe index`)")
+    p.add_argument("--block", action="append", help="Block IDs (from `fazan law boe index`), comma-separated or with --block for each")
     p.add_argument("--article", help="Print these articles: numbers or exact titles, comma-separated (e.g. '10', '66 ter', '5,7,10')")
     p.add_argument("--all-versions", action="store_true", help="Every historical wording (not with --as-of)")
     p.add_argument("--out", default="./sources", help="Output directory (default: ./sources)")

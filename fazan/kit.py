@@ -186,6 +186,8 @@ def _places_table() -> str:
 def _country(said: str) -> str:
     """The code of a country, US state, or region given by its code or name (or `list` to print them all)."""
     low = said.strip().lower()
+    if low in ("es", "spain", "españa", "espana"):
+        return ""  # what a search without --in reads
     if low == "list":
         print(_places_table())
         raise SystemExit(EXIT_OK)
@@ -384,7 +386,9 @@ def describe(folder: Path, record: dict[str, Any], told: set[tuple[str, str]]) -
     body = (folder / file).read_text(encoding="utf-8")  # with our header, so that the line numbers are those of the file
     lines, parts = body.splitlines(), passages.read(body)
     doubts = record.get("doubts") or []
-    names = {day: name for name, day in {**record["events"], "today": record["today"]}.items()}
+    names: dict[str, list[str]] = {}  # two things can have happened on one day, or one of them today
+    for name, day in {**record["events"], "today": record["today"]}.items():
+        names.setdefault(day, []).append(name)
     article = "the act" if not record.get("article") else str(record["article"]) if jurisdiction(record) in PLACES else f"Article {record['article']}"
     title = lines[0].removeprefix("# Which law applied: ").removesuffix(f", {record.get('article')}").removesuffix(f", {article}")
     out = [f"=== {record['id']}, {article}" + (f": {title[:160]}" if title != record["id"] else ""), _RESULT[record["decision"]] if record["decision"] != "same" or not doubts else "SAME WORDING IN THE OFFICIAL TEXT, BUT DO NOT RELY ON IT"]
@@ -395,14 +399,15 @@ def describe(folder: Path, record: dict[str, Any], told: set[tuple[str, str]]) -
     last: dict[str, tuple[str, str]] = {}
     for p in (p for p in parts if p.heading and not p.rule):
         days = p.days or days  # one date can have several provisions
-        when = ", ".join(f"{names.get(d, d)} {_iso_date(d)}" for d in days)
+        called = [(name, d) for d in dict.fromkeys(days) for name in names.get(d, [d])]
+        when = ", ".join(f"{name} {_iso_date(d)}" for name, d in called)
         words = "\n".join(line for line in lines[p.start + 1 : p.end] if line.strip() and not passages.is_note(line))
         told_words = f"The same words as on {printed[words]}." if words in printed else _changes(*last[p.provision], words) if p.provision in last else words
         out += ["", f"--- {when}{_heading_marks(p.heading)}", _shown(told_words, file, p.start + 1)]
         last[p.provision] = (words, when)
         printed.setdefault(words, when)
         out += [f"COURT RULING, tell it: {note}" for note in dict.fromkeys(p.court_notes.values())]
-        out.append(f"Cite: [{article}]({file}#{names.get(days[0], days[0])})" + (f"  or {' '.join('#' + names.get(d, d) for d in days[1:])}" if days[1:] else ""))
+        out.append(f"Cite: [{article}]({file}#{called[0][0]})" + (f"  or {' '.join('#' + name for name, _ in called[1:])}" if called[1:] else ""))
     if record.get("rules_found") and (record["decision"] != "same" or record.get("recent")):
         out += ["", *_rules(record, lines, parts, told)]
     for gap in record.get("gaps") or []:
@@ -465,7 +470,7 @@ def cmd_compare(a: argparse.Namespace) -> None:
     folder = Path(a.case)
     events, general = read_case(folder)
     if general:
-        die("this is a general question without case dates, so there is nothing to compare. Fetch today's text with `fazan law <source> text ID --article N` (e.g. `fazan law boe text ...`, `fazan law eu text ... --as-of TODAY`, or `fazan law uk text ...`).", EXIT_USAGE, tool=TOOL)
+        die(f"this is a general question without case dates, so there is nothing to compare. Fetch today's text with `fazan law <source> text ID --article N` (e.g. `fazan law boe text ...`, `fazan law eu text ... --as-of {date.today().isoformat()}`, or `fazan law uk text ...`).", EXIT_USAGE, tool=TOOL)
     asked = _requests(a.what)
     dates = [part for name, day in events.items() for part in ("--event", f"{name}={_iso_date(day)}")]
 
@@ -645,7 +650,7 @@ def _main() -> None:
     p.add_argument("words", nargs="+")
     which = p.add_mutually_exclusive_group()
     which.add_argument("--eu", action="store_true")
-    which.add_argument("--in", dest="country", type=_country, metavar="COUNTRY", help="country, US state, or region code or name (e.g. uk, de, us-ny, ca-on). Run `fazan search --in list` to see all codes.")
+    which.add_argument("--in", dest="country", type=_country, metavar="COUNTRY", help="country, US state, or region code or name (e.g. uk, de, us-ny, ca-on); without it, the law of Spain. Run `fazan search --in list` to see all codes.")
     which.add_argument("--uk", dest="country", action="store_const", const="uk", help="the same as --in uk")
     p.set_defaults(fn=cmd_search)
     p = sub.add_parser("compare", help="The wording of articles on every date of the case, the rules that decide between them, and what is still open")

@@ -86,6 +86,32 @@ class Kit(unittest.TestCase):
             code, _, err = self.run_kit("new", other, *dates)
             self.assertEqual((code, other.exists()), (EXIT_USAGE, False), (dates, err))
 
+    def test_messages_name_what_was_typed_and_a_command_that_works(self) -> None:
+        err = self.run_kit("new", self.case, "today=2026-01-01")[2]
+        self.assertIn("leave out 'today=2026-01-01'", err)
+        self.assertNotIn("--event", err)
+        self.run_kit("new", self.case, "--general")
+        code, _, err = self.run_kit("compare", "--case", self.case, "32022R2065", "79")
+        self.assertEqual(code, EXIT_USAGE)
+        self.assertRegex(err, r"--as-of \d{4}-\d\d-\d\d`")
+
+    def test_spain_can_be_named_in_a_search(self) -> None:
+        for name in ("es", "Spain", "España"):
+            with mock.patch("fazan.law.run", return_value=Call([{"id": "BOE-A-2009-1", "titulo": "Ley de prueba"}])) as ran:
+                code, out, err = self.run_kit("search", "--in", name, "prueba")
+            self.assertEqual((code, ran.call_args.args[0][0]), (EXIT_OK, "boe"), err)
+            self.assertIn("BOE-A-2009-1", out)
+
+    def test_every_name_of_a_day_is_shown_once(self) -> None:
+        self.run_kit("new", self.case, "order=2025-12-02", "reply=2026-08-11", "pending=2026-12-24")
+        record = self.store()
+        record["events"] = {"order": "20251202", "reply": "20260811", "pending": "20261224"}
+        file = self.case / "sources" / NAME
+        file.write_text(file.read_text().replace(f"{SECTION}20261224 (today)", f"{SECTION}20261224 (pending)\n{SECTION}20261224 (today)"))
+        text = kit.describe(self.case, record, set())
+        self.assertIn("--- reply 2026-08-11, pending 2026-12-24, today 2026-12-24 [", text)
+        self.assertIn("#reply)  or #pending #today", text)
+
     def test_a_case_file_that_says_nothing_is_not_a_general_question(self) -> None:
         self.case.mkdir()
         for text in ("", "[events]\n", "general = true\n[events]\nreply = 2026-08-11\n", "events = 3\n", "[events]\nreply = soon\n", 'general = "yes"\n'):

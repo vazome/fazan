@@ -103,7 +103,7 @@ def _eu_names(text: str) -> list[Named]:
     lines = text.splitlines()
     rules = eu_articles.rule_articles(text)
     out = []
-    for number, (a, _) in eu_articles.article_lines(text).items():
+    for number, (a, _) in eu_articles.act_articles(text).items():
         title = lines[a + 1].strip() if a + 1 < len(lines) else ""
         out.append(Named(number, title if len(title) < 120 and not re.match(r"\d|.*[.;:]$", title) else "", number in rules))
     return out
@@ -248,14 +248,18 @@ def _of_eu(lines: list[str], first: int, asked: str, file: str, most: int) -> li
     """One article of the text of an EU act, with the corrigenda printed below the act; or why it cannot be shown."""
     text = "\n".join(lines)
     number = eu_articles.article_name(asked)
-    place = eu_articles.article_lines(text).get(number)
-    own = eu_articles.own_articles(text).get(number)
+    place = eu_articles.find_article(text, asked)
     if place is None:
         annexes = [f"line {n}: {line}" for n, line in enumerate(lines, first) if re.match(r"(?:ANNEXE?|ANEXO)\b.{0,20}$", line)]
         return f"this text has no article {asked!r}" + (f". Only articles are cut out here; its annexes begin at {'; '.join(annexes[:8])} of {file}" if annexes else "")
-    a, b = place
-    if own is not None and own != "\n".join(lines[a:b]):
-        return f"two articles have the number {number}: the act also prints articles of another act. One begins at line {first + a} of {file}, the other can be found there by its first words {own.splitlines()[1][:80]!r}. Read both in the file"
+    a, b = place.start, place.end
+    if place.twin is not None:
+        return f"two articles have the number {number}: the act also prints articles of another act. They begin at lines {first + min(a, place.twin)} and {first + max(a, place.twin)} of {file}. Read both in the file"
+    if place.or_end is not None:
+        return f"where article {number} ends is not certain: two headings can be that of the next article, at lines {first + min(b, place.or_end)} and {first + max(b, place.or_end)} of {file}, and one of them belongs to another act. Read it there from line {first + a}"
+    if place.inside:
+        where = f"inside article {place.inside}, which writes it into another act" if place.inside != "another" else "among the words of another act"
+        return f"this act has no article {number} of its own. The one at line {first + a} of {file} stands {where}. Read it there"
     out = words(lines[a:b], first + a, file, most)
     starts = [n for n, line in enumerate(lines) if line.startswith("### CORRIGENDUM")]
     for start, end in zip(starts, [*starts[1:], len(lines)]):

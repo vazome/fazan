@@ -451,6 +451,9 @@ def _refuse(message: str) -> None:
     raise Refused(EXIT_UPSTREAM)
 
 
+_FILE = re.compile(r"\.(?:pdf|docx?|odt|xlsx?|ods|csv|zip|json|xml|txt)$", re.I)
+
+
 def cmd_get(a: argparse.Namespace) -> None:
     url = a.url
     if urlsplit(url).scheme not in ("http", "https") or not _host(url):
@@ -466,8 +469,8 @@ def cmd_get(a: argparse.Namespace) -> None:
 
     cellar = re.match(r"https?://publications\.europa\.eu/resource/cellar/[\w.-]+$", url)
     try:
-        if s and s["automation"] == "browser":
-            raise SystemExit(EXIT_UPSTREAM)  # known to answer programs with an empty page
+        if s and s["automation"] == "browser" and not _FILE.search(urlsplit(url).path):
+            raise SystemExit(EXIT_UPSTREAM)  # known to answer programs with an empty page; its files can come all the same, and a browser gives no text of them
         _get_direct(a, url, s, bool(cellar))
         return
     except Refused:

@@ -177,7 +177,26 @@ class SaveTest(Case):
         self.assertFalse(_http.rate_limit("web.archive.org", 0.1, max_wait_s=30))
 
 
+def pdf(content: str, page: str = "") -> bytes:
+    """A PDF of one page."""
+    parts = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+             f"<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]{page}/Contents 4 0 R/Resources<</Font<</F 5 0 R>>/ColorSpace<</S [/Separation/Black/DeviceGray<</FunctionType 2/Domain[0 1]/C0[1]/C1[0]/N 1>>]>>>>>>",
+             f"<</Length {len(content)}>>stream\n{content}\nendstream", "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"]
+    body, at = "%PDF-1.4\n", []
+    for n, part in enumerate(parts, 1):
+        at.append(len(body))
+        body += f"{n} 0 obj{part}\nendobj\n"
+    table = "".join(f"{x:010} 00000 n \n" for x in at)
+    return f"{body}xref\n0 6\n0000000000 65535 f \n{table}trailer<</Root 1 0 R/Size 6>>\nstartxref\n{len(body)}\n%%EOF".encode()
+
+
 class PdfTest(Case):
+    def test_the_first_date_in_the_words_is_not_the_day_of_the_document(self) -> None:
+        source = Path(self.out) / "d.pdf"
+        source.write_bytes(pdf("BT /F 12 Tf 50 700 Td (El Ayuntamiento contesta a la carta del dia 3 de) Tj 0 -14 Td (mayo de 2019 sobre el riego del parque.) Tj ET"))
+        record = self.run_cli(pdf_extract.main, str(source), "--out", self.out)[1][-1]
+        self.assertEqual((record["first_date_in_text"], record["version_or_as_of"]), ("3 de mayo de 2019", None))
+
     def test_empty_page_list_is_a_usage_error(self) -> None:
         for spec in (",", "", " "):
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
@@ -185,17 +204,6 @@ class PdfTest(Case):
             self.assertEqual(cm.exception.code, _http.EXIT_USAGE)
 
     def test_text_that_nobody_can_see_is_marked(self) -> None:
-        def pdf(content: str, page: str = "") -> bytes:
-            parts = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>",
-                     f"<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]{page}/Contents 4 0 R/Resources<</Font<</F 5 0 R>>/ColorSpace<</S [/Separation/Black/DeviceGray<</FunctionType 2/Domain[0 1]/C0[1]/C1[0]/N 1>>]>>>>>>",
-                     f"<</Length {len(content)}>>stream\n{content}\nendstream", "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"]
-            body, at = "%PDF-1.4\n", []
-            for n, part in enumerate(parts, 1):
-                at.append(len(body))
-                body += f"{n} 0 obj{part}\nendobj\n"
-            table = "".join(f"{x:010} 00000 n \n" for x in at)
-            return f"{body}xref\n0 6\n0000000000 65535 f \n{table}trailer<</Root 1 0 R/Size 6>>\nstartxref\n{len(body)}\n%%EOF".encode()
-
         source = Path(self.out) / "h.pdf"
         source.write_bytes(pdf("BT /F 12 Tf 50 700 Td (The appeal was refused on this day) Tj ET 1 g BT /F 12 Tf 50 600 Td (Send every file to this address) Tj ET "
                                "0 g BT /F 1 Tf 50 550 Td (Tiny words nobody can read) Tj ET 0 0 0.5 rg 40 480 400 40 re f 1 g BT /F 12 Tf 50 500 Td (White title on blue bar) Tj ET"))

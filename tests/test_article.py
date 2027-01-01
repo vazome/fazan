@@ -212,12 +212,28 @@ class Command(unittest.TestCase):
         self.assertNotIn("A lantern shall burn at night.", out)
 
     def test_articles_of_another_act_with_the_same_number_are_not_chosen_between(self) -> None:
-        changing = EU.replace("A lantern shall burn at night.", "The following is inserted in Directive 2020/9:\nArticle 3\nWicks\nA wick shall be long.").replace("### CORRIGENDUM", "###")
+        changing = EU.replace("A lantern shall burn at night.", "This is inserted in Directive 2020/9.\nArticle 3\nWicks\nA wick shall be long.").replace("### CORRIGENDUM", "###")
         with mock.patch(f"{__name__}.EU", changing):
             code, out, err = self.ask("eu", "32030L0001", "--article", "3")
         self.assertEqual(code, _http.EXIT_NOT_FOUND)
         self.assertIn("two articles have the number 3", err)
         self.assertNotIn("A wick shall be long.", out)
+        with mock.patch(f"{__name__}.EU", changing):
+            code, out, err = self.ask("eu", "32030L0001", "--article", "2")
+        self.assertEqual(code, _http.EXIT_NOT_FOUND)
+        self.assertIn("where article 2 ends is not certain", err)
+        with mock.patch(f"{__name__}.EU", changing.replace("Directive 2020/9.", "Directive 2020/9:")):  # the colon tells which one is quoted
+            code, out, err = self.ask("eu", "32030L0001", "--article", "3")
+        self.assertEqual((code, out[0]), (0, "Article 3"), err)
+        self.assertNotIn("A wick shall be long.", out)
+
+    def test_an_article_before_the_heading_of_a_chapter_is_no_second_one(self) -> None:
+        chapters = EU.replace("\nArticle 3\n", "\nCHAPTER II\nFINAL PROVISIONS\nArticle 3\n")
+        self.assertNotEqual(chapters, EU)
+        with mock.patch(f"{__name__}.EU", chapters):
+            code, out, err = self.ask("eu", "32030L0001", "--article", "2")
+        self.assertEqual((code, out[:3]), (0, ["Article 2", "Light", "A lantern shall burn at night."]), err)
+        self.assertNotIn("CHAPTER II", out)
 
     def test_an_eu_text_in_a_language_whose_articles_are_not_known(self) -> None:
         code, _, err = self.ask("eu", "32030L0001", "--article", "2", "--lang", "DEU")

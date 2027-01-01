@@ -249,7 +249,8 @@ def _main() -> None:
 
     joined = "\n".join(full_text_accum)
     m_date = ES_DATE_RE.search(joined)
-    cutoff = m_date.group(0) if m_date else None
+    # The first date in the words can be that of anything: of a letter it answers, or of the facts. It never says of which day the document is.
+    first_date = " ".join(m_date.group(0).split()) if m_date else None
 
     extra: dict[str, Any] = {
         "total_pages": total_pages,
@@ -258,8 +259,8 @@ def _main() -> None:
         "scanned_or_image_pages": scanned_pages,
         "derived_from": pdf_path.name,
     }
-    if cutoff:
-        extra["detected_es_date"] = cutoff
+    if first_date:
+        extra["first_date_in_text"] = first_date
     if order_conflicts:
         extra["check_reading_order_pages"] = order_conflicts
         extra["reading_order_hint"] = "Columns, forms, tables or missing text: compare quotations and figures on these pages with the PDF image"
@@ -285,7 +286,6 @@ def _main() -> None:
         retrieved_at=now_iso(),
         source_bytes=pdf_bytes,
         citation_url=web or f"file://{pdf_path}",
-        version_or_as_of=cutoff,
         extra=extra,
     )
 

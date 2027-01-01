@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from fazan import _law, boe, eu
+from fazan import _law, boe, eu, law
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT
 
 
@@ -115,7 +115,7 @@ class TestLawBoe(unittest.TestCase):
     def test_diario_fallback_rejects_as_of_block_article(self) -> None:
         for kwargs in (
             {"as_of": "20200101"},
-            {"block": "a1"},
+            {"block": ["a1"]},
             {"article": "1"},
             {"all_versions": True},
         ):
@@ -161,7 +161,7 @@ class TestLawBoe(unittest.TestCase):
             ns = argparse.Namespace(
                 id="BOE-A-2010-99905",
                 as_of=None,
-                block="a6-5",
+                block=["a6-5"],
                 article=None,
                 all_versions=False,
                 out=tmp,
@@ -249,7 +249,7 @@ class TestBoeInForce(unittest.TestCase):
             self.assertEqual(boe._boe_act_status(meta, cutoff)[0], status, (meta, cutoff))
 
     def _run_text(self, meta: dict, note: str = "", **kwargs) -> tuple[dict, str, str]:
-        ns = argparse.Namespace(**{"id": "BOE-A-1992-26318", "as_of": None, "block": "a1", "article": None, "all_versions": False, **kwargs})
+        ns = argparse.Namespace(**{"id": "BOE-A-1992-26318", "as_of": None, "block": ["a1"], "article": None, "all_versions": False, **kwargs})
         out, err = io.StringIO(), io.StringIO()
         xml = _boe_xml(f"<bloque id='no' tipo='nota_inicial'><p>{note}</p></bloque><bloque id='a1' titulo='Art 1'>" + _version("19930227", "objeto") + _version("29990101", "futuro") + "</bloque>")
         with tempfile.TemporaryDirectory() as tmp, \
@@ -260,6 +260,38 @@ class TestBoeInForce(unittest.TestCase):
             boe.cmd_boe_text(ns)
             rec = json.loads(out.getvalue())
             return rec, Path(rec["path"]).read_text(encoding="utf-8"), err.getvalue()
+
+    def test_every_block_asked_for_is_saved(self) -> None:
+        def saved(*typed: str) -> list[str]:
+            a = law.build_parser().parse_args(["boe", "text", "BOE-A-1992-26318", *typed])
+            with mock.patch.object(boe, "_boe_json", return_value=({"data": [{}]}, "u", "t")), mock.patch.object(boe, "_write_boe_consolidated_artifact") as write:
+                boe.cmd_boe_text(a)
+            return [call.kwargs["block_id"] for call in write.call_args_list]
+
+        self.assertEqual(saved("--block", "dt", "--block", "dt-2, df", "--block", "dt"), ["dt", "dt-2", "df"])
+        self.assertEqual(saved(), [None])
+
+    def test_a_short_name_given_as_a_block_is_told_apart(self) -> None:
+        a, err = argparse.Namespace(id="BOE-A-1992-26318"), io.StringIO()
+        with mock.patch.object(boe, "_boe_get", return_value=(None, "u", "t")), mock.patch.object(boe, "_boe_index_blocks", return_value=[{"id": "dttercera", "titulo": "Disposición transitoria tercera"}]), \
+             contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            boe._write_boe_consolidated_artifact(a, {}, as_of=None, block_id="dt3")
+        self.assertIn("use --article dt3", err.getvalue())
+
+    def test_a_comparison_refuses_a_second_block_or_article(self) -> None:
+        for flag in ("--block", "--article"):
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+                law.build_parser().parse_args(["boe", "applicable", "BOE-A-1992-26318", "--event", "a=2020-01-01", flag, "a1", flag, "a2"])
+            self.assertIn(f"{flag} is given twice", err.getvalue())
+
+    def test_a_disposition_by_its_short_name(self) -> None:
+        kinds = {"dt": "transitoria", "df": "final", "da": "adicional"}
+        blocks = [{"id": f"{k}-{n}", "titulo": f"Disposición {name} {word}"} for k, name in kinds.items() for n, word in ((4, "cuarta"), (13, "decimotercera"), (21, "vigésima primera"))]
+        for asked, wanted in (("DF cuarta", "df-4"), ("transitoria decimotercera", "dt-13"), ("adicional 4", "da-4"), ("disposición final 13", "df-13"), ("dt vigésima primera", "dt-21"), ("Disposición final cuarta", "df-4")):
+            self.assertEqual([b["id"] for b in boe._resolve_boe_articles(blocks, asked, "X")], [wanted], asked)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            boe._resolve_boe_articles(blocks, "final quinta", "X")
 
     def test_article_of_a_repealed_act_is_never_shown_as_in_force(self) -> None:
         meta = {"titulo": "Ley 30/1992", "vigencia_agotada": "S", "fecha_derogacion": "20210402", "fecha_vigencia": "19930227"}

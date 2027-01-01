@@ -156,6 +156,12 @@ class TestWhatIsMissing(unittest.TestCase):
         self.assertIn("fazan new: something is missing. Add:\n", text)
         self.assertNotIn("Add all of this", text)
 
+    def test_options_that_came_as_one_word(self):
+        code, text = said(_capture(kit._main, ["fazan"]), "deadline", "--from 2026-01-10 --months 1 --regime eu")
+        self.assertEqual(code, 2)
+        self.assertIn("came as one word", text)
+        self.assertNotIn("something is missing", text)
+
     def test_a_wrong_choice_names_the_right_ones(self):
         code, text = said(stats.build_parser(), "unhcr", "FRA")
         self.assertEqual(code, 2)
@@ -209,6 +215,12 @@ class TestWhatIsMissing(unittest.TestCase):
         code, text = said(stats.build_parser(), "unhcr", "applications", "--from", "soon")
         self.assertEqual(code, 2)
         self.assertIn("invalid int value: 'soon'", text)
+
+    def test_an_option_that_is_taken_once_may_have_a_default(self):
+        parser = args.Parser(prog="x")
+        parser.add_argument("--lang", action=args.Once, default="ENG")
+        self.assertEqual(parser.parse_args(["--lang", "SPA"]).lang, "SPA")
+        self.assertIn("given twice", said(parser, "--lang", "SPA", "--lang", "FRA")[1])
 
     def test_args_does_not_import_http(self):
         out = subprocess.check_output(
