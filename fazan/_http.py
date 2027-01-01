@@ -102,6 +102,12 @@ def capture_call(command: list[str], *, no_cache: bool = False, echo: bool = Fal
         _CTX.call, _CTX.run_state = prev
 
 
+def call_apart() -> contextlib.AbstractContextManager[Call]:
+    """For a question asked ahead of its need: what it says goes nowhere, and it may do no more than the call it belongs to."""
+    now = _CTX.call
+    return capture_call([], no_cache=bool(now and now.no_cache), offline=bool(now and now.offline))
+
+
 def call_command(command: list[str], run: Callable[[], None], **how: bool) -> Call:
     """Run a command in this process: its records, everything it said, and the error that really ended it."""
     with capture_call(command, **how) as call:

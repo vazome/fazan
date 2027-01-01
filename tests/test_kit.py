@@ -9,11 +9,13 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
 from fazan import kit
-from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_USAGE, Call
+from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, Call
 from fazan.applicable import gap_id
 from fazan.passages import BOE_NOTE, EDITION, RULES, SECTION
 
@@ -181,6 +183,26 @@ class Kit(unittest.TestCase):
             code, _, err = self.run_kit("compare", "--case", self.case, *words)
             self.assertEqual((code, list(self.case.iterdir())), (EXIT_USAGE, []), words)
             self.assertIn(told, err)
+
+    def test_a_slow_site_does_not_hold_back_the_laws_that_are_ready(self) -> None:
+        """On 1 January 2027 one old EU act held back three Spanish ones, and two models waited minutes for nothing."""
+        self.case.mkdir()
+        record, answered = self.store(), threading.Event()
+        self.addCleanup(answered.set)
+
+        def run(args: list[str], *, out: Path) -> Call:
+            if args[0] == "eu":
+                answered.wait(20)
+            return Call([record])
+
+        with mock.patch("fazan.law.run", run), mock.patch("fazan.kit._leave", side_effect=SystemExit) as left:
+            began = time.monotonic()
+            _, out, _ = self.run_kit("compare", "--case", self.case, "--wait", "0.3", "32031R0045", "7", "BOE-A-2009-1", "29", "order=2025-12-02", "reply=2026-08-11")
+        self.assertLess(time.monotonic() - began, 5)
+        left.assert_called_once_with(EXIT_UPSTREAM)
+        self.assertIn("32031R0045 7: FAILED: its site had not answered after 0.3 seconds", out.split("===")[0])
+        for wanted in ("un mes", "dos meses", RULE):
+            self.assertIn(wanted, out)
 
     def eu_rules(self, *rules: tuple[str, str], article: str | None = None) -> str:
         """What `compare` shows of these rules (act and article, words) of the invented Regulation 32031R0045."""

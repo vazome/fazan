@@ -19,7 +19,7 @@ The single tools work here too: `fazan law --help`, and so on for sources, coi, 
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date
 from difflib import SequenceMatcher
 import hashlib
@@ -41,6 +41,7 @@ EXIT_OK = 0
 EXIT_BLOCKED = 1
 EXIT_USAGE = 2
 EXIT_NOT_FOUND = 3
+EXIT_UPSTREAM = 4
 
 TOOL = "fazan"
 CASE = "case.toml"
@@ -592,8 +593,13 @@ def cmd_compare(a: argparse.Namespace) -> None:
         # Its open points are in the comparison already, and a wait for a site is over.
         return record, [line for line in run.said if re.match(r"\[\w+\] (?:WARNING|ERROR): ", line) and not any(f"{gap_id(gap)}: {gap}" in line for gap in record["gaps"])], EXIT_OK
 
-    with _http.run_cache(), ThreadPoolExecutor(4) as pool:
-        done = list(pool.map(_http.with_ctx(one), asked))
+    with _http.run_cache():
+        pool = ThreadPoolExecutor(4)
+        running = [pool.submit(_http.with_ctx(one), request) for request in asked]
+        late = wait(running, timeout=a.wait).not_done
+        pool.shutdown(wait=not late, cancel_futures=True)
+        slow = f"its site had not answered after {a.wait:g} seconds, so this says nothing about the law. The others are complete: ask for this one alone again, and add `--wait 300` if it stays slow"
+        done = [(None, [slow], EXIT_UPSTREAM) if f in late else f.result() for f in running]
     worst = next((code for *_, code in done if code), EXIT_OK)
     # Failures first, then what needs a decision, then equal wordings. Each part is written for a reader of those above it.
     order = sorted(range(len(asked)), key=lambda n: 0 if not (r := done[n][0]) else 2 if r["decision"] == "same" and not r.get("doubts") else 1)
@@ -618,7 +624,15 @@ def cmd_compare(a: argparse.Namespace) -> None:
             print(f"NOT SHOWN, the screen is full: read the rest in {whole} from line {at} of {len(lines)}")
             break
         print(line)
+    if late:
+        _leave(worst)
     raise SystemExit(worst)
+
+
+def _leave(code: int) -> None:
+    """End at once. A normal end would wait for the requests that are still running."""
+    sys.stdout.flush()
+    os._exit(code)
 
 
 # ---------------- check and recheck ----------------
@@ -759,6 +773,7 @@ def _main() -> None:
     p.add_argument("what", nargs="+", metavar="LAW ARTICLE NAME=DATE", help='one law or several, each followed by its articles (none: only its rules on time), and the dates: BOE-A-2007-20555 102 "66 ter" 32019L0771 15 16 ordered=2026-08-20. Name them all in one call: it saves requests. In the folder of a case, leave out the dates')
     p.add_argument("--lang", default="ENG", choices=["ENG", "SPA", "FRA"], help="for EU law (default ENG)")
     p.add_argument("--case", default=".", help="folder of the case, or the one to save to (default: this one)")
+    p.add_argument("--wait", type=float, default=60, metavar="SECONDS", help="how long to wait for a slow site before the finished laws are shown without it (default 60)")
     p.set_defaults(fn=cmd_compare)
     p = sub.add_parser("deadline", help="Count a legal deadline by program and save a citable calculation record")
     end = p.add_mutually_exclusive_group(required=True)

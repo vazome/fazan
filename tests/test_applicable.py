@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import threading
+from typing import Callable
 import unittest
 from unittest import mock
 
@@ -128,6 +130,33 @@ class Decisions(Sites):
             ).encode()
             r = self.run_law("boe", "applicable", "BOE-A-2020-3", "--event", "filed=2023-05-01")
             self.assertEqual((r["decision"], len(r["gaps"]), r["consolidated"]), (wanted, gaps, False), (later, r["gaps"]))
+
+    def test_eu_questions_are_asked_side_by_side_and_an_early_failure_is_not_told(self) -> None:
+        together, asked = threading.Barrier(4, timeout=5), []
+
+        def answer(name: str, value: object) -> Callable[..., object]:
+            def ask(*_: object) -> object:
+                asked.append(name)
+                if asked.count(name) == 1:
+                    together.wait()  # one after the other would never fill it
+                    if name == "status":
+                        _http.die("CELLAR SPARQL HTTP 504", tool="law")
+                return value
+            return ask
+
+        words = "Article 1\nScope\nOne wording.\nArticle 2\nEntry into force\nIt shall enter into force in 2012."
+        with (
+            mock.patch("fazan.eu._eu_consolidated_versions", side_effect=answer("versions", [])),
+            mock.patch("fazan.eu._eu_act_status", side_effect=answer("status", ("in_force", "", "2011-12-13"))),
+            mock.patch("fazan.eu_applicable._eu_changing_acts", side_effect=answer("changing", [])),
+            mock.patch("fazan.eu._eu_corrigenda", side_effect=answer("corrigenda", [])),
+            mock.patch("fazan.eu._eu_amending", return_value=[]),
+            mock.patch("fazan.eu._eu_amended", return_value=False),
+            mock.patch("fazan.eu._eu_text", return_value=words),
+        ):
+            done = law.run(["eu", "applicable", "32011L0092", "--article", "1", "--event", "facts=2016-01-01"], out=self.dir)
+        self.assertEqual((done.code, done.records[0]["decision"], done.records[0]["gaps"]), (0, "same", []))
+        self.assertEqual([line for line in done.said if "504" in line], [])
 
     def test_eu(self) -> None:
         first = "Article 1\nScope\nOne wording.\nArticle 2\nEntry into force\nIt shall enter into force in 2012."
