@@ -343,7 +343,10 @@ class TestRound3(Case):
         self.assertIn("(2) Annex I is deleted.", body)
 
         r = self.eu({}, texts={"02011L0092-20140515": text.format("", 2)}, article="2")
-        self.assertIn("one of them has the number 2", " ".join(r["gaps"]))
+        self.assertEqual(r["gaps"], [])
+        self.assertIn("It shall enter into force in 2012.", Path(r["path"]).read_text().partition(passages.RULES)[0])
+        r = self.eu({}, texts={"02011L0092-20140515": text.format("", 2).replace("the following:", "other words.")}, article="2")
+        self.assertIn("which words are article 2 of this one is not certain", " ".join(r["gaps"]))
         self.assertNotIn("A wick shall be long.", Path(r["path"]).read_text().partition(passages.RULES)[0])
 
     def test_where_an_article_stands(self) -> None:
@@ -366,6 +369,51 @@ class TestRound3(Case):
         self.assertEqual(eu_articles.find_article(amending, "6").inside, "1")
         self.assertIsNone(eu_articles.find_article(amending, "7"))
         self.assertEqual((list(eu_articles.act_articles(amending)), list(eu_articles.act_articles(inserted))), (["1", "2"], ["1", "1a", "2"]))
+
+    def test_articles_written_into_another_act_are_never_those_of_this_one(self) -> None:
+        end = "Article 3\nEntry into force\nNow.\nDone at Brussels, 1 May 2020."
+
+        def own(text: str) -> dict[str, str]:
+            lines = text.splitlines()
+            return {n: " ".join(lines[a:b]) for n, (a, b) in eu_articles.act_articles(text).items()}
+
+        quoting = f"Article 1\nKites\n(1) Article 5 is replaced by:\nArticle 5\nTails\nLong.\nArticle 2\nLamps\n(1) Article 2 is replaced by:\nArticle 2\nWicks\nShort.\n(2) Annex I goes.\n{end}"
+        self.assertEqual(own(quoting), {"1": "Article 1 Kites (1) Article 5 is replaced by: Article 5 Tails Long.", "2": "Article 2 Lamps (1) Article 2 is replaced by: Article 2 Wicks Short. (2) Annex I goes.",
+                                        "3": "Article 3 Entry into force Now."})
+        unmarked = quoting.replace("replaced by:", "replaced.")
+        found = {n: eu_articles.find_article(unmarked, n) for n in "123"}
+        self.assertEqual([f.sure for f in found.values()], [False, False, True])
+        self.assertIsNotNone(found["1"].or_end)
+        self.assertIsNotNone(found["2"].twin)
+
+        # The quotation marks say where a quotation of several articles ends. One that is never closed hides no article of the act.
+        for close in ("’;", "’.", ""):
+            marked = f"Article 1\nKites\nReplaced:\n‘Article 2\nTails\nA ‘tail’;\nArticle 3\nWings\nWide.{close}\nArticle 2\n‘Lamps’\nReplaced:\n‘Article 9\nWicks\nShort.’\n{end}"
+            self.assertEqual({n: w[:22] for n, w in own(marked).items()}, {"1": "Article 1 Kites Replac", "2": "Article 2 ‘Lamps’ Repl", "3": "Article 3 Entry into f"}, close)
+            self.assertIn("Wide.", own(marked)["1"])
+
+        for name in ("6a", "1a"):
+            inserting = f"Article 1\nKites\n(1) These Articles are inserted:\nArticle {name}\nTails\nLong.\nArticle 1b\nWings\nWide.\n(2) Annex I goes.\nArticle 2\nLamps\nLit.\n{end}"
+            self.assertEqual(list(own(inserting)), ["1", "2", "3"], name)
+            self.assertIn("(2) Annex I goes.", own(inserting)["1"])
+            self.assertEqual(eu_articles.find_article(inserting, name).inside, "1")
+
+    def test_what_stands_below_an_act_has_articles_of_its_own(self) -> None:
+        act, other = "Article 1\nKites\nOne.\nArticle 2\nEntry\nTwo.", "Article 1\nA\nX.\nArticle 2\nB\nY.\nArticle 3\nC\nZ."
+        for between in ("Done at Brussels, 1 May 2020.\nANNEX\nAGREEMENT", "ANNEX I\nRules", "### CORRIGENDUM 1", "### Footnotes"):
+            text = f"{act}\n{between}\n{other}\nDone at Geneva, 1 April 2020."
+            with self.subTest(between):
+                self.assertEqual(eu_articles.act_articles(text), {"1": (0, 3), "2": (3, 6)})
+                self.assertIsNone(eu_articles.find_article(text, "3"))
+        named = f"Article 1\nKites\nOne.\nANNEX I\nis replaced.\nArticle 2\nEntry\nTwo.\n{other}"
+        self.assertIn("2", eu_articles.act_articles(named))
+
+    def test_a_quotation_is_looked_up_in_the_article_of_the_act(self) -> None:
+        body = "Article 1\nKites\n(1) Article 6 is replaced by:\nArticle 6\nTails\nLong.\n(2) Annex I goes.\nArticle 2\nEntry\nNow.\nDone at Brussels, 1 May 2020."
+        for line, article in ((6, "1"), (9, "2")):
+            self.assertEqual(recheck.standing(body, line)["provision"], article)
+            compared = {"id": "32030L0001", "celex": "32030L0001", "article": article, "kind": "comparison"}
+            self.assertEqual(evidence.same_provision(("", compared), body, {"id": "32030L0001", "celex": "32030L0001", "kind": "law"}, line), "")
 
     def test_1_own_articles_of_an_act_that_inserts_others(self) -> None:
         text = "Article 1\nAct X is amended:\nArticle 9a\nInserted\nArticle 9b\nInserted\nArticle 2\nOwn rule.\nArticle 3\nEntry\nDone at Brussels, 1 May 2020.\nANNEX\nArticle 1\nArticle 1\nArticle 12\nArticle 11"
@@ -955,7 +1003,7 @@ class TestRound3(Case):
         def file(old_rule: str) -> str:
             body = f"{passages.SECTION}20230501 (filed)\n\n### 32010L0001 Article 2\n{old_rule}\n\n{passages.SECTION}20261222 (today)\n\n### 02010L0001-20250101 Article 2\n{RULE}\n\n{passages.RULES}\n\n## 32010L0001\n\n### 02010L0001-20250101 Article 2\n{RULE}\n"
             return _write_src(self.dir, "app.md", f"# x\n\n---\n\n{body}", {
-                "kind": "comparison", "id": "32010L0001", "lang": "ENG", "article": "2", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261222", "events": self.events,
+                "kind": "comparison", "id": "32010L0001", "lang": "ENG", "article": "2", "version_or_as_of": "applicable", "edition": passages.edition("eu"), "today": "20261222", "events": self.events,
                 "decision": "choose", "act_status": {"filed": "in_force", "today": "in_force"}, "rules_found": 1, "changing_acts": [], "gaps": [], "retrieved_at": NOW}).name
         for old_rule, date, passes in ((OLD, "filed", False), (OLD, "today", True), (OLD, "filed,today", False), (RULE, "filed", True)):
             name = file(old_rule)

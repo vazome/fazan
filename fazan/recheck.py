@@ -15,7 +15,7 @@ from typing import Any, Iterable
 
 from fazan import _law, passages
 from fazan._http import EXIT_BLOCKED, EXIT_INTERNAL, EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, NO_CACHE, OWN_FAULT, Call, die, emit, run_cache, with_ctx
-from fazan.eu_articles import article_lines
+from fazan.eu_articles import act_articles
 from fazan.quotes import MIN_QUOTE, flat, in_note, locate, locate_all
 from fazan.stored import Problem, acts, jurisdiction, load_manifest, local_day, may_lack, official, read_source
 
@@ -115,7 +115,7 @@ def _finish(rows: list[dict[str, Any]]) -> None:
 def standing(body: str, line: int) -> dict[str, Any]:
     """The act, the provision and the part of a saved text that a line stands in."""
     p = passages.at(passages.read(body), line)
-    provision = p.provision or next((number for number, (a, b) in article_lines(body).items() if a <= line < b), "")
+    provision = p.provision or next((number for number, (a, b) in act_articles(body).items() if a <= line < b), "")
     return {"act": p.act, "provision": provision, "rule": p.rule}
 
 

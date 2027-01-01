@@ -216,6 +216,12 @@ class TestWhatIsMissing(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("invalid int value: 'soon'", text)
 
+    def test_an_option_that_is_taken_once_may_have_a_default(self):
+        parser = args.Parser(prog="x")
+        parser.add_argument("--lang", action=args.Once, default="ENG")
+        self.assertEqual(parser.parse_args(["--lang", "SPA"]).lang, "SPA")
+        self.assertIn("given twice", said(parser, "--lang", "SPA", "--lang", "FRA")[1])
+
     def test_args_does_not_import_http(self):
         out = subprocess.check_output(
             [sys.executable, "-c", "import sys, fazan.args; print('fazan._http' in sys.modules)"],

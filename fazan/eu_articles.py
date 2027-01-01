@@ -58,7 +58,7 @@ def _heading(line: str) -> tuple[int, str] | None:
 
 
 def _in_table(lines: list[str], i: int) -> bool:
-    return any(_IN_TABLE.match(lines[j].strip()) for j in (i - 1, i + 1) if j >= 0)
+    return any(_IN_TABLE.match(lines[j].strip()) for j in (i - 1, i + 1) if 0 <= j < len(lines))
 
 
 def article_name(text: str) -> str:
@@ -121,20 +121,71 @@ def articles(text: str) -> dict[str, str]:
 
 def own_articles(text: str) -> dict[str, str]:
     """The articles of an act that amends others."""
-    own, lines = _own_lines(text), text.splitlines()
+    lines = text.splitlines()
+    own = _own_lines(lines, _act_end(lines))
     return articles(text) if own is None else {number: "\n".join(lines[a:b]) for number, (a, b) in own.items()}
 
 
-def _own_lines(text: str) -> dict[str, tuple[int, int]] | None:
+_QUOTED = re.compile(r"[‘'“\"„«]\s?(?:Article|Artículo) \d")
+_QUOTE_ENDS = re.compile(r"[’'”\"»]\s?[;.,]?$")
+_CLOSING = re.compile(r"(?:Done at|Hecho en|Fait à)\b|### CORRIGENDUM|" + FOOTNOTES)
+_ANNEX = re.compile(r"(?:ANNEXE?|ANEXO)\b")
+
+
+def _quoted(lines: list[str]) -> set[int]:
+    """The lines of articles that the act writes into another one: from "‘Article 8a" to the line that ends with the closing mark."""
+    found: set[int] = set()
+    start: int | None = None
+    for i, line in enumerate(lines):
+        line = line.strip()
+        if _QUOTED.match(line):
+            start = i  # a mark still open was closed in a footnote that the text leaves out: nothing says where, so only its heading counts
+            found.add(i)
+        # A term in marks at the end of a line, as in "means a ‘trader’;", closes only itself.
+        if start is not None and _QUOTE_ENDS.search(line) and max(line.rfind(m) for m in "‘“„«") < 0:
+            found.update(range(start, i + 1))
+            start = None
+    return found
+
+
+def _act_end(lines: list[str]) -> int:
+    """The line after the last one of the articles: what is signed, annexed, or printed below as a corrigendum has articles of its own."""
+    quoted = _quoted(lines)
+    begun = False
+    for i, line in enumerate(lines):
+        if i in quoted:
+            continue
+        if _heading(line):
+            begun = True
+        elif begun and _CLOSING.match(line.strip()):
+            return i
+        elif begun and _ANNEX.match(line.strip()):
+            # An annex named among the articles does not end them: they go on after it, and do not begin again at 1.
+            below = next((found for j in range(i + 1, len(lines)) if j not in quoted and not _in_table(lines, j) and (found := _heading(lines[j]))), None)
+            if below is None or below == (1, ""):
+                return i
+    return len(lines)
+
+
+def _heads(lines: list[str], end: int) -> list[tuple[int, int]]:
+    """(line, number) of the headings that can be those of the act itself. One after a colon, "the following article is inserted:", is not."""
+    quoted, heads = _quoted(lines[:end]), []
+    for i, line in enumerate(lines[: max(end - 1, 0)]):
+        found = _heading(line)
+        if found and not found[1] and i not in quoted and not _in_table(lines, i) and re.match(r"[^\W_a-zà-ÿ]|[(▼►.‘“«'\"]", lines[i + 1].strip()):
+            if not heads or not _after_colon(lines, i):
+                heads.append((i, found[0]))
+    return heads
+
+
+def _after_colon(lines: list[str], i: int) -> bool:
+    return next((line for line in reversed(lines[:i]) if line.strip()), "").rstrip().endswith(":")
+
+
+def _own_lines(lines: list[str], end: int) -> dict[str, tuple[int, int]] | None:
     """Article number -> (first line, line after its last) of an act that amends others. The articles it inserts elsewhere stand between
     its own and break the count from the start, so this counts down from the last one. None when the count stops too early."""
-    lines = text.splitlines()
-    end = max((i for i, line in enumerate(lines) if re.match(r"(?:Done at|Hecho en|Fait à)\b", line.strip())), default=len(lines))
-    heads = []
-    for i, line in enumerate(lines[: end - 1]):
-        found = _heading(line)
-        if found and not found[1] and not _in_table(lines, i) and re.match(r"[^\W_a-zà-ÿ]|[(▼►]", lines[i + 1].strip()):
-            heads.append((i, found[0]))
+    heads = _heads(lines, end)
     own: list[tuple[int, int]] = []
     for last in range(len(heads) - 1, -1, -1):
         chain = [heads[last]]
@@ -145,10 +196,9 @@ def _own_lines(text: str) -> dict[str, tuple[int, int]] | None:
             own = chain[::-1]
             if len(chain) > 1:
                 break
-    counted = {start for start, _ in article_lines(text).values()} & {i for i, _ in heads}
+    counted = {start for start, _ in article_lines("\n".join(lines[:end])).values()} & {i for i, _ in heads}
     if not own or max(counted, default=0) > own[-1][0]:
         return None  # an article is missing, so the count from the end stopped too early
-    end = next((i for i in range(own[-1][0], end) if re.match(r"(?:ANNEXE?|ANEXO|Done at|Hecho en|Fait à)\b|" + FOOTNOTES, lines[i].strip())), end)
     ends = [i for i, _ in own[1:]] + [end]
     return {str(number): (i, stop) for (i, number), stop in zip(own, ends)}
 
@@ -160,33 +210,69 @@ class Found(NamedTuple):
     end: int
     twin: int | None = None  # the first line of the other article with this number, when two have it
     inside: str = ""  # the article of this act that writes this one into another act
+    or_end: int | None = None  # the first line of another heading at which it can end as well
+
+    @property
+    def sure(self) -> bool:
+        return self.twin is None and not self.inside and self.or_end is None
+
+
+class _Act:
+    """The articles of one text, looked up once."""
+
+    def __init__(self, text: str) -> None:
+        self.lines = text.splitlines()
+        self.end = _act_end(self.lines)
+        self.places = article_lines("\n".join(self.lines[: self.end]))
+        self.own = _own_lines(self.lines, self.end)
+        self.heads = _heads(self.lines, self.end)
+        self.quoted = _quoted(self.lines[: self.end])
+
+    def find(self, number: str) -> Found | None:
+        place, own = self.places.get(number), self.own
+        if own is None:
+            if place and place[0] != min(a for a, _ in self.places.values()) and _after_colon(self.lines, place[0]):
+                return Found(*place, inside="another")
+            return Found(*place) if place else None
+        if number not in own:
+            if place is None:
+                return None
+            around = next((n for n, (a, b) in own.items() if a < place[0] < b), "")
+            if around and not number.isdigit() and not self._foreign(number, place[0], around):
+                return Found(place[0], min(place[1], own[around][1]))
+            return Found(*place, inside=around or "another")
+        start, stop = own[number]
+        if (twin := self._other(number)) is not None:
+            return Found(start, stop, twin=twin)
+        # An article that this act itself has in between, such as 1a after 1, ends it.
+        added = min((a for n, (a, _) in self.places.items() if start < a < stop and not n.isdigit() and not self._foreign(n, a, number)), default=None)
+        if added is not None:
+            return Found(start, added)
+        return Found(start, _before_heading(self.lines, start, stop), or_end=self._other(str(int(number) + 1)))
+
+    def _other(self, number: str) -> int | None:
+        """Another heading with this number between the articles before and after it, either of which can be that of the act."""
+        if not self.own or number not in self.own:
+            return None
+        low, high = (self.own.get(str(int(number) + step), (edge, 0))[0] for step, edge in ((-1, -1), (1, self.end)))
+        return next((i for i, n in self.heads if str(n) == number and low < i < high and i != self.own[number][0]), None)
+
+    def _foreign(self, number: str, at: int, around: str) -> bool:
+        """Whether an inserted article, such as 6a, belongs to another act: its number does not go on from the article around it, or that one quotes articles."""
+        start = self.own[around][0] if self.own else 0
+        return re.match(r"\d+", number)[0] != around or any(i in self.quoted or _after_colon(self.lines, i) for i in range(start + 1, at + 1) if i in self.quoted or _heading(self.lines[i]))
 
 
 def act_articles(text: str) -> dict[str, tuple[int, int]]:
     """Article number -> (first line, line after its last) of the articles that are this act's own, in the order of the text."""
-    found = {n: find_article(text, n) for n in {**article_lines(text), **(_own_lines(text) or {})}}
-    return dict(sorted(((n, (f.start, f.end)) for n, f in found.items() if f and f.twin is None and not f.inside), key=lambda kv: kv[1]))
+    act = _Act(text)
+    found = {n: act.find(n) for n in {**act.places, **(act.own or {})}}
+    return dict(sorted(((n, (f.start, f.end)) for n, f in found.items() if f and f.sure), key=lambda kv: kv[1]))
 
 
 def find_article(text: str, asked: str) -> Found | None:
-    """The article with this number. One with a `twin` or `inside` another cannot be given as the article of this act."""
-    number, places, own = article_name(asked), article_lines(text), _own_lines(text)
-    place = places.get(number)
-    if own is None or not number.isdigit():  # an inserted article such as 5a is not counted in `own`
-        return Found(*place) if place else None
-    if number not in own:
-        if place is None:
-            return None
-        return Found(*place, inside=next((n for n, (a, b) in own.items() if a < place[0] < b), "") or "another")
-    start, stop = own[number]
-    if place and place[0] != start:
-        return Found(*place, twin=start)
-    if place:
-        after = min((a for a, _ in places.values() if a > start), default=None)
-        inserted = after is not None and not next(n for n, (a, _) in places.items() if a == after).isdigit()
-        if after is None or after >= stop or inserted:
-            return Found(*place)
-    return Found(start, _before_heading(text.splitlines(), start, stop))  # the articles printed in it belong to another act
+    """The article with this number. One that is not `sure` cannot be given as the article of this act."""
+    return _Act(text).find(article_name(asked))
 
 
 def in_english(own: Iterable[str], english: Iterable[str]) -> dict[str, str]:

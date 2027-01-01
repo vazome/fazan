@@ -304,6 +304,11 @@ _ISO3 = dict(
 )
 
 
+def _infr_wait(what: str) -> None:
+    """When the register is out of order it takes the question and never answers. Asked again at once, it does the same."""
+    info(f"asking the infringement register for {what}; it gets {INFR_WAIT_S} seconds to answer", tool=TOOL)
+
+
 def _infr_post(path: str, query: dict[str, Any]) -> tuple[list[dict[str, Any]], int, bytes, dict[str, str], str]:
     """(rows, how many exist, answer, headers, address). The server ignores keys it does not know: `language` is one, `langCode` is right."""
 
@@ -312,8 +317,7 @@ def _infr_post(path: str, query: dict[str, Any]) -> tuple[list[dict[str, Any]], 
         ok = isinstance(data, dict) and isinstance(data.get("totalRows"), int) and isinstance(data.get("records") or [], list)
         return None if ok else "an unknown answer format"
 
-    # When it is out of order it takes the question and never answers. Asked again at once, it does the same.
-    info(f"asking the infringement register for {path}; it gets {INFR_WAIT_S} seconds to answer", tool=TOOL)
+    _infr_wait(path)
     status, body, headers, url = cached_post_json(
         INFR + "api/" + path, query, headers={"Accept": "application/json"}, timeout=float(INFR_WAIT_S), retries=0, ttl_s=FRESH_S, min_interval_s=1.0, check=check, tool=TOOL
     )
@@ -324,7 +328,8 @@ def _infr_post(path: str, query: dict[str, Any]) -> tuple[list[dict[str, Any]], 
 
 
 def _infr_reference() -> dict[str, list[dict[str, Any]]]:
-    status, body, _, url = cached_get(INFR + "api/referencedata/loadAll", headers={"Accept": "application/json"}, timeout=90.0, ttl_s=DAY_S, min_interval_s=1.0, tool=TOOL)
+    _infr_wait("its lists of countries and policies")
+    status, body, _, url = cached_get(INFR + "api/referencedata/loadAll", headers={"Accept": "application/json"}, timeout=float(INFR_WAIT_S), retries=0, ttl_s=DAY_S, min_interval_s=1.0, tool=TOOL)
     data = parse_json(body, "the infringement register", tool=TOOL) if status == 200 else None
     if not isinstance(data, dict) or not all(data.get(k) for k in ("memberState", "dg", "policyArea", "flag")):
         die(f"the infringement register gave no reference data (HTTP {status}): {url}", EXIT_UPSTREAM, tool=TOOL)

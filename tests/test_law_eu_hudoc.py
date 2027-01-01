@@ -104,6 +104,15 @@ class EuIdentityTest(unittest.TestCase):
         for celex, text in (("62030CJ0123", about + "In Case C\u2011100/29, REQUEST ... see C\u2011123/30"), ("62030TJ0123", about + "In Case C\u2011123/30, REQUEST"), ("62030CJ0012", about + "In Case C\u2011123/30")):
             self.assertNotEqual(identity(celex, text), "confirmed", (celex, text))
 
+    def test_a_text_that_only_cites_the_case_is_not_it(self) -> None:
+        for celex, text in (
+            ("62030TJ0123", "JUDGMENT OF THE COURT In Case C\u2011456/32 P, APPEAL against the judgment of the General Court in Case T\u2011123/30"),
+            ("62030CJ0123", "JUDGMENT OF THE GENERAL COURT In Case T\u2011456/32, ACTION" + " words" * 1000 + " see Case C\u2011123/30"),
+            ("62030CJ0123", "Commission Notice on kites" + " words" * 1000 + " see Case C\u2011123/30"),
+        ):
+            self.assertNotEqual(identity(celex, text), "confirmed", (celex, text[:60]))
+        self.assertEqual(identity("62031CJ0045", "( Kites – Judgment in Case C\u20119/20 – Article 5 ) In Case C\u201145/31, REQUEST"), "confirmed")
+
     def test_another_or_generic_page_is_wrong(self) -> None:
         for celex, text, title in (
             ("32011L0083", "Service temporarily unavailable", "Publications Office"),

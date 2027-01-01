@@ -194,12 +194,12 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
         if text is None and not a.article:
             gaps[f"{version} has no readable {lang} text; read it by hand"] = True
         place = eu_articles.find_article(text or "", a.article) if a.article else None
-        mixed = place is not None and (place.twin is not None or bool(place.inside))
+        mixed = place is not None and not place.sure
         article = "\n".join((text or "").splitlines()[place.start : place.end]) if place and not mixed else None
         body += [f"{SECTION}{when}" for when in names]
         label = f"### {version}" + (f" Article {a.article}" if a.article else "") + (f" [consolidated {dated[1]}]" if dated else " [as first published]")
         if a.article and article is None:
-            why = f"{version} also prints articles of another act, and one of them has the number {a.article}" if mixed else f"Article {a.article} of {version} could not be read in {lang}"
+            why = f"{version} also prints articles of another act, and which words are article {a.article} of this one is not certain" if mixed else f"Article {a.article} of {version} could not be read in {lang}"
             gaps[f"{why}; compare it by hand"] = True
         wordings.add(applicable.plain(article) if article else version)
         body += ["", label, article or f"{FULL_TEXT} \"{version}\" --lang {lang}", ""]

@@ -240,6 +240,14 @@ class TestInfringements(Cli):
         self.sent = [json.loads(r.content) for r in self.asked if r.method == "POST"]
         return code, rows, err, files
 
+    def test_a_search_waits_once_and_says_so(self) -> None:
+        def hangs(request: httpx.Request) -> httpx.Response:
+            raise httpx.ReadTimeout("no answer", request=request)
+
+        code, rows, err, _ = self.run_cli("infringements", "search", "kites", serve=hangs)
+        self.assertEqual((code, rows, len(self.asked)), (EXIT_UPSTREAM, [], 1))
+        self.assertIn(f"{eu_extra.INFR_WAIT_S} seconds to answer", err)
+
     def test_text_joins_the_case_and_its_decisions(self) -> None:
         code, rows, err, files = self.infr("text", "infr(2022)2158", cases=answer([CASE]), decisions=answer(DECISIONS))
         self.assertEqual(code, 0, err)

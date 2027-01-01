@@ -255,6 +255,8 @@ def _of_eu(lines: list[str], first: int, asked: str, file: str, most: int) -> li
     a, b = place.start, place.end
     if place.twin is not None:
         return f"two articles have the number {number}: the act also prints articles of another act. They begin at lines {first + min(a, place.twin)} and {first + max(a, place.twin)} of {file}. Read both in the file"
+    if place.or_end is not None:
+        return f"where article {number} ends is not certain: two headings can be that of the next article, at lines {first + min(b, place.or_end)} and {first + max(b, place.or_end)} of {file}, and one of them belongs to another act. Read it there from line {first + a}"
     if place.inside:
         where = f"inside article {place.inside}, which writes it into another act" if place.inside != "another" else "among the words of another act"
         return f"this act has no article {number} of its own. The one at line {first + a} of {file} stands {where}. Read it there"

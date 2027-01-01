@@ -19,7 +19,7 @@ class Once(argparse.Action):
     """An option that takes one value. argparse would keep the last of several and say nothing."""
 
     def __call__(self, parser: argparse.ArgumentParser, namespace: argparse.Namespace, values: Any, option_string: str | None = None) -> None:
-        if getattr(namespace, self.dest, None) is not None:
+        if getattr(namespace, self.dest, None) is not self.default:
             parser.error(f"{option_string} is given twice, and one run takes only one: run the command once for each")
         setattr(namespace, self.dest, values)
 

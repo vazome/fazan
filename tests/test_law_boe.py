@@ -115,7 +115,7 @@ class TestLawBoe(unittest.TestCase):
     def test_diario_fallback_rejects_as_of_block_article(self) -> None:
         for kwargs in (
             {"as_of": "20200101"},
-            {"block": "a1"},
+            {"block": ["a1"]},
             {"article": "1"},
             {"all_versions": True},
         ):
