@@ -12,8 +12,8 @@ importers:
         specifier: 4.0.552
         version: 4.0.552(postcss@8.5.35)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(typescript@7.1.2)
       '@remotion/fonts':
-        specifier: 4.0.551
-        version: 4.0.551(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 4.0.552
+        version: 4.0.552(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -382,8 +382,8 @@ packages:
   '@remotion/elevenlabs@4.0.552':
     resolution: {integrity: sha512-7pLdKzO1FIS34jdA06/M++sYjLTqQMDSgx/PlavCKLTW9lUjBDJrPnbDusn/Hihi27WdAmd/l9ACARztp81WIA==}
 
-  '@remotion/fonts@4.0.551':
-    resolution: {integrity: sha512-DgpMk79x7mbJg0qy6MnOjvInAbIxAY/Pvbb/C84zoe+fwcdIX3nv8A9XCAx34TWFy0qWsOw92CVCYIRnUX7Niw==}
+  '@remotion/fonts@4.0.552':
+    resolution: {integrity: sha512-HnzZQK2ZbmQNIoc2QDiKDhioRfFwAgPjZe2UeoH4xD0gy0m8YNMMRnFdhddCfDnEPz6mfdnqaepocYX03BVGQg==}
 
   '@remotion/licensing@4.0.552':
     resolution: {integrity: sha512-mpj1BeRZlmV22ECY0FnIBL7Wl814DsgZKrc9cXLy0NAuHTKq+bENp+3+SWcWn+zoJ1xbkMvxvl/E/pTS8f3E9w==}
@@ -1256,12 +1256,6 @@ packages:
     resolution: {integrity: sha512-mFAyJq9vUbSTARLZUvAEf1z3YxlvAwswbmxMx2mPA/MSm4KmpwvwvhsH/NIrZhyOuwD60Lzyw2qh83uCbgTPYw==}
     engines: {node: '>= 4'}
 
-  remotion@4.0.551:
-    resolution: {integrity: sha512-iuyZJnqrjDy658eBsAAUHOEGVRj8PhYHWco5bucBwaQRwcdXluZAJKXRs1WwKNyBzh1uJH+V+TfmM13dKGeKzw==}
-    peerDependencies:
-      react: '>=16.8.0'
-      react-dom: '>=16.8.0'
-
   remotion@4.0.552:
     resolution: {integrity: sha512-CsTpDCI9N+cTUTJ2APZ/PHf+MwYRD5QN/iYF3/PdnBNAioWCeKnaAvriBh++hTLviReV7b7KcknV1c5CceRfrQ==}
     peerDependencies:
@@ -1841,9 +1835,9 @@ snapshots:
       '@remotion/captions': 4.0.552
       zod: 4.6.7
 
-  '@remotion/fonts@4.0.551(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@remotion/fonts@4.0.552(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      remotion: 4.0.551(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      remotion: 4.0.552(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     transitivePeerDependencies:
       - react
       - react-dom
@@ -2724,11 +2718,6 @@ snapshots:
       source-map: 0.6.1
       tiny-invariant: 1.3.3
       tslib: 2.9.1
-
-  remotion@4.0.551(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
-    dependencies:
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
 
   remotion@4.0.552(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
