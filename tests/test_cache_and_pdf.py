@@ -253,6 +253,26 @@ class CacheTest(unittest.TestCase):
             self.assertEqual(_http._retry_after_s(value), 0.0)
 
 
+class SecureRedirects(unittest.TestCase):
+    def opened(self, first: str, then: str) -> list[str]:
+        seen: list[str] = []
+
+        def serve(request: httpx.Request) -> httpx.Response:
+            seen.append(str(request.url))
+            return httpx.Response(303, headers={"Location": then}) if len(seen) == 1 else httpx.Response(200, text="law")
+
+        with _http.make_client() as client:
+            client._transport = httpx.MockTransport(serve)
+            client.get(first)
+        return seen
+
+    def test_the_eu_office_is_not_followed_to_an_address_without_encryption(self) -> None:
+        """It sends an HTTPS request on to http://, where anybody on the way could change the words of the law."""
+        celex, doc = "publications.europa.eu/resource/celex/32019L0771", "publications.europa.eu/resource/cellar/x/DOC_1"
+        self.assertEqual(self.opened(f"https://{celex}", f"http://{doc}"), [f"https://{celex}", f"https://{doc}"])
+        self.assertEqual(self.opened(f"https://{celex}", "http://old.example/x")[1], "http://old.example/x")  # another site may have nothing else
+
+
 class WaybackLabelTest(unittest.TestCase):
     def _fetch(self, url: str, served: str, status: int = 200, body: bytes = b"<p>x</p>") -> dict:
         answer = (status, body, {_http.RETRIEVED_AT: "2026-01-01T00:00:00Z"}, served)

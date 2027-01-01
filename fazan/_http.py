@@ -502,11 +502,19 @@ def _transport(context: ssl.SSLContext, foreign: bool) -> httpx.HTTPTransport:
     return transport
 
 
+# These serve every page over HTTPS too, and yet send an HTTPS request on to an address without it, where anybody on the way could change the text.
+_ALSO_SECURE = frozenset({"publications.europa.eu"})
+
+
 def make_client(timeout: float = 60.0, follow_redirects: bool = True, on_redirect: Callable[[str], None] | None = None, foreign: bool = False) -> httpx.Client:
     def redirected(answer: httpx.Response) -> None:
         if not answer.has_redirect_location:
             return
-        place = str(answer.request.url.join(answer.headers["location"]))
+        asked, to = answer.request.url, answer.request.url.join(answer.headers["location"])
+        if to.scheme == "http" and asked.scheme == "https" and to.host == asked.host and to.host in _ALSO_SECURE:
+            to = to.copy_with(scheme="https", port=None)
+            answer.headers["location"] = str(to)
+        place = str(to)
         if foreign and follow_redirects and (fault := foreign_fault(place)):
             die(f"the site sent us on to {place}: {fault}", EXIT_UPSTREAM)
         if on_redirect:
