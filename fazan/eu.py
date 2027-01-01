@@ -11,7 +11,7 @@ from urllib.parse import quote, urljoin
 from lxml import etree, html as lxml_html
 
 from fazan import _law
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, safe_filename, write_artifact
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, run_memo, safe_filename, write_artifact
 from fazan._law import FRESH_S, LANG_3_TO_2, TOOL, _TRANSITION, _check_date8, _html_doc, _iso_date, _numbers, _warn_identity
 from fazan.passages import FOOTNOTES
 from fazan.stored import court_kind
@@ -417,6 +417,12 @@ def _pick_300_manifestation(body: bytes, base_url: str) -> str | None:
 
 
 def _eu_fetch(celex: str, base_celex: str, dated: str, lang3: str) -> tuple[tuple[str, bytes, dict[str, str], str] | None, int, str]:
+    """`_eu_ask`, once in a run. CELLAR lists consolidated texts that it holds no file of: a comparison needs such a text at several
+    places, and asked for it again in all seven formats each time."""
+    return run_memo(("eu_fetch", celex, base_celex, dated, lang3.upper()), lambda: _eu_ask(celex, base_celex, dated, lang3))
+
+
+def _eu_ask(celex: str, base_celex: str, dated: str, lang3: str) -> tuple[tuple[str, bytes, dict[str, str], str] | None, int, str]:
     """The document in the first format CELLAR has: ((format, body, headers, final URL) | None, HTTP error, reason).
 
     HTTP error is the first answer other than 404 (0 if none): the document may exist although no format was found.

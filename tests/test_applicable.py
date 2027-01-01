@@ -95,6 +95,22 @@ class Decisions(Sites):
             r = self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", article, "--event", "filed=2023-05-01")
             self.assertEqual((r["decision"], len(r["gaps"])), (wanted, gaps), (later, article, r["gaps"]))
 
+    def test_boe_without_an_article_compares_the_provision_on_the_start(self) -> None:
+        start = "La presente ley entrará en vigor al año de su publicación."
+        self.boe("BOE-A-2010-1", [], _act(
+            "BOE-A-2010-1", ("a5", "Artículo 5", [("20100101", "BOE-A-2010-1", OLD)]),
+            ("df", "Disposición final primera", [("20100101", "BOE-A-2010-1", "Habilitación. El Gobierno dictará normas antes de que esta ley entre en vigor.")]),
+            ("df-2", "Disposición final segunda", [("20100101", "BOE-A-2010-1", start), ("20240101", "BOE-A-2010-1", start + " El artículo 5 producirá efectos desde el 1 de enero de 2025.")]),
+        ))
+        r = self.run_law("boe", "applicable", "BOE-A-2010-1", "--event", "filed=2023-05-01")
+        self.assertEqual((r["article"], r["decision"]), ("Disposición final segunda", "choose"))
+        self.assertIn("no article was named", r["notes"][0])
+        self.assertIn("1 de enero de 2025", Path(r["path"]).read_text())
+        self.boe("BOE-A-2010-1", [], _act("BOE-A-2010-1", ("a5", "Artículo 5", [("20100101", "BOE-A-2010-1", OLD)])))
+        with self.assertRaises(SystemExit) as stopped:
+            self.run_law("boe", "applicable", "BOE-A-2010-1", "--event", "filed=2023-05-01")
+        self.assertEqual(stopped.exception.code, _http.EXIT_USAGE)
+
     def test_boe_act_that_is_not_consolidated(self) -> None:
         rule = _act("BOE-A-2023-9", ("dt", "Disposición transitoria única", [("20240101", "BOE-A-2023-9", "Los plazos en curso siguen la ley anterior.")]))
         for later, wanted, gaps in (

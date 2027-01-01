@@ -35,6 +35,14 @@ fazan compare BOE-A-2007-20555 102
 
 Fazan saves the downloaded source under `sources/`, prints the wording for each date, and gives you a `Cite:` link to copy into your answer.
 
+**Only one question, and no answer to check?** Put the dates into the command. It needs no case folder:
+
+```bash
+fazan compare BOE-A-2007-20555 102 purchase=2026-08-20 delivery=2026-08-24
+```
+
+Without an article, it compares the provision that says when the act starts, and lists its other rules on time.
+
 ### 4. Write `answer.md`
 
 Create `answer.md` in a plain text editor (Markdown, not Word). Place each exact quotation inside double quotes with its `Cite:` link immediately after it (the hash in your generated filename may differ):

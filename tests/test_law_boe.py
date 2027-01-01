@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from fazan import _law, boe, eu, law
+from fazan import _http, _law, boe, eu, law
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT
 
 
@@ -484,6 +484,23 @@ class TestEuVersionLabel(unittest.TestCase):
         _, asked, err = self._run_formats({})
         self.assertEqual(len(asked), len(eu.CELLAR_FORMATS))
         self.assertIn("try another --lang. Languages with a text: FRA", err)
+
+    def test_a_text_that_cellar_does_not_hold_is_asked_for_once_in_a_run(self) -> None:
+        """A comparison of Regulation 2022/2065 sent 35 requests, most of them for the same missing file."""
+        asked: list[str] = []
+
+        def fake_get(url: str, **kw):
+            asked.append(kw["headers"]["Accept"])
+            return 404, b"cellar:x does not hold a content datastream of the requested type]", {}, url
+
+        with mock.patch.object(eu, "cached_get", side_effect=fake_get):
+            with _http.run_cache():
+                self.assertEqual([eu._eu_text("02031R0045-20310101", "32031R0045", "2031-01-01", "ENG") for _ in range(3)], [None] * 3)
+                self.assertEqual(asked, list(eu.CELLAR_FORMATS))
+                eu._eu_text("02031R0045-20310101", "32031R0045", "2031-01-01", "SPA")
+                self.assertEqual(len(asked), 2 * len(eu.CELLAR_FORMATS), "another language is another text")
+            eu._eu_text("02031R0045-20310101", "32031R0045", "2031-01-01", "ENG")
+            self.assertEqual(len(asked), 3 * len(eu.CELLAR_FORMATS), "the next run asks again: the file can be there by then")
 
     def test_consolidated_version_and_date_before_the_act(self) -> None:
         rec = self._run("20200101", [{"date": "2019-05-01", "cons_celex": "02016R0679-20190501"}])

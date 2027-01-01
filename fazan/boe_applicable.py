@@ -491,6 +491,14 @@ def told_later(text: str, day: str) -> list[tuple[str, str]]:
     return [(note, starts) for note, starts in found if not starts or starts > day]
 
 
+def _start_of(root: Any) -> Any | None:
+    """The final provision that says when the act starts, for a comparison that names no article: the last one that is headed so, or else says so."""
+    final = [b for b in root.xpath("//*[local-name()='bloque']") if re.search("final", boe._normalize_boe_title(b.get("titulo") or ""))]
+    said = {b.get("id"): applicable.plain(boe._extract_boe_xml(etree.tostring(b), show_removed=True)[0]) for b in final}
+    headed = [b for b in final if re.search(r"entrada en vigor", said[b.get("id")].partition("\n")[0], re.I)]
+    return next(reversed(headed or [b for b in final if re.search(r"\bentrar[áa]n? en vigor\b", said[b.get("id")], re.I)]), None)
+
+
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
     first, last = min(days.values()), max(days.values())
     meta_j, _, _ = boe._boe_json(f"/legislacion-consolidada/id/{a.id}/metadatos", ttl_s=0, allow_404=True)
@@ -498,13 +506,11 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
         return _as_published(a, days)
     if a.block and a.article:
         die("Specify either --block or --article, not both", EXIT_USAGE, tool=_law.TOOL)
-    if not a.article and not a.block:
-        die(f"{a.id} is a consolidated BOE act: specify --article or --block", EXIT_USAGE, tool=_law.TOOL)
     raw_meta = meta_j.get("data") or {}
     meta = raw_meta[0] if isinstance(raw_meta, list) else raw_meta
     with ThreadPoolExecutor(3) as pool:
         f_xml = pool.submit(with_ctx(boe._boe_get), f"/legislacion-consolidada/id/{a.id}/texto", "application/xml", ttl_s=0)
-        f_idx = pool.submit(with_ctx(boe._boe_index_blocks), a.id, ttl_s=_law.FRESH_S) if not a.block else None
+        f_idx = pool.submit(with_ctx(boe._boe_index_blocks), a.id, ttl_s=_law.FRESH_S) if a.article else None
         f_later = pool.submit(with_ctx(_boe_later), a.id)
         xml, url, _ = f_xml.result()
         idx_blocks = f_idx.result() if f_idx is not None else None
@@ -519,7 +525,14 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
             " ".join("".join(op[0].itertext()).split()) if (op := r.xpath("//*[local-name()='bloque'][@tipo='nota_inicial']")) else "",
         ),
     )
-    if a.block:
+    article = a.block or a.article
+    if not article:
+        start = _start_of(root)
+        if start is None:
+            die(f"name an article of {a.id}: no final provision of this consolidated act says when it starts. `fazan law boe index {a.id}` lists its articles", EXIT_USAGE, tool=_law.TOOL)
+        article = start.get("titulo")
+        chosen = [{"id": start.get("id"), "titulo": article}]
+    elif a.block:
         blk_node = by_id.get(a.block)
         if blk_node is None:
             die(f"{a.id} has no block {a.block!r}", EXIT_NOT_FOUND, tool=_law.TOOL)
@@ -527,10 +540,9 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
     else:
         chosen = boe._resolve_boe_articles(idx_blocks or [], a.article, a.id)
 
-    article = a.block or a.article
     body: list[str] = []
     gaps: dict[str, bool] = {}
-    notes: list[str] = []
+    notes: list[str] = [] if a.block or a.article else ["no article was named, so only the provision on the start of the act was compared. For the words of another one, name it"]
     doubts: list[str] = []
     recent: set[str] = set()
     changing: set[str] = set()

@@ -408,7 +408,9 @@ class Size(unittest.TestCase):
         old = dict.fromkeys(text_size.SESSION, 5000) | {"help x": 1000}
         self.assertEqual(text_size.grown(old, old | {"help x": 1300, "help new": 9000}), [])
         self.assertEqual(text_size.grown(old, old | {"help x": 1500}), ["help x: 1,000 -> 1,500 characters"])
-        self.assertIn("a usual session: 50,000 -> 54,000", text_size.grown(old, old | {text_size.SESSION[0]: 9000})[1])
+        case = dict.fromkeys(text_size.CASE, 5000)
+        self.assertEqual(text_size.grown(case, case | {text_size.CASE[0]: 5390, text_size.CASE[1]: 5390, text_size.CASE[2]: 5390}), ["a case: 20,000 -> 21,170 characters"])
+        self.assertIn("a usual session: 25,000 -> 29,000", text_size.grown(old, old | {text_size.SESSION[0]: 9000})[1])
 
 
 if __name__ == "__main__":
