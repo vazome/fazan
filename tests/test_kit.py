@@ -9,11 +9,13 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
 from fazan import kit
-from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_USAGE, Call
+from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, Call
 from fazan.applicable import gap_id
 from fazan.passages import BOE_NOTE, EDITION, RULES, SECTION
 
@@ -143,6 +145,152 @@ class Kit(unittest.TestCase):
         for wanted in ("DEPENDS ON THE DATE", "un mes", "dos meses", RULE, f"(sources/{NAME}#order)", f"(sources/{NAME}#rule)", "OPEN POINT gap-", "  * BOE-A-2020-1", "FAILED: [law] ERROR"):
             self.assertIn(wanted, out)
         self.assertIn(f"line {(self.case / 'sources' / NAME).read_text().splitlines().index('### dtprimera — Disposición transitoria primera [vigente desde 20260802; norma BOE-A-2026-1]') + 1}:", out)
+
+    def test_dates_in_the_command_need_no_case(self) -> None:
+        """In the benchmark of 29 December 2026 strong models called `compare` four times in 32 sessions: it wanted a folder first."""
+        self.case.mkdir()
+        record = self.store()
+        with mock.patch("fazan.law.run", return_value=Call([record])) as ran:
+            code, out, err = self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29", "order=2025-12-02", "reply=2026-08-11")
+        self.assertEqual(code, EXIT_OK, err)
+        self.assertEqual([a for a in ran.call_args.args[0] if "=" in a], ["order=2025-12-02", "reply=2026-08-11"])
+        for wanted in ("un mes", "dos meses", RULE, f"(sources/{NAME}#order)"):
+            self.assertIn(wanted, out)
+        self.assertFalse((self.case / "case.toml").exists())
+        self.assertFalse((self.case / "compared.txt").exists(), "its list tells which comparison has the dates of case.toml, and there is none")
+        self.assertEqual((self.case / "compared/.gitignore").read_text(), "*\n")  # dates of a case are private
+        self.assertFalse((self.case / "sources/.gitignore").exists(), "a folder that was there before is left as it is")
+
+    def test_a_date_without_a_name_is_named_after_itself(self) -> None:
+        record = {**self.store(), "events": {"2025-12-02": "20251202", "2026-08-11": "20260811"}}
+        with mock.patch("fazan.law.run", return_value=Call([record])) as ran:
+            code, out, err = self.run_kit("compare", "--case", self.case, "2025-12-02", "BOE-A-2009-1", "29", "2026-08-11")
+        self.assertEqual(code, EXIT_OK, err)
+        self.assertIn("2025-12-02=2025-12-02", ran.call_args.args[0])
+        self.assertIn("--- 2025-12-02 [", out)
+        self.assertIn("Dates: 2025-12-02, 2026-08-11, today.", out)
+
+    def test_a_date_called_today_is_one_more_date(self) -> None:
+        """Questions that say "today is 22 December 2026" were compared with today=2026-12-22. The refusal cost 18 of 40 sessions their first call."""
+        record = {**self.store(), "events": {"2026-08-11": "20260811"}}
+        with mock.patch("fazan.law.run", return_value=Call([record])) as ran:
+            code, out, err = self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29", "today=2026-08-11")
+        self.assertEqual(code, EXIT_OK, err)
+        self.assertIn("2026-08-11=2026-08-11", ran.call_args.args[0])
+        self.assertIn("Dates: 2026-08-11, today.", out)
+
+    def test_the_folder_of_the_files_is_named_without_a_case(self) -> None:
+        """A model that had changed folders searched the whole disk for `sources/`, twice for two minutes."""
+        with mock.patch("fazan.law.run", return_value=Call([self.store()])):
+            _, out, _ = self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29", "order=2025-12-02", "reply=2026-08-11")
+            self.assertEqual(out.splitlines()[0], f"Files of this comparison are in {self.case.resolve()}")
+            self.run_kit("new", self.case, "order=2025-12-02", "reply=2026-08-11")
+            self.assertNotIn("Files of this", self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29")[1])
+
+    def test_two_wordings_of_one_rule_are_told_apart(self) -> None:
+        """Both wordings of a final provision stood there under the same name, and a model quoted the date that a later law had moved."""
+        record = self.store()
+        file = self.case / "sources" / NAME
+        rule = "### dtprimera — Disposición transitoria primera [vigente desde 20260802; norma BOE-A-2026-1]"
+        older = "### dtprimera — Disposición transitoria primera [new wording from 20260802; vigente desde 20250301; norma BOE-A-2025-7]"
+        self.assertNotIn("Disposición transitoria primera [", kit.describe(self.case, record, set()), "one wording needs no mark")
+        file.write_text(file.read_text().replace(f"{rule}\n{RULE}", f"{rule}\n{RULE}\n\n{older}\n{RULE.replace('2026', '2025')}"))
+        shown = kit.describe(self.case, record, set())
+        self.assertIn("Disposición transitoria primera [in force since 2026-08-02; written by BOE-A-2026-1]", shown)
+        self.assertIn("Disposición transitoria primera [a newer wording starts on 2026-08-02; in force since 2025-03-01; written by BOE-A-2025-7]", shown)
+
+    def test_two_wordings_of_an_eu_rule_are_told_apart(self) -> None:
+        words = "Article 90\nEntry into force\nThis Regulation shall apply from 2 August {}."
+        shown = self.eu_rules(("32031R0045 Article 90", words.format(2034)), ("32031R0045 Article 90 [earlier wording as of 2033-09-01]", words.format(2033)))
+        self.assertIn("32031R0045 Article 90 [earlier wording as of 2033-09-01]\n    \"Article 90 Entry into force This Regulation shall apply from 2 August 2033.\"", shown)
+        self.assertIn("32031R0045 Article 90\n    \"Article 90 Entry into force This Regulation shall apply from 2 August 2034.\"", shown)
+
+    def test_dates_in_the_command_never_replace_those_of_a_case(self) -> None:
+        self.run_kit("new", self.case, "order=2025-12-02")
+        with mock.patch("fazan.law.run") as ran:
+            code, _, err = self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29", "reply=2026-08-11")
+        self.assertEqual((code, ran.called), (EXIT_USAGE, False))
+        self.assertIn("add reply=2026-08-11 there", err)
+
+    def test_a_comparison_that_cannot_start_leaves_no_folder(self) -> None:
+        self.case.mkdir()
+        for words, told in ((("BOE-A-2009-1", "29"), "on which dates"), (("BOE-A-2009-1", "reply=2026-13-45"), "a real date"), (("Ley", "16/2011", "reply=2026-08-11"), "fazan search"), (("reply=2026-08-11",), "which law")):
+            code, _, err = self.run_kit("compare", "--case", self.case, *words)
+            self.assertEqual((code, list(self.case.iterdir())), (EXIT_USAGE, []), words)
+            self.assertIn(told, err)
+
+    def test_a_slow_site_does_not_hold_back_the_laws_that_are_ready(self) -> None:
+        """On 1 January 2027 one old EU act held back three Spanish ones, and two models waited minutes for nothing."""
+        self.case.mkdir()
+        record, answered = self.store(), threading.Event()
+        self.addCleanup(answered.set)
+
+        def run(args: list[str], *, out: Path) -> Call:
+            if args[0] == "eu":
+                answered.wait(20)
+            return Call([record])
+
+        with mock.patch("fazan.law.run", run), mock.patch("fazan.kit._leave", side_effect=SystemExit) as left:
+            began = time.monotonic()
+            _, out, _ = self.run_kit("compare", "--case", self.case, "--wait", "0.3", "32031R0045", "7", "BOE-A-2009-1", "29", "order=2025-12-02", "reply=2026-08-11")
+        self.assertLess(time.monotonic() - began, 5)
+        left.assert_called_once_with(EXIT_UPSTREAM)
+        self.assertIn("32031R0045 7: FAILED: its site had not answered after 0.3 seconds", out.split("===")[0])
+        for wanted in ("un mes", "dos meses", RULE):
+            self.assertIn(wanted, out)
+
+    def eu_rules(self, *rules: tuple[str, str], article: str | None = None) -> str:
+        """What `compare` shows of these rules (act and article, words) of the invented Regulation 32031R0045."""
+        body = "\n".join(["# Which law applied: 32031R0045", "", "---", "", f"{SECTION}20330901 (sold)", "", "### 32031R0045 [as first published]", "Full text: law eu text \"32031R0045\" --lang ENG", "", RULES, "",
+                          *(f"## {where.partition(' ')[0]}\n\n### {where}\n{words}\n" for where, words in rules)])
+        (self.case / "sources").mkdir(parents=True, exist_ok=True)
+        (self.case / "sources/eu.md").write_text(body, encoding="utf-8")
+        record = {"path": "sources/eu.md", "kind": "comparison", "id": "32031R0045", "jurisdiction": "eu", "article": article, "today": "20340101", "edition": EDITION, "events": {"sold": "20330901"}, "act_status": {}, "decision": "choose", "notes": [], "rules_found": len(rules), "gaps": []}
+        return kit.describe(self.case, record, set())
+
+    def test_a_day_in_a_list_is_shown_with_its_opening_words(self) -> None:
+        """The extract of Regulation 2024/1689 ended at "shall apply from:", and left out the day that decides."""
+        shown = self.eu_rules(("32031R0045 Article 90", "Article 90\nEntry into force and application\nThis Regulation shall enter into force on the third day after its publication.\nIt shall apply from 2 August 2032.\nHowever:\n(a) Chapter II shall apply from:\n(i) 2 December 2033 as regards boats in Annex III;\n(ii) 2 August 2034 as regards ferries."))
+        for wanted in ("2 August 2032", "(a) Chapter II shall apply from:", "(i) 2 December 2033 as regards boats in Annex III;", "(ii) 2 August 2034"):
+            self.assertIn(wanted, shown)
+
+    def test_the_start_of_an_eu_act_and_its_old_cases_come_before_other_dates(self) -> None:
+        rules = (
+            ("32031R0045 Article 7", "Article 7\nLabels\nFrom 18 August 2035, boats shall carry a label."),
+            ("32031R0045 Article 9", "Article 9\nStandards\nESMA shall submit the draft standards to the Commission by 30 June 2033."),
+            ("32031R0045 Article 66", "Article 66\n1.\nThis Regulation shall apply only to proceedings instituted on or after 10 January 2033."),  # an article without a title
+            ("32031R0045 Article 90", "Article 90\nEntry into force\nThis Regulation shall apply from 2 August 2032."),
+            ("32033R0009 Article 3", "Article 3\nAmendment to Regulation (EU) 2030/12\nFrom 10 January 2036, banks shall send the reports."),
+            ("32033R0009 Article 4", "Article 4\nAmendment to Regulation (EU) 2031/45\nFrom 10 January 2037, harbours shall send the reports."),
+        )
+        shown, aside = self.eu_rules(*rules).split("Other rules, which look older than the case")
+        at = [shown.index(words) for words in ("shall apply from 2 August 2032", "only to proceedings instituted on or after 10 January 2033", "From 10 January 2037")]
+        self.assertEqual(at, sorted(at))
+        for words in ("From 18 August 2035, boats", "From 10 January 2036, banks"):  # named with their own day, not with the first words of the article
+            self.assertNotIn(words, shown)
+            self.assertIn(words, aside)
+        self.assertIn("No sentence on the start of this act or on older cases was recognised in: Article 9 (line ", aside)
+        self.assertIn('From 18 August 2035, boats shall carry a label."', self.eu_rules(*rules, article="7").split("Other rules")[0])
+
+    def test_a_directive_shows_the_days_for_the_member_states(self) -> None:
+        shown = self.eu_rules(("32031R0045 Article 2", "Article 2\n1.\nMember States shall adopt and publish, by 28 December 2032, the laws, regulations and administrative provisions necessary to comply with this Directive.\nThey shall apply those measures from 28 April 2033."))
+        self.assertIn('"They shall apply those measures from 28 April 2033."', shown.split("Other rules")[0])
+
+    def test_court_cases_on_other_articles_are_counted_and_not_listed(self) -> None:
+        """Article 2 of the Penal Code came with a list of 105 cases, and all but one named only other articles."""
+        on = "BOE-A-2020-{} on BOE-A-2009-1: Cuestión {}/2020 "
+        cases = [on.format(n, n) + words for n, words in enumerate(("", "sobre el art. 29", "sobre los arts. 20 a 35", "contra el título II y el art. 3", "contra la disposición adicional 2 y el art. 3", "sobre el art. 153.1", "sobre los arts. 153.1 y 171.4"), 1)]
+        self.assertEqual(kit._on_other_articles(cases, "29"), cases[5:])
+        self.assertEqual(kit._on_other_articles(cases, None), [])
+        record = self.store()
+        file = self.case / "sources" / NAME
+        file.write_text(file.read_text().replace(f"{BOE_NOTE}BOE-A-2020-1 on BOE-A-2009-1: Cuestión 1/2020", "\n".join(BOE_NOTE + case for case in cases)))
+        shown = kit.describe(self.case, record, set())
+        line = next(n for n, text in enumerate(file.read_text().splitlines(), 1) if text.startswith("### 2 that BOE"))
+        self.assertIn(f"  * 2 more name only other articles. They are listed in sources/{NAME} from line {line}", shown)
+        self.assertIn("los arts. 20 a 35", shown)
+        self.assertNotIn("171.4", shown)
+        self.assertIn("OPEN POINT gap-", shown)
 
     def test_many_articles_start_with_a_table_and_fit_on_the_screen(self) -> None:
         self.run_kit("new", self.case, "order=2025-12-02", "reply=2026-08-11")

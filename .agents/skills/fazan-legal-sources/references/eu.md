@@ -2,7 +2,7 @@
 
 ## EU law or national law? Look here before you search
 
-EU law often sets only a limit or a minimum, and the answer is in national law. Check SKILL.md for countries, regions, and US states with a `fazan law` command; for any other jurisdiction, run `fazan sources find "<country>"`.
+EU law often sets only a limit or a minimum, and the answer is in national law. For the law of a country, a region or a US state, run `fazan sources find "<its name>"`.
 
 | Question | EU law | National law decides |
 |---|---|---|

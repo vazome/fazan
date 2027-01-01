@@ -112,6 +112,8 @@ fazan search Defensa de los Consumidores
 fazan compare BOE-A-2007-20555 102
 ```
 
+For one question without a case folder, add the dates to the command: `fazan compare BOE-A-2007-20555 102 purchase=2026-08-20`.
+
 Write your answer in `answer.md`, put the `Cite:` link from `compare` right after each quote, and run `fazan check`. The [guide](https://github.com/vazome/fazan/blob/main/docs/guide.md) walks through this case step by step and explains every status label.
 
 ## Benchmarks

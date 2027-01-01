@@ -102,6 +102,12 @@ def capture_call(command: list[str], *, no_cache: bool = False, echo: bool = Fal
         _CTX.call, _CTX.run_state = prev
 
 
+def call_apart() -> contextlib.AbstractContextManager[Call]:
+    """For a question asked ahead of its need: what it says goes nowhere, and it may do no more than the call it belongs to."""
+    now = _CTX.call
+    return capture_call([], no_cache=bool(now and now.no_cache), offline=bool(now and now.offline))
+
+
 def call_command(command: list[str], run: Callable[[], None], **how: bool) -> Call:
     """Run a command in this process: its records, everything it said, and the error that really ended it."""
     with capture_call(command, **how) as call:
@@ -624,6 +630,11 @@ def run_cache() -> Iterator[None]:
             with state.lock:
                 state.http.clear()
                 state.memo.clear()
+
+
+def in_run() -> bool:
+    """Whether `run_memo` keeps what it is given: inside a `run_cache()`."""
+    return _CTX.run_state is not None
 
 
 def run_memo(key: Any, builder: Callable[[], Any]) -> Any:

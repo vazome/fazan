@@ -10,6 +10,8 @@
   8. fazan review                                                second-reader brief; then `fazan check --require-review`
   9. fazan recheck                                               later: has anything changed?
 
+One question without a case: `fazan compare BOE-A-2007-20555 102 purchase=2026-08-20` needs no folder.
+
 Once after installing: `fazan setup` links the skills for your coding agents, `fazan doctor` checks dependencies, network access, and optional keys.
 
 The single tools work here too: `fazan law --help`, and so on for sources, coi, stats, archive, pdf-extract, evidence.
@@ -17,7 +19,8 @@ The single tools work here too: `fazan law --help`, and so on for sources, coi, 
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date
 from difflib import SequenceMatcher
 import hashlib
@@ -39,6 +42,7 @@ EXIT_OK = 0
 EXIT_BLOCKED = 1
 EXIT_USAGE = 2
 EXIT_NOT_FOUND = 3
+EXIT_UPSTREAM = 4
 
 TOOL = "fazan"
 CASE = "case.toml"
@@ -259,6 +263,24 @@ def cmd_search(a: argparse.Namespace) -> None:
     raise SystemExit(run.code or (EXIT_OK if rows else EXIT_NOT_FOUND))
 
 
+def _own_dates(words: list[str]) -> tuple[list[str], list[str]]:
+    """(the laws and articles, the dates given among them): `compare BOE-A-2009-1 29 order=2025-12-02`, or a bare 2025-12-02, whose name is the day itself.
+
+    Who writes today=2026-12-22 on another day means that day: it is one more date, and the real today is compared as always."""
+    dated = [w for w in words if not recognise(w) and re.match(r"[\w-]+=|\d{4}-\d\d-\d\d$", w)]
+    for given in dated:
+        try:
+            date.fromisoformat(given.rpartition("=")[2])
+        except ValueError:
+            die(f"{given!r}: write a name, = and a real date as YYYY-MM-DD, such as delivered=2026-08-24", EXIT_USAGE, tool=TOOL)
+    plain = [w.removeprefix("today=") for w in dated]
+    return [w for w in words if w not in dated], list(dict.fromkeys(w if "=" in w else f"{w}={w}" for w in plain))
+
+
+def _named_day(name: str, day: str) -> str:
+    return _iso_date(day) if name == _iso_date(day) else f"{name} {_iso_date(day)}"
+
+
 def _requests(words: list[str]) -> list[tuple[str, str | None]]:
     """(act, article) for each comparison asked for: BOE-A-2007-20555 102 103 32019L0771 15."""
     asked: list[tuple[str, list[str]]] = []
@@ -321,10 +343,41 @@ def _aside(p: Any, text: str, record: dict[str, Any]) -> bool:
     return not re.search(rf"entrar[áa]n? en vigor|^.{{,120}}vigencia|\b\d+/{year}\b|BOE-[A-Z]-{year}-{number}\b", text)
 
 
+_EU_START = re.compile(r"\bThis (?:Regulation|Directive|Decision)\b[^.;]{0,120}\b(?:shall apply from|shall enter into force)|\bMember States shall (?:adopt|bring into force|apply)\b[^.;]{0,160}\blaws, regulations|\bLos Estados miembros (?:adoptarán|pondrán)\b[^.;]{0,160}\bdisposiciones legales|\bLes États membres (?:adoptent|mettent)\b[^.;]{0,160}\bdispositions législatives|\b(?:El presente|La presente|Le présent|La présente) [^.;]{0,160}(?:aplica|en vigor|en vigueur|applicable)", re.I)
+_EU_ON_TIME = re.compile(r"\b(?:transitional|transitori\w+|transitoires?|entry into force|entrada en vigor|entrée en vigueur|application in time|date of application|repeal\w*|derogaci\w+|abrogation|already placed|existing)\b", re.I)
+# Words on cases from before or after a day: "proceedings instituted on or after", "placed on the market before". Such an article can have no title at all.
+_EU_CASES = re.compile(r"\b(?:before|prior to|until|after|antes del?|hasta|después del?|con posterioridad a|avant|jusqu'au|après|postérieurement)\s+(?:el |le |la |du |au )?(?:día )?\d{1,2}(?:er|\.)? \w+ \d{4}|\b(?:continue to|siguen|seguirá\w*|continue\w* (?:à|de)) |\b(?:only|únicamente|uniquement) to\b", re.I)
+_EU_BODY = re.compile(r"\b(?:Commission|ESMA|EBA|EIOPA|ESRB|ENISA|AMLA|ECHA|EFSA|EMA|ACER|ECB|EDPB|(?:European )?Board|Agency|AI Office)\b[^.;]{0,160}\bshall\b(?! apply)")
+
+
+def _eu_order(p: Any, lines: list[str], record: dict[str, Any]) -> int:
+    """Which rule of an EU act is read first: 0 for the one on the start of the act, 1 for one on old cases or on the article compared, 2 for a date that
+    only another article has. An act such as the one on batteries has a date in every third article, and the one that decides stood last."""
+    text = " ".join(lines[p.start + 1 : p.end])
+    title = " ".join(lines[p.start + 1 : p.start + 3])
+    article = record.get("article")
+    year, number = re.fullmatch(r"\d(\d{4})[A-Z]{1,2}0*(\d+).*", record["id"]).groups()
+    if p.act == record["id"]:
+        own = bool(article) and bool(re.search(rf" Article {re.escape(str(article))}\b", p.heading) or _names(text, str(article)))
+    else:  # an act that changes many: only its words on this one
+        own = bool(re.search(rf"\b(?:{year}/{number}|{number}/{year}|{number}/{year[2:]})\b", text))
+    return 0 if _EU_START.search(text) else 1 if own or _EU_ON_TIME.search(title) or _EU_CASES.search(text) else 2
+
+
 def _names(text: str, article: str) -> bool:
     """Whether a UK rule names the provision compared: "a notice under section 21", "sections 7 to 9A"."""
     kind, _, number = article.rpartition(" ")
     return bool(re.search(rf"\b{kind.split()[-1] if kind else ''}s? (?:\w+(?:\(\w+\))*(?:,| and| to| or) )*{number}\b", text, re.I))
+
+
+def _item_of(sentences: list[str], n: int) -> bool:
+    """Whether this is a dated item of a list whose opening words decide: "Chapter III shall apply from: (i) 2 December 2027 as regards ..."."""
+    from fazan._law import LIMIT, dates_in
+
+    if not re.match(r"(?:▼\w+ )?\(?\w{1,4}\)|[-–—•]", sentences[n]) or not dates_in(sentences[n]):
+        return False
+    opening = next((s for s in reversed(sentences[:n]) if not re.match(r"(?:▼\w+ )?\((?:[ivx]+|\d+)\)|[-–—•]", s)), "")
+    return opening.endswith(":") and bool(LIMIT.search(opening) or _DECIDES.search(opening) or re.search(r"\bapply from:$", opening))
 
 
 def _rules(record: dict[str, Any], lines: list[str], parts: tuple[Any, ...], told: set[tuple[str, str]]) -> list[str]:
@@ -335,35 +388,53 @@ def _rules(record: dict[str, Any], lines: list[str], parts: tuple[Any, ...], tol
     from fazan.stored import jurisdiction
 
     file = record["path"]
-    out, aside, known = [], [], 0
+    out, aside, undated, known = [], [], [], 0
     courts = next((n for n, line in enumerate(lines) if line.startswith(passages.COURTS)), len(lines))
     # With the same words on every date, only the acts that wrote them shortly before the case can matter.
     shown = set(record["recent"]) if record["decision"] == "same" else {p.act for p in parts}
-    for p in (p for p in parts if p.rule and p.act in shown - {""} and p.start < courts):
+    european = jurisdiction(record) == "eu"
+    rules = [p for p in parts if p.rule and p.act in shown - {""} and p.start < courts]
+    wordings = Counter((p.act, p.provision) for p in rules if p.provision)
+    for p in sorted(rules, key=lambda p: _eu_order(p, lines, record)) if european else rules:
         text = " ".join(" ".join(line for line in lines[p.start + 1 : p.end] if not passages.is_note(line)).split())
         if not text or passages.NO_RULES in text:
             continue
         name = re.sub(r"^\S+ — ", f"{p.act}, ", p.heading.removeprefix("### ").partition(" [")[0]) or p.act
+        if wordings[p.act, p.provision] > 1:  # one rule in two wordings, and only its heading says which of them is the later one
+            name += _heading_marks(p.heading)
         if (name, text) in told:
             known += 1
             continue
         told.add((name, text))
-        deciding = [s for s in re.split(r"(?<=[.;:])\s+", text) if (LIMIT.search(s) or _DECIDES.search(s)) and not REPORTING.search(s)]
+        sentences = re.split(r"(?<=[.;:])\s+", text)
+        deciding = [s for n, s in enumerate(sentences) if (LIMIT.search(s) or _DECIDES.search(s) or _item_of(sentences, n)) and not REPORTING.search(s)]
+        if len(deciding) > 1:  # the title of the provision says nothing beside its sentence
+            deciding = [s for s in deciding if not re.fullmatch(r"(?:Entrada en vigor|Entry into force|Entrée en vigueur)\.?", s, re.I)]
+        if european:  # a day by which an EU body has to report or write a standard says nothing on which law governs a case
+            deciding = [s for s in deciding if not _EU_BODY.search(s)]
         british = uk.split_reference(record["id"])
         if british and _names(text, record["article"]):
             deciding = deciding or [text]
         elif jurisdiction(record) not in ("es", "eu", "uk"):  # in a language or a form in which no program here tells the deciding sentences apart
             deciding = re.split(r"(?<=[.;:])(?<!\b\w\.)(?<!\b\d\d\.)(?<!BGBl\.)(?<!\bSb\.)(?<!\bčl\.)(?<!\bodst\.)(?<!\bpísm\.)(?<!\bods\.)(?<!\bZb\.)\s+(?!aasta\b|gada\b|pant|punkt|apakšpunkt|daļ|pielikum)(?=[^\W\d_])|(?<=。)(?![）」』]|[^（）]*）)\s*(?=.)", text)  # not after the day of "17. März", the "a." of a list, the year of "2022. aasta" or "2022. gada", the number of "155. panta" "262/2006 Sb." or "§ 5 ods. 2"; Japanese has no space after its full stop
+        if european and _eu_order(p, lines, record) == 2:
+            if deciding:
+                aside.append(f"  line {p.start + 1}: {name}: \"{deciding[0][:150]}{'...' if len(deciding[0]) > 150 else ''}\"" + (f" and {len(deciding) - 1} more" if len(deciding) > 1 else ""))
+            else:
+                undated.append(f"{re.sub(r'^\S+ (?=Article )', '', name) if p.act == record['id'] else name} (line {p.start + 1})")
+            continue
         if not deciding or british and not (LIMIT.search(text) or _names(text, record["article"])) or not british and _aside(p, text, record):
             aside.append(f"  line {p.start + 1}: {name}: {text[:110]}")
             continue
-        out.append(f"  line {p.start + 1}: {name}" + "".join(f"\n    \"{s[:400]}{'...' if len(s) > 400 else ''}\"" for s in deciding[:MAX_RULES]) + (f"\n    and {len(deciding) - MAX_RULES} more sentences there" if len(deciding) > MAX_RULES else ""))
+        most = 2 * MAX_RULES if european and _eu_order(p, lines, record) == 0 else MAX_RULES  # the start of an act can be a list with a day for each chapter
+        out.append(f"  line {p.start + 1}: {name}" + "".join(f"\n    \"{s[:400]}{'...' if len(s) > 400 else ''}\"" for s in deciding[:most]) + (f"\n    and {len(deciding) - most} more sentences there" if len(deciding) > most else ""))
     return [
         f"RULES on which law applies. These are extracts: read the one that fits your case in {file}, and quote its deciding sentence with [rule]({file}#rule)",
         *out,
         *(["Other rules, which look older than the case or about something else. Look here when none above decides:", *aside] if aside else []),
+        *([f"No sentence on the start of this act or on older cases was recognised in: {', '.join(undated)}"] if undated else []),
         *([f"  and the {known} rules already shown above for this law"] if known else []),
-    ] if out or aside or known else []
+    ] if out or aside or undated or known else []
 
 
 def _heading_marks(heading: str) -> str:
@@ -400,7 +471,7 @@ def describe(folder: Path, record: dict[str, Any], told: set[tuple[str, str]]) -
     for p in (p for p in parts if p.heading and not p.rule):
         days = p.days or days  # one date can have several provisions
         called = [(name, d) for d in dict.fromkeys(days) for name in names.get(d, [d])]
-        when = ", ".join(f"{name} {_iso_date(d)}" for name, d in called)
+        when = ", ".join(_named_day(name, d) for name, d in called)
         words = "\n".join(line for line in lines[p.start + 1 : p.end] if line.strip() and not passages.is_note(line))
         told_words = f"The same words as on {printed[words]}." if words in printed else _changes(*last[p.provision], words) if p.provision in last else words
         out += ["", f"--- {when}{_heading_marks(p.heading)}", _shown(told_words, file, p.start + 1)]
@@ -411,13 +482,37 @@ def describe(folder: Path, record: dict[str, Any], told: set[tuple[str, str]]) -
     if record.get("rules_found") and (record["decision"] != "same" or record.get("recent")):
         out += ["", *_rules(record, lines, parts, told)]
     for gap in record.get("gaps") or []:
-        listed = [f"  * {note.removeprefix(passages.BOE_NOTE)[:260]}" for p in parts if gap_id(gap) in p.heading for note in p.notes]
+        cases = [note.removeprefix(passages.BOE_NOTE) for p in parts if gap_id(gap) in p.heading for note in p.notes]
+        others = _on_other_articles(cases, record.get("article"))
+        listed = [f"  * {case[:260]}" for case in cases if case not in others]
+        if others:
+            at = next(n for n, line in enumerate(lines, 1) if line.startswith("### ") and gap_id(gap) in line)
+            listed.append(f"  * {len(others)} more name only other articles. They are listed in {file} from line {at}")
         told_as = f"BOE ties these court cases to no article. See whether one concerns {article}" if listed else gap
         out += [f"OPEN POINT {gap_id(gap)}: {told_as}", *listed, f"  Close it, or say in your answer what you did not look into, with this link: [open point]({file}#{gap_id(gap)})"]
     return "\n".join(out)
 
 
+def _on_other_articles(cases: list[str], article: str | None) -> list[str]:
+    """The court cases whose words name articles, and not the one compared. One that names a range, a chapter or no article at all can concern it, and stays."""
+    from fazan.boe_applicable import _naming
+
+    if not re.match(r"\d|Disposici", article or ""):
+        return []
+    here = _naming(article)
+    wide = re.compile(r"\d\S* (?:a|al|hasta) (?:el |la )?\d|siguientes|\bss\b|t[ií]tulo|cap[ií]tulo|secci[oó]n|libro|anexo|disposici|totalidad|en su conjunto", re.I)
+    said = {case: case.partition(": ")[2] for case in cases}
+    return [case for case, words in said.items() if re.search(r"\barts?\.? ?\d|\bart[ií]culos? \d", words, re.I) and not wide.search(words) and not here(words)]
+
+
 _LIST = "This is only a list, the newest first. The words of the law are in the files it names."
+
+
+def _own_folder(place: Path) -> None:
+    """Make a folder for files that hold the dates of a case. Outside a case folder nothing else keeps git from publishing them; a folder that was there is left as it is."""
+    if not place.exists():
+        place.mkdir(parents=True)
+        (place / ".gitignore").write_text("*\n", encoding="utf-8")
 
 
 def _save_comparison(folder: Path, asked: list[tuple[str, str | None]], events: dict[str, str], lang: str, table: list[str], text: list[str]) -> tuple[Path, list[str]]:
@@ -436,7 +531,7 @@ def _save_comparison(folder: Path, asked: list[tuple[str, str | None]], events: 
     place.mkdir(exist_ok=True)
     for turn in range(1, 1000):
         file = place / f"{name}{f'_{turn}' if turn > 1 else ''}.txt"
-        first = f"Comparison of {date.today().isoformat()}, in {file}. Dates: {', '.join(f'{n} {_iso_date(d)}' for n, d in events.items())}, today. Compared: {'; '.join(f'{act} {', '.join(articles)}' if articles != ['whole'] else act for act, articles in acts.items())}"
+        first = f"Comparison of {date.today().isoformat()}, in {file}. Dates: {', '.join(_named_day(n, d) for n, d in events.items())}, today. Compared: {'; '.join(f'{act} {', '.join(articles)}' if articles != ['whole'] else act for act, articles in acts.items())}"
         lines = [first, *table, "", *text]
         whole = "\n".join(lines) + "\n"
         try:
@@ -447,7 +542,8 @@ def _save_comparison(folder: Path, asked: list[tuple[str, str | None]], events: 
             if file.read_text(encoding="utf-8") == whole:  # the same comparison with the same result, on the same day
                 os.utime(file)
                 break
-    _list_comparisons(folder, events)
+    if (folder / CASE).is_file():
+        _list_comparisons(folder, events)
     return file, lines
 
 
@@ -455,7 +551,7 @@ def _list_comparisons(folder: Path, events: dict[str, str]) -> None:
     listed = folder / COMPARED
     if listed.is_file() and not listed.read_text(encoding="utf-8").startswith(_LIST):  # from a version that kept the last comparison here
         os.replace(listed, folder / COMPARISONS / "from_an_older_version.txt")
-    dates = f" Dates: {', '.join(f'{n} {_iso_date(d)}' for n, d in events.items())}, today. "
+    dates = f" Dates: {', '.join(_named_day(n, d) for n, d in events.items())}, today. "
     lines = [_LIST]
     for file in sorted((folder / COMPARISONS).glob("*.txt"), key=lambda f: (f.stat().st_mtime_ns, f.name), reverse=True):
         with file.open(encoding="utf-8") as fh:
@@ -468,10 +564,24 @@ def _list_comparisons(folder: Path, events: dict[str, str]) -> None:
 
 def cmd_compare(a: argparse.Namespace) -> None:
     folder = Path(a.case)
-    events, general = read_case(folder)
+    what, given = _own_dates(a.what)
+    if given and (folder / CASE).is_file():
+        die(f"this is the folder of a case, and {CASE} holds its dates: add {' and '.join(given)} there, so that `fazan check` knows it, and compare without it", EXIT_USAGE, tool=TOOL)
+    if not given and not (folder / CASE).is_file():
+        die(f"compare on which dates? Add them to the command, such as `fazan compare {' '.join(a.what)} delivered=2026-08-24`. For an answer that `fazan check` can check, make a case first: `fazan new my-case delivered=2026-08-24`", EXIT_USAGE, tool=TOOL)
+    if not what:
+        die("compare which law? Name it with its articles, such as `fazan compare BOE-A-2007-20555 102 delivered=2026-08-24`", EXIT_USAGE, tool=TOOL)
+    asked = _requests(what)  # a wrong law leaves no folder behind
+    if given:
+        from fazan.applicable import parse_events
+
+        events, general = parse_events(given), False
+        for name in ("sources", COMPARISONS):
+            _own_folder(folder / name)
+    else:
+        events, general = read_case(folder)
     if general:
         die(f"this is a general question without case dates, so there is nothing to compare. Fetch today's text with `fazan law <source> text ID --article N` (e.g. `fazan law boe text ...`, `fazan law eu text ... --as-of {date.today().isoformat()}`, or `fazan law uk text ...`).", EXIT_USAGE, tool=TOOL)
-    asked = _requests(a.what)
     dates = [part for name, day in events.items() for part in ("--event", f"{name}={_iso_date(day)}")]
 
     from fazan import _http, article as article_names, law
@@ -490,8 +600,13 @@ def cmd_compare(a: argparse.Namespace) -> None:
         # Its open points are in the comparison already, and a wait for a site is over.
         return record, [line for line in run.said if re.match(r"\[\w+\] (?:WARNING|ERROR): ", line) and not any(f"{gap_id(gap)}: {gap}" in line for gap in record["gaps"])], EXIT_OK
 
-    with _http.run_cache(), ThreadPoolExecutor(4) as pool:
-        done = list(pool.map(_http.with_ctx(one), asked))
+    with _http.run_cache():
+        pool = ThreadPoolExecutor(4)
+        running = [pool.submit(_http.with_ctx(one), request) for request in asked]
+        late = wait(running, timeout=a.wait).not_done
+        pool.shutdown(wait=not late, cancel_futures=True)
+        slow = f"its site had not answered after {a.wait:g} seconds, so this says nothing about the law. The others are complete: ask for this one alone again, and add `--wait 300` if it stays slow"
+        done = [(None, [slow], EXIT_UPSTREAM) if f in late else f.result() for f in running]
     worst = next((code for *_, code in done if code), EXIT_OK)
     # Failures first, then what needs a decision, then equal wordings. Each part is written for a reader of those above it.
     order = sorted(range(len(asked)), key=lambda n: 0 if not (r := done[n][0]) else 2 if r["decision"] == "same" and not r.get("doubts") else 1)
@@ -510,13 +625,23 @@ def cmd_compare(a: argparse.Namespace) -> None:
     table = table if len(asked) > 1 else []
     whole, lines = _save_comparison(folder, asked, events, a.lang, table, [line for part in parts for line in part])
     left = (SCREEN_FAILED if worst else SCREEN) - 300  # for the last line
+    if given:  # a model that changes folders between two commands looked for these files on the whole disk
+        print(f"Files of this comparison are in {folder.resolve()}")
     for at, line in enumerate(lines, 1):
         left -= len(line) + 1
         if left < 0 and at > len(table) + 2:
             print(f"NOT SHOWN, the screen is full: read the rest in {whole} from line {at} of {len(lines)}")
             break
         print(line)
+    if late:
+        _leave(worst)
     raise SystemExit(worst)
+
+
+def _leave(code: int) -> None:
+    """End at once. A normal end would wait for the requests that are still running."""
+    sys.stdout.flush()
+    os._exit(code)
 
 
 # ---------------- check and recheck ----------------
@@ -653,10 +778,11 @@ def _main() -> None:
     which.add_argument("--in", dest="country", type=_country, metavar="COUNTRY", help="country, US state, or region code or name (e.g. uk, de, us-ny, ca-on); without it, the law of Spain. Run `fazan search --in list` to see all codes.")
     which.add_argument("--uk", dest="country", action="store_const", const="uk", help="the same as --in uk")
     p.set_defaults(fn=cmd_search)
-    p = sub.add_parser("compare", help="The wording of articles on every date of the case, the rules that decide between them, and what is still open")
-    p.add_argument("what", nargs="+", metavar="LAW ARTICLE", help='one law or several, each followed by its articles: BOE-A-2007-20555 102 "66 ter" 32019L0771 15 16. Name them all in one call: it saves requests')
+    p = sub.add_parser("compare", help="The wording of articles on every date, the rules that decide between them, and what is still open. Needs no case folder when the dates are in the command")
+    p.add_argument("what", nargs="+", metavar="LAW ARTICLE NAME=DATE", help='one law or several, each followed by its articles (none: only its rules on time), and the dates: BOE-A-2007-20555 102 "66 ter" 32019L0771 15 16 ordered=2026-08-20. Name them all in one call: it saves requests. In the folder of a case, leave out the dates')
     p.add_argument("--lang", default="ENG", choices=["ENG", "SPA", "FRA"], help="for EU law (default ENG)")
-    p.add_argument("--case", default=".", help="folder of the case (default: this one)")
+    p.add_argument("--case", default=".", help="folder of the case, or the one to save to (default: this one)")
+    p.add_argument("--wait", type=float, default=60, metavar="SECONDS", help="how long to wait for a slow site before the finished laws are shown without it (default 60)")
     p.set_defaults(fn=cmd_compare)
     p = sub.add_parser("deadline", help="Count a legal deadline by program and save a citable calculation record")
     end = p.add_mutually_exclusive_group(required=True)

@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from fazan import _law, boe, eu, law
+from fazan import _http, _law, boe, eu, law
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT
 
 
@@ -305,7 +305,9 @@ class TestBoeInForce(unittest.TestCase):
     def test_a_disposition_by_its_short_name(self) -> None:
         kinds = {"dt": "transitoria", "df": "final", "da": "adicional"}
         blocks = [{"id": f"{k}-{n}", "titulo": f"Disposición {name} {word}"} for k, name in kinds.items() for n, word in ((4, "cuarta"), (13, "decimotercera"), (21, "vigésima primera"))]
-        for asked, wanted in (("DF cuarta", "df-4"), ("transitoria decimotercera", "dt-13"), ("adicional 4", "da-4"), ("disposición final 13", "df-13"), ("dt vigésima primera", "dt-21"), ("Disposición final cuarta", "df-4")):
+        blocks.append({"id": "ani-2", "titulo": "ANEXO II"})
+        for asked, wanted in (("DF cuarta", "df-4"), ("transitoria decimotercera", "dt-13"), ("adicional 4", "da-4"), ("disposición final 13", "df-13"), ("dt vigésima primera", "dt-21"), ("Disposición final cuarta", "df-4"),
+                              ("dt.13", "dt-13"), ("D.T. 13", "dt-13"), ("d. f. 4", "df-4"), ("DT 13ª", "dt-13"), ("da. 21", "da-21"), ("dfcuarta", "df-4"), ("anexoii", "ani-2"), ("anexo II", "ani-2")):
             self.assertEqual([b["id"] for b in boe._resolve_boe_articles(blocks, asked, "X")], [wanted], asked)
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             boe._resolve_boe_articles(blocks, "final quinta", "X")
@@ -457,7 +459,7 @@ class TestEuVersionLabel(unittest.TestCase):
 
         def fake_get(url: str, **kw):
             asked.append(kw["headers"]["Accept"])
-            status, body = answers.get(asked[-1], (404, b"cellar:x does not hold a content datastream of the requested type]"))
+            status, body = next((answers[one] for one in asked[-1].split(", ") if one in answers), (404, b"cellar:x does not hold a content datastream of the requested type]"))
             return status, body, {RETRIEVED_AT: "2026-01-02T03:04:05Z"}, "https://example/x"
 
         out, err = io.StringIO(), io.StringIO()
@@ -473,8 +475,9 @@ class TestEuVersionLabel(unittest.TestCase):
     def test_judgment_held_only_as_html_or_pdf_is_found(self) -> None:
         rec, _, _ = self._run_formats({"text/html": (200, b"<html><body><p>Judgment</p></body></html>")})
         self.assertEqual(rec["format"], "markdown_from_html")
-        rec, _, _ = self._run_formats({"application/pdf;type=pdfa1a": (200, b"%PDF-1.7")})
+        rec, asked, _ = self._run_formats({"application/pdf;type=pdfa1a": (200, b"%PDF-1.7")})
         self.assertEqual(rec["format"], "pdf")
+        self.assertEqual(len(asked), 3, "the five kinds of PDF are one request: five took a second and a half for each missing text")
 
     def test_unknown_document_and_missing_language_are_told_apart(self) -> None:
         rec, asked, err = self._run_formats({eu.CELLAR_FORMATS[0]: (404, b"Resource [system 'celex' - id 'X'] not found.")})
@@ -484,6 +487,74 @@ class TestEuVersionLabel(unittest.TestCase):
         _, asked, err = self._run_formats({})
         self.assertEqual(len(asked), len(eu.CELLAR_FORMATS))
         self.assertIn("try another --lang. Languages with a text: FRA", err)
+
+    def test_a_text_that_cellar_does_not_hold_is_asked_for_once_in_a_run(self) -> None:
+        """A comparison of Regulation 2022/2065 sent 35 requests, most of them for the same missing file."""
+        asked: list[str] = []
+
+        def fake_get(url: str, **kw):
+            asked.append(kw["headers"]["Accept"])
+            return 404, b"cellar:x does not hold a content datastream of the requested type]", {}, url
+
+        with mock.patch.object(eu, "cached_get", side_effect=fake_get):
+            with _http.run_cache():
+                self.assertEqual([eu._eu_text("02031R0045-20310101", "32031R0045", "2031-01-01", "ENG") for _ in range(3)], [None] * 3)
+                self.assertEqual(asked, list(eu.CELLAR_FORMATS))
+                eu._eu_text("02031R0045-20310101", "32031R0045", "2031-01-01", "SPA")
+                self.assertEqual(len(asked), 2 * len(eu.CELLAR_FORMATS), "another language is another text")
+            eu._eu_text("02031R0045-20310101", "32031R0045", "2031-01-01", "ENG")
+            self.assertEqual(len(asked), 3 * len(eu.CELLAR_FORMATS), "the next run asks again: the file can be there by then")
+
+    ACTS = {"32031R0045": (["02031R0045-20320101", "02031R0045-20330101"], "32031R0999"), "32032R0007": ([], "32032R0007R(01)"), "32033R0008": ([], None)}
+
+    def _catalogue(self, broken: bool = False) -> tuple[list[str], object]:
+        """CELLAR's catalogue with the invented ACTS: (the questions asked, a stand-in for `_cellar_sparql`)."""
+        asked: list[str] = []
+
+        def answer(query: str, **_):
+            asked.append(query)
+            named = [act for act in self.ACTS if f'"{act}"' in query]
+            together = "?act" in query
+            if broken and together:
+                raise SystemExit(4)
+            rows = []
+            for act in named:
+                versions, by = self.ACTS[act]
+                own = [{"cons_celex": v, "date": ""} for v in versions] if "consolidated" in query else [{"c": by, "d": "2032-01-01"}] if by else []
+                rows += [{"act": act, **row} if together else row for row in own]
+            return [], rows
+
+        return asked, answer
+
+    def test_several_acts_are_asked_for_in_two_questions(self) -> None:
+        """The comparison of a regulation that six acts had changed sent 40 requests, 18 of them for the versions and amendments of those six."""
+        def told() -> list[object]:
+            return [(eu._eu_consolidated_versions(act), eu._eu_amended(act), eu._eu_amended(act, "2031-12-31"), eu._eu_amended(act, "2032-01-01")) for act in self.ACTS]
+
+        for broken in (False, True):
+            asked, answer = self._catalogue(broken)
+            with mock.patch.object(eu, "_cellar_sparql", side_effect=answer):
+                one_by_one = told()
+                with _http.run_cache():
+                    asked.clear()
+                    with contextlib.suppress(SystemExit):
+                        eu._eu_ask_for_all(list(self.ACTS))
+                    self.assertEqual(told(), one_by_one)
+                    if not broken:  # after a failure each act is asked for by itself
+                        self.assertEqual(len(asked), 2)
+                asked.clear()
+                eu._eu_ask_for_all(list(self.ACTS))
+                self.assertEqual(asked, [], "outside a run nothing would keep the answers")
+        self.assertEqual([v["cons_celex"] for v in one_by_one[0][0]], ["02031R0045-20330101", "02031R0045-20320101"])
+        self.assertEqual([row[1:] for row in one_by_one], [(True, False, True), (False, False, False), (False, False, False)])
+
+    def test_an_answer_that_may_be_cut_off_is_not_kept(self) -> None:
+        asked, answer = self._catalogue()
+        with mock.patch.object(eu, "_cellar_sparql", side_effect=answer), mock.patch.object(eu, "_MOST_ROWS", 2), _http.run_cache():
+            eu._eu_ask_for_all(list(self.ACTS))
+            asked.clear()
+            self.assertEqual(len(eu._eu_consolidated_versions("32031R0045")), 2)
+            self.assertEqual(len(asked), 1)
 
     def test_consolidated_version_and_date_before_the_act(self) -> None:
         rec = self._run("20200101", [{"date": "2019-05-01", "cons_celex": "02016R0679-20190501"}])
