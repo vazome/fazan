@@ -834,6 +834,12 @@ def _cmd_deadline(a: argparse.Namespace) -> None:
     deadline.cmd_deadline(a)
 
 
+def _cmd_watch(a: argparse.Namespace) -> None:
+    from fazan import watch
+
+    watch.cmd_watch(a)
+
+
 def _cmd_review(a: argparse.Namespace) -> None:
     from fazan import review
 
@@ -847,7 +853,7 @@ def _main() -> None:
     from fazan.deadline import REGIMES
 
     ap = Parser(prog=TOOL, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = ap.add_subparsers(dest="cmd", required=True, metavar="{new,search,compare,deadline,check,review,recheck,setup,doctor}")
+    sub = ap.add_subparsers(dest="cmd", required=True, metavar="{new,search,compare,watch,deadline,check,review,recheck,setup,doctor}")
     ap.add_argument("--version", action="version", version=f"fazan {version('fazan')}")
     p = sub.add_parser("new", help="Make the folder of a case, with its dates")
     p.add_argument("folder", help="folder to create for the case, e.g. studies/my-case")
@@ -867,6 +873,13 @@ def _main() -> None:
     p.add_argument("--case", default=".", help="folder of the case, or the one to save to (default: this one)")
     p.add_argument("--wait", type=float, default=60, metavar="SECONDS", help="how long to wait for a slow site before the finished laws are shown without it (default 60)")
     p.set_defaults(fn=cmd_compare)
+    p = sub.add_parser("watch", help="Which laws of a list changed since a day, or will change")
+    p.add_argument("what", nargs="+", metavar="REGISTER|LAW ARTICLE", help='a text file with one rule on each line, its act and its article, such as "BOE-A-1994-26003 9" or "32016R0679 30(5)" (# starts a comment; - reads the standard input); or the rules themselves, as for compare')
+    p.add_argument("--since", metavar="YYYY-MM-DD", help="compare today with this day (default: one year back)")
+    p.add_argument("--json", action="store_true", help="print one JSON object for programs")
+    p.add_argument("--sources", default="sources", help="folder for the texts (default: ./sources)")
+    p.add_argument("--wait", type=float, default=240, metavar="SECONDS", help="how long to wait for a slow site before the others are shown without it (default 240)")
+    p.set_defaults(fn=_cmd_watch)
     p = sub.add_parser("deadline", help="Count a legal deadline by program and save a citable calculation record")
     end = p.add_mutually_exclusive_group(required=True)
     end.add_argument("--from", dest="frm", metavar="YYYY-MM-DD", help="start date (notification, delivery, act)")

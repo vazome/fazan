@@ -661,7 +661,6 @@ def _write_boe_consolidated_artifact(
             pass
         die(f"BOE block not found: {path}.{hint_s}", EXIT_NOT_FOUND, tool=TOOL)
 
-    cutoff = as_of or _law._today8()
     ends = bool(meta.get("fecha_derogacion") or meta.get("vigencia_agotada") == "S")
     act_xml = xml_bytes
     if block_id and (ends or b"fecha_caducidad=\"" in xml_bytes):
@@ -670,6 +669,13 @@ def _write_boe_consolidated_artifact(
         act_root = etree.fromstring(act_xml)
     except etree.XMLSyntaxError as exc:
         die(f"BOE did not return valid XML: {exc}", EXIT_UPSTREAM, tool=TOOL)
+    save_wording(a, meta, xml_bytes, act_root, final_url, retrieved_at, as_of=as_of, block_id=block_id)
+
+
+def save_wording(a: argparse.Namespace, meta: dict[str, Any], xml_bytes: bytes, act_root: Any, final_url: str, retrieved_at: str, *, as_of: str | None, block_id: str | None) -> None:
+    """Save one provision, or the whole act, from XML that was fetched already. act_root: the whole act, whose dates decide when a provision was removed."""
+    cutoff = as_of or _law._today8()
+    ends = bool(meta.get("fecha_derogacion") or meta.get("vigencia_agotada") == "S")
     opening = act_root.xpath("//*[local-name()='bloque'][@tipo='nota_inicial']")
     act_status, status_text = _boe_act_status(meta, cutoff, " ".join("".join(opening[0].itertext()).split()) if ends and opening else "")
     act_note = "" if act_status == "in_force" else status_text
