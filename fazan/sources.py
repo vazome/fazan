@@ -145,6 +145,17 @@ def _source_for_url(url: str) -> dict[str, Any] | None:
     return max(found, key=lambda s: len(_norm_path(s["url"])) if _path_under(url, s["url"]) else 0, default=None)
 
 
+# Anywhere in the address, because an archive writes the address of the page behind its own.
+_NEVER_KEPT = re.compile(r"(?:^|/|\.)(?:(?:fred|alfred|geofred|api)\.stlouisfed\.org|research\.stlouisfed\.org/a?l?fred2?)(?![\w.-])", re.I)
+
+
+def never_kept(url: str) -> str:
+    """Why no copy of this address may be made, in a case or in an archive; "" when one may."""
+    if not _NEVER_KEPT.search(unquote(url)):
+        return ""
+    return f"{url} was not saved: the terms of FRED forbid to store, cache or archive anything of it. `fazan stats fred` shows figures; save them from the office that publishes them"
+
+
 def _is_official(url: str) -> bool:
     """Whether the host belongs to a source or body in the registry. Anything else is a lead, not evidence."""
     host = _host(url)
@@ -458,6 +469,8 @@ def cmd_get(a: argparse.Namespace) -> None:
     url = a.url
     if urlsplit(url).scheme not in ("http", "https") or not _host(url):
         die(f"{url!r} is not a web address", EXIT_USAGE, tool=TOOL)
+    if why := never_kept(url):
+        die(why, EXIT_UPSTREAM, tool=TOOL)
     better = find(url)[0]
     if better["answer"] == "TOOL":
         info(f"WARNING: `{better['use']}` reads this document with its identity and dates; a plain copy has neither", tool=TOOL)
@@ -493,6 +506,8 @@ def _check_destination(url: str, final_url: str) -> dict[str, Any] | None:
     """The registry entry of the address a site sends us on to. Ends the run if we may not read it."""
     if _host(final_url) != _host(url):
         info(f"the site sent us on to {final_url}", tool=TOOL)
+    if why := never_kept(final_url):
+        _refuse(why)
     s = _source_for_url(final_url)
     if re.search(r"/(?:error|not-?found|404)(?:\.\w+)?/?$", urlsplit(final_url).path, re.I) and _norm_path(final_url) != _norm_path(url):
         die(f"the site answered with its error page, {final_url}: check the address", EXIT_NOT_FOUND, tool=TOOL)
@@ -602,6 +617,8 @@ def cmd_add(a: argparse.Namespace) -> None:
     """Store a file that an agent or the user got another way, with its address and route."""
     if urlsplit(a.url).scheme not in ("http", "https") or not _host(a.url):
         die(f"{a.url!r} is not a web address", EXIT_USAGE, tool=TOOL)
+    if why := never_kept(a.url):
+        die(why, EXIT_UPSTREAM, tool=TOOL)
     if len(a.expect) < 6:
         die("--expect needs words that only the real document has, such as its ECLI or title", EXIT_USAGE, tool=TOOL)
     try:

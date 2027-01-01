@@ -116,7 +116,15 @@ def _bare_url(url: str) -> str:
     return re.sub(r"^([^/?]+?):(80|443)(?=[/?]|$)", r"\1", bare).rstrip("/")
 
 
+def _may_copy(url: str) -> None:
+    from fazan.sources import never_kept
+
+    if why := never_kept(url):
+        die(why, EXIT_UPSTREAM, tool=TOOL)
+
+
 def cmd_fetch(a: argparse.Namespace) -> None:
+    _may_copy(a.url)
     ts = a.timestamp or "2"
     raw_url = f"https://web.archive.org/web/{ts}id_/{a.url}"
     status, body, headers, final_url = cached_get(
@@ -222,6 +230,7 @@ def cmd_arquivo(a: argparse.Namespace) -> None:
 
 
 def cmd_save(a: argparse.Namespace) -> None:
+    _may_copy(a.url)
     access, secret = os.environ.get("IA_S3_ACCESS_KEY", "").strip(), os.environ.get("IA_S3_SECRET_KEY", "").strip()
     if not access or not secret:
         die(
