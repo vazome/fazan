@@ -1,12 +1,12 @@
 # Fazan benchmark results
 
-Haiku 5.5, a cheap model, got 25 of 43 questions fully right without Fazan and 40 with it, for $0.44 instead of $1.19. The strong models were right almost every time without it, and on questions about well-known laws Fazan made them cost more. GPT-6 Luna, the cheapest, got worse at quoting; after a [correction](#luna-after-a-correction) it does about as well as without Fazan.
+Haiku 5.5, a cheap model, got 25 of 43 questions fully right without Fazan and 40 with it, for $0.44 instead of $1.19. The strong models were right almost every time without it, and on questions about well-known laws Fazan made them cost more. GPT-6 Luna, the cheapest, did about as well with it as without.
 
-On 29 December 2026 we gave 43 questions with known answers to seven models, each once with Fazan and once without. A question counts only when three things are right: the facts asked for, the official document, and a quotation that stands word for word in that document. A program did the scoring. Both sides could search the web.
+On 29 December 2026 (Luna with Fazan: [1 January 2027](#luna-after-a-correction)) we gave 43 questions with known answers to seven models, each once with Fazan and once without. A question counts only when three things are right: the facts asked for, the official document, and a quotation that stands word for word in that document. A program did the scoring. Both sides could search the web.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/bench-answers-dark.svg">
-  <img src="../assets/bench-answers.svg" width="720" alt="43 questions, each asked once without and once with Fazan. Right answers and cost: Haiku 5.5 from 25 to 40, $1.19 to $0.44. Gemini 4 Neon from 38 to 43, $3.50 to $5.04. GPT-6.3 Astra from 42 to 43, $2.85 to $4.03. Opus 5.6 42 both times, $5.83 to $6.13. Sonnet 5.6 43 both times, $2.89 to $3.08. GPT-6.2 Sol 42 both times, $1.71 to $2.01. GPT-6 Luna from 35 to 28, $0.09 to $0.14: 5 right only with Fazan, 12 only without.">
+  <img src="../assets/bench-answers.svg" width="720" alt="43 questions, each asked once without and once with Fazan. Right answers and cost: Haiku 5.5 from 25 to 40, $1.19 to $0.44. Gemini 4 Neon from 38 to 43, $3.50 to $5.04. GPT-6.3 Astra from 42 to 43, $2.85 to $4.03. Opus 5.6 42 both times, $5.83 to $6.13. Sonnet 5.6 43 both times, $2.89 to $3.08. GPT-6.2 Sol 42 both times, $1.71 to $2.01. GPT-6 Luna from 35 to 34, $0.09 to $0.11: 4 right only with Fazan, 5 only without.">
 </picture>
 
 *Figure 1. Each mark is one question, sorted by result. The arrows go from without Fazan to with it. Costs leave out web search fees: see [Figure 2](#cost-and-time).*
@@ -15,7 +15,7 @@ On 29 December 2026 we gave 43 questions with known answers to seven models, eac
 
 ## Finding official documents
 
-**Haiku went from 5 to 12 of 12 documents, and Luna from 9 to 12.** The other five found the same number with and without Fazan.
+**Haiku went from 5 to 12 of 12 documents, and Luna from 9 to 11.** The other five found the same number with and without Fazan.
 
 The questions are in [`evals/discovery_cases.md`](../evals/discovery_cases.md). They describe 12 documents without naming them.
 
@@ -37,7 +37,7 @@ Without Fazan, Haiku missed the facts of five documents. Sol gave a wrong docume
 | GPT-6.3 Astra | 12/12 | 12 | 12 | 12 | 350 s | 8,733 | 893,744 | $1.02 | $1.26 |
 | GPT-6.3 Astra + Fazan | 12/12 | 12 | 12 | 12 | 247 s | 6,095 | 939,825 | $1.07 | $1.15 |
 | GPT-6 Luna | 9/12 | 12 | 11 | 10 | 293 s | 10,257 | 1,717,954 | $0.04 | $0.18 |
-| GPT-6 Luna + Fazan | 12/12 | 12 | 12 | 12 | 379 s | 12,925 | 2,364,460 | $0.04 | $0.10 |
+| GPT-6 Luna + Fazan | 11/12 | 12 | 11 | 12 | 396 s | 13,106 | 1,944,813 | $0.04 | $0.08 |
 | Gemini 4 Neon | 12/12 | 12 | 12 | 12 | 456 s | 35,959 | 1,665,669 | $1.32 | $2.12 |
 | Gemini 4 Neon + Fazan | 12/12 | 12 | 12 | 12 | 386 s | 31,255 | 1,855,184 | $1.39 | $1.49 |
 
@@ -49,7 +49,7 @@ Without Fazan, Haiku missed the facts of five documents. Sol gave a wrong docume
 
 The questions are in [`evals/dated_law.md`](../evals/dated_law.md).
 
-**Luna fell from 26 to 16.** It got the facts right 29 times on both sides. But with Fazan it joined sentences from two places into one quotation 13 times, and once without. The question asks for one sentence, word for word, so these count as wrong. `fazan check` stops a quotation that does not stand in one piece, but these sessions wrote no answer file for it. See [what happened after we corrected this](#luna-after-a-correction).
+**Luna went from 26 to 23**, which can be chance. In December it had only 16 with Fazan, because it joined sentences into one quotation: see [Luna after a correction](#luna-after-a-correction).
 
 Can a company be founded with one euro on a day in October 2022? A special form had allowed it since 2013. Opus and Neon said no without Fazan and yes with it. Haiku and Luna said no on both sides.
 
@@ -62,7 +62,7 @@ Can a company be founded with one euro on a day in October 2022? A special form 
 | Gemini 4 Neon | High-risk AI system; Refugee Convention, 1951 limit; VAT on an e-book; One-euro company; Attempt to settle | – | – |
 | GPT-6.3 Astra | Subsidiary protection | – | – |
 | Opus 5.6 | One-euro company | Phone at the wheel | – |
-| GPT-6 Luna | Appeal in an old procedure; Support for disabled adults | Single electronic archive; Divorce in two countries; USB-C on laptops; Deforestation dates; Flaw in a connected toy; Subsidiary protection; VAT on an e-book; Animals in the Civil Code; Attempt to settle; Minimum wage; Lead in batteries; Time limit in Strasbourg | Phone at the wheel; One-euro company; Visa for remote work |
+| GPT-6 Luna | Appeal in an old procedure; Support for disabled adults | Late train; High-risk AI system; Single electronic archive; Refugee Convention, 1951 limit; Minimum wage | Phone at the wheel; One-euro company; Visa for remote work |
 
 Sonnet and Sol had all 31 right on both sides.
 
@@ -84,7 +84,7 @@ Sonnet and Sol had all 31 right on both sides.
 | GPT-6.3 Astra | 30/31 | 30 | 31 | 30 | 616 s | 14,711 | 1,406,316 | $1.83 | $2.20 |
 | GPT-6.3 Astra + Fazan | 31/31 | 31 | 31 | 31 | 681 s | 16,221 | 2,503,998 | $2.96 | $3.09 |
 | GPT-6 Luna | 26/31 | 29 | 30 | 26 | 494 s | 18,313 | 2,218,340 | $0.06 | $0.29 |
-| GPT-6 Luna + Fazan | 16/31 | 29 | 30 | 16 | 1,147 s | 42,621 | 4,224,430 | $0.09 | $0.14 |
+| GPT-6 Luna + Fazan | 23/31 | 27 | 28 | 24 | 820 s | 29,294 | 2,888,358 | $0.07 | $0.13 |
 | Gemini 4 Neon | 26/31 | 30 | 30 | 26 | 728 s | 63,007 | 1,653,654 | $2.18 | $3.93 |
 | Gemini 4 Neon + Fazan | 31/31 | 31 | 31 | 31 | 1,028 s | 101,860 | 3,802,965 | $3.65 | $3.65 |
 
@@ -105,7 +105,7 @@ On 1 January 2027 Luna and Haiku answered all 43 questions with Fazan again, twi
 | Haiku, dated law (31) | 20 | 28 | 27 | 26 |
 | **Haiku, all 43** | **25** | **40** | **38** | **38** |
 
-**Luna stopped joining sentences.** On dated law, 11 of its wrong answers on 29 December had only exact sentences, but not in one piece. In each new run it was one.
+**Luna stopped joining sentences.** In December it had joined sentences from two places into one quotation 13 times with Fazan, and once without. The question asks for one sentence, word for word, so these count as wrong. On dated law, 11 of its wrong answers on 29 December had only exact sentences, but not in one piece. In each new run it was one.
 
 **Fazan does not make Luna better at these laws.** Its facts were right 28 and 27 times, against 29 before. In one session of the second run it did not use Fazan at all. Once it was warned that a date had been moved by a later law, and gave the old date all the same.
 
@@ -116,7 +116,7 @@ What this does not show:
 - **Two answers of the second run that count as wrong quote the official English text of the 1967 Protocol.** The scoring only knows the Spanish one. We left it so, to keep the numbers comparable.
 - **The second run found one more fault.** Without a day, `fazan law eu text` printed the first version of an amended act and did not warn. It warns now. No run was made after that.
 
-The other five models did not run again, so the figures and tables on this page are those of 29 December.
+The figures and tables on this page show the second new run for Luna, and 29 December for all other models, Haiku included.
 
 ## Cost and time
 
@@ -124,7 +124,7 @@ The other five models did not run again, so the figures and tables on this page 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/bench-cost-dark.svg">
-  <img src="../assets/bench-cost.svg" width="720" alt="Cost of all 43 questions with Fazan, compared with the same model without it. AI tokens only: Haiku 63% less, Opus 5%, Sonnet 7%, Sol 17%, Astra 41%, Neon 44% and Luna 44% more. With web search fees: Haiku 63%, Luna 47% and Neon 15% less, Sol 0.3%, Opus 5%, Sonnet 7% and Astra 23% more.">
+  <img src="../assets/bench-cost.svg" width="720" alt="Cost of all 43 questions with Fazan, compared with the same model without it. AI tokens only: Haiku 63% less, Opus 5%, Sonnet 7%, Sol 17%, Astra 41%, Neon 44% and Luna 11% more. With web search fees: Haiku 63%, Luna 56% and Neon 15% less, Sol 0.3%, Opus 5%, Sonnet 7% and Astra 23% more.">
 </picture>
 
 *Figure 2. All 43 questions together, at list prices. Half the cost and double the cost are equally far from 0.*
@@ -133,7 +133,7 @@ The other five models did not run again, so the figures and tables on this page 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/bench-time-dark.svg">
-  <img src="../assets/bench-time.svg" width="720" alt="Time with Fazan, compared with the same model without it. 12 documents: Haiku 47%, Astra 29%, Sonnet 23%, Neon 15%, Opus 11% and Sol 8% less, Luna 29% more. 31 law questions: Opus 14% less, Sonnet 8%, Astra 11%, Sol 18%, Haiku 21%, Neon 41% and Luna 132% more.">
+  <img src="../assets/bench-time.svg" width="720" alt="Time with Fazan, compared with the same model without it. 12 documents: Haiku 47%, Astra 29%, Sonnet 23%, Neon 15%, Opus 11% and Sol 8% less, Luna 35% more. 31 law questions: Opus 14% less, Sonnet 8%, Astra 11%, Sol 18%, Haiku 21%, Neon 41% and Luna 66% more.">
 </picture>
 
 *Figure 3. Finding documents was mostly faster with Fazan, and law questions mostly slower. The documents took only three sessions a side, too few to prove that Fazan is faster there.*
@@ -146,12 +146,12 @@ Each question ran once a side. We compared question by question, and for cost an
 |:---|:---|:---|
 | Haiku, documents | 7 won, 0 lost | p = 0.016 |
 | Haiku, dated law | 9 won, 1 lost | p = 0.021 |
-| Luna, dated law | 2 won, 12 lost | p = 0.013 |
+| Luna, dated law | 2 won, 5 lost | p = 0.45: not shown |
 | Neon, dated law | 5 won, 0 lost | p = 0.06: not shown |
 | Right answers of the other models | at most 3 questions apart | not shown |
-| Cost on dated law, tokens only | Haiku cheaper; Sol, Astra, Luna and Neon dearer | p = 0.008 to 0.039 |
-| Cost on dated law, Opus and Sonnet | $0.06 and $0.04 more for each session | p = 0.055 and 0.07: not shown |
-| Cost on dated law, with search fees | Haiku and Luna cheaper, Astra dearer, Sol and Neon the same | p = 0.016 to 0.031 for the first three |
+| Cost on dated law, tokens only | Haiku cheaper; Sol, Astra and Neon dearer | p = 0.008 to 0.031 |
+| Cost on dated law, Opus, Sonnet and Luna | $0.06, $0.04 and $0.001 more for each session | p = 0.055, 0.07 and 0.32: not shown |
+| Cost on dated law, with search fees | Haiku and Luna cheaper, Astra dearer, Sol and Neon the same | p = 0.008 to 0.031 for the first three |
 | Cost and time on documents | mostly less with Fazan | three pairs of sessions can never show it |
 
 A low p means that chance alone would rarely do this. These are many tests at once, and questions in one session are not independent. If a whole session counts as one unit, no gain or loss in right answers is shown for any model. Haiku also gained in the two earlier rounds, which makes its gain more believable.
@@ -193,8 +193,8 @@ Six more prompts ran twice with Fazan. **The French Consumer Code did not start 
 
 | Work | What we measured |
 |:---|:---|
-| Work on a cheap model | Haiku with Fazan passed 40 of 43 questions for $0.44. Without it, 25 for $1.19. Luna did worse: 28 for $0.14 against 35 for $0.09. After the correction 36 for $0.14 and 34 for $0.11 |
-| Finding a document in a specialist register | The two cheapest models found all 12 with Fazan. The strong ones found them anyway |
+| Work on a cheap model | Haiku with Fazan passed 40 of 43 questions for $0.44. Without it, 25 for $1.19. Luna did about the same: 34 for $0.11 against 35 for $0.09 |
+| Finding a document in a specialist register | The two cheapest models found 12 and 11 of 12 with Fazan, and 5 and 9 without. The strong ones found them anyway |
 | A saved copy, checked quotations and dates | Only the Fazan side has them. The figures above do not count this |
 | Well-known laws and quick questions | A strong model with web search is as good, and mostly costs less |
 
