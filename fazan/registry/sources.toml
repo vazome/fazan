@@ -2809,6 +2809,31 @@ automation = "allowed"
 checked = 2026-12-29
 
 [[body]]
+id = "us-stlouisfed"
+names = ["FRED", "ALFRED", "Federal Reserve Bank of St. Louis", "St. Louis Fed"]
+homepage = "https://fred.stlouisfed.org/"
+
+[[source]]
+id = "us/fred"
+bodies = ["us-stlouisfed"]
+url = "https://fred.stlouisfed.org/"
+holds = "US and other series from many offices, also as they were known on a past day. Shown only, never saved; only series marked as public domain. Needs a free key (FRED_API_KEY)"
+command = "fazan stats fred search \"unemployment rate\", fazan stats fred show UNRATE --since 2026"
+automation = "person_only"
+reason = "the terms forbid to store, cache or archive anything of FRED, so no page or file of it is saved. `fazan stats fred` shows figures on the screen"
+checked = 2026-12-31
+
+[[source]]
+id = "us/alfred"
+bodies = ["us-stlouisfed"]
+url = "https://alfred.stlouisfed.org/"
+holds = "the past versions of the series of FRED"
+command = "fazan stats fred show GDP --since 2020-Q2 --until 2020-Q2 --as-of 2020-08-15"
+automation = "person_only"
+reason = "the terms forbid to store, cache or archive anything of FRED, so no page or file of it is saved. `fazan stats fred` shows figures on the screen"
+checked = 2026-12-31
+
+[[body]]
 id = "dbnomics"
 names = ["DBnomics", "db.nomics.world"]
 homepage = "https://db.nomics.world/"

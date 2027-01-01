@@ -16,7 +16,7 @@ from typing import Iterator
 
 import httpx
 
-from fazan import cl, fr, stats_bea, stats_census, stats_national, trademark, us_lower, us_states_ny
+from fazan import cl, fr, stats_bea, stats_census, stats_fred, stats_national, trademark, us_lower, us_states_ny
 from fazan._http import EXIT_BLOCKED, EXIT_OK, cache_dir, certificate_fault, make_client, repo_root
 
 SITES = {"Spain": "https://www.boe.es/robots.txt", "EU": "https://publications.europa.eu/robots.txt", "UK": "https://www.legislation.gov.uk/robots.txt", "Human rights court": "https://hudoc.echr.coe.int/robots.txt"}
@@ -140,6 +140,7 @@ def _keys() -> Iterator[Finding]:
     wanted.append(("More US labour statistics a day (BLS)", (stats_national.BLS_KEY,), f"Free (raises the daily limit from 25 to 500 requests): {stats_national.BLS_GET_KEY}"))
     wanted.append(("Figures of the US Census Bureau", (stats_census.KEY,), stats_census.GET_KEY))
     wanted.append(("US national accounts (BEA)", (stats_bea.KEY,), stats_bea.GET_KEY))
+    wanted.append(("US series and their past versions (FRED), shown and never saved", (stats_fred.KEY,), stats_fred.GET_KEY))
     for use, names, how in wanted:
         unset = [n for n in names if not os.environ.get(n, "").strip()]
         yield ("Optional API keys", "OPTIONAL", f"{use}: {' and '.join(unset)} not set", how) if unset else ("Optional API keys", "OK", f"{use}: {' and '.join(names)} set", "")
