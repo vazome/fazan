@@ -251,7 +251,7 @@ _COURTS: tuple[tuple[re.Pattern[str], tuple[str, ...] | None], ...] = (  # None:
     (re.compile(r"\[(?P<year>\d{4})\]\s(?P<court>IESC|IECA|IEHC|IESCDET)\s(?P<no>\d{1,4})\b"), ("courts", "text", "ie", "[{year}] {court} {no}")),
     (re.compile(r"\[(?P<year>\d{4})\]\s(?P<court>HKCFA|HKCA|HKCFI|HKDC)\s(?P<no>\d{1,4})\b"), ("courts", "text", "hk", "[{year}] {court} {no}")),
     (re.compile(r"\[(?P<year>\d{4})\]\s(?P<court>UKUT|EAT|UKFTT)\s(?P<no>\d{1,4})(?:\s\((?P<part>\w+)\))?"), ("uk-tribunals", "text", "{all}")),
-    (re.compile(r"\b(?:BGH|BAG|BVerwG|BSG|BFH|BVerfG)\b[^.;\n]{0,60}?\b(?P<no>(?:[IVX]+|\d{1,2})\s?[A-Z][A-Za-z]{0,4}(?:\s\([A-Za-z]+\))?\s\d{1,5}/\d{2})\b"), ("de-courts", "text", "{no}")),
+    (re.compile(r"\b(?:BGH|BAG|BVerwG|BSG|BFH|BVerfG)\b[^;\n]{0,80}?\b(?P<no>(?:[IVX]+|\d{1,2})\s?[A-Z][A-Za-z]{0,4}(?:\s\([A-Za-z]+\))?\s\d{1,5}/\d{2})\b"), ("de-courts", "text", "{no}")),
     (re.compile(r"\bcorte costituzionale\b[^.;\n]{0,40}?\b(?P<no>\d{1,3}/\d{4})\b", re.I), ("const-courts", "text", "it", "{no}")),
     # No source of Fazan may be asked for these, or none has them: told as not checked.
     (re.compile(r"\b(?:S?STS|ATS|S?SAP|S?TSJ\w*|S?STSJ\w*|SJPI|SJM|SJS|SAN)\b(?:\s(?:de|del?)\s[A-ZÁÉ]\w+)?,?\s(?:n[ºo.]+\s|n[uú]m\.?\s)?(?P<no>\d{1,5}/\d{4})"), ()),

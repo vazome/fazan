@@ -203,7 +203,7 @@ def _terms(text: str) -> dict[tuple[float, str], str]:
             except ValueError:
                 continue
         unit = next(k for k, v in m.groupdict().items() if k != "n" and v)
-        out.setdefault((n, unit), " ".join(m[0].split()))
+        out.setdefault((n, unit), " ".join(m[0].split()).rstrip(" .,"))
     return out
 
 
@@ -526,7 +526,7 @@ def _quoted(quote: str, c: cited.Cited, law: Law, key: str, live: dict[str, list
     has = {name: next((w for w in reversed(ws) if _holds(w.text, quote)), None) for name, ws in live.items()}
     good = [name for name, w in has.items() if w]
     if len(good) == len(days):
-        doubt = next((w for w in has.values() if w and w.later), None)
+        doubt = next((w for name, w in has.items() if w and w.later > days[name]), None)
         wrong_paragraph = ""
         if c.paragraph and (counts := _paragraphs(has[good[0]].lines)) and c.paragraph in counts and not _holds("\n".join(counts[c.paragraph]), quote):
             stands = [n for n, lines in counts.items() if _holds("\n".join(lines), quote)]
