@@ -448,6 +448,9 @@ def _resolve_boe_articles(blocks: list[dict[str, Any]], spec: str, boe_id: str) 
 
     for raw in raw_items:
         norm = _normalize_boe_title(raw)
+        if short := re.fullmatch(r"(?:d\. ?([tfad])\.?|d([tfad])\.?)[ -]?(\d{1,2})[ao]?", norm):  # dt.13, D.T. 13, DT 13ª
+            norm = f"d{short[1] or short[2]}{short[3]}"
+        norm = re.sub(r"^anexo(?=(?:[ivx]+|\d+)$)", "anexo ", norm)
         candidates = {norm}
         if not norm.startswith(("articulo ", "disposicion ", "preambulo", "exposicion", "anexo", "titulo ", "capitulo ", "seccion ", "libro ")):
             candidates |= {f"articulo {norm}", f"art {norm}"}
@@ -455,7 +458,7 @@ def _resolve_boe_articles(blocks: list[dict[str, Any]], spec: str, boe_id: str) 
             candidates.add("articulo unico")
         if kind := re.fullmatch(r"(?:disposicion )?(transitoria|final|adicional|derogatoria) (\d{1,2})", norm):
             norm = f"d{kind[1][0] if kind[1] != 'derogatoria' else 'd'}{kind[2]}"
-        if named := re.fullmatch(r"(dt|df|da|dd|transitoria|final|adicional|derogatoria)[-\s]([a-z]+(?: [a-z]+)?)", norm):  # DF cuarta, transitoria decimotercera
+        if named := re.fullmatch(r"(dt|df|da|dd|transitoria|final|adicional|derogatoria)[-\s]?([a-z]+(?: [a-z]+)?)", norm):  # DF cuarta, dfcuarta, transitoria decimotercera
             candidates.add(f"{_DISP_PREFIX.get(named[1]) or f'disposicion {named[1]}'} {named[2]}")
         dm = re.fullmatch(r"(dt|df|da|dd)[-\s]?(\d{1,2}|unica)?", norm)
         if dm:

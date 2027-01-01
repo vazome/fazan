@@ -11,7 +11,7 @@ from urllib.parse import quote, urljoin
 from lxml import etree, html as lxml_html
 
 from fazan import _law
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, run_memo, safe_filename, write_artifact
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, in_run, info, run_memo, safe_filename, write_artifact
 from fazan._law import FRESH_S, LANG_3_TO_2, TOOL, _TRANSITION, _check_date8, _html_doc, _iso_date, _numbers, _warn_identity
 from fazan.passages import FOOTNOTES
 from fazan.stored import court_kind
@@ -19,15 +19,11 @@ from fazan.stored import court_kind
 CELLAR_SPARQL = "https://publications.europa.eu/webapi/rdf/sparql"
 CELLAR_CELEX = "https://publications.europa.eu/resource/celex/"
 # CELLAR serves only the exact format it stores. Recent CJEU texts often exist as text/html alone, and a PDF
-# is found only under its subtype.
+# is found only under its subtype. One request can name them all.
 CELLAR_FORMATS = (
     "application/xhtml+xml",
     "text/html",
-    "application/pdf;type=pdfa2a",
-    "application/pdf;type=pdfa1a",
-    "application/pdf;type=pdfa1b",
-    "application/pdf;type=pdfx",
-    "application/pdf",
+    ", ".join(("application/pdf;type=pdfa2a", "application/pdf;type=pdfa1a", "application/pdf;type=pdfa1b", "application/pdf;type=pdfx", "application/pdf")),
 )
 
 
@@ -138,6 +134,10 @@ SELECT ?celex ?date ?title ?ecli WHERE {{
 
 
 def _eu_consolidated_versions(celex: str) -> list[dict[str, str]]:
+    return run_memo(("consolidated versions", celex), lambda: _eu_ask_versions(celex))
+
+
+def _eu_ask_versions(celex: str) -> list[dict[str, str]]:
     safe_c = re.sub(r"[^A-Za-z0-9()/_-]", "", celex)
     q = f"""PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
 SELECT DISTINCT ?cons_celex ?date WHERE {{
@@ -158,6 +158,10 @@ SELECT DISTINCT ?cons_celex ?date WHERE {{
   OPTIONAL {{ ?cons cdm:work_date_document ?date }}
 }} ORDER BY DESC(?date) LIMIT 2000"""
         _, rows = _cellar_sparql(q2, ttl_s=FRESH_S)
+    return _newest_first(rows)
+
+
+def _newest_first(rows: list[dict[str, str]]) -> list[dict[str, str]]:
     for r in rows:  # CELLAR can leave out the date of a version, which its number holds too
         if not r.get("date") and (dated := re.search(r"-(\d{4})(\d\d)(\d\d)$", r.get("cons_celex", ""))):
             r["date"] = "-".join(dated.groups())
@@ -172,6 +176,9 @@ def _eu_versions_until(rows: list[dict[str, str]], iso_cutoff: str) -> list[dict
 _SPARQL_PREFIXES = """PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
 PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 """
+
+
+_MOST_ROWS = 10000
 
 
 def _celex_literal(celex: str) -> str:
@@ -226,9 +233,34 @@ def _eu_amended(celex: str, until: str = "") -> bool | None:
   ?o cdm:resource_legal_amends_resource_legal ?w ; cdm:resource_legal_id_celex ?c .
   OPTIONAL {{ ?o cdm:work_date_document ?d }} }} LIMIT 500"""
     try:
-        return any("R(" not in r.get("c", "") and (not until or not r.get("d") or r["d"][:10] <= until) for r in _cellar_sparql(q, ttl_s=FRESH_S)[1])
+        rows = run_memo(("amended by", celex), lambda: _cellar_sparql(q, ttl_s=FRESH_S)[1])
     except SystemExit:
         return None
+    return any("R(" not in r.get("c", "") and (not until or not r.get("d") or r["d"][:10] <= until) for r in rows)
+
+
+def _eu_ask_for_all(celexes: list[str]) -> None:
+    """Ask CELLAR in two questions for the consolidated versions of all these acts and for the acts that amended them, and keep the answers for this run.
+
+    One by one they were 3 of the 5 requests for each act, and the site gets one request every 0.3 seconds from all runs on a computer together."""
+    if not in_run():
+        return
+    for i in range(0, len(celexes), 100):  # CELLAR cuts off queries of about 8,000 characters
+        some = celexes[i : i + 100]
+        acts = f"VALUES ?act {{ {' '.join(map(_celex_literal, some))} }} ?w cdm:resource_legal_id_celex ?act ."
+        for key, kept, q in (
+            ("consolidated versions", _newest_first, f"""SELECT DISTINCT ?act ?cons_celex ?date WHERE {{ {acts}
+  ?cons cdm:act_consolidated_based_on_resource_legal ?w ; cdm:resource_legal_id_celex ?cons_celex .
+  OPTIONAL {{ ?cons cdm:work_date_document ?date }} }} LIMIT {_MOST_ROWS}"""),
+            ("amended by", list, f"""SELECT DISTINCT ?act ?c ?d WHERE {{ {acts}
+  ?o cdm:resource_legal_amends_resource_legal ?w ; cdm:resource_legal_id_celex ?c .
+  OPTIONAL {{ ?o cdm:work_date_document ?d }} }} LIMIT {_MOST_ROWS}"""),
+        ):
+            rows = _cellar_sparql(_SPARQL_PREFIXES + q, ttl_s=FRESH_S)[1]
+            if len(rows) >= _MOST_ROWS:  # perhaps not all: each act is then asked for by itself
+                continue
+            for celex in some:
+                run_memo((key, celex), lambda own=[{k: v for k, v in r.items() if k != "act"} for r in rows if r["act"] == celex], kept=kept: kept(own))
 
 
 def _eu_base_celex(consolidated: str) -> str:

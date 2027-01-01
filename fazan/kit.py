@@ -19,6 +19,7 @@ The single tools work here too: `fazan law --help`, and so on for sources, coi, 
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date
 from difflib import SequenceMatcher
@@ -263,14 +264,17 @@ def cmd_search(a: argparse.Namespace) -> None:
 
 
 def _own_dates(words: list[str]) -> tuple[list[str], list[str]]:
-    """(the laws and articles, the dates given among them): `compare BOE-A-2009-1 29 order=2025-12-02`, or a bare 2025-12-02, whose name is the day itself."""
+    """(the laws and articles, the dates given among them): `compare BOE-A-2009-1 29 order=2025-12-02`, or a bare 2025-12-02, whose name is the day itself.
+
+    Who writes today=2026-12-22 on another day means that day: it is one more date, and the real today is compared as always."""
     dated = [w for w in words if not recognise(w) and re.match(r"[\w-]+=|\d{4}-\d\d-\d\d$", w)]
     for given in dated:
         try:
             date.fromisoformat(given.rpartition("=")[2])
         except ValueError:
             die(f"{given!r}: write a name, = and a real date as YYYY-MM-DD, such as delivered=2026-08-24", EXIT_USAGE, tool=TOOL)
-    return [w for w in words if w not in dated], list(dict.fromkeys(w if "=" in w else f"{w}={w}" for w in dated))
+    plain = [w.removeprefix("today=") for w in dated]
+    return [w for w in words if w not in dated], list(dict.fromkeys(w if "=" in w else f"{w}={w}" for w in plain))
 
 
 def _named_day(name: str, day: str) -> str:
@@ -390,11 +394,14 @@ def _rules(record: dict[str, Any], lines: list[str], parts: tuple[Any, ...], tol
     shown = set(record["recent"]) if record["decision"] == "same" else {p.act for p in parts}
     european = jurisdiction(record) == "eu"
     rules = [p for p in parts if p.rule and p.act in shown - {""} and p.start < courts]
+    wordings = Counter((p.act, p.provision) for p in rules if p.provision)
     for p in sorted(rules, key=lambda p: _eu_order(p, lines, record)) if european else rules:
         text = " ".join(" ".join(line for line in lines[p.start + 1 : p.end] if not passages.is_note(line)).split())
         if not text or passages.NO_RULES in text:
             continue
         name = re.sub(r"^\S+ — ", f"{p.act}, ", p.heading.removeprefix("### ").partition(" [")[0]) or p.act
+        if wordings[p.act, p.provision] > 1:  # one rule in two wordings, and only its heading says which of them is the later one
+            name += _heading_marks(p.heading)
         if (name, text) in told:
             known += 1
             continue
@@ -618,6 +625,8 @@ def cmd_compare(a: argparse.Namespace) -> None:
     table = table if len(asked) > 1 else []
     whole, lines = _save_comparison(folder, asked, events, a.lang, table, [line for part in parts for line in part])
     left = (SCREEN_FAILED if worst else SCREEN) - 300  # for the last line
+    if given:  # a model that changes folders between two commands looked for these files on the whole disk
+        print(f"Files of this comparison are in {folder.resolve()}")
     for at, line in enumerate(lines, 1):
         left -= len(line) + 1
         if left < 0 and at > len(table) + 2:

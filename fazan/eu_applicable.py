@@ -149,16 +149,18 @@ def _eu_rules(celex: str, lang: str, *, days: Iterable[str] = (), changing: bool
     return sorted(keep, key=lambda text: len(text) > MAX_PRINTED), gaps, in_english
 
 
+def _quietly(ask: Callable[[], object]) -> None:
+    """Ask ahead of the need. A question that failed is asked again where it is needed, and told there if it fails again."""
+    with call_apart(), contextlib.suppress(SystemExit):
+        ask()
+
+
 def _ask_together(celex: str, first: str) -> None:
     """Ask CELLAR's catalogue side by side what a comparison needs of every act. The answers wait in the cache, so one that came is not asked for
     again. On 1 January 2027 single questions took up to 69 seconds, and one after the other they held a comparison for minutes."""
-    def quietly(ask: Callable[[], object]) -> None:
-        with call_apart(), contextlib.suppress(SystemExit):  # one that failed is asked again where it is needed, and told there if it fails again
-            ask()
-
     with ThreadPoolExecutor(4) as pool:
         for ask in (lambda: eu._eu_consolidated_versions(celex), lambda: eu._eu_act_status(celex, ""), lambda: _eu_changing_acts(celex, first), lambda: eu._eu_corrigenda(celex, "", "")):
-            pool.submit(with_ctx(quietly), ask)
+            pool.submit(with_ctx(_quietly), ask)
 
 
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
@@ -230,6 +232,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
     starts, in_other_words = {}, {}
     rule_acts = [celex, *(r["c"] for r in changing)]
     if len(rule_acts) > 1:
+        _quietly(lambda: eu._eu_ask_for_all(rule_acts[1:]))
         with ThreadPoolExecutor(min(4, len(rule_acts))) as pool:
             fetched_rules = list(pool.map(with_ctx(lambda act: (act, _eu_rules(act, lang, days=days.values(), changing=act != celex))), rule_acts))
     else:

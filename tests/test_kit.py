@@ -170,6 +170,41 @@ class Kit(unittest.TestCase):
         self.assertIn("--- 2025-12-02 [", out)
         self.assertIn("Dates: 2025-12-02, 2026-08-11, today.", out)
 
+    def test_a_date_called_today_is_one_more_date(self) -> None:
+        """Questions that say "today is 22 December 2026" were compared with today=2026-12-22. The refusal cost 18 of 40 sessions their first call."""
+        record = {**self.store(), "events": {"2026-08-11": "20260811"}}
+        with mock.patch("fazan.law.run", return_value=Call([record])) as ran:
+            code, out, err = self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29", "today=2026-08-11")
+        self.assertEqual(code, EXIT_OK, err)
+        self.assertIn("2026-08-11=2026-08-11", ran.call_args.args[0])
+        self.assertIn("Dates: 2026-08-11, today.", out)
+
+    def test_the_folder_of_the_files_is_named_without_a_case(self) -> None:
+        """A model that had changed folders searched the whole disk for `sources/`, twice for two minutes."""
+        with mock.patch("fazan.law.run", return_value=Call([self.store()])):
+            _, out, _ = self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29", "order=2025-12-02", "reply=2026-08-11")
+            self.assertEqual(out.splitlines()[0], f"Files of this comparison are in {self.case.resolve()}")
+            self.run_kit("new", self.case, "order=2025-12-02", "reply=2026-08-11")
+            self.assertNotIn("Files of this", self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29")[1])
+
+    def test_two_wordings_of_one_rule_are_told_apart(self) -> None:
+        """Both wordings of a final provision stood there under the same name, and a model quoted the date that a later law had moved."""
+        record = self.store()
+        file = self.case / "sources" / NAME
+        rule = "### dtprimera — Disposición transitoria primera [vigente desde 20260802; norma BOE-A-2026-1]"
+        older = "### dtprimera — Disposición transitoria primera [new wording from 20260802; vigente desde 20250301; norma BOE-A-2025-7]"
+        self.assertNotIn("Disposición transitoria primera [", kit.describe(self.case, record, set()), "one wording needs no mark")
+        file.write_text(file.read_text().replace(f"{rule}\n{RULE}", f"{rule}\n{RULE}\n\n{older}\n{RULE.replace('2026', '2025')}"))
+        shown = kit.describe(self.case, record, set())
+        self.assertIn("Disposición transitoria primera [in force since 2026-08-02; written by BOE-A-2026-1]", shown)
+        self.assertIn("Disposición transitoria primera [a newer wording starts on 2026-08-02; in force since 2025-03-01; written by BOE-A-2025-7]", shown)
+
+    def test_two_wordings_of_an_eu_rule_are_told_apart(self) -> None:
+        words = "Article 90\nEntry into force\nThis Regulation shall apply from 2 August {}."
+        shown = self.eu_rules(("32031R0045 Article 90", words.format(2034)), ("32031R0045 Article 90 [earlier wording as of 2033-09-01]", words.format(2033)))
+        self.assertIn("32031R0045 Article 90 [earlier wording as of 2033-09-01]\n    \"Article 90 Entry into force This Regulation shall apply from 2 August 2033.\"", shown)
+        self.assertIn("32031R0045 Article 90\n    \"Article 90 Entry into force This Regulation shall apply from 2 August 2034.\"", shown)
+
     def test_dates_in_the_command_never_replace_those_of_a_case(self) -> None:
         self.run_kit("new", self.case, "order=2025-12-02")
         with mock.patch("fazan.law.run") as ran:
@@ -179,7 +214,7 @@ class Kit(unittest.TestCase):
 
     def test_a_comparison_that_cannot_start_leaves_no_folder(self) -> None:
         self.case.mkdir()
-        for words, told in ((("BOE-A-2009-1", "29"), "on which dates"), (("BOE-A-2009-1", "reply=2026-13-45"), "a real date"), (("Ley", "16/2011", "reply=2026-08-11"), "fazan search"), (("reply=2026-08-11",), "which law"), (("BOE-A-2009-1", "today=2026-08-11"), "leave out")):
+        for words, told in ((("BOE-A-2009-1", "29"), "on which dates"), (("BOE-A-2009-1", "reply=2026-13-45"), "a real date"), (("Ley", "16/2011", "reply=2026-08-11"), "fazan search"), (("reply=2026-08-11",), "which law")):
             code, _, err = self.run_kit("compare", "--case", self.case, *words)
             self.assertEqual((code, list(self.case.iterdir())), (EXIT_USAGE, []), words)
             self.assertIn(told, err)

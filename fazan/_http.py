@@ -632,6 +632,11 @@ def run_cache() -> Iterator[None]:
                 state.memo.clear()
 
 
+def in_run() -> bool:
+    """Whether `run_memo` keeps what it is given: inside a `run_cache()`."""
+    return _CTX.run_state is not None
+
+
 def run_memo(key: Any, builder: Callable[[], Any]) -> Any:
     """Memoize a read-only derived value (such as parsed XML) for the duration of an active `run_cache()`."""
     state = _CTX.run_state
