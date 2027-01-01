@@ -146,7 +146,7 @@ def _source_for_url(url: str) -> dict[str, Any] | None:
 
 
 # Anywhere in the address, because an archive writes the address of the page behind its own.
-_NEVER_KEPT = re.compile(r"(?:^|/|\.)(?:(?:fred|alfred|geofred|api)\.stlouisfed\.org|research\.stlouisfed\.org/a?l?fred2?)(?![\w.-])", re.I)
+_NEVER_KEPT = re.compile(r"(?:^|/|\.)(?:(?:fred|alfred|geofred|api)\.stlouisfed\.org\.?|research\.stlouisfed\.org\.?/a?l?fred2?)(?![\w.-])", re.I)
 
 
 def never_kept(url: str) -> str:

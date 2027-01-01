@@ -18,6 +18,8 @@ Run it in the folder of the case or study: files land in `./sources`. `--help` w
 
 **Text of a PDF:** `wind[¬]mill` means that a line of the page ends inside this word, and that nothing tells whether the hyphen belongs to it. Look at the page and quote the word as it should be, without the brackets. When a command says that the order of a page is not certain, compare the quotation with the page.
 
+**Quoting:** one quotation is one unbroken passage, word for word. Never join two: quote each apart, or write `[...]` for the words left out. Where only one fits, take the whole sentence that decides, with its number or date.
+
 Read the reference of the source you use **before** citing from it: it holds the traps (wrong wording, missing corrigenda, unconfirmed identity).
 
 **Other countries: look, never guess.** Fazan reads the law of many more countries, US states, cantons, provinces and regions, and many of their courts, than this page names. Before you say that one is not covered, or go to the web for it, run `fazan sources find "<place>"` once. It prints the commands with an example, what the source holds and what it lacks (`holds`), and the reference to read first. `fazan search --in list` prints every code.

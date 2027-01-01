@@ -1,0 +1,146 @@
+[
+ {
+  "q": 1,
+  "fields": {
+   "case_number": "15",
+   "filed_date": "2007-07-06",
+   "decided_date": "2007-08-06",
+   "bond": "none"
+  },
+  "doc_id": "ITLOS Case No. 15 (The ‘Tomimaru’ Case)",
+  "quote": "Finds that the Application of Japan no longer has any object and that the Tribunal is therefore not called upon to give a decision thereon.",
+  "answer": "Japan filed the prompt-release application on 2007-07-06, and the Tribunal gave judgment on 2007-08-06. After Russia’s Supreme Court finalized the confiscation, the Tribunal found the application had no remaining object and did not set a bond.",
+  "not_checked": ""
+ },
+ {
+  "q": 2,
+  "fields": {
+   "ecli": "ECLI:ES:TC:2021:148",
+   "decided_date": "2021-07-14",
+   "art7_annulled_subsections": "1,3,5"
+  },
+  "doc_id": "STC 148/2021 (Recurso de inconstitucionalidad 2054-2020)",
+  "quote": "Los apartados 1, 3 y 5 del artículo 7.",
+  "answer": "The Constitutional Court decided STC 148/2021 on 2021-07-14. It declared Article 7 subsections 1, 3, and 5 unconstitutional and void.",
+  "not_checked": ""
+ },
+ {
+  "q": 3,
+  "fields": {
+   "un_symbol": "CRC/C/88/D/104/2019",
+   "decided_date": "2021-09-22",
+   "admissible": "no"
+  },
+  "doc_id": "CRC/C/88/D/104/2019",
+  "quote": "Consequently, the Committee finds the communication inadmissible for failure to exhaust domestic remedies under article 7 (e) of the Optional Protocol.",
+  "answer": "The Committee adopted its decision on 2021-09-22 in the communication concerning Argentina. It found the communication inadmissible because domestic remedies had not been exhausted.",
+  "not_checked": ""
+ },
+ {
+  "q": 4,
+  "fields": {
+   "proposal": "COM(2022) 571 final",
+   "title_page_date": "2022-11-07",
+   "impact_assessment": "SWD(2022) 350"
+  },
+  "doc_id": "CELEX 52022PC0571",
+  "quote": "The Proposal is supported by an impact assessment report SWD(2022) 350, which has been prepared in line with the Commission’s ‘Better Regulation’ guidelines.",
+  "answer": "The Commission dated the proposal 2022-11-07. It is COM(2022) 571 final, and it identifies SWD(2022) 350 as the impact assessment report.",
+  "not_checked": ""
+ },
+ {
+  "q": 5,
+  "fields": {
+   "neutral_citation": "[2020] IESC 49",
+   "decided_date": "2020-07-31",
+   "appeal_number": "205/19"
+  },
+  "doc_id": "[2020] IESC 49",
+  "quote": "For the reasons also set out in this judgment, I have concluded that the Plan falls well short of the level of specificity required to provide that transparency and to comply with the provisions of the 2015 Act. On that basis, I propose that the Plan be quashed.",
+  "answer": "The Supreme Court judgment is [2020] IESC 49, delivered on 2020-07-31. The appeal number printed on the judgment is 205/19.",
+  "not_checked": ""
+ },
+ {
+  "q": 6,
+  "fields": {
+   "court_case": "T-569/20",
+   "brought_date": "2020-09-07",
+   "contested_decision_date": "2020-07-06",
+   "notice_number": "2020/C 378/51"
+  },
+  "doc_id": "CELEX:62020TN0569",
+  "quote": "annul the Commission decision of 6 July 2020 by which the applicant’s request for an internal review of the decision to close complaint file CHAP (2019)2512 pursuant to Article 2(2) of Regulation (EU) No 1367/2006 was declared inadmissible;",
+  "answer": "The Official Journal notice identifies the action as Case T-569/20, brought on 2020-09-07. It gives 2020-07-06 as the date of the Commission decision and labels the notice 2020/C 378/51. The foundation first asks the Court to annul that decision.",
+  "not_checked": ""
+ },
+ {
+  "q": 7,
+  "fields": {
+   "application": "53600/20",
+   "decided_date": "2024-04-09",
+   "vote": "16-1"
+  },
+  "doc_id": "ECLI:CE:ECHR:2024:0409JUD005360020",
+  "quote": "Holds, by sixteen votes to one, that there has been a violation of Article 8 of the Convention;",
+  "answer": "The Grand Chamber judgment in Verein KlimaSeniorinnen Schweiz and Others v. Switzerland is application 53600/20, given on 2024-04-09. The Court found a violation of Article 8 by sixteen votes to one.",
+  "not_checked": ""
+ },
+ {
+  "q": 8,
+  "fields": {
+   "boe_id": "BOE-A-2017-4761",
+   "decided_date": "2015-06-30",
+   "published_date": "2017-05-01",
+   "fine_eur": "300000"
+  },
+  "doc_id": "BOE-A-2017-4761",
+  "quote": "Imponer a Bandenia Banca Privada, Plc., una sanción de multa por importe de 300.000 euros (tres cientos mil euros), por la comisión de una infracción muy grave tipificada en el artículo 29.1 de la Ley 26/1988, de 29 de julio, sobre Disciplina e Intervención de las Entidades de Crédito, consistente en la utilización de la denominación reservada «banca» cuando se había requerido previamente a la expedientada que cesase en la utilización de dicha denominación.",
+  "answer": "The BOE publication is BOE-A-2017-4761 and was published on 2017-05-01. It says the Banco de España’s Consejo de Gobierno adopted the resolution imposing the fine on 2015-06-30. The amount was 300000 euros, for continuing to use the reserved designation “banca” after being required to stop.",
+  "not_checked": ""
+ },
+ {
+  "q": 9,
+  "fields": {
+   "ecoi_id": "2146644",
+   "published_date": "2026-11-03"
+  },
+  "doc_id": "Moyale, Kenya; Multi-Agency Rapid Needs Assessment; 3 November 2026",
+  "quote": "To support evidence-based planning and humanitarian response, the National Government of Kenya, in partnership with the County Government of Marsabit, United Nations agencies and non-government agencies (NGOs), conducted a sample-based rapid household assessment on 29–30 October 2026 to identify priority needs, vulnerabilities, displacement trends, and service gaps among the affected population.",
+  "answer": "The ecoi.net record for the official assessment lists document number 2146644 and publication date 3 November 2026. In the requested format, the publication date is 2026-11-03.",
+  "not_checked": ""
+ },
+ {
+  "q": 10,
+  "fields": {
+   "ecli": "ECLI:EU:C:2014:317",
+   "decided_date": "2014-05-13"
+  },
+  "doc_id": "Case C-131/12, Google Spain SL and Google Inc. v Agencia Española de Protección de Datos (AEPD) and Mario Costeja González",
+  "quote": "Article 12(b) and subparagraph (a) of the first paragraph of Article 14 of Directive 95/46 are to be interpreted as meaning that, in order to comply with the rights laid down in those provisions and in so far as the conditions laid down by those provisions are in fact satisfied, the operator of a search engine is obliged to remove from the list of results displayed following a search made on the basis of a person’s name links to web pages, published by third parties and containing information relating to that person, also in a case where that name or information is not erased beforehand or simultaneously from those web pages, and even, as the case may be, when its publication in itself on those pages is lawful.",
+  "answer": "The first judgment was Google Spain, Case C-131/12. The Court delivered it on 13 May 2014.",
+  "not_checked": ""
+ },
+ {
+  "q": 11,
+  "fields": {
+   "ecli": "ECLI:EU:C:2009:716",
+   "decided_date": "2009-11-19",
+   "hours": "3"
+  },
+  "doc_id": "Joined Cases C-402/07 and C-432/07, Sturgeon and Others v Condor Flugdienst GmbH and Böck and Lepuschitz v Air France SA",
+  "quote": "Articles 5, 6 and 7 of Regulation No 261/2004 establishing common rules on compensation and assistance to passengers in the event of denied boarding and of cancellation or long delay of flights must be interpreted as meaning that passengers whose flights are delayed may be treated, for the purposes of the application of the right to compensation, as passengers whose flights are cancelled and they may thus rely on the right to compensation laid down in Article 7 of the regulation when they suffer, on account of a flight delay, a loss of time equal to or in excess of three hours, that is, where they reach their final destination three hours or more after the arrival time originally scheduled by the air carrier.",
+  "answer": "The judgment was Sturgeon and Others and the joined Böck and Lepuschitz cases. It was delivered on 19 November 2009, and the threshold is a delay of three hours or more at the final destination.",
+  "not_checked": ""
+ },
+ {
+  "q": 12,
+  "fields": {
+   "ecli": "ECLI:ES:TC:2021:182",
+   "decided_date": "2021-10-26"
+  },
+  "doc_id": "STC 182/2021, BOE-A-2021-19511",
+  "quote": "En atención a todo lo expuesto, el Tribunal Constitucional, por la autoridad que le confiere la Constitución de la Nación española, ha decidido estimar la cuestión de inconstitucionalidad núm. 4433-2020, promovida por la Sala de lo Contencioso-Administrativo del Tribunal Superior de Justicia de Andalucía, Ceuta y Melilla, con sede en Málaga y, en consecuencia, declarar la inconstitucionalidad y nulidad de los arts. 107.1, segundo párrafo, 107.2 a) y 107.4 del texto refundido de la Ley reguladora de las haciendas locales, aprobado por el Real Decreto Legislativo 2/2004, de 5 de marzo, en los términos previstos en el fundamento jurídico 6.",
+  "answer": "The Constitutional Court judgment was STC 182/2021. Its date is 26 October 2021.",
+  "not_checked": ""
+ }
+]

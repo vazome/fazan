@@ -689,6 +689,14 @@ def _write_boe_consolidated_artifact(
     if block_id:  # BOE's own warning that the words printed did not apply at once, or not to everybody
         for told in dict.fromkeys(re.findall(rf"^{re.escape(BOE_NOTE)}(T[eé]ngase en cuenta.*)", body_text, re.M)):
             info(f"WARNING: {where}: BOE says: {told[:400]}", tool=TOOL)
+    if block_id and (changed := re.search(r"^### .*\[.*new wording from (\d{8})", body_text, re.M)):
+        day = _law._iso_date(changed[1])
+        info(f"WARNING: {where}: these words change on {day}, and a day that they set can move with it. Read the later wording too: {f'--as-of {day}' if changed[1] <= _law._today8() else '--all-versions'}", tool=TOOL)
+    if not block_id and not a.all_versions:  # of a whole act only the provisions that set days: its articles change all the time
+        moved = re.findall(r"^### \S+ — (Disposici[oó]n (?:final|transitoria)[^\[\n]*?) \[.*?new wording from (\d{8})", body_text, re.M | re.I)
+        if moved:
+            told = "; ".join(f"{title} ({_law._iso_date(day)})" for title, day in moved[:6]) + (f"; and {len(moved) - 6} more" if len(moved) > 6 else "")
+            info(f"WARNING: {where}: the words of these change later, and a day that they set can move with them: {told}. Read the later wording too", tool=TOOL)
 
     eli = meta.get("url_eli") or ""
     html_url = meta.get("url_html_consolidada") or f"https://www.boe.es/buscar/act.php?id={a.id}"

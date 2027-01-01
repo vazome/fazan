@@ -122,7 +122,7 @@ On 29 December 2026, seven models got 43 questions with known answers, once with
 
 - **Haiku, a cheap model, gained most:** 15 more right answers for about a third of the cost.
 - **Strong models were right almost every time without Fazan.** With it they cost more.
-- **Luna got worse.** Its facts were as good, but it joined separate sentences into one quote.
+- **Luna got worse, by its quotes.** Its facts were as good, but it joined separate sentences into one quote. Fazan's instructions now forbid that. In two new runs Luna got 36 and 34, about what it gets without Fazan (35), and Haiku 38 both times.
 
 We wrote the questions and the answers ourselves, and the test is small. Costs leave out web search fees, which change the result for some models: see the [full report](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md#cost-and-time).
 

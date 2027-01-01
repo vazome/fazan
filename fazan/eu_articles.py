@@ -2,6 +2,7 @@
 which cases it applies. CELLAR gives these texts without any mark for an article."""
 from __future__ import annotations
 
+from bisect import bisect_right
 import re
 from typing import Iterable, NamedTuple
 
@@ -152,6 +153,7 @@ def _act_end(lines: list[str]) -> int:
     """The line after the last one of the articles: what is signed, annexed, or printed below as a corrigendum has articles of its own."""
     quoted = _quoted(lines)
     begun = False
+    headings = [(i, found) for i, line in enumerate(lines) if i not in quoted and (found := _heading(line)) and not _in_table(lines, i)]
     for i, line in enumerate(lines):
         if i in quoted:
             continue
@@ -161,7 +163,7 @@ def _act_end(lines: list[str]) -> int:
             return i
         elif begun and _ANNEX.match(line.strip()):
             # An annex named among the articles does not end them: they go on after it, and do not begin again at 1.
-            below = next((found for j in range(i + 1, len(lines)) if j not in quoted and not _in_table(lines, j) and (found := _heading(lines[j]))), None)
+            below = next((found for _, found in headings[bisect_right(headings, i, key=lambda h: h[0]) :][:1]), None)
             if below is None or below == (1, ""):
                 return i
     return len(lines)

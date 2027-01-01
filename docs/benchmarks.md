@@ -1,6 +1,6 @@
 # Fazan benchmark results
 
-Haiku 5.5, a cheap model, got 25 of 43 questions fully right without Fazan and 40 with it, for $0.44 instead of $1.19. The strong models were right almost every time without it, and on questions about well-known laws Fazan made them cost more. GPT-6 Luna, the cheapest, got worse at quoting.
+Haiku 5.5, a cheap model, got 25 of 43 questions fully right without Fazan and 40 with it, for $0.44 instead of $1.19. The strong models were right almost every time without it, and on questions about well-known laws Fazan made them cost more. GPT-6 Luna, the cheapest, got worse at quoting; after a [correction](#luna-after-a-correction) it does about as well as without Fazan.
 
 On 29 December 2026 we gave 43 questions with known answers to seven models, each once with Fazan and once without. A question counts only when three things are right: the facts asked for, the official document, and a quotation that stands word for word in that document. A program did the scoring. Both sides could search the web.
 
@@ -49,7 +49,7 @@ Without Fazan, Haiku missed the facts of five documents. Sol gave a wrong docume
 
 The questions are in [`evals/dated_law.md`](../evals/dated_law.md).
 
-**Luna fell from 26 to 16.** It got the facts right 29 times on both sides. But with Fazan it joined sentences from two places into one quotation 13 times, and once without. The question asks for one sentence, word for word, so these count as wrong. `fazan check` stops a quotation that does not stand in one piece, but these sessions wrote no answer file for it.
+**Luna fell from 26 to 16.** It got the facts right 29 times on both sides. But with Fazan it joined sentences from two places into one quotation 13 times, and once without. The question asks for one sentence, word for word, so these count as wrong. `fazan check` stops a quotation that does not stand in one piece, but these sessions wrote no answer file for it. See [what happened after we corrected this](#luna-after-a-correction).
 
 Can a company be founded with one euro on a day in October 2022? A special form had allowed it since 2013. Opus and Neon said no without Fazan and yes with it. Haiku and Luna said no on both sides.
 
@@ -89,6 +89,34 @@ Sonnet and Sol had all 31 right on both sides.
 | Gemini 4 Neon + Fazan | 31/31 | 31 | 31 | 31 | 1,028 s | 101,860 | 3,802,965 | $3.65 | $3.65 |
 
 </details>
+
+## Luna after a correction
+
+Fazan's instructions told an agent to "quote more" when a quotation did not carry every point of a sentence. We think Luna took that for an order to put several passages into one quotation. Now they say: one quotation is one unbroken passage, and two passages are never joined.
+
+On 1 January 2027 Luna and Haiku answered all 43 questions with Fazan again, twice. The questions and the scoring were the same. The side without Fazan is still that of 29 December.
+
+| Right answers | Without Fazan | With Fazan, 29 December | First new run | Second new run |
+|:---|---:|---:|---:|---:|
+| Luna, documents (12) | 9 | 12 | 11 | 11 |
+| Luna, dated law (31) | 26 | 16 | 25 | 23 |
+| **Luna, all 43** | **35** | **28** | **36** | **34** |
+| Haiku, documents (12) | 5 | 12 | 11 | 12 |
+| Haiku, dated law (31) | 20 | 28 | 27 | 26 |
+| **Haiku, all 43** | **25** | **40** | **38** | **38** |
+
+**Luna stopped joining sentences.** On dated law, 11 of its wrong answers on 29 December had only exact sentences, but not in one piece. In each new run it was one.
+
+**Fazan does not make Luna better at these laws.** Its facts were right 28 and 27 times, against 29 before. In one session of the second run it did not use Fazan at all. Once it was warned that a date had been moved by a later law, and gave the old date all the same.
+
+What this does not show:
+
+- **The gain in all right answers can be chance.** Against the old version Luna won 12 questions and lost 4 in the first run (p = 0.08), and won 10 and lost 4 in the second (p = 0.18). Haiku won 1 and lost 3, then won none and lost 2.
+- **We chose the correction after we had seen these questions fail.** Between the two runs we changed the instructions once more, because Haiku had cut two quotations too short. New questions would be a better test.
+- **Two answers of the second run that count as wrong quote the official English text of the 1967 Protocol.** The scoring only knows the Spanish one. We left it so, to keep the numbers comparable.
+- **The second run found one more fault.** Without a day, `fazan law eu text` printed the first version of an amended act and did not warn. It warns now. No run was made after that.
+
+The other five models did not run again, so the figures and tables on this page are those of 29 December.
 
 ## Cost and time
 
@@ -165,7 +193,7 @@ Six more prompts ran twice with Fazan. **The French Consumer Code did not start 
 
 | Work | What we measured |
 |:---|:---|
-| Work on a cheap model | Haiku with Fazan passed 40 of 43 questions for $0.44. Without it, 25 for $1.19. Luna did worse: 28 for $0.14 against 35 for $0.09 |
+| Work on a cheap model | Haiku with Fazan passed 40 of 43 questions for $0.44. Without it, 25 for $1.19. Luna did worse: 28 for $0.14 against 35 for $0.09. After the correction 36 for $0.14 and 34 for $0.11 |
 | Finding a document in a specialist register | The two cheapest models found all 12 with Fazan. The strong ones found them anyway |
 | A saved copy, checked quotations and dates | Only the Fazan side has them. The figures above do not count this |
 | Well-known laws and quick questions | A strong model with web search is as good, and mostly costs less |
