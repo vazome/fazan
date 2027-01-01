@@ -931,7 +931,7 @@ class TestEvidence(Case):
                 "file": direct_app.name, "sha256": hashlib.sha256(direct_app.read_bytes()).hexdigest(),
                 "id": "BOE-A-2023-9", "article": "1", "events": {"filed": "20230501"}, "decision": "same",
                 "rules_found": 0, "changing_acts": [{"id": "BOE-A-2023-9", "rules": 0}], "gaps": [],
-                "kind": "comparison", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261222", "retrieved_at": NOW, "source_url": "https://www.boe.es/x",
+                "kind": "comparison", "version_or_as_of": "applicable", "edition": passages.edition("es"), "today": "20261222", "retrieved_at": NOW, "source_url": "https://www.boe.es/x",
             },
             {
                 "file": direct_txt.name, "sha256": hashlib.sha256(direct_txt.read_bytes()).hexdigest(),

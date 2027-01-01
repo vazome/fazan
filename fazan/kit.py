@@ -78,7 +78,7 @@ _DECIDES = re.compile(
 _PLAIN_RESULT = {  # the same for a question without a case: no `fazan check` follows, so nothing has to be closed or linked
     "same": "SAME WORDING on every date, and no rule found that starts between them",
     "choose": "DEPENDS ON THE DATE: the words differ, or a rule below says from when or to which cases they apply",
-    "incomplete": "NOT COMPLETE: something could not be read, see MISSING below",
+    "incomplete": "NOT COMPLETE: read what is marked CHECK or MISSING below",
 }
 _RESULT = {
     "same": "SAME WORDING on every date, and no rule found that starts between them. This does not say that the rule applied",
@@ -521,18 +521,21 @@ def describe(folder: Path, record: dict[str, Any], told: dict[str, str], plain: 
     out += [f"DOUBT: {doubt}" for doubt in doubts]
     listed = [re.match(r"\d+ additional or final provisions of (\S+) hold a date .*?: (`.*)", note) for note in (record.get("notes") or []) if plain]
     out += [f"Note: {note}" for note in record.get("notes") or [] if not plain or " additional or final provisions of " not in note]
-    days: tuple[str, ...] = ()
     printed: dict[str, str] = {}
     last: dict[str, tuple[str, str]] = {}
+    wordings: list[tuple[Any, tuple[str, ...]]] = []
     for p in (p for p in parts if p.heading and not p.rule):
-        days = p.days or days  # one date can have several provisions
+        wordings.append((p, p.days or (wordings[-1][1] if wordings else ())))  # one date can have several provisions
+    for p, days in wordings:
         called = [(name, d) for d in dict.fromkeys(days) for name in names.get(d, [d])]
         when = ", ".join(_named_day(name, d) for name, d in called)
         words = "\n".join(line for line in lines[p.start + 1 : p.end] if line.strip() and not passages.is_note(line))
         told_words = f"The same words as on {printed[words]}." if words in printed else _changes(*last[p.provision], words) if p.provision in last else words
         out += ["", f"--- {when}{passages.plain_marks(p.heading)}", _shown(told_words, file, p.start + 1)]
-        if any(mark.startswith("no effective date") for mark in p.marks):  # the day stands only in the words of BOE's editors
-            out += [f"BOE's note on it: {note.removeprefix(passages.BOE_NOTE)[:500]}" for note in p.notes if re.search(r"con efectos (?:de|desde)", note, re.I)][:2]
+        if any(mark.startswith("no effective date") or mark.endswith("see BOE's note on it") for mark in p.marks):  # the day stands only in the words of BOE's editors
+            out += [f"BOE's note on it: {note.removeprefix(passages.BOE_NOTE)[:500]}" for note in p.notes if re.search(r"efectos (?:de|desde)", note, re.I)][:2]
+        if p.begins and sum(q.provision == p.provision and d == days for q, d in wordings) > 1:  # two wordings for one day
+            when += f", in the wording of {_iso_date(p.begins)}"
         last[p.provision] = (words, when)
         printed.setdefault(words, when)
         out += [f"COURT RULING, tell it: {note}" for note in dict.fromkeys(p.court_notes.values())]
@@ -553,7 +556,11 @@ def describe(folder: Path, record: dict[str, Any], told: dict[str, str], plain: 
         if plain:
             at = next((n for n, line in enumerate(body.splitlines(), 1) if line.startswith("### ") and gap_id(gap) in line), 0)
             if listed or not others:
-                out.append(f"NOT LOOKED INTO: {len(listed)} court cases on this act that BOE ties to no article ({file} from line {at}). They matter only where somebody disputes that it is valid" if listed else f"MISSING: {gap}")
+                two = re.search(r"BOE's dates are uncertain on (.+); see the heading", gap)
+                out.append(
+                    f"NOT LOOKED INTO: {len(listed)} court cases on this act that BOE ties to no article ({file} from line {at}). They matter only where somebody disputes that it is valid" if listed
+                    else f"TWO WORDINGS on {two[1]}: what is marked CHECK above says which part of each was the law then" if two and any("had effect already" in p.heading or "has effect only" in p.heading for p in parts)
+                    else f"MISSING: {gap}")
             continue
         told_as = f"BOE ties these court cases to no article. See whether one concerns {article}" if listed else gap
         out += [f"OPEN POINT {gap_id(gap)}: {told_as}", *listed, f"  Close it, or say in your answer what you did not look into, with this link: [open point]({file}#{gap_id(gap)})"]

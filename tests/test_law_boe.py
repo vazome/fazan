@@ -430,6 +430,42 @@ class TestBoeInForce(unittest.TestCase):
         _, counts = boe._extract_boe_xml(_boe_xml("<bloque id='n'>" + dated + _version("", "sinfecha", "20000518") + "</bloque>"))
         self.assertEqual(counts["undated"], 0)
 
+    def test_a_part_that_has_effect_on_another_day_than_its_wording_is_told(self) -> None:
+        """BOE gives one day for a whole wording. The VAT rate of 21 % stands in a wording of 15 July 2012 and was owed from 1 September: it was
+        shown for 31 August, as the only one, under the word COMPLETE."""
+        old = _version("20100701", "Uno. Dieciocho.", "20091224")
+        below = "<blockquote><p>Se modifica el apartado 1, con efectos desde el 1 de septiembre de 2012, por el art. 23 del Decreto. Ref. {}.</p></blockquote>"
+        above = "<blockquote class='noDesde20120901'><p>Atención: esta actualización del apartado 1 surte efectos desde el 1 de septiembre de 2012.</p></blockquote>"
+        for note in (above, below.format("N")):
+            new = _version("20120715", "Uno. Veintiuno.", "20120714").replace("<p>", note + "<p>", 1) if note == above else _version("20120715", "Uno. Veintiuno.", "20120714").replace("</version>", note + "</version>")
+            xml = _boe_xml("<bloque id='a90'>" + old + new + "</bloque>")
+            body, counts = boe._extract_boe_xml(xml, as_of="20120831")
+            self.assertEqual((body.count("Dieciocho"), body.count("Veintiuno"), counts["undated"]), (1, 1, 1), note)
+            self.assertIn("CHECK: a part of this wording has effect only from 20120901", body)
+            self.assertIn("CHECK: the next wording had replaced it, but a part of that has effect only from 20120901", body)
+            for day in ("20120901", "20130101", None):
+                body, counts = boe._extract_boe_xml(xml, as_of=day)
+                self.assertEqual(("Dieciocho" in body, "CHECK" in body, counts["undated"]), (False, False, 0), f"{day}: {note}")
+            body, _ = boe._extract_boe_xml(xml, as_of="20120714")
+            self.assertEqual(("Veintiuno" in body, "CHECK" in body), (False, False))
+        for other in (below.format("OTRA"), below.format("N1"), above.replace("20120901", "99999999").replace("septiembre", "x")):  # the note of an older change, and one without an end
+            new = _version("20120715", "Uno. Veintiuno.", "20120714").replace("</version>", other + "</version>")
+            body, _ = boe._extract_boe_xml(_boe_xml("<bloque id='a90'>" + old + new + "</bloque>"), as_of="20120831")
+            self.assertEqual(("Dieciocho" in body, "CHECK" in body), (False, False), other)
+
+    def test_a_part_that_had_effect_before_its_wording_starts_is_told(self) -> None:
+        """An act of 31 December 1994 raised a rate "con efectos desde el 1 de enero de 1995", and BOE starts the wording on 20 January."""
+        new = _version("19950120", "Uno. Dieciséis.", "19941231").replace("</version>", "<blockquote><p>Se modifica, con efectos desde el 1 de enero de 1995, por el art. 78. Ref. N</p></blockquote></version>")
+        xml = _boe_xml("<bloque id='a90'>" + _version("19930101", "Uno. Quince.", "19921229") + new + "</bloque>")
+        body, counts = boe._extract_boe_xml(xml, as_of="19950110")
+        self.assertEqual(("Quince" in body, "Dieciséis" in body, counts["undated"]), (True, True, 1))
+        self.assertIn("CHECK: BOE starts this wording on 19950120, and a part of it had effect already from 19950101", body)
+        self.assertIn("CHECK: a part of the next wording had effect already from 19950101", body)
+        body, _ = boe._extract_boe_xml(xml, as_of="19941231")
+        self.assertEqual(("Dieciséis" in body, "CHECK" in body), (False, False))
+        body, _ = boe._extract_boe_xml(xml, as_of="19950121")
+        self.assertEqual(("Quince" in body, "CHECK" in body), (False, False))
+
     def test_article_number_matches_spelled_out_titles(self) -> None:
         titles = {"1": "Artículo primero", "22": "Artículo veintidós", "31": "Artículo treinta y uno", "100": "Artículo cien",
                   "107": "Artículo ciento siete", "348 bis": "Artículo trescientos cuarenta y ocho bis", "541": "Artículo quinientos cuarenta y uno"}

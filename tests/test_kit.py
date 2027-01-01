@@ -18,7 +18,7 @@ from unittest import mock
 from fazan import kit
 from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, Call
 from fazan.applicable import gap_id
-from fazan.passages import BOE_NOTE, EDITION, RULES, SECTION
+from fazan.passages import BOE_NOTE, RULES, SECTION, edition
 
 NAME = "BOE-A-2009-1_applicable_ab.md"
 RULE = "Las solicitudes presentadas antes de esa fecha se regirán por la ley anterior."
@@ -60,7 +60,7 @@ class Kit(unittest.TestCase):
         (self.case / "sources").mkdir(parents=True, exist_ok=True)
         (self.case / "sources" / NAME).write_text(body, encoding="utf-8")
         record: dict[str, object] = {
-            "path": f"sources/{NAME}", "kind": "comparison", "id": "BOE-A-2009-1", "article": "29", "today": "20261224", "edition": EDITION, "events": {"order": "20251202", "reply": "20260811"},
+            "path": f"sources/{NAME}", "kind": "comparison", "id": "BOE-A-2009-1", "article": "29", "today": "20261224", "edition": edition("es"), "events": {"order": "20251202", "reply": "20260811"},
             "act_status": {"order": "in_force", "reply": "in_force", "today": "in_force"}, "decision": decision, "notes": [], "rules_found": 1, "changing_acts": [{"id": "BOE-A-2026-1", "rules": 1}], "gaps": [gap],
         }
         return record
@@ -276,7 +276,7 @@ class Kit(unittest.TestCase):
                           *(f"## {where.partition(' ')[0]}\n\n### {where}\n{words}\n" for where, words in rules)])
         (self.case / "sources").mkdir(parents=True, exist_ok=True)
         (self.case / "sources/eu.md").write_text(body, encoding="utf-8")
-        record = {"path": "sources/eu.md", "kind": "comparison", "id": "32031R0045", "jurisdiction": "eu", "article": article, "today": "20340101", "edition": EDITION, "events": {"sold": "20330901"}, "act_status": {}, "decision": "choose", "notes": [], "rules_found": len(rules), "gaps": []}
+        record = {"path": "sources/eu.md", "kind": "comparison", "id": "32031R0045", "jurisdiction": "eu", "article": article, "today": "20340101", "edition": edition("eu"), "events": {"sold": "20330901"}, "act_status": {}, "decision": "choose", "notes": [], "rules_found": len(rules), "gaps": []}
         return kit.describe(self.case, record, {})
 
     def test_a_day_in_a_list_is_shown_with_its_opening_words(self) -> None:

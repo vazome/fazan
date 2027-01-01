@@ -230,6 +230,25 @@ def _row(tr: Any) -> str:
     return f"| {' | '.join(cells)} |" if len(cells) > 1 and any(cells) else "".join(cells)
 
 
+_EFFECTS = re.compile(rf"\bcon efectos (?:de|desde)(?: el)?(?: d[ií]a)? (?P<day>{_law.DAY})", re.I)
+
+
+def _effects(version: Any) -> list[str]:
+    """The days from which BOE's notes say that parts of this wording have effect, where they are not its own day.
+
+    A note of class noDesde20120901 stands above the wording until that day: "esta última actualización del apartado 1 surte efectos desde el
+    1 de septiembre de 2012". A note below it says so of each change, with the act that made it: only those of this wording's own act count."""
+    days = []
+    for note in version.iter("{*}blockquote"):
+        if until := re.fullmatch(r"noDesde((?:19|20)\d{6})", note.get("class") or ""):
+            days.append(until[1])
+        for line in note.iter("{*}p"):
+            words = " ".join("".join(line.itertext()).split())
+            if (found := _EFFECTS.search(words)) and re.search(rf"\b{re.escape(version.get('id_norma') or '-')}(?!\d)", words):
+                days += _law.dates_in(found["day"])[:1]
+    return sorted({d for d in days if d != version.get("fecha_vigencia")})
+
+
 def _extract_boe_xml(
     xml_bytes: bytes,
     *,
@@ -270,6 +289,7 @@ def _extract_boe_xml(
         if act_starts and any("" < (v.get("fecha_vigencia") or "") <= cutoff for v in vers):
             notes = [f"act as a whole starts {act_starts}, BOE starts this provision earlier"]
 
+        marked: dict[int, str] = {}  # which of several wordings printed for one day is in doubt, and why
         removed = _boe_removed_from(b, vers, act_versions)
         if removed == ("", "") and cutoff < _law._today8():
             counts["undated"] += 1
@@ -328,14 +348,27 @@ def _extract_boe_xml(
                 notes.append(f"CHECK: newer wording published {newer[-1].get('fecha_publicacion')} has no effective date in BOE data")
                 # Two decrees of one day that start on two days make one wording without a date. The older one alone would pass for the law of this day.
                 chosen = [*chosen, newer[-1]]
-            if newer or not chosen[0].get("fecha_vigencia"):
+            elif (now := chosen[0]) in started:
+                # One day is given for a whole wording, and a part of it can have effect later, or had it before: VAT of 21 % stands in a
+                # wording of 15 July 2012, and was owed from 1 September. Both wordings are printed, or the wrong one would pass for the law.
+                before = [v for v in started if v is not now]
+                if late := [d for d in _effects(now) if d > cutoff]:
+                    if before:
+                        marked[0] = f"CHECK: the next wording had replaced it, but a part of that has effect only from {late[0]}"
+                    marked[len(before[-1:])] = f"CHECK: a part of this wording has effect only from {late[0]}, see BOE's note on it"
+                    chosen = [*before[-1:], now]
+                elif early := next(((v, d) for v in upcoming for d in _effects(v) if d <= cutoff), None):
+                    marked[0] = f"CHECK: a part of the next wording had effect already from {early[1]}"
+                    marked[1] = f"CHECK: BOE starts this wording on {early[0].get('fecha_vigencia')}, and a part of it had effect already from {early[1]}, see BOE's note on it"
+                    chosen = [now, early[0]]
+            if newer or marked or not chosen[0].get("fecha_vigencia"):
                 counts["undated"] += 1
 
         counts["included"] += 1
-        for v in chosen:
+        for n, v in enumerate(chosen):
             fv = v.get("fecha_vigencia") or ""
             norma = v.get("id_norma") or ""
-            meta_bits = list(notes) if v is chosen[0] or all_versions else []
+            meta_bits = [*(notes if n == 0 or all_versions else []), *([marked[n]] if n in marked else [])]
             # BOE leaves annulled words in the article and says so only in a note.
             if any(judgments(" ".join("".join(n.itertext()).split())) for n in v.iter("{*}blockquote") if n.get("class") != "sangrado"):
                 meta_bits.append(f"{ANNULLED} or limited by a court, see the BOE note below")
