@@ -80,6 +80,20 @@ class Judgments(unittest.TestCase):
     def test_no_number_is_taken_twice(self) -> None:
         self.assertEqual(len(cited.judgments("ECLI:EU:C:2020:559, C-311/18; STC 1/2000")), 3)
 
+    def test_which_act_an_article_belongs_to(self) -> None:
+        def read(text: str) -> list[tuple[str, str]]:
+            return [(c.article, (c.act.id or c.act.number) if c.act and not c.guessed else "?") for c in cited.laws(text) if c.article]
+
+        self.assertEqual(read("LAU, art. 9, y Ley 5/2000, art. 3"), [("9", "BOE-A-1994-26003"), ("3", "Ley 5/2000")])
+        self.assertEqual(read("El artículo 5 lo dice, y el artículo 9 de la LAU también."), [("5", "?"), ("9", "BOE-A-1994-26003")])
+        self.assertEqual(len(cited.acts("la Ley Orgánica de Protección de Datos Personales y garantía de los derechos digitales")), 1, "a name inside a longer name is no second law")
+        alone = [c for c in cited.laws("La LAU regula esto. El artículo 9 de la LAU dice cuánto. Véase la Ley 5/2000.") if not c.article]
+        self.assertEqual([c.act.words for c in alone], ["Ley 5/2000"], "a law that is cited with an article is not named again")
+
+    def test_a_number_that_looks_like_a_year(self) -> None:
+        self.assertEqual(cited.celex("R", "1987", "2006"), "32006R1987")
+        self.assertEqual(cited.celex("R", "2016", "1999"), "32016R1999")
+
 
 if __name__ == "__main__":
     unittest.main()

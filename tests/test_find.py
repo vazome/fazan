@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from fazan import find, kit, law
+from fazan import audit, find, kit, law
 from fazan._http import EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, Call, write_artifact
 
 TITLES = [
@@ -47,6 +47,11 @@ Indemnización del farero por la vivienda.
 ### a4 — Artículo 4 [vigente desde 20050101; norma BOE-A-2004-9]
 (Derogado)
 """
+FAROS += """
+### a5 — Artículo 5 [REMOVED since 20130101, NOT IN FORCE; vigente desde 19900101; norma BOE-A-1990-1]
+Artículo 5. Noche del farero.
+Indemnización del farero por cada noche fuera de la vivienda.
+"""
 PUERTOS = """
 ### a1 — Artículo 1 [vigente desde 19920101; norma BOE-A-1992-3]
 Artículo 1. Barcos.
@@ -66,6 +71,17 @@ class Ranking(unittest.TestCase):
         self.assertEqual(find.rank_titles(TITLES, "puertos", "")[0][1], "BOE-A-1992-3", "the shorter title is more about the word")
         two = [{"id": "BOE-A-1999-1", "titulo": "Ley de Puertos de Aragón"}, {"id": "BOE-A-1999-2", "titulo": "Ley de Puertos de Galicia"}]
         self.assertEqual(find.rank_titles(two, "puertos", "barcos en Galicia")[0][1], "BOE-A-1999-2", "words of the question decide between two")
+
+
+    def test_a_heading_counts_more_and_a_better_title_too(self) -> None:
+        one = lambda heading, *lines: [audit.Wording([heading, *lines], "", "19900101")]  # noqa: E731
+        act = audit.Law("BOE-A-1990-1", "Ley", {"a1\tArtículo 1": one("Artículo 1. Luces.", "Barcos y boyas."), "a2\tArtículo 2": one("Artículo 2. Barcos.", "Luces y boyas.")})
+        self.assertEqual([h.key for h in find.rank_articles([act], "barcos", "20200101", {})], ["a2", "a1"])
+        other = audit.Law("BOE-A-1992-3", "Ley", {"a7\tArtículo 7": one("Artículo 7. Barcos.", "Luces y boyas.")})
+        for better in ("BOE-A-1990-1", "BOE-A-1992-3"):
+            self.assertEqual(find.rank_articles([act, other], "barcos", "20200101", {"BOE-A-1990-1": 0.6, "BOE-A-1992-3": 0.6, better: 1.0})[0].act, better)
+        self.assertEqual(find.rank_articles([act], "sobre la ley de los", "20200101", {}), [], "such words stand everywhere")
+        self.assertEqual(find.stems("sobre la ley de los faros"), ["faro"])
 
 
 class Command(unittest.TestCase):
@@ -104,6 +120,7 @@ class Command(unittest.TestCase):
         later = self.call("indemnización farero vivienda noche", "--title", "faros señales", "--on", "2026-05-05")[1]
         self.assertIn("nueve euros", later)
         self.assertNotIn("a4 ", later, "it is repealed")
+        self.assertNotIn("a5 ", later, "it was removed, though its words are still printed")
         self.assertNotRegex(later, r"\d\. BOE-A-1990-1 (?:pr|tii)", "headings and the preamble decide nothing")
 
     def test_laws_that_were_not_read_are_told(self) -> None:

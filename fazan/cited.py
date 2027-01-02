@@ -205,7 +205,6 @@ def laws(text: str, known: dict[str, str] | None = None) -> list[Cited]:
     named = acts(text, known)
     places = [p for p in _provisions(text) if not any(a.start <= p[0] < a.end for a in named)]
     out: list[Cited] = []
-    used: set[int] = set()
     for n, (start, end, listed) in enumerate(places):
         following = places[n + 1][0] if n + 1 < len(places) else len(text)
         stop = _ENDS.search(text, end)
@@ -222,13 +221,11 @@ def laws(text: str, known: dict[str, str] | None = None) -> list[Cited]:
         act, guessed = after or close, False
         if not act:
             act, guessed = next((a for a in reversed(named) if a.end <= start), None), True
-        if act:
-            used.add(act.start)
         last = act.end if after and act else end
         out += [Cited(start, max(end, last), " ".join(text[start : max(end, last)].split()), act, article, paragraph, guessed) for article, paragraph in listed]
     seen = {(c.act.id or c.act.number) for c in out if c.act}
     for act in named:
-        if act.start not in used and (act.id or act.number) not in seen:
+        if (act.id or act.number) not in seen:
             seen.add(act.id or act.number)
             out.append(Cited(act.start, act.end, act.words, act))
     return sorted(out, key=lambda c: (c.start, c.article))
