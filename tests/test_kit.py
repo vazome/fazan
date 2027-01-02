@@ -132,6 +132,7 @@ class Kit(unittest.TestCase):
         self.assertEqual(code, EXIT_USAGE)
         self.assertIn("fazan search", err)
 
+    @mock.patch("fazan._http.time.sleep", new=lambda seconds: None)  # the pause before a second try
     def test_a_comparison_shows_words_rules_and_open_points_of_every_date(self) -> None:
         self.run_kit("new", self.case, "order=2025-12-02", "reply=2026-08-11")
         done = Call([self.store()])
@@ -144,6 +145,7 @@ class Kit(unittest.TestCase):
             self.assertIn(wanted, out)
         self.assertIn(f"line {(self.case / 'sources' / NAME).read_text().splitlines().index('### dtprimera — Disposición transitoria primera [vigente desde 20260802; norma BOE-A-2026-1]') + 1}:", out)
 
+    @mock.patch("fazan._http.time.sleep", new=lambda seconds: None)  # the pause before a second try
     def test_many_articles_start_with_a_table_and_fit_on_the_screen(self) -> None:
         self.run_kit("new", self.case, "order=2025-12-02", "reply=2026-08-11")
         record = self.store()
@@ -164,6 +166,7 @@ class Kit(unittest.TestCase):
         self.assertLess(len(out), 14000)
         self.assertIn("FAILED: no article '99'", out.split("===")[0])
 
+    @mock.patch("fazan._http.time.sleep", new=lambda seconds: None)  # the pause before a second try
     def test_a_comparison_never_takes_the_place_of_another(self) -> None:
         """An agent searched compared.txt for the words of the first law, and the second comparison had written another law there."""
         self.run_kit("new", self.case, "order=2025-12-02")

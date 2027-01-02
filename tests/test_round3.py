@@ -195,6 +195,7 @@ class TestRound3(Case):
             self.assertEqual(_law.pdf_text(b"%PDF-1.4 x"), "")
         self.assertIn("broken xref", err.getvalue())
 
+    @mock.patch("fazan._http.time.sleep", new=lambda seconds: None)  # the pause before a second try
     def test_unreadable_earlier_eu_amendment_is_told(self) -> None:
         def rules(celex: str, *_: object, **__: object) -> tuple[list[str], dict[str, bool], list[str]]:
             return (["### x Article 9\nEntry into force"], {}, []) if celex == "32012R1215" else ([], {f"{celex}: any wording at all": True}, [])  # the flag decides, not the words
@@ -313,6 +314,7 @@ class TestRound3(Case):
             mock.patch("fazan.eu._eu_consolidated_versions", side_effect=lambda c: versions.get(c, [])),
             mock.patch("fazan.eu._eu_act_status", return_value=("in_force", "", "2011-12-13")),
             mock.patch("fazan.eu._eu_corrigenda", return_value=[]),
+            mock.patch("fazan.eu._eu_page", return_value=None),
             mock.patch("fazan.eu._eu_amended", side_effect=lambda c, until="": c in versions and c != "32011L0092"),
             mock.patch("fazan.eu_applicable._eu_changing_acts", return_value=[{"c": c, "p": "x_amends_x", "entry": "2014-05-15", "earlier": "yes"} for c in changing]),
             mock.patch("fazan.eu._eu_text", side_effect=lambda c, *_: texts.get(c)),
@@ -842,6 +844,7 @@ class TestRound3(Case):
         for answer in (f'"{NEW}" [one]({one}), [two]({two}).', f'"{NEW}" [two]({two}), which replaced [one]({one}).', f'As [one]({one}) shows, "{NEW}" [two]({two}).', f'"{NEW}"\n\n## [two]({two})', f'"{NEW}". Both [one]({one}) and [two]({two}) speak of it.'):
             self.assertNotIn("the link beside them", self.problems(answer, {}), answer)
 
+    @mock.patch("fazan._http.time.sleep", new=lambda seconds: None)  # the pause before a second try
     def test_french_dates_and_dates_only_english_gives_away(self) -> None:
         self.assertEqual(_law.dates_in("à partir du 1\ner\njanvier 2022 et le 1.º de enero de 2020"), ["20200101", "20220101"])
         self.assertEqual(_law.dates_in("5 personas de 2020"), [])
