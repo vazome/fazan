@@ -57,7 +57,7 @@ def tidy(text: str) -> str:
     """An EU text as it is printed: without the marks of its editors, which cut sentences into pieces, and each point on the line of its
     number. For the screen only: the check of quotations passes over both, and the saved file keeps them."""
     out: list[str] = []
-    marked = True  # a mark stood before this line
+    marked = False  # a mark stood before this line
     for line in text.splitlines():
         words = " ".join(_MARK.sub(" ", line).split())
         if not words:

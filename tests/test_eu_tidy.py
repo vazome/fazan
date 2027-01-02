@@ -48,6 +48,9 @@ class Tidy(unittest.TestCase):
         letters = lambda text: quotes.flat(text).replace(" ", "")  # noqa: E731
         self.assertEqual(letters(tidy(MARKED)), letters(MARKED))
 
+    def test_a_mark_before_a_new_point_joins_nothing(self) -> None:
+        self.assertEqual(tidy("Use of cards\n▼M6\nEvery driver has one:\n►M6\na) in the lorry;\n◄"), "Use of cards\nEvery driver has one:\na) in the lorry;")
+
     def test_a_text_without_marks_keeps_its_lines(self) -> None:
         plain = "Article 1\nSubject\nThis Regulation gives rights\nto passengers of trams.\nIt ends here."
         self.assertEqual(tidy(plain), plain)
