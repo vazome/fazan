@@ -367,7 +367,8 @@ class Kit(unittest.TestCase):
             listed = (self.case / "compared.txt").read_text(encoding="utf-8")
             self.assertNotIn("===", listed)
             self.assertNotIn("un mes", listed)
-            self.assertEqual([line.partition(", in ")[2].partition(". Dates:")[0] for line in listed.splitlines()[1:]], [str(failed), str(first), str(second)])
+            self.assertEqual([line.partition(", in ")[2].partition(". Dates:")[0] for line in listed.splitlines()[1:]],
+                             [file.as_posix() for file in (failed, first, second)])
             (self.case / "case.toml").write_text("[events]\norder = 2025-12-03\n", encoding="utf-8")
             answers["1"] = Call([{**record, "article": "1"}])
             other = saved(self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "1")[1])

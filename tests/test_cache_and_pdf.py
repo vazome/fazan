@@ -15,10 +15,18 @@ from unittest import mock
 
 import httpx
 
-from fazan import _http, archive, pdf_extract, stats
+from fazan import _http, archive, pdf_extract, recheck, stats
 
 
 class CacheTest(unittest.TestCase):
+    def test_recheck_reads_utf8_from_the_child_regardless_of_the_system_encoding(self) -> None:
+        run = subprocess.run
+        words = "Artículo — 法"
+        script = f"import sys; sys.stdout.buffer.write({json.dumps({'title': words}, ensure_ascii=False).encode()!r})"
+        with mock.patch.object(subprocess, "_text_encoding", return_value="cp1252"), \
+             mock.patch.object(recheck.subprocess, "run", side_effect=lambda _, **how: run([sys.executable, "-c", script], **how)):
+            self.assertEqual(recheck._fetch_again(["law", "boe", "text"], ".").records, [{"title": words}])
+
     def test_cache_hit_keeps_the_original_retrieval_time(self) -> None:
         client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=b"x")))
         with tempfile.TemporaryDirectory() as tmp, \
