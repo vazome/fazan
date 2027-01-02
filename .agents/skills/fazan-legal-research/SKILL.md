@@ -1,6 +1,6 @@
 ---
 name: fazan-legal-research
-description: "Official law with dates, read by program: what a law said on a day, which wording or transitional rule governs a case, deadlines, and whether the citations of a letter, brief or AI answer are right (laws and judgments). Use it before the web. For a plain question this is all you need: run `fazan compare LAW ARTICLE... LAW ARTICLE... signed=2015-06-01 paid=2024-03-01` once, with all laws and dates (BOE-A-1994-26003 9 10, 32011L0083 9, ukpga/2015/15 9, de/bgb 573; no article: from when it applies). It prints the words on each date and the rules that say which date counts. Number unknown: `fazan search WORDS` (Spain), `--eu`, `--in de`. Another country, court or treaty: `fazan sources find \"Finland\"`. Before you answer: `fazan quotes \"the sentence\"`. A text to check: `fazan audit letter.md signed=2019-02-10`. Load this skill for somebody's own case, for a draft, or when a command fails."
+description: "Official law with dates, read by program: what a law said on a day, which wording or transitional rule governs a case, deadlines, and whether the citations of a letter, brief or AI answer are right (laws and judgments). Use it before the web. For a plain question this is all you need: run `fazan compare LAW ARTICLE... LAW ARTICLE... signed=2015-06-01 paid=2024-03-01` once, with all laws and dates (BOE-A-1994-26003 9 10, 32011L0083 9, ukpga/2015/15 9, de/bgb 573; no article: from when it applies). It prints the words on each date and the rules that say which date counts. Number unknown: `fazan search WORDS` (Spain), `--eu`, `--in de`. Another country, court or treaty: `fazan sources find \"Finland\"`. Before you answer: `fazan quotes \"the sentence\"`. A text to check: `fazan audit letter.md signed=2019-02-10`. A list of rules, which changed or will change: `fazan watch list.txt --since 2026-01-01`. Load this skill for somebody's own case, for a draft, or when a command fails."
 license: MIT
 metadata:
   source: https://github.com/vazome/fazan
@@ -14,6 +14,7 @@ compatibility: Requires the fazan command (https://github.com/vazome/fazan#insta
 **Choose first:**
 
 - **A text to check** (a draft, a letter, the other side's brief, a contract, an answer of a model): `fazan audit FILE signed=2019-02-10 filed=2026-11-03`, with the days of the case that count. See "A text to check" below.
+- **A list of rules** (a compliance register, the laws of a contract or of a template): which changed, were repealed or will change: `fazan watch FILE --since 2026-01-01`. See "A list of rules" below.
 - **Somebody will act on the answer**, such as the user's own case, money, housing, a penalty, a court: read [references/case.md](references/case.md) now and follow it. It ends in an `answer.md` that `fazan check` compares with the sources.
 - **A plain question:** this page is enough. It needs no case folder, no `--help` and no other file.
 
@@ -38,6 +39,8 @@ fazan sources find "Germany"               # the command for any other law, cour
 - `EXACT`: the words are right. Read the law around them for a condition that the letter leaves out.
 - `NOT CHECKED`: say so, or name the law (`--act "the Act=ukpga/1988/50"`) and run it again. A judgment that no source here has is never called right or invented.
 - What the text does not cite, and whether a rule fits the facts, is not in its count.
+
+**A list of rules.** `fazan watch` reads one provision a line, by number or as people write it ("Ley General Tributaria, art. 66", "GDPR, Article 30(5)"), a hundred in one call. It prints one line for each that is not the same, with the day, the amending act and the changed words. **That is the result: do not look the rules up again one by one.** `NOT READ`: give the number of that act (`fazan search`) and run it again. `NOT CERTAIN`: read that amending act. Coming changes are looked for in Spanish and EU acts only.
 
 **Also:**
 

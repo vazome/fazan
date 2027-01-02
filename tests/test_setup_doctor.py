@@ -53,7 +53,7 @@ class TestSetup(Home):
         self.assertEqual(self.run_kit("setup")[0], EXIT_OK)
         for place in (".agents", ".claude"):
             found = sorted(p.name for p in (self.home / place / "skills").iterdir())
-            self.assertEqual(found, ["fazan-check-text", "fazan-legal-research", "fazan-legal-sources", "fazan-web-archives"])
+            self.assertEqual(found, ["fazan-legal-research", "fazan-legal-sources", "fazan-web-archives"])
             for name in found:  # the name inside must be the name of the folder
                 self.assertIn(f"\nname: {name}\n", (self.home / place / "skills" / name / "SKILL.md").read_text())
         self.assertEqual({state for _, state, *_ in doctor._instructions()}, {"OK"})

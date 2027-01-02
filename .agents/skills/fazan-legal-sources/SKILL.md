@@ -17,6 +17,7 @@ Files land in `./sources`. Ask several sources in one go: the commands can run s
 |---|---|
 | The words of a law on a date, and from when it applies | `fazan compare BOE-A-1994-26003 9 32011L0083 9 signed=2015-06-01` (several laws and dates in one call; no folder needed) |
 | Whether the citations of a text are right | `fazan audit letter.md signed=2019-02-10` |
+| Which rules of a list changed, or will change | `fazan watch list.txt --since 2026-01-01` |
 | The number of a law | `fazan search <words of its title>` (Spain), `--eu`, `--in de` |
 | A whole act or one article of today | `fazan law boe text <BOE-ID> --article 9,10`, `fazan law eu text <CELEX> --article 9 --as-of <today> --lang ENG`, `fazan law uk text ukpga/2015/15 --article 9` |
 | EU judgments, proposals, notices | `fazan law eu search "<words>" --sector 6` (`3`: laws, `all`: also proposals and notices), then `fazan law eu text <CELEX>` |
