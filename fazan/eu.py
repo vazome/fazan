@@ -193,7 +193,7 @@ def _eu_act_status(celex: str, iso_cutoff: str) -> tuple[str, str, str]:
   OPTIONAL {{ ?w cdm:resource_legal_date_entry-into-force ?entry }}
   OPTIONAL {{ ?w cdm:resource_legal_date_end-of-validity ?end }}
 }} LIMIT 200"""
-    _, rows = _cellar_sparql(q, ttl_s=FRESH_S)
+    rows = run_memo(("dates", celex), lambda: _cellar_sparql(q, ttl_s=FRESH_S)[1])
     # CELLAR writes 1001-01-01 for a date it does not know.
     dates = {k: sorted({r[k] for r in rows if r.get(k, "") > "1900"}) for k in ("doc", "entry", "end")}
     doc = dates["doc"][0] if dates["doc"] else ""
@@ -221,7 +221,7 @@ def _eu_amending(celex: str, until: str) -> list[str] | None:
   ?o cdm:resource_legal_amends_resource_legal ?w ; cdm:resource_legal_id_celex ?c .
   OPTIONAL {{ ?o cdm:work_date_document ?d }} OPTIONAL {{ ?o cdm:resource_legal_date_entry-into-force ?entry }} }} LIMIT 500"""
     try:
-        rows = _cellar_sparql(q, ttl_s=FRESH_S)[1]
+        rows = run_memo(("amended by, with its days", celex), lambda: _cellar_sparql(q, ttl_s=FRESH_S)[1])
     except SystemExit:
         return None
     return sorted({r["c"] for r in rows if "R(" not in r.get("c", "R(") and (r.get("entry") or r.get("d") or "")[:10] <= until})
@@ -332,7 +332,7 @@ def _eu_corrigenda(base_celex: str, consolidated_on: str, text: str) -> list[dic
 
     A consolidated text can include a corrigendum newer than its own date. It then names it with its OJ date.
     """
-    found = _eu_languages([f"{base_celex}R({n:02d})" for n in range(1, 100)])
+    found = run_memo(("corrigenda", base_celex), lambda: _eu_languages([f"{base_celex}R({n:02d})" for n in range(1, 100)]))
     if found is None:
         return None
     return [
@@ -492,8 +492,11 @@ def _eu_ask(celex: str, base_celex: str, dated: str, lang3: str) -> tuple[tuple[
 
 
 def _eu_text(celex: str, base: str, dated: str, lang: str) -> str | None:
-    doc = _eu_page(celex, base, dated, lang)
-    return None if doc is None else _eu_lines(doc)
+    def read() -> str | None:
+        doc = _eu_page(celex, base, dated, lang)
+        return None if doc is None else _eu_lines(doc)
+
+    return run_memo(("eu text", celex, base, dated, lang.upper()), read)  # the annexes of some acts make it megabytes long
 
 
 def _eu_page(celex: str, base: str, dated: str, lang: str) -> Any | None:

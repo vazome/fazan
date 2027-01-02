@@ -31,7 +31,7 @@ class Protocol(unittest.TestCase):
         self.assertIsNone(mcp.answer({"jsonrpc": "2.0", "method": "notifications/initialized"}, HERE))
 
     def test_each_tool_is_a_command_that_exists(self) -> None:
-        calls = {"check_citations": {"text": "x"}, "law_on_dates": {"provisions": ["BOE-A-1994-26003 9"]}, "find_law": {"words": "arrendamientos"}}
+        calls = {"check_citations": {"text": "x"}, "law_on_dates": {"provisions": ["BOE-A-1994-26003 9"]}, "find_law": {"words": "arrendamientos"}, "what_changed": {"rules": ["LAU, art. 9"]}}
         self.assertEqual({t["name"] for t in ask("tools/list")["result"]["tools"]}, set(calls))
         for name, given in calls.items():
             words, _ = mcp.command(name, given)
@@ -46,16 +46,19 @@ class Protocol(unittest.TestCase):
         self.assertEqual(mcp.command("find_law", {"words": "consumer rights", "place": "EU"})[0], ["search", "--eu", "consumer", "rights"])
         self.assertEqual(mcp.command("find_law", {"words": "Mietrecht", "place": "de"})[0], ["search", "--in", "de", "Mietrecht"])
 
+    def test_a_list_goes_to_the_standard_input(self) -> None:
+        self.assertEqual(mcp.command("what_changed", {"rules": ["LAU, art. 9", "GDPR\n30(5)"], "since": "2026-01-01"}), (["watch", "-", "--since", "2026-01-01"], "LAU, art. 9\nGDPR 30(5)"))
+
     def test_a_call_that_is_wrong_is_told_and_not_run(self) -> None:
         with mock.patch.object(subprocess, "run", side_effect=AssertionError("nothing may run")):
-            for name, given in [("check_citations", {}), ("check_citations", {"text": "x", "file": "y"}), ("check_citations", {"file": "--folder=/etc"}), ("law_on_dates", {"provisions": ["--case=/etc"]}), ("law_on_dates", {"provisions": ["BOE-A-1994-26003 9 --case /etc"]}), ("law_on_dates", {}), ("find_law", {}), ("rm", {})]:
+            for name, given in [("check_citations", {}), ("check_citations", {"text": "x", "file": "y"}), ("check_citations", {"file": "--folder=/etc"}), ("law_on_dates", {"provisions": ["--case=/etc"]}), ("law_on_dates", {"provisions": ["BOE-A-1994-26003 9 --case /etc"]}), ("law_on_dates", {}), ("find_law", {}), ("what_changed", {}), ("what_changed", {"rules": ["LAU 9"], "since": "--sources=/etc"}), ("rm", {})]:
                 self.assertTrue(ask("tools/call", name=name, arguments=given)["result"]["isError"], (name, given))
 
     def test_a_fault_in_the_text_is_an_answer_and_a_dead_site_an_error(self) -> None:
-        for code, wrong in {kit.EXIT_OK: False, kit.EXIT_BLOCKED: False, kit.EXIT_USAGE: True}.items():
-            with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], code, "1 wrong", "why")):
+        for code, said, wrong, why in ((kit.EXIT_OK, "all right", False, False), (kit.EXIT_BLOCKED, "1 wrong", False, False), (kit.EXIT_UPSTREAM, "one law read", False, True), (kit.EXIT_USAGE, "", True, True)):
+            with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], code, said, "why")):
                 told = ask("tools/call", name="check_citations", arguments={"text": "x"})["result"]
-            self.assertEqual((told["isError"], "why" in told["content"][0]["text"]), (wrong, wrong), code)
+            self.assertEqual((told["isError"], "why" in told["content"][0]["text"]), (wrong, why), code)
 
     def test_lines_in_and_lines_out(self) -> None:
         given = "\n".join(['{"jsonrpc": "2.0", "id": 1, "method": "ping"}', "", "no json", "[]", '{"jsonrpc": "2.0", "method": "notifications/initialized"}', '{"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": null}']) + "\n"

@@ -165,6 +165,45 @@ fazan recheck
 
 `fazan recheck` re-downloads every cited online source, recomputes saved `fazan deadline` calculations, re-checks any required `review.md`, and reports what changed. For a brand-new question, always start a fresh case folder rather than reusing old files.
 
+### Watch a list of laws
+
+Keep the laws you rely on in a text file: one on each line, the act and then its article. A paragraph can stand behind it, and `#` starts a comment.
+
+```text
+# Our register
+BOE-A-1994-26003 99
+BOE-A-2000-15060 9
+BOE-A-1992-28740 34
+32016R0679 30(5)   # records of processing
+32019L0771 7
+```
+
+```bash
+fazan watch register.txt --since 2026-01-01
+```
+
+```text
+BOE-A-1994-26003 99  NO SUCH ARTICLE; nearest: Artículo 51, Artículo 50, Artículo 49, Artículo 48
+BOE-A-1992-28740 34  REPEALED already on 2026-01-01, since 2021-07-01 by BOE-A-2021-6872
+32016R0679 30(5)     WILL CHANGE 2027-01-18 by 32026R2835: -"250 persons" +"1 000 persons" ; -"9" +"35, in particular with regard to the cases referred to in..." ; -"Article 10" +"paragraphs 1 and 2 of this Article shall only apply to the..." ; and 4 more places
+32019L0771 7         CHANGED 2026-07-31 by 32024L1799: +", repairability"
+5 rules since 2026-01-01: 1 the same words (as the official sites stood today), 1 changed, 1 will change, 1 repealed, 1 not found in its act
+Texts: sources/
+```
+
+`-"..."` went, `+"..."` came. Only laws that need reading get a line; the last line counts all of them. Without `--since` it looks one year back. You can also name the laws in the command: `fazan watch 32016R0679 "30(5)" 32`.
+
+| A line says | What to do |
+|---|---|
+| `CHANGED ... elsewhere in the article` | The paragraph you named has the same words. Another part of the article changed |
+| `NOT CERTAIN`, `MAY CHANGE`, `CORRIGENDUM`, `CORRECTION OF ERRORS` | Fazan found something it cannot judge. Read the act it names |
+| `NOT YET APPLIED IN FULL` | The words are printed, and a part of them starts on a later day |
+| `NOT READ` | Nothing is known about this law. Ask again, or read it on the official site |
+
+Changes to come are looked for in Spanish and EU acts only. The orders of an EU act that amends another are read in its English text, and a day with exceptions is called open. An official site can be some days behind: a change it does not show yet is not seen here either.
+
+It ends with exit code `0` when there is nothing to read and `1` when there is. A higher code means that a law could not be read, and the other lines still hold. `--json` prints the same for programs.
+
 ### Configure optional API keys
 
 Most statutes and court judgments need no keys. Free keys are needed for trademark registers, the laws and the ordinary courts of France (both on PISTE), the laws of Chile and New York, searching lower US federal courts, US Census, BEA and FRED figures, higher daily limits at the US BLS, and saving web pages to the Wayback Machine.
@@ -205,7 +244,7 @@ A command that saves a file ends with one line of JSON: the path, the state of t
 | Code | Meaning |
 |---|---|
 | `0` | Success (`QUOTATIONS MATCH`, or `fazan doctor` passed all required checks) |
-| `1` | Blocked, changed on recheck, or required item missing in `fazan doctor` |
+| `1` | Blocked, changed on recheck, something to read in `fazan watch`, or required item missing in `fazan doctor` |
 | `2` | Invalid arguments or usage |
 | `3` | Official source answered, no matching record or translation found |
 | `4` | Network failure, rate limit, upstream error, or manual-only source |
@@ -217,6 +256,7 @@ A command that saves a file ends with one line of JSON: the path, the state of t
 | Command | Purpose |
 |---|---|
 | `fazan new`, `search`, `compare`, `deadline`, `check`, `review`, `recheck` | Run a case from start to finish (including deadline counting and second-reader checks) |
+| `fazan watch` | Which laws of a list changed since a day, were repealed, or will change |
 | `fazan setup`, `fazan doctor` | Link agent skills; check dependencies, network access, and optional keys (`--json` supported) |
 | `fazan law` | Search and download legislation and judgments |
 | `fazan law trademark` | Check trademark registers (EU, EU countries in TMview, Spain, France/WIPO, US single records; UK and WIPO in a browser) |

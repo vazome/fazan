@@ -54,6 +54,19 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "what_changed",
+        "title": "Which rules of a list changed",
+        "description": "For a list of provisions: which got other words since a day, which were repealed, and which will change on a coming day by an act that is already published (coming changes: Spain and EU). One line for each with the day and the amending act, and the count of those that stayed the same. Takes a hundred rules in one call.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "rules": {"type": "array", "items": {"type": "string"}, "minItems": 1, "description": 'One provision each, by number or as people write it: ["BOE-A-1994-26003 9", "Ley General Tributaria, art. 66", "GDPR, Article 30(5)"]'},
+                "since": {"type": "string", "pattern": r"^\d{4}-\d\d-\d\d$", "description": "Compare today with this day. One year back when left out"},
+            },
+            "required": ["rules"],
+        },
+    },
+    {
         "name": "find_law",
         "title": "Find the number of a law",
         "description": "The official number of a law by words of its title. law_on_dates needs that number.",
@@ -81,7 +94,7 @@ def command(name: str, given: dict[str, Any]) -> tuple[list[str], str | None]:
     laws = [part for law in map(str, given.get("provisions") or []) for part in law.split()]
     titles = str(given.get("words") or "").split()
     place = str(given.get("place") or "es").lower()
-    if any(w.startswith("-") for w in [*laws, *titles, *days, place, str(given.get("file") or "")]):
+    if any(w.startswith("-") for w in [*laws, *titles, *days, place, str(given.get("file") or ""), str(given.get("since") or "")]):
         raise Wrong("no word can begin with a hyphen")  # it would be taken for an option
     if name == "check_citations":
         if bool(given.get("text")) == bool(given.get("file")):
@@ -92,6 +105,11 @@ def command(name: str, given: dict[str, Any]) -> tuple[list[str], str | None]:
         if not laws:
             raise Wrong("name at least one law")
         return ["compare", *laws, *days], None
+    if name == "what_changed":
+        rules = [" ".join(str(rule).split()) for rule in given.get("rules") or []]
+        if not rules:
+            raise Wrong("name at least one rule")
+        return ["watch", "-", *(["--since", str(given["since"])] if given.get("since") else [])], "\n".join(rules)
     if name == "find_law":
         if not titles:
             raise Wrong("give words of its title")
@@ -110,8 +128,8 @@ def run(name: str, given: dict[str, Any], folder: Path) -> dict[str, Any]:
     except subprocess.TimeoutExpired:
         return _said(f"an official site did not answer within {WAIT_S} seconds: try again, or ask for fewer laws", True)
     out = done.stdout.strip()
-    bad = done.returncode not in (EXIT_OK, EXIT_BLOCKED) or not out
-    return _said("\n\n".join(part for part in (out, done.stderr.strip()[-3000:] if bad else "") if part), bad)
+    short = done.returncode not in (EXIT_OK, EXIT_BLOCKED)  # one of several laws could not be read: the others are an answer all the same
+    return _said("\n\n".join(part for part in (out, done.stderr.strip()[-3000:] if short else "") if part), not out)
 
 
 def _said(text: str, wrong: bool) -> dict[str, Any]:

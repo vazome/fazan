@@ -691,7 +691,7 @@ def _other_name(j: cited.Judgment, there: str) -> str:
 # ---------------- the whole ----------------
 
 
-def _number(act: cited.Act, text: str, run: Run) -> tuple[str, str]:
+def number_of(act: cited.Act, text: str, run: Run) -> tuple[str, str]:
     """(number of a Spanish act in the BOE, or "" and why) for "Ley 29/1994". Regions count their laws too, so the words behind it decide."""
     kind, _, number = act.number.rpartition(" ")
     if len(number.partition("/")[2]) == 2:
@@ -702,13 +702,13 @@ def _number(act: cited.Act, text: str, run: Run) -> tuple[str, str]:
     plain = lambda s: cited.plain(s).replace("-", " ")  # noqa: E731
     same = [r for r in got.records if plain(r["titulo"]).startswith(plain(f"{kind} {number}"))]
     if len(same) > 1:
-        words = lambda s: set(re.findall(r"[^\W\d_]{4,}|\b\d{1,2}(?= de )", plain(s)))  # noqa: E731
-        beside = words(text[act.end : act.end + 200])
-        score = {r["id"]: len(beside & words(r["titulo"].partition(number)[2])) for r in same}
-        most = max(score.values())
-        best = [r for r in same if score[r["id"]] == most]
-        state = [r for r in best if r["id"].startswith("BOE-A") and not re.search(r"Comunidad|Catalu|Andaluc|Galicia|Arag|Canari|Balear|Navarra|Euskadi|Pa[ií]s Vasco|Valencia|Castilla|Extremadura|Asturias|Cantabria|Rioja|Murcia|Madrid|Generalitat|Illes", r["titulo"])]
-        same = best if len(best) == 1 else state if len(state) == 1 else best
+        words = lambda s: {w[:6] for w in re.findall(r"[^\W\d_]{4,}|\b\d{1,2}(?= de )", plain(s))}  # noqa: E731
+        block = text.rfind("\n", 0, act.start) + 1
+        beside = words(f"{text[max(block, act.start - 60) : act.start]} {text[act.end : act.end + 200].partition(chr(10))[0]}")
+        score = {r["id"]: len(beside & words(f"{r['titulo'].partition(number)[2]} {r.get('departamento') or ''}")) for r in same}
+        best = [r for r in same if score[r["id"]] == max(score.values())]
+        state = [r for r in best if r.get("ambito") == "Estatal"]  # who means the law of a region says so
+        same = state if len(best) > 1 and len(state) == 1 else best
     if len(same) == 1:
         return same[0]["id"], ""
     return "", f"{len(same)} laws bear this number: " + "; ".join(f"{r['id']} {r['titulo'][:70]}" for r in same[:4]) if same else f"the BOE's consolidated laws have no {act.number}"
@@ -724,7 +724,7 @@ def audit(text: str, days: dict[str, str], folder: Path, run: Run, known: dict[s
     findings: list[tuple[int, Finding]] = []
     with run_cache(), ThreadPoolExecutor(6) as pool:
         numbers = {a.number: a for a in [*(i.cite.act for i in items if i.cite.act), *alone] if not a.id}
-        solved = dict(zip(numbers, pool.map(with_ctx(lambda a: _number(a, text, run)), numbers.values())))
+        solved = dict(zip(numbers, pool.map(with_ctx(lambda a: number_of(a, text, run)), numbers.values())))
         act_id = lambda a: a.id or solved[a.number][0]  # noqa: E731
         wanted: dict[str, list[str]] = {}
         for item in items:

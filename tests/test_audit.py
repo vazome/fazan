@@ -88,7 +88,7 @@ class Case(unittest.TestCase):
         if told := next((call for start, call in self.answers.items() if words.startswith(start)), None):
             return told
         if words.startswith("boe search"):
-            found = [{"id": "BOE-A-1994-26003", "titulo": "Ley 29/1994, de 24 de noviembre, de Arrendamientos Urbanos."}, {"id": "BOE-A-1994-5", "titulo": "Ley 29/1994, de 3 de mayo, de Montes de la Comunidad de Ejemplo."}]
+            found = [{"id": "BOE-A-1994-26003", "titulo": "Ley 29/1994, de 24 de noviembre, de Arrendamientos Urbanos.", "ambito": "Estatal"}, {"id": "BOE-A-1994-5", "titulo": "Ley 29/1994, de 3 de mayo, de Montes.", "ambito": "Autonómico", "departamento": "Comunidad de Ejemplo"}]
             return Call(found if "29/1994" in words else [], code=EXIT_OK if "29/1994" in words else EXIT_NOT_FOUND, error="[law] ERROR: nothing matched")
         body, name, extra = (RENT, "rent.md", {"id": "BOE-A-1994-26003", "jurisdiction": "es"}) if args[0] == "boe" else (EU, f"eu_{args[args.index('--as-of') + 1]}.md", {"celex": "32019R0001", "jurisdiction": "eu"})
         with contextlib.redirect_stdout(io.StringIO()):
@@ -203,7 +203,14 @@ class Provisions(Case):
         self.assertEqual(self.one("El artículo 9.2 LAU dice: «El plazo comienza el día de la entrega».").more, [])
 
     def test_the_law_of_regions_with_the_same_number(self) -> None:
-        self.assertIn("[art. 10 BOE-A-1994-26003]", self.one("El artículo 10 de la Ley 29/1994, de 24 de noviembre, de Arrendamientos Urbanos, lo dice.").what)
+        for text, number in {
+            "El artículo 10 de la Ley 29/1994, de 24 de noviembre, de Arrendamientos Urbanos, lo dice.": "BOE-A-1994-26003",
+            "El artículo 10 de la Ley 29/1994 lo dice.": "BOE-A-1994-26003",
+            "El artículo 10 de la Ley 29/1994, de montes, lo dice.": "BOE-A-1994-5",
+            "El artículo 10 de la Ley 29/1994 de la Comunidad de Ejemplo lo dice.": "BOE-A-1994-5",
+            "Arrendamientos (Ley 29/1994), art. 10": "BOE-A-1994-26003",
+        }.items():
+            self.assertIn(f"[art. 10 {number}]", self.one(text).what, text)
 
     def test_what_cannot_be_resolved_or_read_is_never_dropped(self) -> None:
         self.assertEqual(self.one("El artículo 10 de la Ley 77/1999 lo dice.").kind, "unchecked")
