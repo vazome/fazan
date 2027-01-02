@@ -1114,11 +1114,14 @@ def _in_own_words(item: _Item, live: dict[str, list[Wording]], wordings: list[Wo
             shown.setdefault(_beside(item.claim, lines, letter=_letter(item.cite)), []).append(name)
     terms = _terms(re.sub(r"\b\d{1,2} de \w+ de \d{4}\b|\b\d{4}-\d\d-\d\d\b", " ", item.claim))
     flags = []
+    whole = {words: _terms(" ".join(x for n in names for w in live[n] for x in w.lines)) for words, names in shown.items()}
     for words, names in shown.items():
-        there = _terms(words)
-        every = _terms(" ".join(x for n in names for w in live[n] for x in w.lines))
+        there, every = _terms(words), whole[words]
         for term, said in terms.items():
-            if term not in there and (same := [s for t, s in there.items() if t[1] == term[1]]):
+            if term not in every and (then := [n for other, ns in shown.items() if term in whole[other] for n in ns]):  # the day decides, and the figure is no mistake by itself
+                same = [s for t, s in there.items() if t[1] == term[1]]
+                flags.append(f"{said!r} is in the law on {shown_days(then)}, and not on {shown_days(names)}" + (f", which has {', '.join(map(repr, same[:4]))}" if same else ""))
+            elif term not in there and (same := [s for t, s in there.items() if t[1] == term[1]]):
                 flags.append(f"{said!r} is not in this passage, which has {', '.join(map(repr, same[:4]))}" + ("; another part of the article has it" if term in every else ""))
             elif term not in every:
                 flags.append(f"{said!r} is not in this article")

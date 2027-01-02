@@ -208,6 +208,15 @@ d) Por faltas de asistencia al trabajo, aun justificadas pero intermitentes, que
         self.assertNotIn("| 9 años. |", audit._beside("El coeficiente máximo lo aprueba el puerto (artículo 107.4).", lines, 300), "the number of the article is no figure")
         self.assertIn("| 9 años. | 0,19 |", audit._beside("A los 9 años se paga menos.", [lines[0], *(f"| {n} años. | {'x' * 90} 0,{n + 10} |" for n in range(1, 12)), filler], 300).replace("x" * 90 + " ", ""), "of a large table the row with the same term")
 
+    def test_a_figure_that_was_right_on_the_day_of_the_case(self) -> None:
+        """"Twenty days" was the law then and is thirty now: the line said only that it is not in "this passage"."""
+        wording = lambda day, act, days: f"### a5 — Artículo 5 [vigente desde {day}; norma {act}]\nArtículo 5. Recurso.\n1. El recurso se resuelve en el plazo de {days} días.\n2. El farero avisará.\n\n"  # noqa: E731
+        self.answers["boe text"] = self.act(wording("20100101", "BOE-A-1994-26003", "veinte") + wording("20240320", "BOE-A-2023-9", "treinta"))
+        why = lambda days: self.one(f"El recurso se resuelve en {days} días según el artículo 5.1 de la LAU.", hechos="20240202").why  # noqa: E731
+        self.assertEqual(why("veinte"), "LOOK FIRST: 'veinte días' is in the law on hechos 2024-02-02, and not on today 2027-01-01, which has 'treinta días'")
+        self.assertEqual(why("treinta"), "LOOK FIRST: 'treinta días' is in the law on today 2027-01-01, and not on hechos 2024-02-02, which has 'veinte días'")
+        self.assertIn("'cuarenta días' is not in this passage, which has 'veinte días'", why("cuarenta"))
+
     def test_a_quotation_from_a_law_that_had_ended(self) -> None:
         """Every citation was "exact" on a day long after the end of the law, with one line at the top of the report."""
         right, said = "Según el artículo 9.1 LAU, «Si esta fuera inferior a cinco años, se prorrogará».", "El contrato dura al menos 5 años (artículo 9.1 LAU)."
