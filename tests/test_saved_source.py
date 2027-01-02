@@ -141,12 +141,14 @@ class Acts(unittest.TestCase):
 
     def test_compare_refuses_what_it_cannot_compare(self) -> None:
         self.assertEqual(kit._requests(["ukpga/Geo5/15-16/20", "146", "DOGC-f-2017-90456", "32014r0910", "3"]), [("ukpga/Geo5/15-16/20", "146"), ("DOGC-f-2017-90456", None), ("32014R0910", "3")])
-        for words, told in ((["LEGISCTA000000000001", "3"], "is not the number of a law"), (["62011CJ0001"], "but not compared"), (["BOE-A-2009-1", "02014R0910-20241018"], "but not compared")):
+        for words, told in ((["LEGISCTA000000000001", "3"], "is not the number of a law"), (["62011CJ0001"], "but not compared"), (["BOE-A-2009-1", "62011CJ0001"], "but not compared")):
             err = io.StringIO()
             with self.assertRaises(SystemExit) as stop, contextlib.redirect_stderr(err):
                 kit._requests(words)
             self.assertEqual(stop.exception.code, EXIT_USAGE)
             self.assertIn(told, err.getvalue())
+
+        self.assertEqual(kit._requests(["BOE-A-2009-1", "02014R0910-20241018", "3"]), [("BOE-A-2009-1", None), ("32014R0910", "3")], "the act itself is read on each date")
 
     def test_the_finder_names_the_command(self) -> None:
         for query, use in (

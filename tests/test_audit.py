@@ -201,6 +201,16 @@ class Provisions(Case):
             write_artifact(self.dir, "act.md", f"# Ley\n\n---\n\n{body}", kind="law", source_url="https://www.boe.es/x", retrieved_at="2027-01-01T00:00:00Z", version_or_as_of="x", extra={"id": "BOE-A-1994-26003", "jurisdiction": "es", "official": True, "act_status": "in_force"})
         return Call([{"path": str(self.dir / "act.md")}])
 
+    def test_two_articles_with_one_number(self) -> None:
+        """A decree and the regulation that it approves each have an article 4."""
+        self.answers["boe text"] = self.act("### a4 — Artículo 4 [vigente desde 20200101; norma BOE-A-2019-9]\nArtículo 4. Entrada en vigor.\nEl decreto empieza mañana.\n\n"
+                                            "### a4-2 — Artículo 4 [vigente desde 20200101; norma BOE-A-2019-9]\nArtículo 4. Farero.\nEl farero vive en el faro y cobra cada mes.\n1. Uno.\n2. Dos.\n")
+        self.assertEqual(self.one("El artículo 4 LAU dice: «El farero vive en el faro».").kind, "exact")
+        self.assertEqual(self.one("El artículo 4 LAU dice: «El decreto empieza mañana».").kind, "exact")
+        self.assertEqual(self.one("Sobre el farero, que vive en el faro y cobra cada mes, el artículo 4 LAU dice: «El decreto empieza mañana».").kind, "exact", "the quotation says which")
+        found = self.one("El farero cobra cada mes (artículo 4 LAU).")
+        self.assertEqual((found.kind, "El farero vive en el faro y cobra cada mes" in str(found.more)), ("read", True), found)
+
     def test_a_list_in_the_last_paragraph_is_no_paragraph(self) -> None:
         text = "### a9 — Artículo 9 [vigente desde 20200101; norma BOE-A-2019-9]\nArtículo 9. Fin.\n1. El contrato acaba.\n2. El dueño puede resolverlo por:\n1. Falta de pago{0}\n2. Subarriendo sin permiso{0}\n3. Daños causados en la finca{0}\n4. Ruidos de noche.\n"
         for end, missing in {";": "wrong", ".": "read"}.items():

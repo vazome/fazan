@@ -474,6 +474,17 @@ class TestBoeInForce(unittest.TestCase):
         self.assertEqual([b["id"] for b in boe._resolve_boe_articles(blocks, ",".join(titles), "T")], list(titles))
 
 
+    def test_two_provisions_with_one_name_are_asked_for_by_their_own(self) -> None:
+        blocks = [{"id": "a3", "titulo": "Artículo 3"}, {"id": "a3-2", "titulo": "Artículo 3"}, {"id": "a32", "titulo": "Artículo 32"}]
+        ids = lambda spec, **how: [b["id"] for b in boe._resolve_boe_articles(blocks, spec, "T", **how)]  # noqa: E731
+        self.assertEqual((ids("a3-2"), ids("32"), ids("a3"), ids("3", every=True)), (["a3-2"], ["a32"], ["a3"], ["a3", "a3-2"]))
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said), self.assertRaises(SystemExit) as stop:
+            ids("3")
+        self.assertIn("T has 2 provisions called '3'", said.getvalue() + str(getattr(stop.exception, "reason", "")))
+        self.assertIn("Ask for them by these names: a3 a3-2", said.getvalue() + str(getattr(stop.exception, "reason", "")))
+
+
 class TestEuVersionLabel(unittest.TestCase):
     ACT = [{"doc": "2016-03-09", "entry": "2016-04-12", "end": "9999-12-31"}]
 
@@ -496,6 +507,15 @@ class TestEuVersionLabel(unittest.TestCase):
         self.assertEqual((rec["version_or_as_of"], rec["requested_as_of"]), ("base_act_as_published", "20160401"))
         self.assertEqual(rec["retrieved_at"], "2026-01-02T03:04:05Z")
         self.assertEqual(rec["source_sha256"], hashlib.sha256(b"<html><body><p>Text</p></body></html>").hexdigest())
+
+    def test_a_corrigendum_that_cannot_be_read_does_not_take_the_act_away(self) -> None:
+        corrected = [{"celex": "32016R0679R(02)", "date": "2018-05-23", "langs": ["ENG"], "listed_in_text": False}]
+        for answer, told in {"Article 1 is corrected.": "### CORRIGENDUM 32016R0679R(02)", None: ""}.items():
+            with mock.patch.object(eu, "_eu_corrigenda", return_value=corrected), mock.patch.object(eu, "_eu_text", side_effect=[answer] if answer else SystemExit(EXIT_UPSTREAM)), \
+                 mock.patch.object(eu, "write_artifact", wraps=eu.write_artifact) as saved:
+                rec = self._run("20160401", [])
+            self.assertEqual(rec["corrigenda"], corrected, "it stays in the record, as one to read")
+            self.assertEqual("### CORRIGENDUM" in saved.call_args.args[2], bool(told))
 
     def _run_formats(self, answers: dict[str, tuple[int, bytes]]) -> tuple[dict | None, list[str], str]:
         asked: list[str] = []

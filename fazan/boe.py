@@ -475,8 +475,9 @@ _DISP_ORDINAL = {
 }
 
 
-def _resolve_boe_articles(blocks: list[dict[str, Any]], spec: str, boe_id: str) -> list[dict[str, Any]]:
-    """Resolve one or more comma-separated article/title specs against BOE index blocks."""
+def _resolve_boe_articles(blocks: list[dict[str, Any]], spec: str, boe_id: str, *, every: bool = False) -> list[dict[str, Any]]:
+    """Resolve one or more comma-separated article/title specs against BOE index blocks. A decree and the regulation that it approves each have
+    an article 4: every=True gives all of them."""
     raw_items = [part.strip() for part in spec.split(",") if part.strip()]
     if not raw_items:
         die("--article requires at least one article number or title", EXIT_USAGE, tool=TOOL)
@@ -510,7 +511,7 @@ def _resolve_boe_articles(blocks: list[dict[str, Any]], spec: str, boe_id: str) 
                 for word in _DISP_ORDINAL.get(n, ()):
                     candidates.add(f"{prefix} {word}")
 
-        matches = [b for b, ntit in indexed if ntit in candidates]
+        matches = [b for b, _ in indexed if str(b.get("id") or "").lower() == raw.lower()] or [b for b, ntit in indexed if ntit in candidates]
         if dm and dm[2] == "1":  # an annex can have an "única" of its own
             matches = [b for b, ntit in indexed if b in matches and not ntit.endswith(" unica")] or matches
         if not matches:
@@ -532,16 +533,13 @@ def _resolve_boe_articles(blocks: list[dict[str, Any]], spec: str, boe_id: str) 
                 hints = hints or [f"no {kind}, but {', '.join(str(b.get('titulo')) for b, ntit in indexed if ntit.startswith('disposicion')) or 'no disposiciones at all'}"]
             hint_s = f" Closest matches: {', '.join(hints)}" if hints else ""
             die(f"{boe_id} has no article {raw!r}.{hint_s or f' `fazan law boe index {boe_id}` lists its articles.'}", EXIT_NOT_FOUND, tool=TOOL)
-        if len(matches) > 1:
-            choices = ", ".join(f"{b.get('id')} ({b.get('titulo')})" for b in matches[:5])
-            die(
-                f"Ambiguous --article {raw!r} in {boe_id}; pass --block instead. Matches: {choices}",
-                EXIT_USAGE,
-                tool=TOOL,
-            )
-        chosen = matches[0]
-        bid = str(chosen.get("id") or "")
-        if bid and bid not in seen_ids:
+        if len(matches) > 1 and not every:
+            names = [str(b.get("id")) for b in matches[:5]]
+            die(f"{boe_id} has {len(matches)} provisions called {raw!r}, such as one of the decree and one of the regulation that it approves. Ask for them by these names: {' '.join(names)}", EXIT_USAGE, tool=TOOL)
+        for chosen in matches:
+            bid = str(chosen.get("id") or "")
+            if not bid or bid in seen_ids:
+                continue
             seen_ids.add(bid)
             resolved.append(chosen)
     return resolved

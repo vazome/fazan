@@ -16,7 +16,7 @@ import unittest
 from unittest import mock
 
 from fazan import run_cli
-from fazan import _http, _law, applicable, boe, boe_applicable, doubts, eu_applicable, eu_articles, evidence, hudoc, kit, law, passages, quotes, recheck, sources, stored
+from fazan import _http, _law, applicable, boe, boe_applicable, doubts, eu, eu_applicable, eu_articles, evidence, hudoc, kit, law, passages, quotes, recheck, sources, stored
 from tests.test_saved_source import as_an_older_edition_wrote_it
 
 OLD = "El plazo para resolver el recurso sera de seis meses desde su presentacion."
@@ -388,6 +388,22 @@ class TestApplicable(Case):
         self.assertIn('"2022" AND "1925"', captured[0])
         self.assertEqual(hudoc._hudoc_query_terms('"1 February 2022" "four-month"'), ['"1 February 2022"', '"four-month"'])
         self.assertEqual(hudoc._hudoc_query_terms("Protocol No. 15 four months"), ['"Protocol"', '"No"', '"15"', '"four"', '"months"'])
+
+    def test_eu_acts_before_those_that_only_change_them(self) -> None:
+        asked: list[str] = []
+        titles = {"32031R0005": ("Regulation (EU) 2031/5 of 2 May 2031 amending Regulation (EU) 2030/100 on lamps", "1"), "32020L0009": ("Directive (EU) 2020/9 on lamps", "0"), "32030R0100": ("Regulation (EU) 2030/100 on lamps in towers, amending Directive (EU) 2020/9", "1"),
+                  "32030D0001": ("Decision 2030/1 on lamps", "1"), "32031Y0001(01)": ("Notice on lamps", "")}
+        rows = [{"celex": c, "title": title, "date": "2031-01-01", **({"force": force} if force else {})} for c, (title, force) in titles.items()]
+        out = io.StringIO()
+        args = law.build_parser().parse_args(["eu", "search", "lamps", "--acts"])
+        with mock.patch("fazan.eu._cellar_sparql", side_effect=lambda q, **_: (asked.append(q) or ([], rows))), contextlib.redirect_stdout(out):
+            args.fn(args)
+        found = [json.loads(line) for line in out.getvalue().splitlines()]
+        self.assertEqual([r["celex"] for r in found], ["32030R0100", "32030D0001", "32031Y0001(01)", "32020L0009", "32031R0005"])
+        self.assertEqual([r.get("in_force") for r in found], [True, True, None, False, True])
+        self.assertIn(r'^3[0-9]{4}[A-Z]+[0-9]+(\\([0-9]+\\))?$', asked[0], "no corrigendum")
+        for text, changes in {"Council Regulation (EC) No 1/99 of 1 May 1999 amending the Staff Rules on pay": True, "Directive 2031/1/EU of 1 May 2031 on the safety of toys and repealing Directive 2009/48/EC": False, "Reglamento (UE) 2031/5 por el que se modifica el Reglamento (UE) 2030/1 relativo a faros": True}.items():
+            self.assertEqual(bool(eu._CHANGES_ANOTHER.match(text)), changes, text)
 
     def test_new_wording_inside_an_amending_act_is_law_not_a_note(self) -> None:
         block = '<bloque id="a1" titulo="Artículo 1"><version fecha_publicacion="20200101" fecha_vigencia="20200101"><p>Queda redactado:</p><blockquote class="sangrado"><p>El plazo es de un mes.</p></blockquote><blockquote><p class="nota_pie">Se modifica.</p></blockquote></version></bloque>'

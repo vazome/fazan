@@ -322,8 +322,9 @@ def _elsewhere(act: str, articles: list[str], days: dict[str, str], out: Path, r
     return law
 
 
-def _article_of(law: Law, asked: str) -> tuple[str, str]:
-    """(key of the article in law.articles, or "" and why not)"""
+def _article_of(law: Law, asked: str, item: _Item | None = None) -> tuple[str, str]:
+    """(key of the article in law.articles, or "" and why not). A decree and the regulation that it approves each have an article 4: then the one
+    that holds the quotation of the item, or that shares most words with what it says."""
     from fazan import boe
 
     if law.id.startswith("BOE-") or law.dated:
@@ -331,8 +332,13 @@ def _article_of(law: Law, asked: str) -> tuple[str, str]:
         from fazan._http import call_command
 
         found: list[dict[str, Any]] = []
-        call = call_command([], lambda: found.extend(boe._resolve_boe_articles(blocks, asked, law.id)))
-        return (f"{found[0]['id']}\t{found[0]['titulo']}", "") if found else ("", call.error.partition("ERROR: ")[2])
+        call = call_command([], lambda: found.extend(boe._resolve_boe_articles(blocks, asked, law.id, every=True)))
+        keys = [f"{b['id']}\t{b['titulo']}" for b in found]
+        if item and len(keys) > 1:
+            said = {cited.plain(w)[:6] for w in re.findall(r"[^\W\d_]{4,}", " ".join([item.claim, *item.quotes, *item.after]))}
+            share = lambda w: sum(word in {cited.plain(x)[:6] for x in re.findall(r"[^\W\d_]{4,}", w.text)} for word in said)  # noqa: E731
+            keys.sort(key=lambda key: max(((sum(_holds(w.text, q) for q in item.quotes), share(w)) for w in law.articles[key]), default=(0, 0)), reverse=True)
+        return (keys[0], "") if keys else ("", call.error.partition("ERROR: ")[2])
     low = " ".join(asked.lower().split())
     for key in law.articles:
         if low in (key.partition("\t")[0].lower(), key.partition("\t")[2].lower()):
@@ -508,7 +514,7 @@ def _items(text: str, known: dict[str, str], courts: Iterable[cited.Judgment] = 
 
 def _older(item: _Item, law: Law, found: Finding, today: str, mentioned: list[str]) -> Finding:
     """Without dates of the case: whether the words found are newer than a day that the text speaks of."""
-    key = _article_of(law, item.cite.article)[0]
+    key = _article_of(law, item.cite.article, item)[0]
     now = _on(law.articles.get(key, []), today)
     if found.kind not in ("exact", "read") or not now:
         return found
@@ -535,7 +541,7 @@ def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str
     say = lambda kind, why, *more: Finding(kind, item.place, what, why, [m for m in more if m])  # noqa: E731
     if law.unread and not law.articles:
         return say("unchecked", f"{law.id} could not be read: {law.unread.partition('ERROR: ')[2] or law.unread}"[:400])
-    key, missing = _article_of(law, c.article)
+    key, missing = _article_of(law, c.article, item)
     if not key:
         if law.unread:
             return say("unchecked", missing[:400])
@@ -732,7 +738,7 @@ def _named_in(c: cited.Cited, act: str) -> re.Pattern[str]:
 def _limits(item: _Item, law: Law, found: Finding, days: dict[str, str]) -> Finding:
     """The finding with the sentences that take something back from the rule and were not shown: of the same article, when they speak of what the
     writer speaks of, and of other articles of the act that name this one. Who quotes a paragraph word for word has not read them."""
-    if found.kind not in ("read", "exact") or not (key := _article_of(law, item.cite.article)[0]):
+    if found.kind not in ("read", "exact") or not (key := _article_of(law, item.cite.article, item)[0]):
         return found
     shown = " ".join(_words(" ".join([*item.quotes, *found.more])))
     telling = lambda text: {cited.plain(w)[:6] for w in re.findall(r"[^\W\d_]{5,}", text)}  # noqa: E731

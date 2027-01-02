@@ -80,6 +80,10 @@ SELECT DISTINCT ?work ?date ?title ?celex WHERE {{
         emit({"celex": celex, "work": r["work"], "date": r["date"], "title": r["title"], "fetch": fetch})
 
 
+# A title whose first verb changes another act. "on consumer rights, amending Directive 93/13/EEC" has a subject of its own.
+_CHANGES_ANOTHER = re.compile(r"(?:(?!\b(?:on|concerning|laying down|establishing|relating|regarding|sobre|relativ[oa]|por el que se establecen?)\b).)*?\b(?:amend|modif|adjust|adapt|correct|repeal|implement|supplement|derogat|extend|fixing|por (?:el|la) que se (?:modifica|deroga|corrige|adapta|completa|fija))", re.I | re.S)
+
+
 def cmd_eu_search(a: argparse.Namespace) -> None:
     lang3 = a.lang.upper()
     if not re.fullmatch(r"[A-Z]{3}", lang3):
@@ -91,15 +95,17 @@ def cmd_eu_search(a: argparse.Namespace) -> None:
         die(f"EU search query needs at least one word (>=2 chars), got {a.query!r}", EXIT_USAGE, tool=TOOL)
     bif_expr = " AND ".join(f'"{t}"' for t in tokens)
     sector_filter = ""
-    if a.sector == "3":
+    if acts := getattr(a, "acts", False):
+        sector_filter = 'FILTER(REGEX(STR(?celex), "^3[0-9]{4}[A-Z]+[0-9]+(\\\\([0-9]+\\\\))?$")) OPTIONAL { ?work cdm:resource_legal_in-force ?force }'
+    elif a.sector == "3":
         sector_filter = 'FILTER(STRSTARTS(STR(?celex), "3"))'
     elif a.sector == "6":
         sector_filter = 'FILTER(STRSTARTS(STR(?celex), "6"))'
 
     # Use Virtuoso full-text index (bif:contains) and sort client-side for <1s responses.
-    fetch_lim = min(200, max(a.limit * 5, 40))
+    fetch_lim = 200 if acts else min(200, max(a.limit * 5, 40))
     q = f"""PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
-SELECT ?celex ?date ?title ?ecli WHERE {{
+SELECT ?celex ?date ?title ?ecli{" ?force" if acts else ""} WHERE {{
   ?expr cdm:expression_title ?title ;
         cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/{lang3}> ;
         cdm:expression_belongs_to_work ?work .
@@ -108,7 +114,7 @@ SELECT ?celex ?date ?title ?ecli WHERE {{
   {sector_filter}
   OPTIONAL {{ ?work cdm:work_date_document ?date }}
   OPTIONAL {{ ?work cdm:case-law_ecli ?ecli }}
-}} LIMIT {fetch_lim}"""
+}} {"ORDER BY STRLEN(STR(?title)) " if acts else ""}LIMIT {fetch_lim}"""
     _, rows = _cellar_sparql(q, ttl_s=FRESH_S)
     if not rows:
         die(f"No EU CELLAR works matched {a.query!r} (lang={lang3}, sector={a.sector}): every word has to be in the title, so try fewer. This does not show that no such act exists", EXIT_NOT_FOUND, tool=TOOL)
@@ -119,7 +125,10 @@ SELECT ?celex ?date ?title ?ecli WHERE {{
         c = r.get("celex", "")
         if c and (c not in seen or (r.get("date", "") > seen[c].get("date", ""))):
             seen[c] = r
-    ordered = sorted(seen.values(), key=lambda r: r.get("date", ""), reverse=True)[: a.limit]
+    ordered = sorted(seen.values(), key=lambda r: r.get("date", ""), reverse=True)
+    if acts:
+        ordered.sort(key=lambda r: (bool(_CHANGES_ANOTHER.match(r["title"])), r.get("force") == "0", {"R": 0, "L": 0, "D": 1}.get(r["celex"][5], 2), len(r["title"])))
+    ordered = ordered[: a.limit]
     for r in ordered:
         celex = r["celex"]
         out_obj: dict[str, Any] = {
@@ -130,6 +139,8 @@ SELECT ?celex ?date ?title ?ecli WHERE {{
         }
         if r.get("ecli"):
             out_obj["ecli"] = r["ecli"]
+        if r.get("force"):
+            out_obj["in_force"] = r["force"] != "0"
         emit(out_obj)
 
 
@@ -660,7 +671,10 @@ def cmd_eu_text(a: argparse.Namespace) -> None:
         if missing:
             mine = [f"{c['celex']} ({c['date']})" for c in missing if not c["langs"] or lang3 in c["langs"]]
             for c in [] if is_pdf else [c for c in missing if not c["langs"] or lang3 in c["langs"]]:
-                fixed = _eu_text(c["celex"], c["celex"], c["date"] or "", lang3)
+                try:
+                    fixed = _eu_text(c["celex"], c["celex"], c["date"] or "", lang3)
+                except SystemExit:  # the site has another page under its number: it stays in the list of those to read
+                    continue
                 if fixed and len(fixed) <= 15000:
                     printed.append(corrigendum_block(c, fixed))
             other = [f"{c['celex']} ({c['date']}: {', '.join(c['langs'])})" for c in missing if c["langs"] and lang3 not in c["langs"]]

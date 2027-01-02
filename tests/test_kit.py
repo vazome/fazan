@@ -145,6 +145,8 @@ class Kit(unittest.TestCase):
             "https://eur-lex.europa.eu/eli/reg/2016/679/oj": ("32016R0679", None),
             "http://data.europa.eu/eli/dir/2019/771/2026-07-31/eng": ("32019L0771", None),
             "https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX%3A02019L0771-20260731": ("32019L0771", None),
+            "02019L0771-20260731": ("32019L0771", None),
+            "01962R0031": ("31962R0031", None),
             "ee/13198023": ("ee/13198023", None),
         }.items():
             self.assertEqual(kit._requests([written]), [wanted], written)

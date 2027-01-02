@@ -227,7 +227,7 @@ def _find(a: argparse.Namespace, query: str, *options: str) -> Any:
     from fazan import law
 
     source = "eu" if a.eu else a.country or "boe"
-    return law.run([source, "search", query, *(["--limit", "200"] if source != "eu" and not options else []), *options])
+    return law.run([source, "search", query, *(["--acts"] if source == "eu" else ["--limit", "200"] if not options else []), *options])
 
 
 def _near(a: argparse.Namespace, words: list[str]) -> Any:
@@ -263,7 +263,7 @@ def cmd_search(a: argparse.Namespace) -> None:
     if not a.eu and not a.country:  # the laws themselves before the many that only change them
         rows = sorted(rows, key=lambda r: (r.get("vigencia_agotada") == "S", bool(re.search(r"\b(?:modifica|reforma|correcci[oó]n|deroga|convalida)", r["titulo"], re.I)), len(r["titulo"])))
     for r in rows[:20]:
-        print(f"{r.get('id') or r['celex']}  {r.get('titulo') or r['title']}" + ("  [NO LONGER IN FORCE]" if r.get("vigencia_agotada") == "S" else ""))
+        print(f"{r.get('id') or r['celex']}  {r.get('titulo') or r['title']}" + ("  [NO LONGER IN FORCE]" if r.get("vigencia_agotada") == "S" or r.get("in_force") is False else ""))
     for line in run.said:
         print(line, file=sys.stderr)
     if run.code not in (EXIT_OK, EXIT_NOT_FOUND):
@@ -302,9 +302,9 @@ def _spelled(word: str) -> list[str]:
         return [f"3{eli[2]}{_KIND_OF_EU[eli[1]]}{int(eli[3]):04d}"]
     if re.match(r"https?://(?:[\w-]+\.)*(?:boe\.es|europa\.eu)/", plain):
         plain = (re.search(r"BOE-[A-Z]-\d{4}-\d+(?:#[\w-]+)?|(?<=CELEX:)\w+(?:\(\d+\))?", plain) or [word])[0]
-        plain = re.sub(r"^0(\d{4}[A-Z]\d{4})$", r"3\1", plain)  # the address of a consolidated text: its act is what is compared on each date
     for start in (r"(?:boe|es)[:/] ?(?=BOE-)", r"(?:celex|eu)[:/ ] ?(?=\d{5}[A-Z])", r"(?:uk|gb)[:/](?=[a-z]+/\d)", r"nl[:/](?=BWBR)"):
         plain = re.sub(rf"^{start}", "", plain, flags=re.I)
+    plain = re.sub(r"^0(\d{4}[A-Z]\d{4})(?:-\d{8})?$", r"3\1", plain)  # a consolidated text: its act is what is compared on each date
     number, mark, article = plain.partition("#") if plain[:4].upper() == "BOE-" else (plain, "", "")
     return [number, article] if mark and article and recognise(number) else [plain if recognise(plain) else word]
 
