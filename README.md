@@ -70,7 +70,9 @@ BLOCKED: 1 to correct in answer.md
 
 ## Install
 
-Requires [uv](https://docs.astral.sh/uv/). On Windows, run it in WSL. `pdftotext` is optional (`sudo apt install poppler-utils` or `brew install poppler`). Without it Fazan still reads PDFs, but it asks you to check more pages against the original PDF, and it cannot compare the laws of Indiana, Iowa and Maryland, or some acts of Connecticut.
+Requires [uv](https://docs.astral.sh/uv/). Fazan runs on Windows, macOS and Linux. `pdftotext` is optional (`sudo apt install poppler-utils` or `brew install poppler`). Without it Fazan still reads PDFs, but it asks you to check more pages against the original PDF, and it cannot compare the laws of Indiana, Iowa and Maryland, or some acts of Connecticut.
+
+For Claude Desktop, open the Fazan desktop extension. See [how to build it](extension/README.md).
 
 ```bash
 uv tool install fazan

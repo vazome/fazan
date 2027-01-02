@@ -4,7 +4,7 @@ description: "Official law with dates, read by program: what a law said on a day
 license: MIT
 metadata:
   source: https://github.com/vazome/fazan
-compatibility: Requires the fazan command (https://github.com/vazome/fazan#install) and internet access to the official sites. Only the laws of Indiana, Iowa and Maryland and some acts of Connecticut need pdftotext (poppler). On Windows, run it in WSL.
+compatibility: Requires the fazan command (https://github.com/vazome/fazan#install) and internet access to the official sites. Only the laws of Indiana, Iowa and Maryland and some acts of Connecticut need pdftotext (poppler). Runs on Windows, macOS and Linux.
 ---
 
 # Which law applied, in its own words

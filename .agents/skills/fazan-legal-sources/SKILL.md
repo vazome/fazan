@@ -4,7 +4,7 @@ description: Find and save official legislation, codes, case law, historical law
 license: MIT
 metadata:
   source: https://github.com/vazome/fazan
-compatibility: Requires the fazan command (https://github.com/vazome/fazan#install) and internet access to the official sites. Only the laws of Indiana, Iowa and Maryland and some acts of Connecticut need pdftotext (poppler). Trademark registers need the free key of each office. On Windows, run it in WSL.
+compatibility: Requires the fazan command (https://github.com/vazome/fazan#install) and internet access to the official sites. Only the laws of Indiana, Iowa and Maryland and some acts of Connecticut need pdftotext (poppler). Trademark registers need the free key of each office. Runs on Windows, macOS and Linux.
 ---
 
 # Official sources: which command
