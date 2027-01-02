@@ -30,6 +30,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import sys
 import tomllib
 from typing import Any
@@ -680,9 +681,11 @@ def cmd_compare(a: argparse.Namespace) -> None:
         act, article = request
         kind = recognise(act).source
         run = law.run([kind, "applicable", act, *(["--article", article] if article else []), *dates, *(["--lang", a.lang] if kind == "eu" else [])], out=folder / "sources")
-        listing = lambda: contents.of(act, kind, {**events, "today": date.today().strftime("%Y%m%d")}, a.lang, folder)  # noqa: E731
-        if run.code == EXIT_USAGE and not article and kind == "boe" and (told := listing()):  # no provision says when the act starts
-            return None, ["NO ARTICLE WAS NAMED, so nothing was compared", "", *told], EXIT_OK
+        listing = lambda: contents.of(act, kind, {**events, "today": date.today().strftime("%Y%m%d")} if not undated else events, a.lang, folder, " ".join(map(shlex.quote, given)) if given and not undated else "")  # noqa: E731
+        if run.code == EXIT_USAGE and not article and kind == "boe":  # no provision says when the act starts
+            told = listing()
+            if any(line.startswith(contents.WHOLE) for line in told):
+                return None, ["NO ARTICLE WAS NAMED, so nothing was compared", "", *told], EXIT_OK
         if run.code:
             near = article_names.nearest(kind, act, article, run, law.run)
             return None, [run.error, *(line for line in run.said if line != run.error), *near], run.code
@@ -708,7 +711,10 @@ def cmd_compare(a: argparse.Namespace) -> None:
     parts: list[list[str]] = []
     for n in order:
         record, said, code = done[n]
-        shown = [describe(folder, record, told, bool(given), max(MAX_WORDS, ROOM // len(asked))), *(["", *listing] if (listing := record.get("contents")) else []), *(f"LOOK AT THIS: {line}" for line in said)] if record else [f"=== {' '.join(filter(None, asked[n]))}", f"FAILED: {said[0]}" if code else said[0], *said[1:]]
+        shown = [describe(folder, record, told, bool(given), max(MAX_WORDS, ROOM // len(asked))), *(f"LOOK AT THIS: {line}" for line in said)] if record else [f"=== {' '.join(filter(None, asked[n]))}", f"FAILED: {said[0]}" if code else said[0], *said[1:]]
+        if record and record.get("contents"):  # above the rules on time, which can fill the screen
+            head, _, rest = shown[0].partition("\n\n")
+            shown[0] = "\n".join([head, "", *record["contents"], "", rest])
         lines = [line for line in "\n".join(shown).splitlines() if line not in listed]  # the rulings on a law, and what went wrong with it, are the same for each of its articles
         listed.update(line for line in lines if line.startswith(("  * ", "LOOK AT THIS: ")))
         result = lines[1].partition(":")[0].partition(" on every date")[0] if record else lines[1]
