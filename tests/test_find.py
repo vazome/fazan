@@ -206,9 +206,11 @@ class Command(unittest.TestCase):
             self.assertEqual(asked, [], "who says how many laws are read gets no more")
 
     def test_a_rare_pair_counts_more_and_no_law_is_named_twice(self) -> None:
+        run = self.run_law
+
         def answer(args: list[str], out: object = None) -> Call:
             if args[1] != "search":
-                return self.run_law(args, out)
+                return run(args, out)
             if not args[3].startswith("texto:"):
                 return Call([{"id": f"BOE-A-2000-{n}", "titulo": f"Ley {n}/2000, de faros"} for n in range(9)])
             rare = [{"id": "BOE-A-1992-3", "titulo": "Ley 3/1992, de Puertos."}]
