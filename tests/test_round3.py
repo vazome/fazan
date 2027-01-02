@@ -44,7 +44,7 @@ class TestRound3(Case):
             f"{passages.RULES}\n\n## BOE-A-2023-9: Ley\n\n{RULE}\n"
         )
         return _write_src(self.dir, "app.md", f"# x\n\n---\n\n{body}", {
-            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261222", "events": self.events, "decision": decision,
+            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.edition("es"), "today": "20261222", "events": self.events, "decision": decision,
             "act_status": {"filed": "in_force", "today": "in_force"}, "rules_found": 1, "changing_acts": [{"id": "BOE-A-2023-9", "rules": 1}], "gaps": gaps,
             "retrieved_at": NOW,
         }).name
@@ -110,7 +110,7 @@ class TestRound3(Case):
         gap = "BOE-A-2025-7 on BOE-A-2010-1, Artículo 5: SE DECLARA la nulidad"
         body = "".join(f"{passages.SECTION}{day} ({name})\n\n### a5 — Artículo 5 [vigente desde {since}]\n{words}\n\n" for day, name, since, words in (("20230501", "filed", "20100101", OLD), ("20261223", "today", "20240101", NEW)))
         name = _write_src(self.dir, "app.md", f"# x\n\n---\n\n{body}{passages.RULES}\n\n{RULE}\n", {
-            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261222", "events": self.events, "decision": "choose", "rules_found": 1,
+            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.edition("es"), "today": "20261222", "events": self.events, "decision": "choose", "rules_found": 1,
             "act_status": {"filed": "in_force", "today": "in_force"}, "changing_acts": [], "gaps": [gap]}).name
         self.assertEqual(self.problems(f'"{OLD}" [law]({name}#filed)\n\n"{RULE}" [rule]({name}#rule), still [open]({name}#{applicable.gap_id(gap)})\n'), "")
 
@@ -262,7 +262,7 @@ class TestRound3(Case):
             for day, name, since, changed in (("20230501", "filed", "20100101", OLD), ("20261223", "today", "20240101", NEW))
         )
         name = _write_src(self.dir, "app.md", f"# x\n\n---\n\n{body}{passages.RULES}\n", {
-            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261223", "events": self.events, "decision": "same", "rules_found": 0,
+            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.edition("es"), "today": "20261223", "events": self.events, "decision": "same", "rules_found": 0,
             "act_status": {"filed": "in_force", "today": "in_force"}, "changing_acts": [], "gaps": [],
         }).name
         for frag in ("filed", "today"):
@@ -597,7 +597,7 @@ class TestRound3(Case):
             self.assertEqual((later.complete, len(later.refs)), (complete, refs), groups)
 
     def test_8_a_record_that_contradicts_itself_is_refused(self) -> None:
-        comparison = {"id": "BOE-A-2010-1", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261222", "events": self.events, "decision": "incomplete", "gaps": ["x"], "act_status": {"filed": "in_force"}}
+        comparison = {"id": "BOE-A-2010-1", "version_or_as_of": "applicable", "edition": passages.edition("es"), "today": "20261222", "events": self.events, "decision": "incomplete", "gaps": ["x"], "act_status": {"filed": "in_force"}}
         law = {"id": "BOE-A-2010-1", "act_status": "in_force", "version_or_as_of": "20261222"}
         for record, kinds in (
             (comparison, ("document", "judgment", "law", "unknown")), (law, ("document", "page", "data", "comparison", "corrigendum")),
@@ -981,7 +981,7 @@ class TestRound3(Case):
         gap = "BOE-T-2024-7 on the rule"
         body = f"{passages.SECTION}20230501 (filed)\n\n### a5 — Artículo 5 [vigente desde 20100101]\n{OLD}\n\n{passages.RULES}\n\n## BOE-A-2010-1: Ley\n\n### dt — Disposición transitoria [vigente desde 20240201]\n{NEW}\n{passages.BOE_NOTE}{COURT_NOTE}\n\n### dt — Disposición transitoria [vigente desde 20100101]\n{RULE}\n"
         name = _write_src(self.dir, "app.md", f"# x\n\n---\n\n{body}", {
-            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261222", "events": self.events,
+            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.edition("es"), "today": "20261222", "events": self.events,
             "decision": "choose", "act_status": {"filed": "in_force", "today": "in_force"}, "rules_found": 2, "changing_acts": [], "gaps": [gap], "retrieved_at": NOW}).name
         answer = f'"{OLD}" [5]({name}#filed)\n\n"{RULE}" [rule]({name}#rule)\n\n[open]({name}#{applicable.gap_id(gap)})'
         self.assertIn("a court annulled part", self.problems(answer))
@@ -1014,7 +1014,7 @@ class TestRound3(Case):
         gap = "BOE-T-2024-7 on the article"
         body = f"{passages.SECTION}20230501 (filed)\n\n### a5 — Artículo 5 [vigente desde 20100101]\n{OLD}\n\n{passages.SECTION}20261222 (today)\n\n### a5 — Artículo 5 [vigente desde 20240201]\n(Anulado)\n{passages.BOE_NOTE}{COURT_NOTE}\n\n{passages.RULES}\n\n## BOE-A-2010-1: Ley\n\n{RULE}\n"
         name = _write_src(self.dir, "app.md", f"# x\n\n---\n\n{body}", {
-            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261222", "events": self.events,
+            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.edition("es"), "today": "20261222", "events": self.events,
             "decision": "choose", "act_status": {"filed": "in_force", "today": "in_force"}, "rules_found": 1, "changing_acts": [], "gaps": [gap], "retrieved_at": NOW}).name
         saved = _write_src(self.dir, "a5.md", f"# x\n\n---\n\n### a5 — Artículo 5 [vigente desde 20100101]\n{OLD}\n", {
             "kind": "law", "id": "BOE-A-2010-1", "consolidated": True, "act_status": "in_force", "version_or_as_of": "20230501", "retrieved_at": NOW}).name
@@ -1073,11 +1073,19 @@ class TestRound3(Case):
         self.assertIn(f"### {passages.WHOLE} — BOE's note on the whole act\n{passages.BOE_NOTE}{note}", printed)
         body = f"{passages.SECTION}20230501 (filed)\n\n### a5 — Artículo 5 [vigente desde 20100101]\n{OLD}\n\n{passages.RULES}{printed}"
         name = _write_src(self.dir, "app.md", f"# x\n\n---\n\n{body}", {
-            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261222", "events": self.events,
+            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.edition("es"), "today": "20261222", "events": self.events,
             "decision": "same", "act_status": {"filed": "in_force", "today": "in_force"}, "rules_found": 0, "changing_acts": [], "gaps": [], "retrieved_at": NOW}).name
         answer = f'"{OLD}" [5]({name}#filed)'
         self.assertIn("(BOE-A-2018-5057)", self.problems(answer))
         self.assertEqual(self.problems(f'{answer}\n\n"{note}" [note]({name}#annulment)'), "")
+
+    def test_a_law_repealed_but_for_some_provisions_is_not_the_same_on_every_date(self) -> None:
+        """Until January 2027 the comparison of an article of such a law said SAME WORDING and COMPLETE, and not a word of the repeal."""
+        note = "Norma derogada, excepto las disposiciones finales 2 y 4, por la disposición derogatoria única del Real Decreto 9/2015, de 24 de julio. Ref. BOE-A-2015-99."
+        spared = f'<version fecha_publicacion="20240725" fecha_vigencia="20240725" id_norma="BOE-A-2015-99"><p>{note}</p></version>'
+        record, text = self.compare([], ACT.replace(b"<texto>", f'<texto><bloque id="no" tipo="nota_inicial" titulo="">{spared}</bloque>'.encode()))[:2]
+        self.assertEqual((record["decision"], record["act_status"]["filed"], record["act_status"]["today"]), ("choose", "in_force", "not_in_force"))
+        self.assertIn("ACT NOT IN FORCE since 20240725", text)
 
     def test_a_date_beside_a_rule_of_an_amending_act_claims_its_words(self) -> None:
         name = self.comparison("choose", [])

@@ -333,6 +333,63 @@ class TestBoeInForce(unittest.TestCase):
         for place in (heading, err):
             self.assertIn("CHECK: act repealed from 20161002", place)
 
+    SPARED = "Norma derogada, {} las disposiciones finales 2 y 4, por la disposición derogatoria única del Real Decreto 9/2015, de 24 de julio. Ref. BOE-A-2015-99#dd ."
+
+    def _opening(self, *texts: tuple[str, str]) -> tuple[str, str]:
+        return boe.opening_note(boe.etree.fromstring(_boe_xml("<bloque id='co' tipo='nota_inicial'>" + "".join(_version(day, words, day) for day, words in texts) + "</bloque>")))
+
+    def test_a_law_repealed_but_for_some_provisions_is_not_in_force(self) -> None:
+        """BOE's data say "N" to "repealed" then, and give no day. Until January 2027 such a law counted as in force."""
+        meta = {"vigencia_agotada": "N", "fecha_vigencia": "20060728"}
+        for word in ("excepto", "salvo"):
+            note, day = self._opening(("20060728", "Incluye la corrección de errores publicada en el BOE núm. 100."), ("20150725", self.SPARED.format(word)))
+            self.assertEqual(day, "20150725")
+            for provision, status in (("a53", "not_in_force"), ("a53bis", "not_in_force"), ("dfsegunda", "unknown"), ("", "unknown")):
+                self.assertEqual(boe._boe_act_status(meta, "20150725", note, day, provision)[0], status, provision)
+                self.assertEqual(boe._boe_act_status(meta, "20150724", note, day, provision)[0], "in_force", provision)
+
+    def test_an_article_is_only_called_ended_where_the_note_leaves_no_doubt(self) -> None:
+        end = "por la disposición derogatoria única de la Ley 6/2023, de 2 de noviembre."
+        for spared, ended in (
+            ("salvo las disposiciones adicionales tercera, cuarta y quinta, con efectos de 21 de agosto de 2016, ", True), ("excepto las disposiciones adicionales 7, 9, 24 y finales 1, 3, ", True), ("excepto sus disposiciones adicionales, transitorias y finales, ", True),
+            ("salvo el art. 59 bis y la disposición adicional décima, ", False), ("salvo los artículos 5, 12 y 19 a 22 y la disposición final, ", False), ("salvo el capítulo VI del título III, ", False),
+            ("salvo las disposiciones modificativas de otras normas, ", False), ("en lo que se oponga a esta ley, ", False), ("", False),
+        ):
+            note, day = self._opening(("20160821", f"Norma derogada, {spared}{end}"))
+            self.assertEqual(boe._boe_act_status({"fecha_vigencia": "20060728"}, "20270101", note, day, "a5")[0], "not_in_force" if ended else "unknown", spared)
+        still = self.SPARED.format("salvo") + " Téngase en cuenta que el capítulo VII mantendrá su vigencia hasta el 31 de diciembre de 2035."
+        self.assertEqual(boe._boe_act_status({"fecha_vigencia": "20060728"}, "20270101", *self._opening(("20160821", still)), "a5")[0], "unknown")
+        wider = self._opening(("20150620", "Norma derogada, salvo el art. 5, " + end), ("20151113", self.SPARED.format("salvo")))
+        self.assertEqual((wider[1], boe._boe_act_status({"fecha_vigencia": "20060728"}, "20150701", *wider, "a5")[0]), ("20150620", "unknown"), "the first text of the note spared article 5")
+
+    def test_the_day_on_which_a_law_ended_in_part(self) -> None:
+        for words, day in (
+            ("Norma derogada, salvo el art. 59 bis y la disposición adicional décima, con efectos de 3 de diciembre de 2023, por la disposición derogatoria única", "20231203"),
+            ("Norma derogada, salvo el capítulo VI del título III, relativo al patrimonio documental, desde el 21 de mayo de 2019, según establece", "20190521"),
+            ("Norma derogada, salvo el art. 5, por la Ley 4/2017, de 13 de julio. Téngase en cuenta que el art. 5 ha quedado derogado, con efectos desde el 12 de septiembre de 2020", "20170901"),
+            ("Téngase en cuenta que el art. 5 ha quedado derogado, con efectos desde el 12 de septiembre de 2020", ""),
+        ):
+            self.assertEqual(self._opening(("20170901", words))[1], day, words)
+        undated = boe.opening_note(boe.etree.fromstring(_boe_xml("<bloque id='no' tipo='nota_inicial'><p>Norma derogada, salvo el art. 5.</p></bloque>")))
+        self.assertEqual(boe._boe_act_status({"fecha_vigencia": "20060728"}, "20270101", *undated)[0], "unknown", "a repeal without a day is told, and not passed over")
+        whole = boe._boe_act_status({"fecha_vigencia": "20060728", "fecha_derogacion": "20190122"}, "20190110", "Norma derogada por Acuerdo del Congreso de los Diputados.", "20190101")
+        self.assertEqual(whole[0], "in_force", "a law that ended as a whole has its day in BOE's data")
+
+    def test_one_article_of_a_law_repealed_in_part_is_saved_with_its_end(self) -> None:
+        """An article is fetched alone: the note on the whole act stands in another block, whose ID is not always the same."""
+        opening = _boe_xml("<bloque id='co' tipo='nota_inicial'>" + _version("20150725", self.SPARED.format("excepto")) + "</bloque>")
+        article = _boe_xml("<bloque id='a1' titulo='Art 1'>" + _version("20060728", "objeto") + "</bloque>")
+        meta = {"vigencia_agotada": "N", "fecha_vigencia": "20060728"}
+        with mock.patch.object(boe, "_boe_index_blocks", return_value=[{"id": "co", "titulo": ""}, {"id": "a1", "titulo": "Art 1"}]), tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.object(boe, "_boe_get", side_effect=lambda path, *_, **__: (opening if path.endswith("/co") else article, "https://example/a1", "2026-01-02T03:04:05Z")), \
+             mock.patch.object(boe, "_boe_json", return_value=({"data": [meta]}, "https://example/m", "2026-01-02T03:04:05Z")), \
+             contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
+            boe.cmd_boe_text(argparse.Namespace(id="BOE-A-2006-9", as_of=None, block=["a1"], article=None, all_versions=False, out=tmp))
+            saved = Path(json.loads(out.getvalue())["path"]).read_text(encoding="utf-8")
+        self.assertEqual(json.loads(out.getvalue())["act_status"], "not_in_force")
+        for place in (err.getvalue(), next(line for line in saved.splitlines() if line.startswith("### "))):
+            self.assertIn("ACT NOT IN FORCE since 20150725", place)
+
     def test_last_published_wording_wins_over_a_later_start_date(self) -> None:
         # A change published in January starts in April; a ruling published in between is the newer text.
         block = ("<bloque id='a71'>" + _version("20230526", "viejo", "20230525") + _version("20250403", "enero", "20250103")
