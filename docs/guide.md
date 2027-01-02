@@ -219,7 +219,7 @@ The work runs beside your conversation, on Haiku. Before Haiku answers, it shows
 What it cost in our test, and what it missed, is in the [benchmarks](benchmarks.md#a-small-model-reads-a-strong-one-judges). Two things to know:
 
 - **Type it.** Asked in plain words, a strong model does the work again itself, and you pay for both.
-- **It is weaker where Fazan has no source**, such as France without a key. Then the small model searches the web, and often cannot show the sentence of the law. It says so.
+- **Outside Spanish law it often cannot show the sentence that decides.** Of 22 right answers to hard questions 8 lacked it: three on EU law, four on other countries and one on Spain. It is weakest where Fazan has no source, such as France without a key: then the small model searches the web. It says so.
 
 For your own case, with sources kept and links that `fazan check` reads, ask the model you talk to instead: it uses the skill `fazan-legal-research`.
 

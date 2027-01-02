@@ -41,6 +41,24 @@ One article compared with `fazan compare`, against the page of the whole act as 
 - The skills have a cost of their own: about 5,700 tokens for the two that most questions load, and more for the notes on each source.
 - **Whole runs:** finding 12 documents took Opus 16,813 output tokens with Fazan and 24,588 without. On dated law it read about as much either way: 2.1 million tokens with Fazan and 2.0 without. Most other models read more with it. See [the benchmark results](../benchmarks.md).
 
+## Search by meaning
+
+On 1 January 2027 we tried whether vectors (numbers that stand for the meaning of a text) find a Spanish article better than its words do. 140 questions in everyday words, over 453 acts. The share with the right article among the first five:
+
+| Who wrote the search words | Word search | Vectors | Both joined |
+|---|---:|---:|---:|
+| Nobody: the question itself, in Spanish | 26% | 41% | 36% |
+| Nobody: the question itself, in English | 4% | 38% | – |
+| Haiku 5.5 | 61% | 52% | 59% |
+| Opus 5.6 | 89% | 88% | 89% |
+
+- **Vectors help a person who types a question** (p = 0.003). A model that writes the words of the law does better without them, and joining both changed nothing that we can measure.
+- **They are heavy.** The smallest model took 9 seconds and 1.4 GB of memory for one search in a third of these acts. The word index took 0.04 seconds and 18 MB for all.
+- **So Fazan has no vectors.** `fazan find` takes words that the agent writes, and asks the BOE.
+- **The day matters more.** On 40 questions about little-known articles that had changed, asked twice, Opus gave the right answer with the right article 12 times of 80 from memory, and 63 times with a search that knows the day.
+
+Weak points: small vector models only, because two larger ones were too slow here. Spanish law only. The questions were written by a model that had seen the article. The index held 453 acts of more than 12,000, and nobody had web search in this test.
+
 ## The last review
 
 One reviewer tried to get wrong answers past the tool and found 13 ways. All are closed, with tests in [test_gate.py](../../tests/test_gate.py). Among them: a law that had not started yet, a quotation that had moved to another date, articles that do not exist, another EU version than the one asked for, hidden words in a PDF. **Nobody has reviewed the corrections themselves.**
