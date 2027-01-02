@@ -730,6 +730,20 @@ def _judged(w: Wording, paragraphs: set[str]) -> list[str]:
     return list(told.values())
 
 
+_MONTHS = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
+_RULED_ON = re.compile(rf"\b\d{{1,3}}/(\d{{4}}), de (\d{{1,2}})\.?[ºo]? de ({'|'.join(_MONTHS)})\b", re.I)
+
+
+def _of_other_words(note: str, w: Wording, wordings: list[Wording], same: Callable[[Wording], bool]) -> bool:
+    """Whether a judgment was about words that a later law replaced: the BOE keeps the note below every later wording. same: whether a wording
+    has the words in question."""
+    days = [f"{m[1]}{_MONTHS.index(m[3].lower()) + 1:02d}{int(m[2]):02d}" for m in _RULED_ON.finditer(note)]
+    if not days or w.begins <= (ruled := max(days)):
+        return False
+    then = [other for other in wordings if other.begins <= ruled and not other.undated]
+    return bool(then) and not same(then[-1])
+
+
 def _with_court(found: Finding, item: _Item, law: Law, days: dict[str, str]) -> Finding:
     """With what a court said of this article. The BOE leaves the words that the Constitutional Court annulled in the text, and tells it in a note:
     a quotation of them is word for word, and no law."""
@@ -739,8 +753,13 @@ def _with_court(found: Finding, item: _Item, law: Law, days: dict[str, str]) -> 
         for w in _on(wordings, day):
             counts = _paragraphs(w.lines)
             within = {n for n, lines in counts.items() if any(_holds("\n".join(lines), q) for q in item.quotes)} if item.quotes else set()
-            for note in _judged(w, within or ({item.cite.paragraph} if item.cite.paragraph in counts else set())):
-                told.setdefault(note, []).append(name)
+            cited_one = item.cite.paragraph if item.cite.paragraph in counts else ""
+            part = lambda of: _words("\n".join(_paragraphs(of.lines).get(cited_one, []) if cited_one else of.lines))  # noqa: E731, B023
+            quoted = [q for q in item.quotes if _holds(w.text, q)]
+            same = lambda then: any(_holds(then.text, q) for q in quoted) if quoted else SequenceMatcher(None, part(then), part(w), autojunk=False).ratio() > 0.9  # noqa: E731, B023
+            for note in _judged(w, within or ({cited_one} if cited_one else set())):
+                if not _of_other_words(note, w, wordings, same):
+                    told.setdefault(note, []).append(name)
     if not told:
         return found
     more = [f"The BOE's note on it ({', '.join(f'{name} {_iso_date(days[name])}' for name in names)}): \"{note[:600]}\"" for note, names in list(told.items())[:4]]

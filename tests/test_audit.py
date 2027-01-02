@@ -154,6 +154,18 @@ Artículo 7. Barcos.
         wrong = self.one("Según el artículo 7 LAU, «El barco sin permiso de la autoridad pagará una multa grande».")
         self.assertEqual((wrong.kind, "Sentencia del TC 9/2020" in "".join(wrong.more)), ("wrong", True))
 
+    def test_a_judgment_on_words_that_a_later_law_replaced(self) -> None:
+        """The BOE keeps the note below each later wording: the ruling of 2019 on the municipal tax was told beside the text of 2021."""
+        note = f"{passages.BOE_NOTE}Se declara la inconstitucionalidad del apartado 1, por Sentencia del TC 9/2019, de 31 de octubre. Ref. BOE-A-2019-9"
+        wording = lambda day, act, words: f"### a7 — Artículo 7 [{passages.ANNULLED} or limited by a court, see the BOE note below; vigente desde {day}; norma {act}]\nArtículo 7. Impuesto.\n1. {words}\n2. Se paga en junio.\n{note}\n\n"  # noqa: E731
+        self.answers["boe text"] = self.act(wording("20040101", "BOE-A-2004-1", "El impuesto crece con los años de posesión de la casa.") + wording("20211110", "BOE-A-2021-2", "El impuesto se calcula con el coeficiente del año de la venta.") + wording("20230101", "BOE-A-2022-3", "El impuesto se calcula con el coeficiente del año de la venta."))
+        self.assertEqual(self.one("Según el artículo 7 LAU, «El impuesto se calcula con el coeficiente del año de la venta».").kind, "exact")
+        self.assertNotIn("COURT", self.one("El impuesto se calcula con un coeficiente según el artículo 7.1 LAU.").why)
+        then = "".join(self.one("Según el artículo 7 LAU, «El impuesto crece con los años de posesión de la casa».", sale="20200101").more)
+        self.assertIn("note on it (sale 2020-01-01): ", then, "the wording that the court judged, and not the one of today")
+        self.answers["boe text"] = self.act(wording("20040101", "BOE-A-2004-1", "El impuesto crece con los años de posesión de la casa.") + wording("20211110", "BOE-A-2021-2", "El impuesto crece con los años de posesión de la casa."))
+        self.assertIn("COURT", self.one("Según el artículo 7 LAU, «El impuesto crece con los años de posesión de la casa».").why, "the later law says the same words")
+
     def test_two_notes_on_the_same_judgment_are_both_read(self) -> None:
         """The first one named paragraph 1, and the one on paragraph 2 was left out."""
         notes = tuple(f"Téngase en cuenta que el apartado {n} no es inconstitucional si se interpreta como dice la Sentencia del TC 13/2021, de 28 de enero. Ref. BOE-A-2021-13" for n in (1, 2))
