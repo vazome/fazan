@@ -14,6 +14,13 @@ Small follow-ups and known edge cases left for later passes.
 - **C-106/89 in Spanish:** CELLAR gives the Report for the Hearing under the number of the judgment. The check says so, the download does not.
 - **Paragraph numbers:** Dutch numbers such as 4.2 and the legal grounds of the Spanish Constitutional Court, which start again at 1, are not compared.
 
+## Audit, watch and find (`fazan/audit.py`, `fazan/watch.py`, `fazan/find.py`)
+
+- **The sentence of the law on hard questions:** in the sealed test of 2 January 2027 `/fazan` was right on 22 of 24 hard questions and showed the deciding sentence on 15. Three of the eight it lacked were EU law. On the practice questions the reasons were a place without a source in Fazan, a site that was down, and right words from another official text than the one in the key.
+- **Spanish judgments other than those of the Constitutional Court** cannot be looked up by number: CENDOJ allows no programs. The audit lists them as not checked.
+- **`fazan find` covers Spain** and single EU acts. A full index of every wording, or vectors over it, would mean loading the whole BOE first. That is a decision for the owner, because Fazan promises never to harvest lists. Vectors added nothing to words written by a model: see [the test](research/measurements.md#search-by-meaning).
+- **An amending act that is not worded as an order** ("the words X are replaced by Y") is listed by `watch` as one to read, without the words that change.
+
 ## Second-reader validator (`fazan/review.py`)
 
 - **A bad verdict in a long cell:** "wrong about the day on which the act came into force", without a colon or a comma behind "wrong" and with more than six words, is taken for a sentence of the answer. Without an `[Rn]` number it is not counted.

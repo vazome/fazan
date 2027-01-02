@@ -2,6 +2,8 @@
 
 Haiku 5.5, a cheap model, got 25 of 43 questions fully right without Fazan and 40 with it, for $0.44 instead of $1.19. The strong models were right almost every time without it, and on questions about well-known laws Fazan made them cost more. GPT-6 Luna, the cheapest, did about as well with it as without.
 
+**New on 2 January 2027:** with the command `/fazan`, Haiku does the work and Opus only judges it. On 64 harder tasks this cost $3.17, and Opus alone $31.01, with [nearly the same results](#a-small-model-reads-a-strong-one-judges).
+
 On 29 December 2026 (Luna with Fazan: [1 January 2027](#luna-after-a-correction)) we gave 43 questions with known answers to seven models, each once with Fazan and once without. A question counts only when three things are right: the facts asked for, the official document, and a quotation that stands word for word in that document. A program did the scoring. Both sides could search the web.
 
 <picture>
@@ -9,9 +11,73 @@ On 29 December 2026 (Luna with Fazan: [1 January 2027](#luna-after-a-correction)
   <img src="../assets/bench-answers.svg" width="720" alt="43 questions, each asked once without and once with Fazan. Right answers and cost: Haiku 5.5 from 25 to 40, $1.19 to $0.44. Gemini 4 Neon from 38 to 43, $3.50 to $5.04. GPT-6.3 Astra from 42 to 43, $2.85 to $4.03. Opus 5.6 42 both times, $5.83 to $6.13. Sonnet 5.6 43 both times, $2.89 to $3.08. GPT-6.2 Sol 42 both times, $1.71 to $2.01. GPT-6 Luna from 35 to 34, $0.09 to $0.11: 4 right only with Fazan, 5 only without.">
 </picture>
 
-*Figure 1. Each mark is one question, sorted by result. The arrows go from without Fazan to with it. Costs leave out web search fees: see [Figure 2](#cost-and-time).*
+*Figure 1. Each mark is one question, sorted by result. The arrows go from without Fazan to with it. Costs leave out web search fees: see [Figure 3](#cost-and-time).*
 
 **Read this first.** We built Fazan and also wrote the questions, the answers and the scoring. Nobody outside has checked them. The test is small, and most differences in it could be chance.
+
+## A small model reads, a strong one judges
+
+**Typed as `/fazan`, the same work cost about a tenth of what Opus 5.6 cost on its own.** In 14 letters it found all 82 planted faults, and Opus alone found 81. On questions it was right nearly as often, but on the hard ones it could show the sentence of the law less often.
+
+The 43 questions below are mostly about well-known laws, and strong models were right on them anyway. So on 1 and 2 January 2027 we made a harder test, and another way to work. In Claude Code, `/fazan` starts Haiku beside your conversation. Fazan puts the law next to each sentence, and Haiku compares them. Before it answers, it shows its result to Opus. Opus looks nothing up: it says what is no fault, and which law would be nearer to the case.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/bench-judge-dark.svg">
+  <img src="../assets/bench-judge.svg" width="720" alt="Opus 5.6 alone beside the command /fazan, where Haiku 5.5 does the work and Opus judges it. Questions on little-known Spanish law, Opus alone: 24 of 24 right, $0.443 each. Questions on little-known Spanish law, /fazan: 23 of 24 right, $0.022 each. Hard questions: Spain, the EU, 13 other countries, Opus alone: 24 of 24 right, $0.441 each. Hard questions: Spain, the EU, 13 other countries, /fazan: 22 of 24 right, $0.064 each. Faults planted in letters, Opus alone: 81 of 82 right, $0.518 each. Faults planted in letters, /fazan: 82 of 82 right, $0.072 each.">
+</picture>
+
+*Figure 2. Filled squares are right answers, or faults found. The bars are the mean cost of one question or one letter, at list prices.*
+
+| What was asked | Who | Right | With the sentence of the law | Cost each | Time each |
+|:---|:---|---:|---:|---:|---:|
+| 24 questions on little-known Spanish law | Opus alone | 24 | 23 | $0.443 | 62 s |
+| | `/fazan` | 23 | 23 | $0.022 | 152 s |
+| 24 hard questions: Spain, the EU and 13 other countries | Opus alone | 24 | 23 | $0.441 | 76 s |
+| | `/fazan` | 22 | 15 | $0.064 | 214 s |
+
+| What was checked | Who | Faults found | False alarms | Cost each | Time each |
+|:---|:---|---:|---:|---:|---:|
+| 6 letters | Opus alone | 34 of 35 | 0 | $0.492 | 74 s |
+|  | `/fazan` | 35 of 35 | 0 | $0.063 | 102 s |
+| 8 new letters | Opus alone | 47 of 47 | 0 | $0.537 | 59 s |
+|  | `/fazan` | 47 of 47 | 0 | $0.080 | 89 s |
+| The same 8, in Codex | Sol alone | 47 of 47 | 6 | $0.249 | 118 s |
+|  | `$fazan`: Luna, judged by Sol | 47 of 47 | 4 | $0.093 | 201 s |
+| 2 lists of 40 rules | Opus alone | 100% | 1 | $1.273 | 300 s |
+| | `/fazan` | 100% | 0 | $0.045 | 118 s |
+
+Both sides could search the web. The questions were asked once a side. Sessions of Claude, GPT and Gemini wrote them, the letters and the keys from the official texts. Nobody who changed Fazan has read them, and nobody outside has checked them: only the numbers came out.
+
+**Is it chance?** The lower cost is not: p < 0.001 on each set of 24 questions, and p = 0.008 both on the 8 new letters and on the 8 older letters and lists, the lowest that 8 pairs can give. One and two more wrong answers can be chance (p = 1 and 0.50). The missing sentences are not (p = 0.009).
+
+**Why the judge.** Without it, Haiku made two kinds of mistake. It took a general law where a special one rules, and it called a short form in a letter a fault. We asked Opus about 40 practice answers, without letting it look anything up. It doubted all 16 wrong ones in two runs, and passed 23 of the 24 right ones. That costs two to five cents. Haiku as its own judge doubted nearly everything, and Sonnet let one wrong answer in six pass.
+
+What to know before you rely on it:
+
+- **It is slower**, on questions above all (p < 0.001). Many sessions ran at the same time here and waited for one another at the official sites. One at a time, practice questions took 33 to 97 seconds.
+- **The sentence is missing mostly outside Spain.** Of the 8 right answers without it, one was on Spanish law, three on EU law and four on other countries. On the practice questions the reasons were a place without a source in Fazan, a site that was down, and right words from another official text than the one in the key.
+- **You have to type it.** Asked in plain words, Opus used the helper and then did the work again itself: $0.48 for a letter.
+- **The 6 letters and the lists were used six times.** We changed Fazan between these rounds, and looked only at the numbers. All rounds are in the table below. So the 8 new letters came last, and ran once. After them only a fault with PDFs on Windows and the price in the helper's description were corrected.
+- **The judge is of the same family as the other side.** A mistake that Opus makes alone, it can make as a judge too.
+- **In Codex** Luna reads and the model that you talk to judges. With GPT-6.2 Sol this found all 47 faults of the new letters, as Sol did alone, for $0.09 instead of $0.25 a letter (p = 0.008). It took 201 seconds instead of 118. Sol alone raised 6 false alarms, and the helper 4 of the same ones. Another session of Opus compared these paragraphs with the law: five are right but worded loosely, and one may be a real fault that nobody had planned. Only Sol alone saw that one. We did not test the questions there.
+
+<details>
+<summary>All rounds on the 6 letters with 35 faults and the 2 lists of 40 rules</summary>
+
+| Who | Found and put right | False alarms | Cost each | Time each |
+|:---|---:|---:|---:|---:|
+| Opus alone | 97.9% | 1 | $0.687 | 131 s |
+| Opus with Fazan | 100% | 0 | $0.451 | 89 s |
+| `/fazan`, version 1, medium effort | 93.3% | 1 | $0.028 | 140 s |
+| `/fazan`, version 2, low effort, first run | 92.2% | 2 | $0.015 | 82 s |
+| `/fazan`, version 2, second run | 92.2% | 0 | $0.016 | 82 s |
+| `/fazan`, version 3, the audit shows more of the law, first run | 91.8% | 0 | $0.017 | 96 s |
+| `/fazan`, version 3, second run | 97.9% | 1 | $0.016 | 108 s |
+| `/fazan`, version 4, with the judge | 100% | 0 | $0.058 | 106 s |
+
+Each of the 8 counts the same, whatever its number of faults. A fault counts when the paragraph is named and the right value given. All numbers are in [`evals/results/sealed`](../evals/results/sealed/scores.json).
+
+</details>
 
 ## Finding official documents
 
@@ -127,7 +193,7 @@ The figures and tables on this page show the second new run for Luna, and 29 Dec
   <img src="../assets/bench-cost.svg" width="720" alt="Cost of all 43 questions with Fazan, compared with the same model without it. AI tokens only: Haiku 63% less, Opus 5%, Sonnet 7%, Sol 17%, Astra 41%, Neon 44% and Luna 11% more. With web search fees: Haiku 63%, Luna 56% and Neon 15% less, Sol 0.3%, Opus 5%, Sonnet 7% and Astra 23% more.">
 </picture>
 
-*Figure 2. All 43 questions together, at list prices. Half the cost and double the cost are equally far from 0.*
+*Figure 3. All 43 questions together, at list prices. Half the cost and double the cost are equally far from 0.*
 
 **Search fees can turn this around.** The price lists of OpenAI and Google also name a fee for each web search, and the models search much less with Fazan: Neon 125 times without it on dated law, and not once with it. With these fees Neon cost $3.93 without Fazan and $3.65 with it. We do not know whether a subscription counts them, so the tables show both.
 
@@ -136,7 +202,7 @@ The figures and tables on this page show the second new run for Luna, and 29 Dec
   <img src="../assets/bench-time.svg" width="720" alt="Time with Fazan, compared with the same model without it. 12 documents: Haiku 47%, Astra 29%, Sonnet 23%, Neon 15%, Opus 11% and Sol 8% less, Luna 35% more. 31 law questions: Opus 14% less, Sonnet 8%, Astra 11%, Sol 18%, Haiku 21%, Neon 41% and Luna 66% more.">
 </picture>
 
-*Figure 3. Finding documents was mostly faster with Fazan, and law questions mostly slower. The documents took only three sessions a side, too few to prove that Fazan is faster there.*
+*Figure 4. Finding documents was mostly faster with Fazan, and law questions mostly slower. The documents took only three sessions a side, too few to prove that Fazan is faster there.*
 
 ## How sure is this?
 
@@ -194,6 +260,8 @@ Six more prompts ran twice with Fazan. **The French Consumer Code did not start 
 | Work | What we measured |
 |:---|:---|
 | Work on a cheap model | Haiku with Fazan passed 40 of 43 questions for $0.44. Without it, 25 for $1.19. Luna did about the same: 34 for $0.11 against 35 for $0.09 |
+| Checking a letter with `/fazan` | All 82 planted faults found in 14 letters, for $0.07 a letter. Opus alone found 81, for $0.52 |
+| A hard question with `/fazan` | 45 of 48 right for $0.04 each. Opus alone had 48, for $0.44 each, in less time and with the deciding sentence more often |
 | Finding a document in a specialist register | The two cheapest models found 12 and 11 of 12 with Fazan, and 5 and 9 without. The strong ones found them anyway |
 | A saved copy, checked quotations and dates | Only the Fazan side has them. The figures above do not count this |
 | Well-known laws and quick questions | A strong model with web search is as good, and mostly costs less |

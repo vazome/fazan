@@ -433,7 +433,7 @@ class _Check:
             placed.append(at)
 
     def shown(self, source: Source) -> str:
-        return os.path.relpath(source.path, self.base)
+        return Path(os.path.relpath(source.path, self.base)).as_posix()
 
     # -- 1. load every file the answer links to
 

@@ -16,7 +16,7 @@ import unittest
 from unittest import mock
 
 from fazan import run_cli
-from fazan import _http, _law, applicable, boe, boe_applicable, doubts, eu_applicable, eu_articles, evidence, hudoc, kit, law, passages, quotes, recheck, sources, stored
+from fazan import _http, _law, applicable, boe, boe_applicable, doubts, eu, eu_applicable, eu_articles, evidence, hudoc, kit, law, passages, quotes, recheck, sources, stored
 from tests.test_saved_source import as_an_older_edition_wrote_it
 
 OLD = "El plazo para resolver el recurso sera de seis meses desde su presentacion."
@@ -94,14 +94,14 @@ class Case(unittest.TestCase):
 
         with mock.patch("fazan.boe._boe_json", answer), mock.patch("fazan.boe._boe_get", text), mock.patch("fazan.boe_applicable.cached_get", document):
             r = self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", article, "--event", "filed=2023-05-01")
-        return r, Path(r["path"]).read_text()
+        return r, Path(r["path"]).read_text(encoding="utf-8")
 
 
 class TestApplicable(Case):
     def test_change_between_events_needs_a_choice_and_prints_the_rule(self) -> None:
         r = self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", "5", "--event", "filed=2023-05-01")
         self.assertEqual((r["decision"], r["rules_found"]), ("choose", 1))
-        text = Path(r["path"]).read_text()
+        text = Path(r["path"]).read_text(encoding="utf-8")
         self.assertIn(RULE, text)
         self.assertLess(text.index(OLD), text.index("## In force on 20261222"))
 
@@ -172,7 +172,7 @@ class TestApplicable(Case):
             with mock.patch("fazan.applicable.RECENT", limit):
                 r = self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", "5", "--event", "filed=2026-06-01")
             self.assertEqual((r["decision"], r["recent"], bool(r["rules_found"])), ("same", recent, bool(recent)))
-            shown = kit.describe(self.dir, {**r, "path": Path(r["path"]).name}, set())
+            shown = kit.describe(self.dir, {**r, "path": Path(r["path"]).name}, {})
             self.assertEqual((RULE in shown, "add its date and compare again" in shown), (bool(recent),) * 2)
 
     def test_a_later_start_in_the_acts_own_rules_is_never_the_same(self) -> None:
@@ -187,6 +187,7 @@ class TestApplicable(Case):
             r = self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", "6", "--event", "filed=2023-05-01")
         self.assertEqual(r["decision"], "choose")
 
+    @mock.patch("fazan._http.time.sleep", new=lambda seconds: None)  # the pause before a second try
     def test_what_could_not_be_read_is_incomplete_not_the_same(self) -> None:
         with (
             mock.patch("fazan.eu._eu_consolidated_versions", return_value=[]),
@@ -317,12 +318,12 @@ class TestApplicable(Case):
             self.assertEqual((app["consolidated"], app["decision"], app["rules_found"]), (False, "same", 2))
             self.assertEqual((txt["consolidated"], txt["amended"]), (False, False))
             for saved in (app, txt):  # the credit BOE asks for; "informativo" is for consolidated texts only
-                head = (self.dir / Path(saved["path"]).name).read_text().partition("\n---\n")[0]
+                head = (self.dir / Path(saved["path"]).name).read_text(encoding="utf-8").partition("\n---\n")[0]
                 self.assertIn("Basado en datos de la Agencia Estatal Boletín Oficial del Estado", head)
                 self.assertNotIn("informativo", head)
             (self.dir / "answer.md").write_text(
                 f'Only a signed form is needed: "Las solicitudes presentadas antes de la entrada en vigor requerirán únicamente un modelo firmado." [RD 222/2026]({Path(txt["path"]).name}#decided)\n'
-            )
+            , encoding="utf-8")
             report = evidence.verify(self.dir / "answer.md", {"decided": "20260512"})
             self.assertEqual(report["result"], "passed", report["problems"])
 
@@ -351,9 +352,9 @@ class TestApplicable(Case):
         self.assertEqual((app["act_status"], app["decision"], app["rules_found"]), ({"asked": "not_yet_in_force", "reply": "in_force", "today": "in_force"}, "choose", 1))
         name, days = Path(app["path"]).name, {"asked": "20250303", "reply": "20260807"}
         quoted = f'It says "{rule}" [Instruction]({name}#reply).\n'
-        (self.dir / "answer.md").write_text(quoted)
+        (self.dir / "answer.md").write_text(quoted, encoding="utf-8")
         self.assertEqual(evidence.verify(self.dir / "answer.md", days)["result"], "blocked")
-        (self.dir / "answer.md").write_text(quoted + f'\nIt "será aplicada desde el día 2 de agosto de 2026" [start]({name}#rule).\n')
+        (self.dir / "answer.md").write_text(quoted + f'\nIt "será aplicada desde el día 2 de agosto de 2026" [start]({name}#rule).\n', encoding="utf-8")
         report = evidence.verify(self.dir / "answer.md", days)
         self.assertEqual(report["result"], "passed", report["problems"])
         self.assertIn("read from its own words", " ".join(report["warnings"]))
@@ -389,6 +390,22 @@ class TestApplicable(Case):
         self.assertEqual(hudoc._hudoc_query_terms('"1 February 2022" "four-month"'), ['"1 February 2022"', '"four-month"'])
         self.assertEqual(hudoc._hudoc_query_terms("Protocol No. 15 four months"), ['"Protocol"', '"No"', '"15"', '"four"', '"months"'])
 
+    def test_eu_acts_before_those_that_only_change_them(self) -> None:
+        asked: list[str] = []
+        titles = {"32031R0005": ("Regulation (EU) 2031/5 of 2 May 2031 amending Regulation (EU) 2030/100 on lamps", "1"), "32020L0009": ("Directive (EU) 2020/9 on lamps", "0"), "32030R0100": ("Regulation (EU) 2030/100 on lamps in towers, amending Directive (EU) 2020/9", "1"),
+                  "32030D0001": ("Decision 2030/1 on lamps", "1"), "32031Y0001(01)": ("Notice on lamps", "")}
+        rows = [{"celex": c, "title": title, "date": "2031-01-01", **({"force": force} if force else {})} for c, (title, force) in titles.items()]
+        out = io.StringIO()
+        args = law.build_parser().parse_args(["eu", "search", "lamps", "--acts"])
+        with mock.patch("fazan.eu._cellar_sparql", side_effect=lambda q, **_: (asked.append(q) or ([], rows))), contextlib.redirect_stdout(out):
+            args.fn(args)
+        found = [json.loads(line) for line in out.getvalue().splitlines()]
+        self.assertEqual([r["celex"] for r in found], ["32030R0100", "32030D0001", "32031Y0001(01)", "32020L0009", "32031R0005"])
+        self.assertEqual([r.get("in_force") for r in found], [True, True, None, False, True])
+        self.assertIn(r'^3[0-9]{4}[A-Z]+[0-9]+(\\([0-9]+\\))?$', asked[0], "no corrigendum")
+        for text, changes in {"Council Regulation (EC) No 1/99 of 1 May 1999 amending the Staff Rules on pay": True, "Directive 2031/1/EU of 1 May 2031 on the safety of toys and repealing Directive 2009/48/EC": False, "Reglamento (UE) 2031/5 por el que se modifica el Reglamento (UE) 2030/1 relativo a faros": True}.items():
+            self.assertEqual(bool(eu._CHANGES_ANOTHER.match(text)), changes, text)
+
     def test_new_wording_inside_an_amending_act_is_law_not_a_note(self) -> None:
         block = '<bloque id="a1" titulo="Artículo 1"><version fecha_publicacion="20200101" fecha_vigencia="20200101"><p>Queda redactado:</p><blockquote class="sangrado"><p>El plazo es de un mes.</p></blockquote><blockquote><p class="nota_pie">Se modifica.</p></blockquote></version></bloque>'
         text, _ = boe._extract_boe_xml(block.encode(), as_of="20210101")
@@ -414,6 +431,7 @@ class TestApplicable(Case):
         self.assertIsNone(r["changing_acts"][-1]["rules"])
         self.assertIn("could not be read", " ".join(r["gaps"]))
 
+    @mock.patch("fazan._http.time.sleep", new=lambda seconds: None)  # the pause before a second try
     def test_repealed_act_is_never_the_same_law(self) -> None:
         """An order placed after the repeal: the act has one status on both dates, yet another act governs."""
         with (
@@ -622,13 +640,13 @@ class TestEvidence(Case):
 
     def test_six_adversarial_bypasses_are_all_blocked(self) -> None:
         # 1 & 2: Short altered numeric quote ("€900") AND full quote altered when text has "€400"
-        rows = [json.loads(x) for x in (self.dir / "manifest.jsonl").read_text().splitlines()]
+        rows = [json.loads(x) for x in (self.dir / "manifest.jsonl").read_text(encoding="utf-8").splitlines()]
         for row in rows:
             if row["file"] in (self.old, self.rule_file):  # the text and its comparison hold the same words
                 path = self.dir / row["file"]
-                path.write_text(path.read_text().replace("seis meses", "400 euros"))
+                path.write_text(path.read_text(encoding="utf-8").replace("seis meses", "400 euros"), encoding="utf-8")
                 row["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
-        (self.dir / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+        (self.dir / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
         self.blocked(f'The threshold is "900 euros". [Art. 5]({self.old}#filed)\n\n"{RULE}" [Rule]({self.rule_file}#rule)', "not found word for word")
         self.assertEqual(self.verify(f'The threshold is "400 euros". [Art. 5]({self.old}#filed)\n\n"{RULE}" [Rule]({self.rule_file}#rule)')["problems"], [])
 
@@ -639,29 +657,29 @@ class TestEvidence(Case):
         )
 
         # 4: `decision: incomplete` MUST be blocked even when a `#rule` is supplied
-        rows = [json.loads(x) for x in (self.dir / "manifest.jsonl").read_text().splitlines()]
+        rows = [json.loads(x) for x in (self.dir / "manifest.jsonl").read_text(encoding="utf-8").splitlines()]
         for row in rows:
             if row["file"] == self.rule_file:
                 row["decision"] = "incomplete"
-        (self.dir / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+        (self.dir / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
         self.blocked(
             f'The threshold is "400 euros". [Art. 5]({self.old}#filed)\n\n"{RULE}" [Rule]({self.rule_file}#rule)',
             "is incomplete",
         )
 
         # 5: Generated diagnostic message cannot pass as `#rule`
-        rows = [json.loads(x) for x in (self.dir / "manifest.jsonl").read_text().splitlines()]
+        rows = [json.loads(x) for x in (self.dir / "manifest.jsonl").read_text(encoding="utf-8").splitlines()]
         for row in rows:
             if row["file"] == self.rule_file:
                 row["decision"] = "choose"
-        (self.dir / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+        (self.dir / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
         app_path = self.dir / self.rule_file
-        app_path.write_text(app_path.read_text() + "\nNo transitional or entry-into-force provision found in this act.\n")
-        rows = [json.loads(x) for x in (self.dir / "manifest.jsonl").read_text().splitlines()]
+        app_path.write_text(app_path.read_text(encoding="utf-8") + "\nNo transitional or entry-into-force provision found in this act.\n", encoding="utf-8")
+        rows = [json.loads(x) for x in (self.dir / "manifest.jsonl").read_text(encoding="utf-8").splitlines()]
         for row in rows:
             if row["file"] == self.rule_file:
                 row["sha256"] = hashlib.sha256(app_path.read_bytes()).hexdigest()
-        (self.dir / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+        (self.dir / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
         self.blocked(
             f'The threshold is "400 euros". [Art. 5]({self.old}#filed)\n\n"No transitional or entry-into-force provision found in this act." [Rule]({self.rule_file}#rule)',
             "generated diagnostic text",
@@ -682,16 +700,16 @@ class TestEvidence(Case):
         note = "Se declara la nulidad del inciso destacado por Sentencia del TS de 8 de julio de 2026."
         other_note = "Se declara la nulidad de otro precepto distinto por Sentencia del TC de 1 de enero de 2020."
         text = (
-            path.read_text()
+            path.read_text(encoding="utf-8")
             .replace("[new wording", f"[{passages.ANNULLED}; new wording")
             .replace(OLD, f"{OLD}\n{passages.BOE_NOTE}{note}\n### a99 — Artículo 99\nOtro texto.\n{passages.BOE_NOTE}{other_note}")
         )
-        path.write_text(text)
-        rows = [json.loads(x) for x in (self.dir / "manifest.jsonl").read_text().splitlines()]
+        path.write_text(text, encoding="utf-8")
+        rows = [json.loads(x) for x in (self.dir / "manifest.jsonl").read_text(encoding="utf-8").splitlines()]
         for row in rows:
             if row["file"] == self.old:
                 row["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
-        (self.dir / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+        (self.dir / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
         self.blocked(self.good_answer, "a court annulled part")
         # Bug C: quoting a note from another provision (a99) must STILL be blocked
         self.blocked(self.good_answer + f'\n"{other_note}" [Other note]({self.old}#annulment)\n', "a court annulled part")
@@ -703,14 +721,14 @@ class TestEvidence(Case):
 
     def test_file_changed_after_download_is_blocked(self) -> None:
         path = self.dir / self.old
-        path.write_text(path.read_text().replace("seis", "dos"))
+        path.write_text(path.read_text(encoding="utf-8").replace("seis", "dos"), encoding="utf-8")
         self.blocked(f'"{OLD.replace("seis", "dos")}" [Art. 5]({self.old}#filed)\n\n"{RULE}" [Rule]({self.rule_file}#rule)', "changed after the download")
 
     def test_comparison_of_another_article_is_blocked(self) -> None:
         # Remove the a5 applicable record so only a6's applicable file exists
         (self.dir / self.rule_file).unlink()
-        rows = [json.loads(x) for x in (self.dir / "manifest.jsonl").read_text().splitlines() if json.loads(x)["file"] != self.rule_file]
-        (self.dir / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+        rows = [json.loads(x) for x in (self.dir / "manifest.jsonl").read_text(encoding="utf-8").splitlines() if json.loads(x)["file"] != self.rule_file]
+        (self.dir / "manifest.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
         self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", "6", "--event", "filed=2023-05-01")
         self.blocked(f'"{OLD}" [Art. 5]({self.old}#filed)', "but the quotation is from a5")
 
@@ -739,8 +757,8 @@ class TestEvidence(Case):
         answer = f'"Este articulo no ha cambiado nunca desde su publicacion." [Art. 6]({text}#filed,today).'
         self.assertEqual(self.verify(answer)["problems"], [])
         manifest = self.dir / "manifest.jsonl"
-        rows = [json.loads(line) for line in manifest.read_text().splitlines()]
-        manifest.write_text("".join(json.dumps({**row, "official": None} if row["file"] == name else row) + "\n" for row in rows))
+        rows = [json.loads(line) for line in manifest.read_text(encoding="utf-8").splitlines()]
+        manifest.write_text("".join(json.dumps({**row, "official": None} if row["file"] == name else row) + "\n" for row in rows), encoding="utf-8")
         self.blocked(answer, f"{name} does not say that it comes from the official source")
 
     def test_title_of_a_provision_is_not_a_rule(self) -> None:
@@ -767,7 +785,7 @@ class TestEvidence(Case):
         first, second = [p for p in passages.read(text) if p.heading]
         self.assertEqual((first.provision, first.begins, first.annulled, first.act_over, first.marked, len(first.court_notes)), ("a5", "20100101", True, True, False, 1))
         self.assertEqual((second.provision, second.annulled, second.marked), ("a6", False, True))
-        saved = (self.dir / self.rule_file).read_text().partition("\n---\n")[2]
+        saved = (self.dir / self.rule_file).read_text(encoding="utf-8").partition("\n---\n")[2]
         parts = passages.read(saved)
         self.assertEqual([p.days for p in parts if p.provision == "a5"], [("20230501",), ("20261222",)])
         self.assertTrue(passages.at(parts, saved[: saved.index(RULE)].count("\n")).rule)
@@ -778,7 +796,7 @@ class TestEvidence(Case):
         with mock.patch("fazan.boe_applicable._boe_later", side_effect=lambda act: boe_applicable._Later([judgment] if act == "BOE-A-2010-1" else [], True)):
             name = Path(self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", "5", "--event", "filed=2023-05-01")["path"]).name
         gap = applicable.gap_id(stored.load_manifest(self.dir)[name]["gaps"][0])
-        self.assertIn(gap, (self.dir / name).read_text())
+        self.assertIn(gap, (self.dir / name).read_text(encoding="utf-8"))
         ans = f'"{OLD}" [Art. 5]({self.old}#filed)\n\n"{RULE}" [Rule]({name}#rule)\n'
         self.blocked(ans, "open gap")
         self.assertEqual(self.verify(ans + f"\nJudgment BOE-A-2025-7 was checked and concerns paragraph 9. [Closed {gap}]({name}#{gap})\n")["problems"], [])
@@ -931,7 +949,7 @@ class TestEvidence(Case):
                 "file": direct_app.name, "sha256": hashlib.sha256(direct_app.read_bytes()).hexdigest(),
                 "id": "BOE-A-2023-9", "article": "1", "events": {"filed": "20230501"}, "decision": "same",
                 "rules_found": 0, "changing_acts": [{"id": "BOE-A-2023-9", "rules": 0}], "gaps": [],
-                "kind": "comparison", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261222", "retrieved_at": NOW, "source_url": "https://www.boe.es/x",
+                "kind": "comparison", "version_or_as_of": "applicable", "edition": passages.edition("es"), "today": "20261222", "retrieved_at": NOW, "source_url": "https://www.boe.es/x",
             },
             {
                 "file": direct_txt.name, "sha256": hashlib.sha256(direct_txt.read_bytes()).hexdigest(),
@@ -955,7 +973,7 @@ class TestEvidence(Case):
         fresh.mkdir()
 
         def compare(text: str, **new: object) -> dict:
-            (fresh / self.old).write_text("h\n\n---\n" + text)
+            (fresh / self.old).write_text("h\n\n---\n" + text, encoding="utf-8")
             row = {**record, **new, "path": str(fresh / self.old)}
             with mock.patch.object(recheck, "_fetch_again", return_value=_http.Call([row])):
                 return recheck._compare(record, [OLD], body, str(fresh))
@@ -980,14 +998,14 @@ class TestEvidence(Case):
     def test_recheck_finds_a_newer_version_and_ignores_the_day_of_the_comparison(self) -> None:
         fresh = self.dir / "fresh"
         fresh.mkdir()
-        (fresh / "new.md").write_text("h\n\n---\nThe period is two months for everybody.")
+        (fresh / "new.md").write_text("h\n\n---\nThe period is two months for everybody.", encoding="utf-8")
         record = {"file": "old.md", "celex": "02016R0679-20250901", "lang": "ENG", "citation_url": "a", "retrieved_at": NOW, "command": ["law", "eu", "text", "32016R0679"]}
         new = {**record, "celex": "02016R0679-20270101", "citation_url": "b", "path": str(fresh / "new.md")}
         with mock.patch.object(recheck, "_fetch_again", return_value=_http.Call([new])):
             self.assertEqual(recheck._compare(record, ["The period is six months for everybody."], "x", str(fresh))["state"], "changed")
         body, record = evidence.read_source(self.dir / self.rule_file)
         record["command"] = ["law", "boe", "applicable", "X"]
-        (fresh / self.rule_file).write_text("h\n\n---\n" + body.replace("20261222 (today)", "20261230 (today)"))
+        (fresh / self.rule_file).write_text("h\n\n---\n" + body.replace("20261222 (today)", "20261230 (today)"), encoding="utf-8")
         with mock.patch.object(recheck, "_fetch_again", return_value=_http.Call([{**record, "path": str(fresh / self.rule_file)}])):
             self.assertEqual(recheck._compare(record, [RULE], body, str(fresh))["state"], "same")
 
@@ -1101,7 +1119,7 @@ class TestSources(unittest.TestCase):
         """An archived court page can open and hold only the legal notice."""
         with tempfile.TemporaryDirectory() as tmp:
             page = Path(tmp) / "page.html"
-            page.write_text("<html><body><article>" + "".join(f"<p>Aviso {n}: las resoluciones se difunden para su consulta por los usuarios.</p>" for n in range(12)) + "</article></body></html>")
+            page.write_text("<html><body><article>" + "".join(f"<p>Aviso {n}: las resoluciones se difunden para su consulta por los usuarios.</p>" for n in range(12)) + "</article></body></html>", encoding="utf-8")
             args = argparse.Namespace(file=str(page), url="https://www.poderjudicial.es/search/x", via="t3-browser", expect="ECLI:ES:TS:2026:3113", copied_at=None, out=tmp)
             quiet = lambda: (contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()))  # noqa: E731
             out, err = quiet()

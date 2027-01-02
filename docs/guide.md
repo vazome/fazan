@@ -35,6 +35,14 @@ fazan compare BOE-A-2007-20555 102
 
 Fazan saves the downloaded source under `sources/`, prints the wording for each date, and gives you a `Cite:` link to copy into your answer.
 
+**Only one question, and no answer to check?** Put the dates into the command. It needs no case folder:
+
+```bash
+fazan compare BOE-A-2007-20555 102 purchase=2026-08-20 delivery=2026-08-24
+```
+
+Without an article, it compares the provision that says when the act starts, and lists its other rules on time.
+
 ### 4. Write `answer.md`
 
 Create `answer.md` in a plain text editor (Markdown, not Word). Place each exact quotation inside double quotes with its `Cite:` link immediately after it (the hash in your generated filename may differ):
@@ -83,7 +91,7 @@ For another country, US state, or region, replace `boe` with its code (for examp
 
 ### Search other countries, the EU, or the UK
 
-Use `fazan search --eu <words>` for EU law, `fazan search --uk <words>` for UK law, or `fazan search --in COUNTRY <words>` for any other supported country, US state, or region (`fazan search --in list` shows all codes). Then pass the act ID (such as `32019L0771`, `ukpga/2015/15`, or `us-ny/RPP`) to `fazan compare` the same way as a BOE ID.
+Use `fazan search --eu <words>` for EU law (acts in force come first, and those no longer in force are marked), `fazan search --uk <words>` for UK law, or `fazan search --in COUNTRY <words>` for any other supported country, US state, or region (`fazan search --in list` shows all codes). Then pass the act ID (such as `32019L0771`, `ukpga/2015/15`, or `us-ny/RPP`) to `fazan compare` the same way as a BOE ID.
 
 Search South Korea in Korean: `fazan search --in kr 근로기준법`. Its official service does not know English names. When that service does not answer, Fazan reads a copy that is not official. It says so in the result, and `fazan check` blocks quotations from it. Run the command again later.
 
@@ -145,9 +153,103 @@ fazan compare no/lov/2005-06-17-62 14-9
 
 The official sources of Norway, Sweden, Germany, Bayern, Genève, Ireland, Mexico and Turkey give only today's text. For an earlier day you get the words only when the source shows that nothing changed them since. Otherwise the answer is `NOT KNOWN`, with the acts that changed them. In Norway and Sweden each section names its changes, so many sections are proven for years back. In Ireland older words of a section come from the earlier revisions of the Law Reform Commission, mostly from 2016 on, when they prove the day. In Germany only the last change of the whole act is named, so earlier days are mostly not proven.
 
-### Audit an existing draft
+### Check the citations of a letter
 
-To check a letter or legal draft you already have, keep the original untouched as `draft.md`, create a case folder with its dates (`fazan new`), run `fazan compare` and `fazan deadline` for the rules it relies on, and write the findings in `answer.md` (paraphrasing draft claims and reserving quotation marks for official sources) before running `fazan check`.
+You have a letter, a brief of the other side, a contract or an answer of a model, as `.md`, `.txt`, `.docx` or `.pdf`. Give it to `fazan audit` with the days of the case. It needs no case folder and no links:
+
+```text
+1. El contrato dura al menos cinco años: según el artículo 9.1 LAU, «si esta fuera inferior a cinco años», se prorroga.
+
+2. La fianza era de dos mensualidades de renta (artículo 36.1 LAU).
+
+3. El deber de conservar la vivienda es del arrendador (artículo 21.1 LAU).
+
+4. Así lo confirmó la STC 999/2019.
+```
+
+```console
+$ fazan audit letter.md signed=2019-02-10
+4 citations of law and judgments found: 2 wrong, 2 for you to compare, 0 not checked, 0 exact. Read on signed 2019-02-10, today 2027-01-02
+
+WRONG, by program:
+* point 1, line 1: artículo 9.1 LAU [art. 9(1) BOE-A-1994-26003]
+  DEPENDS ON THE DATE: "si esta fuera inferior a cinco años" is the law on today 2027-01-02 (in force since 2019-03-06, written by BOE-A-2019-3108; the article as it stands since 2026-10-08), and not on signed 2019-02-10
+  On signed 2019-02-10 (in force since 2019-01-24, written by BOE-A-2019-799): "Si ésta fuera inferior a tres años,"
+* point 4, line 7: STC 999/2019
+  NO SUCH DECISION FOUND: the Constitutional Court has no decision STC 999/2019
+
+IN THE WRITER'S WORDS: compare each claim with the law beside it. Nothing was found against it unless it says LOOK FIRST:
+* point 2, line 3: artículo 36.1 LAU [art. 36(1) BOE-A-1994-26003]
+  LOOK FIRST: 'dos mensualidades' is not in this passage, which has 'una mensualidad'; another part of the article has it
+  Claim: La fianza era de dos mensualidades de renta (artículo 36.1 LAU).
+  Law (in force since 1995-01-01, written by BOE-A-1994-26003; ...): 1. A la celebración del contrato será obligatoria la exigencia y prestación de fianza en metálico en cantidad equivalente a una mensualidad de renta en el arrendamiento de viviendas y de dos en el arrendamiento para uso distinto del de vivienda.
+...
+```
+
+That took two seconds and no AI model. What it says:
+
+| Group | What it means |
+|---|---|
+| `WRONG` | The article or paragraph does not exist, the quotation has other words, the words are those of another day or another article, or the court has no such judgment. The right words stand below |
+| `IN THE WRITER'S WORDS` | A program cannot judge these. Read the claim against the law printed below it. `LOOK FIRST` means that a number does not fit |
+| `NOT CHECKED` | Fazan does not know this law, its site did not answer, or no source it may use has this court. **It can be right or invented.** Most Spanish judgments are here: only those of the Constitutional Court can be checked |
+| `EXACT` | The quotation is right, word for word. What the writer makes of it is for you to read |
+
+Two lines are there because a right quotation can still mislead:
+
+- `It decided:` stands below a judgment of the Spanish Constitutional Court, the EU courts or Strasbourg, with the ruling in the court's own words. A letter can cite a real judgment for the opposite.
+- `Elsewhere in this article:` and `Artículo 34 names this one:` show a sentence that takes something back from the rule cited: "No obstante", "no se aplicará", "podrán pactar". Most do not concern your case. Read them before you build on the quotation.
+
+It finds Spanish and EU citations best. Of other countries it knows the usual forms of Germany, France, Italy, the UK and the US, and fewer names. Name a law that it missed with its number, `--act "the Housing Act=ukpga/1988/50"`. Whether a rule fits the facts, and which rule the letter forgot, is not checked.
+
+To keep a checked answer with links instead, make a case (`fazan new`), write the findings in `answer.md` and run `fazan check`.
+
+### Let a small model do it: `/fazan`
+
+The program tells what differs. Somebody still has to read the claims against the law, and a small model does that well when the law stands beside each one. In Claude Code type:
+
+```text
+/fazan letter.md The lease was signed on 10 February 2019.
+/fazan register.txt Which of these changed since 1 January 2026?
+/fazan A driver was stopped in Belgium on 18 September 2013. For how many days back had he to show his record sheets?
+```
+
+The work runs beside your conversation, on Haiku. Before Haiku answers, it shows its result to Opus, which looks nothing up: it reads the letter with the faults found, or the question with the answer, and says what is no fault, what to look at again, or which law is nearer to the case. Haiku then looks at those points in the official text. In Codex type `$fazan` instead: Luna does the work and the model you talk to judges it. In other apps the same text runs on the model you have.
+
+What it cost in our test, and what it missed, is in the [benchmarks](benchmarks.md#a-small-model-reads-a-strong-one-judges). Two things to know:
+
+- **Type it.** Asked in plain words, a strong model does the work again itself, and you pay for both.
+- **Outside Spanish law it often cannot show the sentence that decides.** Of 22 right answers to hard questions 8 lacked it: three on EU law, four on other countries and one on Spain. It is weakest where Fazan has no source, such as France without a key: then the small model searches the web. It says so.
+
+For your own case, with sources kept and links that `fazan check` reads, ask the model you talk to instead: it uses the skill `fazan-legal-research`.
+
+`fazan setup` installs the command and the two helpers behind it (`fazan-researcher.md` and `fazan-judge.md` in `~/.claude/agents`, `fazan-researcher.toml` in `~/.codex/agents`). To use another model, change the line `model` in that file, and again after each `fazan setup`, which writes it anew.
+
+### Find the article when you do not know the law
+
+```bash
+fazan find pensiones viudedad orfandad suma cuantías base reguladora --title "prestaciones muerte y supervivencia" --on 2026-12-01
+```
+
+Write words that the article itself would use, not your facts, and two to five words of the title of the law. Not sure of the title? Give two or three guesses, each with its own `--title`. Does the case play in a region? Put its name into one of them, and the laws of that region are looked through first. Fazan asks the BOE for the laws with such titles, and for those whose text has your words close together. It reads the best ones and lists their articles as they stood on that day, and then the titles of others that it did not read. It is a list to choose from, no answer: read the right one with `fazan compare`. Spain only; `--law 32016R0679` searches inside one EU act.
+
+### Check a quotation
+
+```bash
+fazan quotes "si esta fuera inferior a tres años"
+```
+
+It looks in the texts saved under `sources/` by `compare`, `audit`, `find` or `fazan law ... text`, says since when these words are the law, and names the words that differ when they are not there. A draft or a JSON file works too: `fazan quotes answer.md`.
+
+### Use it in an app without a terminal
+
+`fazan mcp` serves the same work to apps that speak the Model Context Protocol, such as Claude Desktop. Add it to the settings of the app:
+
+```json
+{"mcpServers": {"fazan": {"command": "fazan", "args": ["mcp"]}}}
+```
+
+The app then has four tools: `check_citations`, `law_on_dates`, `what_changed` and `find_law`. They run on your computer and ask only the official sites. In an app with a terminal, such as Claude Code, use the skills instead.
 
 ### Recheck a case before sending or filing
 
@@ -157,11 +259,56 @@ fazan recheck
 
 `fazan recheck` re-downloads every cited online source, recomputes saved `fazan deadline` calculations, re-checks any required `review.md`, and reports what changed. For a brand-new question, always start a fresh case folder rather than reusing old files.
 
+### Watch a list of laws
+
+Keep the laws you rely on in a text file: one on each line, the act and then its article. A paragraph can stand behind it, and `#` starts a comment.
+
+```text
+# Our register
+BOE-A-1994-26003 99
+BOE-A-2000-15060 9
+BOE-A-1992-28740 34
+32016R0679 30(5)   # records of processing
+32019L0771 7
+```
+
+```bash
+fazan watch register.txt --since 2026-01-01
+```
+
+```text
+BOE-A-1994-26003 99  NO SUCH ARTICLE; nearest: Artículo 51, Artículo 50, Artículo 49, Artículo 48
+BOE-A-1992-28740 34  REPEALED already on 2026-01-01, since 2021-07-01 by BOE-A-2021-6872
+32016R0679 30(5)     WILL CHANGE 2027-01-18 by 32026R2835: -"250 persons" +"1 000 persons" ; -"9" +"35, in particular with regard to the cases referred to in..." ; -"Article 10" +"paragraphs 1 and 2 of this Article shall only apply to the..." ; and 4 more places
+32019L0771 7         CHANGED 2026-07-31 by 32024L1799: +", repairability"
+5 rules since 2026-01-01: 1 the same words (as the official sites stood today), 1 changed, 1 will change, 1 repealed, 1 not found in its act
+Words compared by program on both days; the days and amending acts are those of the official version lists. Texts: sources/
+```
+
+`-"..."` went, `+"..."` came. Only laws that need reading get a line; the last line counts all of them. Without `--since` it looks one year back. You can also name the laws in the command: `fazan watch 32016R0679 "30(5)" 32`.
+
+| A line says | What to do |
+|---|---|
+| `CHANGED ... elsewhere in the article` | The paragraph you named has the same words. Another part of the article changed |
+| `NOT CERTAIN`, `MAY CHANGE`, `CORRIGENDUM`, `CORRECTION OF ERRORS` | Fazan found something it cannot judge. Read the act it names |
+| `NOT YET APPLIED IN FULL` | The words are printed, and a part of them starts on a later day |
+| `NOT READ` | Nothing is known about this law. Ask again, or read it on the official site |
+
+Changes to come are looked for in Spanish and EU acts only. The orders of an EU act that amends another are read in its English text, and a day with exceptions is called open. An official site can be some days behind: a change it does not show yet is not seen here either.
+
+It ends with exit code `0` when there is nothing to read and `1` when there is. A higher code means that a law could not be read, and the other lines still hold. `--json` prints the same for programs.
+
+To have it run by itself, every Monday at seven, put this line into your crontab. It looks eight days back and writes to you only when there is something to read:
+
+```bash
+0 7 * * 1  cd ~/laws && fazan watch register.txt --since "$(date -d '8 days ago' +\%F)" > week.txt || mail -s "Laws that changed" you@example.com < week.txt
+```
+
 ### Configure optional API keys
 
 Most statutes and court judgments need no keys. Free keys are needed for trademark registers, the laws and the ordinary courts of France (both on PISTE), the laws of Chile and New York, searching lower US federal courts, US Census, BEA and FRED figures, higher daily limits at the US BLS, and saving web pages to the Wayback Machine.
 
-1. Run `fazan doctor` to see which environment variables are already set and where to request any missing ones.
+1. Run `fazan doctor --keys` to see which environment variables are already set and where to request any missing ones.
 2. Supply the environment variables however you already manage secrets (1Password, Bitwarden, a system keychain, or your shell). Fazan never writes keys to disk or prints them.
 3. If you use an AI agent, it checks `fazan doctor` and guides you through setting up a key or opening the official web page in your browser (`--open`).
 
@@ -197,7 +344,7 @@ A command that saves a file ends with one line of JSON: the path, the state of t
 | Code | Meaning |
 |---|---|
 | `0` | Success (`QUOTATIONS MATCH`, or `fazan doctor` passed all required checks) |
-| `1` | Blocked, changed on recheck, or required item missing in `fazan doctor` |
+| `1` | Blocked, changed on recheck, something to read in `fazan watch`, or required item missing in `fazan doctor` |
 | `2` | Invalid arguments or usage |
 | `3` | Official source answered, no matching record or translation found |
 | `4` | Network failure, rate limit, upstream error, or manual-only source |
@@ -209,7 +356,12 @@ A command that saves a file ends with one line of JSON: the path, the state of t
 | Command | Purpose |
 |---|---|
 | `fazan new`, `search`, `compare`, `deadline`, `check`, `review`, `recheck` | Run a case from start to finish (including deadline counting and second-reader checks) |
-| `fazan setup`, `fazan doctor` | Link agent skills; check dependencies, network access, and optional keys (`--json` supported) |
+| `fazan audit` | Every citation of law and judgments in a letter, a brief or an answer of a model: wrong, to compare, not checked, exact |
+| `fazan find` | The article that decides, as it stood on a day, when you do not know the law (Spain) |
+| `fazan quotes` | Whether quotations stand in the texts saved here, and since when they are the law |
+| `fazan mcp` | The same work for an app without a terminal |
+| `fazan watch` | Which laws of a list changed since a day, were repealed, or will change |
+| `fazan setup`, `fazan doctor` | Link agent skills; check dependencies and network access; `--keys` tells how to get each optional key (`--json` supported) |
 | `fazan law` | Search and download legislation and judgments |
 | `fazan law trademark` | Check trademark registers (EU, EU countries in TMview, Spain, France/WIPO, US single records; UK and WIPO in a browser) |
 | `fazan sources` | Look up the official command or URL for a body, or a law of another country (`find COUNTRY --law WORDS`); fetch a public document |

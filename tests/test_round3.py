@@ -44,7 +44,7 @@ class TestRound3(Case):
             f"{passages.RULES}\n\n## BOE-A-2023-9: Ley\n\n{RULE}\n"
         )
         return _write_src(self.dir, "app.md", f"# x\n\n---\n\n{body}", {
-            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261222", "events": self.events, "decision": decision,
+            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.edition("es"), "today": "20261222", "events": self.events, "decision": decision,
             "act_status": {"filed": "in_force", "today": "in_force"}, "rules_found": 1, "changing_acts": [{"id": "BOE-A-2023-9", "rules": 1}], "gaps": gaps,
             "retrieved_at": NOW,
         }).name
@@ -110,7 +110,7 @@ class TestRound3(Case):
         gap = "BOE-A-2025-7 on BOE-A-2010-1, Artículo 5: SE DECLARA la nulidad"
         body = "".join(f"{passages.SECTION}{day} ({name})\n\n### a5 — Artículo 5 [vigente desde {since}]\n{words}\n\n" for day, name, since, words in (("20230501", "filed", "20100101", OLD), ("20261223", "today", "20240101", NEW)))
         name = _write_src(self.dir, "app.md", f"# x\n\n---\n\n{body}{passages.RULES}\n\n{RULE}\n", {
-            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261222", "events": self.events, "decision": "choose", "rules_found": 1,
+            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.edition("es"), "today": "20261222", "events": self.events, "decision": "choose", "rules_found": 1,
             "act_status": {"filed": "in_force", "today": "in_force"}, "changing_acts": [], "gaps": [gap]}).name
         self.assertEqual(self.problems(f'"{OLD}" [law]({name}#filed)\n\n"{RULE}" [rule]({name}#rule), still [open]({name}#{applicable.gap_id(gap)})\n'), "")
 
@@ -195,6 +195,7 @@ class TestRound3(Case):
             self.assertEqual(_law.pdf_text(b"%PDF-1.4 x"), "")
         self.assertIn("broken xref", err.getvalue())
 
+    @mock.patch("fazan._http.time.sleep", new=lambda seconds: None)  # the pause before a second try
     def test_unreadable_earlier_eu_amendment_is_told(self) -> None:
         def rules(celex: str, *_: object, **__: object) -> tuple[list[str], dict[str, bool], list[str]]:
             return (["### x Article 9\nEntry into force"], {}, []) if celex == "32012R1215" else ([], {f"{celex}: any wording at all": True}, [])  # the flag decides, not the words
@@ -262,7 +263,7 @@ class TestRound3(Case):
             for day, name, since, changed in (("20230501", "filed", "20100101", OLD), ("20261223", "today", "20240101", NEW))
         )
         name = _write_src(self.dir, "app.md", f"# x\n\n---\n\n{body}{passages.RULES}\n", {
-            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261223", "events": self.events, "decision": "same", "rules_found": 0,
+            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.edition("es"), "today": "20261223", "events": self.events, "decision": "same", "rules_found": 0,
             "act_status": {"filed": "in_force", "today": "in_force"}, "changing_acts": [], "gaps": [],
         }).name
         for frag in ("filed", "today"):
@@ -313,6 +314,7 @@ class TestRound3(Case):
             mock.patch("fazan.eu._eu_consolidated_versions", side_effect=lambda c: versions.get(c, [])),
             mock.patch("fazan.eu._eu_act_status", return_value=("in_force", "", "2011-12-13")),
             mock.patch("fazan.eu._eu_corrigenda", return_value=[]),
+            mock.patch("fazan.eu._eu_page", return_value=None),
             mock.patch("fazan.eu._eu_amended", side_effect=lambda c, until="": c in versions and c != "32011L0092"),
             mock.patch("fazan.eu_applicable._eu_changing_acts", return_value=[{"c": c, "p": "x_amends_x", "entry": "2014-05-15", "earlier": "yes"} for c in changing]),
             mock.patch("fazan.eu._eu_text", side_effect=lambda c, *_: texts.get(c)),
@@ -329,7 +331,7 @@ class TestRound3(Case):
         for rule in rules:
             r = self.eu({"32014L0052": amends + f"Article 2\n{rule}\n" + end.format(3, 4)})
             self.assertEqual(r["decision"], "choose", rule)
-            self.assertIn(rule, Path(r["path"]).read_text())
+            self.assertIn(rule, Path(r["path"]).read_text(encoding="utf-8"))
         for harmless in ("", "Article 2\nReview\nThe Commission shall report by 16 May 2019 on the application of this Directive.\n"):
             r = self.eu({"32014L0052": amends + harmless + end.format(*((3, 4) if harmless else (2, 3)))})
             self.assertEqual((r["decision"], r["gaps"]), ("same", []), harmless)
@@ -338,16 +340,16 @@ class TestRound3(Case):
     def test_the_article_compared_is_one_of_the_act_and_whole(self) -> None:
         text = "Article 1\nAct X is amended as follows:\n(1) Article 6 is replaced by the following:\nArticle 2\nWicks\nA wick shall be long.\n(2) Annex I is deleted.\n{}Article {}\nEntry into force\nIt shall enter into force in 2012.\nDone at Brussels, 1 May 2010."
         r = self.eu({}, texts={"02011L0092-20140515": text.format("", 2)})
-        body = Path(r["path"]).read_text().partition(passages.RULES)[0]
+        body = Path(r["path"]).read_text(encoding="utf-8").partition(passages.RULES)[0]
         self.assertNotIn("also prints articles", " ".join(r["gaps"]))
         self.assertIn("(2) Annex I is deleted.", body)
 
         r = self.eu({}, texts={"02011L0092-20140515": text.format("", 2)}, article="2")
         self.assertEqual(r["gaps"], [])
-        self.assertIn("It shall enter into force in 2012.", Path(r["path"]).read_text().partition(passages.RULES)[0])
+        self.assertIn("It shall enter into force in 2012.", Path(r["path"]).read_text(encoding="utf-8").partition(passages.RULES)[0])
         r = self.eu({}, texts={"02011L0092-20140515": text.format("", 2).replace("the following:", "other words.")}, article="2")
         self.assertIn("which words are article 2 of this one is not certain", " ".join(r["gaps"]))
-        self.assertNotIn("A wick shall be long.", Path(r["path"]).read_text().partition(passages.RULES)[0])
+        self.assertNotIn("A wick shall be long.", Path(r["path"]).read_text(encoding="utf-8").partition(passages.RULES)[0])
 
     def test_where_an_article_stands(self) -> None:
         def words(text: str, number: str) -> str:
@@ -517,7 +519,7 @@ class TestRound3(Case):
 
     def test_words_of_a_rule_do_not_excuse_the_date_link_beside_them(self) -> None:
         name = self.comparison("choose", [])
-        text = (self.dir / name).read_text().partition("---\n\n")[2] + f"\n### BOE-A-2023-9 a1\n{NEW}\n"
+        text = (self.dir / name).read_text(encoding="utf-8").partition("---\n\n")[2] + f"\n### BOE-A-2023-9 a1\n{NEW}\n"
         record = {k: v for k, v in stored.load_manifest(self.dir)[name].items() if k not in ("file", "path", "sha256", "bytes")}
         _write_src(self.dir, name, f"# x\n\n---\n\n{text}", record)
         for gap in (" ", "\n\n"):
@@ -554,7 +556,7 @@ class TestRound3(Case):
     def test_comparison_of_an_older_version_is_refused(self) -> None:
         name = self.comparison("same", [])
         record = {k: v for k, v in stored.load_manifest(self.dir)[name].items() if k not in ("file", "path", "sha256", "bytes", "edition")}
-        _write_src(self.dir, name, (self.dir / name).read_text(), record)
+        _write_src(self.dir, name, (self.dir / name).read_text(encoding="utf-8"), record)
         self.assertIn("run it again", self.problems(f'"{OLD}" [5]({name}#filed)'))
 
     def test_comparison_keeps_its_own_today(self) -> None:
@@ -597,7 +599,7 @@ class TestRound3(Case):
             self.assertEqual((later.complete, len(later.refs)), (complete, refs), groups)
 
     def test_8_a_record_that_contradicts_itself_is_refused(self) -> None:
-        comparison = {"id": "BOE-A-2010-1", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261222", "events": self.events, "decision": "incomplete", "gaps": ["x"], "act_status": {"filed": "in_force"}}
+        comparison = {"id": "BOE-A-2010-1", "version_or_as_of": "applicable", "edition": passages.edition("es"), "today": "20261222", "events": self.events, "decision": "incomplete", "gaps": ["x"], "act_status": {"filed": "in_force"}}
         law = {"id": "BOE-A-2010-1", "act_status": "in_force", "version_or_as_of": "20261222"}
         for record, kinds in (
             (comparison, ("document", "judgment", "law", "unknown")), (law, ("document", "page", "data", "comparison", "corrigendum")),
@@ -697,7 +699,7 @@ class TestRound3(Case):
         newer = {**origin, "sha256": "0"}
         with mock.patch.object(recheck, "_download_of", return_value=newer), mock.patch.object(_law, "pdf_text", return_value=NEW):
             self.assertEqual(recheck._compare(record, [OLD], body, "", prefetched=_http.Call([newer]))["state"], "changed")
-        (self.dir / "answer.md").write_text(f'"{OLD}" [x](act.md)')
+        (self.dir / "answer.md").write_text(f'"{OLD}" [x](act.md)', encoding="utf-8")
         with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(recheck, "_fetch_again", return_value=_http.Call(code=_http.EXIT_UPSTREAM, error="no answer")):
             for run in (evidence.cmd_verify, recheck.cmd_recheck):
                 with self.assertRaises(SystemExit):
@@ -705,6 +707,7 @@ class TestRound3(Case):
         self.assertIn('"state": "not_rechecked"', out.getvalue())
         self.assertIn('"quotes_checked": false', out.getvalue().splitlines()[-1])
 
+    @unittest.skipUnless(hasattr(time, "tzset"), "needs POSIX tzset to change the process time zone")
     def test_today_is_the_day_of_the_local_calendar(self) -> None:
         with mock.patch.dict(os.environ, {"TZ": "Europe/Madrid"}):
             time.tzset()
@@ -842,6 +845,7 @@ class TestRound3(Case):
         for answer in (f'"{NEW}" [one]({one}), [two]({two}).', f'"{NEW}" [two]({two}), which replaced [one]({one}).', f'As [one]({one}) shows, "{NEW}" [two]({two}).', f'"{NEW}"\n\n## [two]({two})', f'"{NEW}". Both [one]({one}) and [two]({two}) speak of it.'):
             self.assertNotIn("the link beside them", self.problems(answer, {}), answer)
 
+    @mock.patch("fazan._http.time.sleep", new=lambda seconds: None)  # the pause before a second try
     def test_french_dates_and_dates_only_english_gives_away(self) -> None:
         self.assertEqual(_law.dates_in("à partir du 1\ner\njanvier 2022 et le 1.º de enero de 2020"), ["20200101", "20220101"])
         self.assertEqual(_law.dates_in("5 personas de 2020"), [])
@@ -945,7 +949,7 @@ class TestRound3(Case):
             self.assertTrue(self.problems(f'"Il est applicable à partir du {old} juillet 2026" [85]({french})', {}), old)
         self.assertEqual(self.problems(f'"Il est applicable à partir du 2 août 2026" [85]({french})', {}), "")
         fix = _write_src(self.dir, "fix.md", "# x\n\n---\n\nArticle 5 is replaced.\n", {**base, "celex": "32022R1925R(02)", "act_status": "not_applicable", "lang": "ENG"})
-        (self.dir / "a.md").write_text(f"[fix]({fix.name})")
+        (self.dir / "a.md").write_text(f"[fix]({fix.name})", encoding="utf-8")
         self.assertIn("compare them by hand", str(evidence.verify(self.dir / "a.md", {}, general=True)["warnings"]))
 
     def test_article_premier_is_the_first_one(self) -> None:
@@ -981,7 +985,7 @@ class TestRound3(Case):
         gap = "BOE-T-2024-7 on the rule"
         body = f"{passages.SECTION}20230501 (filed)\n\n### a5 — Artículo 5 [vigente desde 20100101]\n{OLD}\n\n{passages.RULES}\n\n## BOE-A-2010-1: Ley\n\n### dt — Disposición transitoria [vigente desde 20240201]\n{NEW}\n{passages.BOE_NOTE}{COURT_NOTE}\n\n### dt — Disposición transitoria [vigente desde 20100101]\n{RULE}\n"
         name = _write_src(self.dir, "app.md", f"# x\n\n---\n\n{body}", {
-            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261222", "events": self.events,
+            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.edition("es"), "today": "20261222", "events": self.events,
             "decision": "choose", "act_status": {"filed": "in_force", "today": "in_force"}, "rules_found": 2, "changing_acts": [], "gaps": [gap], "retrieved_at": NOW}).name
         answer = f'"{OLD}" [5]({name}#filed)\n\n"{RULE}" [rule]({name}#rule)\n\n[open]({name}#{applicable.gap_id(gap)})'
         self.assertIn("a court annulled part", self.problems(answer))
@@ -1014,7 +1018,7 @@ class TestRound3(Case):
         gap = "BOE-T-2024-7 on the article"
         body = f"{passages.SECTION}20230501 (filed)\n\n### a5 — Artículo 5 [vigente desde 20100101]\n{OLD}\n\n{passages.SECTION}20261222 (today)\n\n### a5 — Artículo 5 [vigente desde 20240201]\n(Anulado)\n{passages.BOE_NOTE}{COURT_NOTE}\n\n{passages.RULES}\n\n## BOE-A-2010-1: Ley\n\n{RULE}\n"
         name = _write_src(self.dir, "app.md", f"# x\n\n---\n\n{body}", {
-            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261222", "events": self.events,
+            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.edition("es"), "today": "20261222", "events": self.events,
             "decision": "choose", "act_status": {"filed": "in_force", "today": "in_force"}, "rules_found": 1, "changing_acts": [], "gaps": [gap], "retrieved_at": NOW}).name
         saved = _write_src(self.dir, "a5.md", f"# x\n\n---\n\n### a5 — Artículo 5 [vigente desde 20100101]\n{OLD}\n", {
             "kind": "law", "id": "BOE-A-2010-1", "consolidated": True, "act_status": "in_force", "version_or_as_of": "20230501", "retrieved_at": NOW}).name
@@ -1073,7 +1077,7 @@ class TestRound3(Case):
         self.assertIn(f"### {passages.WHOLE} — BOE's note on the whole act\n{passages.BOE_NOTE}{note}", printed)
         body = f"{passages.SECTION}20230501 (filed)\n\n### a5 — Artículo 5 [vigente desde 20100101]\n{OLD}\n\n{passages.RULES}{printed}"
         name = _write_src(self.dir, "app.md", f"# x\n\n---\n\n{body}", {
-            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.EDITION, "today": "20261222", "events": self.events,
+            "kind": "comparison", "id": "BOE-A-2010-1", "article": "5", "version_or_as_of": "applicable", "edition": passages.edition("es"), "today": "20261222", "events": self.events,
             "decision": "same", "act_status": {"filed": "in_force", "today": "in_force"}, "rules_found": 0, "changing_acts": [], "gaps": [], "retrieved_at": NOW}).name
         answer = f'"{OLD}" [5]({name}#filed)'
         self.assertIn("(BOE-A-2018-5057)", self.problems(answer))
@@ -1158,7 +1162,7 @@ class TestRound3(Case):
         # "This Act enters into force one year after its publication" stands in both, and another rule decides in the second.
         name = self.comparison("choose", [])
         record = {k: v for k, v in evidence.load_manifest(self.dir)[name].items() if k not in ("file", "sha256", "path")}
-        _write_src(self.dir, "other.md", (self.dir / name).read_text(), record)
+        _write_src(self.dir, "other.md", (self.dir / name).read_text(encoding="utf-8"), record)
         answer = f'"{RULE}" [Rule]({name}#rule){{}} decides.\n\nIt said "{OLD}" [5](other.md#filed).\n'
         self.assertIn("quote the deciding sentence", self.problems(answer.format("")))
         self.assertEqual(self.problems(answer.format(" [Rule](other.md#rule)")), "")
@@ -1178,7 +1182,7 @@ class TestRound3(Case):
 
     def test_a_title_quoted_as_a_rule_is_called_a_title(self) -> None:
         name = self.comparison("choose", [])
-        body = (self.dir / name).read_text().replace(NEW, NEW + "\nDisposición final cuarta. Entrada en vigor.").replace(RULE, "Disposición final cuarta. Entrada en vigor.\n" + RULE)
+        body = (self.dir / name).read_text(encoding="utf-8").replace(NEW, NEW + "\nDisposición final cuarta. Entrada en vigor.").replace(RULE, "Disposición final cuarta. Entrada en vigor.\n" + RULE)
         _write_src(self.dir, name, body, {k: v for k, v in evidence.load_manifest(self.dir)[name].items() if k not in ("file", "sha256", "path")})
         self.assertIn("only the title", self.problems(f'"Disposición final cuarta. Entrada en vigor" [rule]({name}#rule) decides, and [Article 5]({name}#today) applies.\n'))
 
@@ -1381,13 +1385,13 @@ class TestRound3(Case):
         pages = [(400, 7), (34, 3.5), (0, 5), (12, .5), (25, 1.4), (300, 30)]
         def run(command: tuple[str, ...], **_: object) -> mock.Mock:
             if command[0] == "pdftotext":
-                return mock.Mock(stdout=b"".join(b"word " * words + b"\f" for words, _ in pages))
+                return mock.Mock(stdout=b"".join(b"word " * words + b"\f" for words, _ in pages), stderr=b"")
             dark = int(pages[int(command[command.index("-f") + 1]) - 1][1] * 10)
-            return mock.Mock(stdout=b"P5\n10 100\n255\n" + b"\x00" * dark + b"\xff" * (1000 - dark))
+            return mock.Mock(stdout=b"P5\n10 100\n255\n" + b"\x00" * dark + b"\xff" * (1000 - dark), stderr=b"")
         with mock.patch.object(_law.subprocess, "run", run):
             self.assertEqual(_law.scanned_pages(b"%PDF"), [2, 3])
         def japanese(command: tuple[str, ...], **_: object) -> mock.Mock:  # a full page without one space, and a page with a header only
-            return mock.Mock(stdout="\f".join(("凧は糸を持つ者に属する。" * 60, "凧の図", "")).encode() if command[0] == "pdftotext" else b"P5\n10 100\n255\n" + b"\x00" * 70 + b"\xff" * 930)
+            return mock.Mock(stdout="\f".join(("凧は糸を持つ者に属する。" * 60, "凧の図", "")).encode() if command[0] == "pdftotext" else b"P5\n10 100\n255\n" + b"\x00" * 70 + b"\xff" * 930, stderr=b"")
         with mock.patch.object(_law.subprocess, "run", japanese):
             self.assertEqual(_law.scanned_pages(b"%PDF"), [2])
         with mock.patch.object(_law.subprocess, "run", side_effect=FileNotFoundError), contextlib.redirect_stderr(io.StringIO()) as err:
@@ -1413,7 +1417,7 @@ class TestRound3(Case):
         opened = mock.MagicMock(pages=[page])
         opened.__enter__.return_value = opened
         _write_src(self.dir, pdf.name, "%PDF-1.7 x", {"kind": "document", "citation_url": "https://rm.coe.int/treaty", "retrieved_at": NOW})
-        for expected in ("https://rm.coe.int/treaty", f"file://{pdf.resolve()}"):
+        for expected in ("https://rm.coe.int/treaty", f"file://{pdf.resolve().as_posix()}"):
             with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(sys, "argv", ["pdf-extract", str(pdf), "--out", str(self.dir / "o"), "--no-tables"]), \
                  mock.patch.object(pdf_extract.pdfplumber, "open", return_value=opened), mock.patch.object(pdf_extract, "pdftotext", return_value=("The period of four months shall apply.", "")):
                 pdf_extract.main()
@@ -1421,7 +1425,7 @@ class TestRound3(Case):
             pdf.write_bytes(pdf.read_bytes() + b"\n")  # replaced after the download
 
     def test_a_case_reads_ten_days_of_the_gazette(self) -> None:
-        (self.dir / "case.toml").write_text("")
+        (self.dir / "case.toml").write_text("", encoding="utf-8")
         def day(date: str, more: bool = False, found: bool = True, sub: str = ".") -> None:
             with contextlib.chdir(self.dir / sub), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
                  mock.patch.object(boe, "_boe_json", return_value=({"identificador": "BOE-A-2026-1", "titulo": "x"} if found else {}, "", None)):
@@ -1443,12 +1447,12 @@ class TestRound3(Case):
 
     def test_help_and_skills_do_not_give_away_the_answers_of_the_evals(self) -> None:
         root = Path(__file__).parents[1]
-        answers = {i.upper() for case in json.loads((root / "evals/discovery_cases.json").read_text()) for i in case["doc_ids"]} | {"32022R1925R(02)", "STS 868/2026", "2026:3113", "12 JUNE 2026"}
+        answers = {i.upper() for case in json.loads((root / "evals/discovery_cases.json").read_text(encoding="utf-8")) for i in case["doc_ids"]} | {"32022R1925R(02)", "STS 868/2026", "2026:3113", "12 JUNE 2026"}
         files = [root / "AGENTS.md", *(p for p in (root / ".agents").rglob("*.*") if p.suffix in (".md", ".json")), *(root / "fazan").glob("*.py"), root / "fazan/registry/sources.toml"]
-        told = [(f.name, a) for f in files for a in answers if a in f.read_text().upper()]
-        dated = {str(v) for case in json.loads((root / "evals/dated_law.json").read_text()) for v in case["fields"].values() if re.search(r"\d{4}.\d{4}", str(v))}
+        told = [(f.name, a) for f in files for a in answers if a in f.read_text(encoding="utf-8").upper()]
+        dated = {str(v) for case in json.loads((root / "evals/dated_law.json").read_text(encoding="utf-8")) for v in case["fields"].values() if re.search(r"\d{4}.\d{4}", str(v))}
         # A reference may name the acts in force, as it should; an example has no need to.
-        told += [(f.name, a) for f in files if f.name in ("SKILL.md", "law.py", "evidence.py", "sources.py") for a in dated if a in f.read_text()]
+        told += [(f.name, a) for f in files if f.name in ("SKILL.md", "law.py", "evidence.py", "sources.py") for a in dated if a in f.read_text(encoding="utf-8")]
         self.assertEqual([(f, a) for f, a in told if (f, a) != ("hudoc.py", "P-ESP-20200914-EN")], [])  # explains a pattern, in the source only
 
     def test_dated_law_eval_keys_accept_q19_amending_act_and_q29_case_date_wording(self) -> None:

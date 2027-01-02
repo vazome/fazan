@@ -127,6 +127,8 @@ def cmd_boe_search(a: argparse.Namespace) -> None:
             "id": x.get("identificador"),
             "titulo": x.get("titulo"),
             "rango": _boe_field_text(x.get("rango")),
+            "ambito": _boe_field_text(x.get("ambito")),  # Estatal or Autonómico: regions number their laws too
+            "departamento": _boe_field_text(x.get("departamento")),
             "publicada": x.get("fecha_publicacion"),
             "actualizada": x.get("fecha_actualizacion"),
             "vigencia_agotada": x.get("vigencia_agotada"),
@@ -230,6 +232,25 @@ def _row(tr: Any) -> str:
     return f"| {' | '.join(cells)} |" if len(cells) > 1 and any(cells) else "".join(cells)
 
 
+_EFFECTS = re.compile(rf"\bcon efectos (?:de|desde)(?: el)?(?: d[ií]a)? (?P<day>{_law.DAY})", re.I)
+
+
+def _effects(version: Any) -> list[str]:
+    """The days from which BOE's notes say that parts of this wording have effect, where they are not its own day.
+
+    A note of class noDesde20120901 stands above the wording until that day: "esta última actualización del apartado 1 surte efectos desde el
+    1 de septiembre de 2012". A note below it says so of each change, with the act that made it: only those of this wording's own act count."""
+    days = []
+    for note in version.iter("{*}blockquote"):
+        if until := re.fullmatch(r"noDesde((?:19|20)\d{6})", note.get("class") or ""):
+            days.append(until[1])
+        for line in note.iter("{*}p"):
+            words = " ".join("".join(line.itertext()).split())
+            if (found := _EFFECTS.search(words)) and re.search(rf"\b{re.escape(version.get('id_norma') or '-')}(?!\d)", words):
+                days += _law.dates_in(found["day"])[:1]
+    return sorted({d for d in days if d != version.get("fecha_vigencia")})
+
+
 def _extract_boe_xml(
     xml_bytes: bytes,
     *,
@@ -270,6 +291,7 @@ def _extract_boe_xml(
         if act_starts and any("" < (v.get("fecha_vigencia") or "") <= cutoff for v in vers):
             notes = [f"act as a whole starts {act_starts}, BOE starts this provision earlier"]
 
+        marked: dict[int, str] = {}  # which of several wordings printed for one day is in doubt, and why
         removed = _boe_removed_from(b, vers, act_versions)
         if removed == ("", "") and cutoff < _law._today8():
             counts["undated"] += 1
@@ -326,19 +348,36 @@ def _extract_boe_xml(
             newer = [v for v in published if (v.get("fecha_publicacion") or "") > (chosen[0].get("fecha_publicacion") or "")]
             if newer:
                 notes.append(f"CHECK: newer wording published {newer[-1].get('fecha_publicacion')} has no effective date in BOE data")
-            if newer or not chosen[0].get("fecha_vigencia"):
+                # Two decrees of one day that start on two days make one wording without a date. The older one alone would pass for the law of this day.
+                chosen = [*chosen, newer[-1]]
+            elif (now := chosen[0]) in started:
+                # One day is given for a whole wording, and a part of it can have effect later, or had it before: VAT of 21 % stands in a
+                # wording of 15 July 2012, and was owed from 1 September. Both wordings are printed, or the wrong one would pass for the law.
+                before = [v for v in started if v is not now]
+                if late := [d for d in _effects(now) if d > cutoff]:
+                    if before:
+                        marked[0] = f"CHECK: the next wording had replaced it, but a part of that has effect only from {late[0]}"
+                    marked[len(before[-1:])] = f"CHECK: a part of this wording has effect only from {late[0]}, see BOE's note on it"
+                    chosen = [*before[-1:], now]
+                elif early := next(((v, d) for v in upcoming for d in _effects(v) if d <= cutoff), None):
+                    marked[0] = f"CHECK: a part of the next wording had effect already from {early[1]}"
+                    marked[1] = f"CHECK: BOE starts this wording on {early[0].get('fecha_vigencia')}, and a part of it had effect already from {early[1]}, see BOE's note on it"
+                    chosen = [now, early[0]]
+            if newer or marked or not chosen[0].get("fecha_vigencia"):
                 counts["undated"] += 1
 
         counts["included"] += 1
-        for v in chosen:
+        for n, v in enumerate(chosen):
             fv = v.get("fecha_vigencia") or ""
             norma = v.get("id_norma") or ""
-            meta_bits = list(notes)
+            meta_bits = [*(notes if n == 0 or all_versions else []), *([marked[n]] if n in marked else [])]
             # BOE leaves annulled words in the article and says so only in a note.
             if any(judgments(" ".join("".join(n.itertext()).split())) for n in v.iter("{*}blockquote") if n.get("class") != "sangrado"):
                 meta_bits.append(f"{ANNULLED} or limited by a court, see the BOE note below")
             if all_versions and fv > cutoff:
                 meta_bits.append(f"NOT YET IN FORCE, starts {fv}")
+            if all_versions and fv and (late := [d for d in _effects(v) if d > fv]):
+                meta_bits.append(f"a part has effect only from {late[0]}")
             if fv:
                 meta_bits.append(f"vigente desde {fv}")
             elif vers:
@@ -436,8 +475,9 @@ _DISP_ORDINAL = {
 }
 
 
-def _resolve_boe_articles(blocks: list[dict[str, Any]], spec: str, boe_id: str) -> list[dict[str, Any]]:
-    """Resolve one or more comma-separated article/title specs against BOE index blocks."""
+def _resolve_boe_articles(blocks: list[dict[str, Any]], spec: str, boe_id: str, *, every: bool = False) -> list[dict[str, Any]]:
+    """Resolve one or more comma-separated article/title specs against BOE index blocks. A decree and the regulation that it approves each have
+    an article 4: every=True gives all of them."""
     raw_items = [part.strip() for part in spec.split(",") if part.strip()]
     if not raw_items:
         die("--article requires at least one article number or title", EXIT_USAGE, tool=TOOL)
@@ -448,6 +488,9 @@ def _resolve_boe_articles(blocks: list[dict[str, Any]], spec: str, boe_id: str) 
 
     for raw in raw_items:
         norm = _normalize_boe_title(raw)
+        if short := re.fullmatch(r"(?:d\. ?([tfad])\.?|d([tfad])\.?)[ -]?(\d{1,2})[ao]?", norm):  # dt.13, D.T. 13, DT 13ª
+            norm = f"d{short[1] or short[2]}{short[3]}"
+        norm = re.sub(r"^anexo(?=(?:[ivx]+|\d+)$)", "anexo ", norm)
         candidates = {norm}
         if not norm.startswith(("articulo ", "disposicion ", "preambulo", "exposicion", "anexo", "titulo ", "capitulo ", "seccion ", "libro ")):
             candidates |= {f"articulo {norm}", f"art {norm}"}
@@ -455,7 +498,7 @@ def _resolve_boe_articles(blocks: list[dict[str, Any]], spec: str, boe_id: str) 
             candidates.add("articulo unico")
         if kind := re.fullmatch(r"(?:disposicion )?(transitoria|final|adicional|derogatoria) (\d{1,2})", norm):
             norm = f"d{kind[1][0] if kind[1] != 'derogatoria' else 'd'}{kind[2]}"
-        if named := re.fullmatch(r"(dt|df|da|dd|transitoria|final|adicional|derogatoria)[-\s]([a-z]+(?: [a-z]+)?)", norm):  # DF cuarta, transitoria decimotercera
+        if named := re.fullmatch(r"(dt|df|da|dd|transitoria|final|adicional|derogatoria)[-\s]?([a-z]+(?: [a-z]+)?)", norm):  # DF cuarta, dfcuarta, transitoria decimotercera
             candidates.add(f"{_DISP_PREFIX.get(named[1]) or f'disposicion {named[1]}'} {named[2]}")
         dm = re.fullmatch(r"(dt|df|da|dd)[-\s]?(\d{1,2}|unica)?", norm)
         if dm:
@@ -468,7 +511,7 @@ def _resolve_boe_articles(blocks: list[dict[str, Any]], spec: str, boe_id: str) 
                 for word in _DISP_ORDINAL.get(n, ()):
                     candidates.add(f"{prefix} {word}")
 
-        matches = [b for b, ntit in indexed if ntit in candidates]
+        matches = [b for b, _ in indexed if str(b.get("id") or "").lower() == raw.lower()] or [b for b, ntit in indexed if ntit in candidates]
         if dm and dm[2] == "1":  # an annex can have an "única" of its own
             matches = [b for b, ntit in indexed if b in matches and not ntit.endswith(" unica")] or matches
         if not matches:
@@ -490,16 +533,13 @@ def _resolve_boe_articles(blocks: list[dict[str, Any]], spec: str, boe_id: str) 
                 hints = hints or [f"no {kind}, but {', '.join(str(b.get('titulo')) for b, ntit in indexed if ntit.startswith('disposicion')) or 'no disposiciones at all'}"]
             hint_s = f" Closest matches: {', '.join(hints)}" if hints else ""
             die(f"{boe_id} has no article {raw!r}.{hint_s or f' `fazan law boe index {boe_id}` lists its articles.'}", EXIT_NOT_FOUND, tool=TOOL)
-        if len(matches) > 1:
-            choices = ", ".join(f"{b.get('id')} ({b.get('titulo')})" for b in matches[:5])
-            die(
-                f"Ambiguous --article {raw!r} in {boe_id}; pass --block instead. Matches: {choices}",
-                EXIT_USAGE,
-                tool=TOOL,
-            )
-        chosen = matches[0]
-        bid = str(chosen.get("id") or "")
-        if bid and bid not in seen_ids:
+        if len(matches) > 1 and not every:
+            names = [str(b.get("id")) for b in matches[:5]]
+            die(f"{boe_id} has {len(matches)} provisions called {raw!r}, such as one of the decree and one of the regulation that it approves. Ask for them by these names: {' '.join(names)}", EXIT_USAGE, tool=TOOL)
+        for chosen in matches:
+            bid = str(chosen.get("id") or "")
+            if not bid or bid in seen_ids:
+                continue
             seen_ids.add(bid)
             resolved.append(chosen)
     return resolved
@@ -656,7 +696,6 @@ def _write_boe_consolidated_artifact(
             pass
         die(f"BOE block not found: {path}.{hint_s}", EXIT_NOT_FOUND, tool=TOOL)
 
-    cutoff = as_of or _law._today8()
     ends = bool(meta.get("fecha_derogacion") or meta.get("vigencia_agotada") == "S")
     act_xml = xml_bytes
     if block_id and (ends or b"fecha_caducidad=\"" in xml_bytes):
@@ -665,6 +704,13 @@ def _write_boe_consolidated_artifact(
         act_root = etree.fromstring(act_xml)
     except etree.XMLSyntaxError as exc:
         die(f"BOE did not return valid XML: {exc}", EXIT_UPSTREAM, tool=TOOL)
+    save_wording(a, meta, xml_bytes, act_root, final_url, retrieved_at, as_of=as_of, block_id=block_id)
+
+
+def save_wording(a: argparse.Namespace, meta: dict[str, Any], xml_bytes: bytes, act_root: Any, final_url: str, retrieved_at: str, *, as_of: str | None, block_id: str | None) -> None:
+    """Save one provision, or the whole act, from XML that was fetched already. act_root: the whole act, whose dates decide when a provision was removed."""
+    cutoff = as_of or _law._today8()
+    ends = bool(meta.get("fecha_derogacion") or meta.get("vigencia_agotada") == "S")
     opening = act_root.xpath("//*[local-name()='bloque'][@tipo='nota_inicial']")
     act_status, status_text = _boe_act_status(meta, cutoff, " ".join("".join(opening[0].itertext()).split()) if ends and opening else "")
     act_note = "" if act_status == "in_force" else status_text
@@ -931,7 +977,7 @@ def cmd_boe_sumario(a: argparse.Namespace) -> None:
     if log:
         log.parent.mkdir(exist_ok=True)
     with manifest_lock(log.parent) if log else contextlib.nullcontext():  # two days asked for at the same time both count
-        read = log.read_text().split() if log and log.is_file() else []
+        read = log.read_text(encoding="utf-8").split() if log and log.is_file() else []
         if log and dt not in read and len(read) >= MAX_DAYS and not a.more:
             die(f"{len(read)} days of the gazette were read for this case. Search the web for the title of the act instead, or add --more if you know why the next day matters", EXIT_USAGE, tool=TOOL)
         j, _, _ = _boe_json(f"/boe/sumario/{dt}", ttl_s=FRESH_S)
@@ -939,7 +985,7 @@ def cmd_boe_sumario(a: argparse.Namespace) -> None:
         if not items:
             die(f"No BOE sumario items for {dt}", EXIT_NOT_FOUND, tool=TOOL)
         if log and dt not in read:
-            log.write_text("\n".join([*read, str(dt)]) + "\n")
+            log.write_text("\n".join([*read, str(dt)]) + "\n", encoding="utf-8")
     for it in items[: a.limit]:
         print(
             json.dumps(

@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 from concurrent.futures import ThreadPoolExecutor
 import re
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 from fazan import _law, applicable, eu, eu_articles
-from fazan._http import EXIT_USAGE, die, with_ctx
+from fazan._http import EXIT_USAGE, call_apart, die, with_ctx
 from fazan.applicable import Comparison
 from fazan.passages import FULL_TEXT, RULES, SECTION
 
@@ -148,6 +149,20 @@ def _eu_rules(celex: str, lang: str, *, days: Iterable[str] = (), changing: bool
     return sorted(keep, key=lambda text: len(text) > MAX_PRINTED), gaps, in_english
 
 
+def _quietly(ask: Callable[[], object]) -> None:
+    """Ask ahead of the need. A question that failed is asked again where it is needed, and told there if it fails again."""
+    with call_apart(), contextlib.suppress(SystemExit):
+        ask()
+
+
+def _ask_together(celex: str, first: str) -> None:
+    """Ask CELLAR's catalogue side by side what a comparison needs of every act. The answers wait in the cache, so one that came is not asked for
+    again. On 1 January 2027 single questions took up to 69 seconds, and one after the other they held a comparison for minutes."""
+    with ThreadPoolExecutor(4) as pool:
+        for ask in (lambda: eu._eu_consolidated_versions(celex), lambda: eu._eu_act_status(celex, ""), lambda: _eu_changing_acts(celex, first), lambda: eu._eu_corrigenda(celex, "", "")):
+            pool.submit(with_ctx(_quietly), ask)
+
+
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
     lang = a.lang.upper()
     celex = a.celex.strip()
@@ -156,6 +171,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
     if not re.fullmatch(r"[234]\d{4}[A-Z]{1,2}\d{4}(\(\d+\))?", celex):
         die(f"{a.celex!r} is not the CELEX number of a published EU act, such as 32019L0771", EXIT_USAGE, tool=_law.TOOL)
     first = min(days.values())
+    _ask_together(celex, first)
     versions = eu._eu_wordings(celex, lang)
     gaps: dict[str, bool] = {}  # True: a text could not be read
     notes: list[str] = []
@@ -216,6 +232,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
     starts, in_other_words = {}, {}
     rule_acts = [celex, *(r["c"] for r in changing)]
     if len(rule_acts) > 1:
+        _quietly(lambda: eu._eu_ask_for_all(rule_acts[1:]))
         with ThreadPoolExecutor(min(4, len(rule_acts))) as pool:
             fetched_rules = list(pool.map(with_ctx(lambda act: (act, _eu_rules(act, lang, days=days.values(), changing=act != celex))), rule_acts))
     else:

@@ -309,7 +309,7 @@ class Netherlands(CountryCase):
     def test_the_letters_of_a_list_do_not_cut_the_rule_shown(self) -> None:
         self.paper("stb-2020-90", staatsblad(("II", "Artikel 4, zoals dat luidde voor 1 juni 2020, blijft van toepassing op: a. een ligplaats; b. een boei.")))
         record, _ = self.compare("2010-01-01")
-        shown = kit.describe(self.dir, {**record, "path": self.file(record)}, set())
+        shown = kit.describe(self.dir, {**record, "path": self.file(record)}, {})
         self.assertIn('"a. een ligplaats;"', shown)
 
     # -- what the editors put into the text

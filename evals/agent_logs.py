@@ -35,14 +35,14 @@ def rows_of(file: Path) -> list[dict]:
     return rows
 
 
-def helpers(rows: list[dict], sessions: Path = HOME / ".codex/sessions") -> list[dict]:
-    """Tokens of the helper agents a Codex run started: its own log leaves them out, Claude's total has them in."""
+def helpers(rows: list[dict], sessions: Path = HOME / ".codex/sessions") -> list[tuple[str, dict]]:
+    """(model, tokens) of the helper agents a Codex run started: its own log leaves them out, Claude's total has them in."""
     family = {r["thread_id"] for r in rows if r.get("type") == "thread.started"}
-    return [t for name, t in _threads(sessions, family) if name not in {r.get("thread_id") for r in rows}]
+    return [(model, t) for name, model, t in _threads(sessions, family) if name not in {r.get("thread_id") for r in rows}]
 
 
-def _threads(sessions: Path, family: set[str]) -> list[tuple[str, dict]]:
-    """(thread, its last total) of a Codex run and of the helpers it started, from the logs Codex writes itself."""
+def _threads(sessions: Path, family: set[str]) -> list[tuple[str, str, dict]]:
+    """(thread, our name of its model or "", its last total) of a Codex run and of the helpers it started, from the logs Codex writes itself."""
     found = []
     for file in sorted(sessions.rglob("rollout-*.jsonl")):  # by time: a helper comes after the run that started it
         rows = rows_of(file)
@@ -53,7 +53,8 @@ def _threads(sessions: Path, family: set[str]) -> list[tuple[str, dict]]:
         if head.get("id") in family or parent in family:
             family.add(head["id"])
             totals = [t for r in rows if (t := ((r.get("payload") or {}).get("info") or {}).get("total_token_usage"))]
-            found += [(head["id"], t) for t in totals[-1:]]
+            ran = [m for r in rows if r.get("type") == "turn_context" and (m := (r.get("payload") or {}).get("model"))]
+            found += [(head["id"], next((ours for ours, theirs in CODEX.items() if ran and theirs == ran[-1]), ""), t) for t in totals[-1:]]
     return found
 
 
@@ -93,11 +94,15 @@ def _claude(model: str, rows: list[dict], folder: Path) -> tuple:
 def _codex(model: str, rows: list[dict], folder: Path) -> tuple:
     ends = [r["usage"] for r in rows if r.get("type") == "turn.completed"]
     family = {r["thread_id"] for r in rows if r.get("type") == "thread.started"}
-    totals = ends + helpers(rows, folder / "sessions") if ends else [t for _, t in _threads(folder / "sessions", family)]
-    read, cached, out = (sum(u[k] for u in totals) for k in ("input_tokens", "cached_input_tokens", "output_tokens"))
+    totals = [(model, u) for u in ends] + helpers(rows, folder / "sessions") if ends else [(ran, u) for _, ran, u in _threads(folder / "sessions", family)]
+    read, cached, out = (sum(u[k] for _, u in totals) for k in ("input_tokens", "cached_input_tokens", "output_tokens"))
+    usd = 0.0
+    for ran, u in totals:  # a helper can run on a cheaper model. One without a name is priced as the model that was asked
+        price = PRICES[ran or model]
+        usd += ((u["input_tokens"] - u["cached_input_tokens"]) * price[0] + u["cached_input_tokens"] * price[1] + u["output_tokens"] * price[2]) / 1e6
     items = [(r.get("payload") or {}) for f in (folder / "sessions").rglob("rollout-*.jsonl") for r in rows_of(f)]
     searches = sum((i.get("item") or {}).get("kind") == "web.search" and ((i["item"].get("action") or {}).get("type")) == "search" for i in items if i.get("type") == "item_completed")
-    return bool(ends), read - cached, cached, out, searches, sum(i.get("type") == "token_count" for i in items), None
+    return bool(ends), read - cached, cached, out, searches, sum(i.get("type") == "token_count" for i in items), usd
 
 
 def _neon(model: str, rows: list[dict], folder: Path) -> tuple:

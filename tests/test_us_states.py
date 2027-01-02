@@ -2974,7 +2974,7 @@ class Vermont(StateCase):
         self.page(self.item("Added 1995, No. 5, § 1; amended 2023, No. 44 (Adj. Sess.), § 1, eff. May 2, 2024.", VERMONT_OATS))
         self.law(2024, 44, "May 2, 2024", "This act shall take effect on passage and shall apply only to a horse sold after 2020.")
         record = self.compare("2024-05-02")[0]
-        self.assertEqual((record["edition"], passages.edition("us-tx"), passages.edition("es")), (passages.EDITION,) * 3)
+        self.assertEqual((record["edition"], passages.edition("us-tx"), passages.edition("fr")), (passages.EDITION,) * 3)
         said = f'"{VERMONT_OATS}" [§ 977]({self.file(record)}#day1). {self.told(record)} "shall apply only to a horse sold after 2020" [rule]({self.file(record)}#rule)'
         self.assertEqual(self.check(said, "2024-05-02"), "passed ")
         manifest = Path(record["path"]).parent / "manifest.jsonl"

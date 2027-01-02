@@ -241,7 +241,7 @@ class At(CountryCase):
     def test_a_rule_is_shown_in_whole_sentences(self) -> None:
         """"31. Mai" and "BGBl. I" end no sentence."""
         record, _ = self.compare("2010-01-01", "2022-01-01")
-        self.assertIn(f'"§ 20. {RULE}"', kit.describe(self.dir, {**record, "path": self.file(record)}, set()))
+        self.assertIn(f'"§ 20. {RULE}"', kit.describe(self.dir, {**record, "path": self.file(record)}, {}))
 
     def test_a_reference_can_name_its_own_law(self) -> None:
         for own, there in (("HafG", True), ("KSchG", False)):

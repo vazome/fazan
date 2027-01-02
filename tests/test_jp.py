@@ -274,7 +274,7 @@ class Japan(CountryCase):
 
     def test_what_the_reader_sees_ends_at_each_full_stop(self) -> None:
         record, _ = self.compare("2018-01-10", "2021-01-10")
-        shown = kit.describe(self.dir, {**record, "path": self.file(record)}, set())
+        shown = kit.describe(self.dir, {**record, "path": self.file(record)}, {})
         self.assertIn(f'"{RULE}"', shown, "not cut at the full stop inside the brackets")
         self.assertIn('"この法律は、令和二年六月一日から施行する。"', shown)
 

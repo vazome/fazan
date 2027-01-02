@@ -55,7 +55,7 @@ class TedCase(EsCase):
         return self.run_cli(["ted", "search", *argv], lambda _: answer or httpx.Response(200, json={"notices": rows, "totalNoticeCount": len(rows), "timedOut": False, **told}))
 
     def body(self, name: str) -> list[str]:
-        return (self.out / f"TED_{name}.md").read_text().splitlines()
+        return (self.out / f"TED_{name}.md").read_text(encoding="utf-8").splitlines()
 
     def query(self) -> str:
         return json.loads(self.requests[0].content)["query"]
@@ -181,7 +181,7 @@ class TestText(TedCase):
         self.text("500100-2024", new(**{"estimated-value-proc": "12.50", "estimated-value-cur-proc": "EUR"}), fix)
         answer = self.out.parent / "answer.md"
         for quote, result in (("deadline for tenders or requests to take part: 2024-04-02 14:00 (UTC+01:00)", "passed"), ("deadline for tenders or requests to take part: 2024-04-03 14:00", "blocked"), ("These are facts and no law. Only the notice on TED", "blocked")):
-            answer.write_text(f'The notice says "{quote}" [notice](out/TED_500100-2024.md).\n')
+            answer.write_text(f'The notice says "{quote}" [notice](out/TED_500100-2024.md).\n', encoding="utf-8")
             told = evidence.verify(answer, {}, general=True)
             self.assertEqual(told["result"], result, told["problems"])
             self.assertTrue(any("500200-2024" in w for w in told["warnings"]))

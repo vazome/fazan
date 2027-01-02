@@ -17,5 +17,8 @@ The words the code uses for what it handles.
 - **Open point (gap):** something that could not be read, or that the reader has to judge. The answer has to deal with each one.
 - **Lead:** a law named by a source that is not official. It shows where to look and is never evidence.
 - **Publication:** a US document saved as it was published: a rule, a proposed rule, a notice, an order or a public law (`fazan/us_docs.py`). It never counts as the law of a day.
+- **Finding:** what `fazan audit` tells about one citation (`fazan/audit.py`): wrong, read (the reader has to compare), unchecked, exact, or only named. `wrong` is said only of what a program can prove.
+- **Register:** a list of provisions that somebody relies on, which `fazan watch` compares with an earlier day (`fazan/watch.py`). Each line of it is a **rule**.
+- **Order:** the sentence of an amending act that says what becomes of an article: "in Article 30, paragraph 5 is replaced by the following". Its new words stand behind it in quotation marks (`fazan/eu_amending.py`).
 - **Regime:** the rules by which one legal system counts a period (`fazan/deadline.py`).
 - **Own fault:** an error in Fazan itself, exit code 6. It is never blamed on a site.

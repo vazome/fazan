@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from fazan import _law, boe, eu, law
+from fazan import _http, _law, boe, eu, law
 from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT
 
 
@@ -305,7 +305,9 @@ class TestBoeInForce(unittest.TestCase):
     def test_a_disposition_by_its_short_name(self) -> None:
         kinds = {"dt": "transitoria", "df": "final", "da": "adicional"}
         blocks = [{"id": f"{k}-{n}", "titulo": f"Disposición {name} {word}"} for k, name in kinds.items() for n, word in ((4, "cuarta"), (13, "decimotercera"), (21, "vigésima primera"))]
-        for asked, wanted in (("DF cuarta", "df-4"), ("transitoria decimotercera", "dt-13"), ("adicional 4", "da-4"), ("disposición final 13", "df-13"), ("dt vigésima primera", "dt-21"), ("Disposición final cuarta", "df-4")):
+        blocks.append({"id": "ani-2", "titulo": "ANEXO II"})
+        for asked, wanted in (("DF cuarta", "df-4"), ("transitoria decimotercera", "dt-13"), ("adicional 4", "da-4"), ("disposición final 13", "df-13"), ("dt vigésima primera", "dt-21"), ("Disposición final cuarta", "df-4"),
+                              ("dt.13", "dt-13"), ("D.T. 13", "dt-13"), ("d. f. 4", "df-4"), ("DT 13ª", "dt-13"), ("da. 21", "da-21"), ("dfcuarta", "df-4"), ("anexoii", "ani-2"), ("anexo II", "ani-2")):
             self.assertEqual([b["id"] for b in boe._resolve_boe_articles(blocks, asked, "X")], [wanted], asked)
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             boe._resolve_boe_articles(blocks, "final quinta", "X")
@@ -418,8 +420,51 @@ class TestBoeInForce(unittest.TestCase):
         self.assertIn("fechado", body)
         self.assertIn("CHECK: newer wording published 20260218", body)
         self.assertEqual(counts["undated"], 1)
+        # In October 2026 two decrees of one day changed Article 10 of the rent act from two days on. BOE put both into one wording without a date,
+        # and the older wording was printed alone, as "the same words as before".
+        self.assertIn("sinfecha", body)
+        self.assertIn("no effective date in BOE data, published 20260218", body)
+        self.assertEqual(body.count("CHECK: newer wording"), 1, "only the older wording needs the warning")
+        body, _ = boe._extract_boe_xml(_boe_xml("<bloque id='n'>" + dated + _version("", "sinfecha", "20260218") + "</bloque>"), as_of="20260101")
+        self.assertNotIn("sinfecha", body, "before its publication it cannot have applied")
         _, counts = boe._extract_boe_xml(_boe_xml("<bloque id='n'>" + dated + _version("", "sinfecha", "20000518") + "</bloque>"))
         self.assertEqual(counts["undated"], 0)
+
+    def test_a_part_that_has_effect_on_another_day_than_its_wording_is_told(self) -> None:
+        """BOE gives one day for a whole wording. The VAT rate of 21 % stands in a wording of 15 July 2012 and was owed from 1 September: it was
+        shown for 31 August, as the only one, under the word COMPLETE."""
+        old = _version("20100701", "Uno. Dieciocho.", "20091224")
+        below = "<blockquote><p>Se modifica el apartado 1, con efectos desde el 1 de septiembre de 2012, por el art. 23 del Decreto. Ref. {}.</p></blockquote>"
+        above = "<blockquote class='noDesde20120901'><p>Atención: esta actualización del apartado 1 surte efectos desde el 1 de septiembre de 2012.</p></blockquote>"
+        for note in (above, below.format("N")):
+            new = _version("20120715", "Uno. Veintiuno.", "20120714").replace("<p>", note + "<p>", 1) if note == above else _version("20120715", "Uno. Veintiuno.", "20120714").replace("</version>", note + "</version>")
+            xml = _boe_xml("<bloque id='a90'>" + old + new + "</bloque>")
+            body, counts = boe._extract_boe_xml(xml, as_of="20120831")
+            self.assertEqual((body.count("Dieciocho"), body.count("Veintiuno"), counts["undated"]), (1, 1, 1), note)
+            self.assertIn("CHECK: a part of this wording has effect only from 20120901", body)
+            self.assertIn("CHECK: the next wording had replaced it, but a part of that has effect only from 20120901", body)
+            for day in ("20120901", "20130101", None):
+                body, counts = boe._extract_boe_xml(xml, as_of=day)
+                self.assertEqual(("Dieciocho" in body, "CHECK" in body, counts["undated"]), (False, False, 0), f"{day}: {note}")
+            body, _ = boe._extract_boe_xml(xml, as_of="20120714")
+            self.assertEqual(("Veintiuno" in body, "CHECK" in body), (False, False))
+        for other in (below.format("OTRA"), below.format("N1"), above.replace("20120901", "99999999").replace("septiembre", "x")):  # the note of an older change, and one without an end
+            new = _version("20120715", "Uno. Veintiuno.", "20120714").replace("</version>", other + "</version>")
+            body, _ = boe._extract_boe_xml(_boe_xml("<bloque id='a90'>" + old + new + "</bloque>"), as_of="20120831")
+            self.assertEqual(("Dieciocho" in body, "CHECK" in body), (False, False), other)
+
+    def test_a_part_that_had_effect_before_its_wording_starts_is_told(self) -> None:
+        """An act of 31 December 1994 raised a rate "con efectos desde el 1 de enero de 1995", and BOE starts the wording on 20 January."""
+        new = _version("19950120", "Uno. Dieciséis.", "19941231").replace("</version>", "<blockquote><p>Se modifica, con efectos desde el 1 de enero de 1995, por el art. 78. Ref. N</p></blockquote></version>")
+        xml = _boe_xml("<bloque id='a90'>" + _version("19930101", "Uno. Quince.", "19921229") + new + "</bloque>")
+        body, counts = boe._extract_boe_xml(xml, as_of="19950110")
+        self.assertEqual(("Quince" in body, "Dieciséis" in body, counts["undated"]), (True, True, 1))
+        self.assertIn("CHECK: BOE starts this wording on 19950120, and a part of it had effect already from 19950101", body)
+        self.assertIn("CHECK: a part of the next wording had effect already from 19950101", body)
+        body, _ = boe._extract_boe_xml(xml, as_of="19941231")
+        self.assertEqual(("Dieciséis" in body, "CHECK" in body), (False, False))
+        body, _ = boe._extract_boe_xml(xml, as_of="19950121")
+        self.assertEqual(("Quince" in body, "CHECK" in body), (False, False))
 
     def test_article_number_matches_spelled_out_titles(self) -> None:
         titles = {"1": "Artículo primero", "22": "Artículo veintidós", "31": "Artículo treinta y uno", "100": "Artículo cien",
@@ -427,6 +472,17 @@ class TestBoeInForce(unittest.TestCase):
         titles["1902"] = "Art 1902"
         blocks = [{"id": k, "titulo": v} for k, v in titles.items()]
         self.assertEqual([b["id"] for b in boe._resolve_boe_articles(blocks, ",".join(titles), "T")], list(titles))
+
+
+    def test_two_provisions_with_one_name_are_asked_for_by_their_own(self) -> None:
+        blocks = [{"id": "a3", "titulo": "Artículo 3"}, {"id": "a3-2", "titulo": "Artículo 3"}, {"id": "a32", "titulo": "Artículo 32"}]
+        ids = lambda spec, **how: [b["id"] for b in boe._resolve_boe_articles(blocks, spec, "T", **how)]  # noqa: E731
+        self.assertEqual((ids("a3-2"), ids("32"), ids("a3"), ids("3", every=True)), (["a3-2"], ["a32"], ["a3"], ["a3", "a3-2"]))
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said), self.assertRaises(SystemExit) as stop:
+            ids("3")
+        self.assertIn("T has 2 provisions called '3'", said.getvalue() + str(getattr(stop.exception, "reason", "")))
+        self.assertIn("Ask for them by these names: a3 a3-2", said.getvalue() + str(getattr(stop.exception, "reason", "")))
 
 
 class TestEuVersionLabel(unittest.TestCase):
@@ -452,12 +508,21 @@ class TestEuVersionLabel(unittest.TestCase):
         self.assertEqual(rec["retrieved_at"], "2026-01-02T03:04:05Z")
         self.assertEqual(rec["source_sha256"], hashlib.sha256(b"<html><body><p>Text</p></body></html>").hexdigest())
 
+    def test_a_corrigendum_that_cannot_be_read_does_not_take_the_act_away(self) -> None:
+        corrected = [{"celex": "32016R0679R(02)", "date": "2018-05-23", "langs": ["ENG"], "listed_in_text": False}]
+        for answer, told in {"Article 1 is corrected.": "### CORRIGENDUM 32016R0679R(02)", None: ""}.items():
+            with mock.patch.object(eu, "_eu_corrigenda", return_value=corrected), mock.patch.object(eu, "_eu_text", side_effect=[answer] if answer else SystemExit(EXIT_UPSTREAM)), \
+                 mock.patch.object(eu, "write_artifact", wraps=eu.write_artifact) as saved:
+                rec = self._run("20160401", [])
+            self.assertEqual(rec["corrigenda"], corrected, "it stays in the record, as one to read")
+            self.assertEqual("### CORRIGENDUM" in saved.call_args.args[2], bool(told))
+
     def _run_formats(self, answers: dict[str, tuple[int, bytes]]) -> tuple[dict | None, list[str], str]:
         asked: list[str] = []
 
         def fake_get(url: str, **kw):
             asked.append(kw["headers"]["Accept"])
-            status, body = answers.get(asked[-1], (404, b"cellar:x does not hold a content datastream of the requested type]"))
+            status, body = next((answers[one] for one in asked[-1].split(", ") if one in answers), (404, b"cellar:x does not hold a content datastream of the requested type]"))
             return status, body, {RETRIEVED_AT: "2026-01-02T03:04:05Z"}, "https://example/x"
 
         out, err = io.StringIO(), io.StringIO()
@@ -473,8 +538,9 @@ class TestEuVersionLabel(unittest.TestCase):
     def test_judgment_held_only_as_html_or_pdf_is_found(self) -> None:
         rec, _, _ = self._run_formats({"text/html": (200, b"<html><body><p>Judgment</p></body></html>")})
         self.assertEqual(rec["format"], "markdown_from_html")
-        rec, _, _ = self._run_formats({"application/pdf;type=pdfa1a": (200, b"%PDF-1.7")})
+        rec, asked, _ = self._run_formats({"application/pdf;type=pdfa1a": (200, b"%PDF-1.7")})
         self.assertEqual(rec["format"], "pdf")
+        self.assertEqual(len(asked), 3, "the five kinds of PDF are one request: five took a second and a half for each missing text")
 
     def test_unknown_document_and_missing_language_are_told_apart(self) -> None:
         rec, asked, err = self._run_formats({eu.CELLAR_FORMATS[0]: (404, b"Resource [system 'celex' - id 'X'] not found.")})
@@ -484,6 +550,74 @@ class TestEuVersionLabel(unittest.TestCase):
         _, asked, err = self._run_formats({})
         self.assertEqual(len(asked), len(eu.CELLAR_FORMATS))
         self.assertIn("try another --lang. Languages with a text: FRA", err)
+
+    def test_a_text_that_cellar_does_not_hold_is_asked_for_once_in_a_run(self) -> None:
+        """A comparison of Regulation 2022/2065 sent 35 requests, most of them for the same missing file."""
+        asked: list[str] = []
+
+        def fake_get(url: str, **kw):
+            asked.append(kw["headers"]["Accept"])
+            return 404, b"cellar:x does not hold a content datastream of the requested type]", {}, url
+
+        with mock.patch.object(eu, "cached_get", side_effect=fake_get):
+            with _http.run_cache():
+                self.assertEqual([eu._eu_text("02031R0045-20310101", "32031R0045", "2031-01-01", "ENG") for _ in range(3)], [None] * 3)
+                self.assertEqual(asked, list(eu.CELLAR_FORMATS))
+                eu._eu_text("02031R0045-20310101", "32031R0045", "2031-01-01", "SPA")
+                self.assertEqual(len(asked), 2 * len(eu.CELLAR_FORMATS), "another language is another text")
+            eu._eu_text("02031R0045-20310101", "32031R0045", "2031-01-01", "ENG")
+            self.assertEqual(len(asked), 3 * len(eu.CELLAR_FORMATS), "the next run asks again: the file can be there by then")
+
+    ACTS = {"32031R0045": (["02031R0045-20320101", "02031R0045-20330101"], "32031R0999"), "32032R0007": ([], "32032R0007R(01)"), "32033R0008": ([], None)}
+
+    def _catalogue(self, broken: bool = False) -> tuple[list[str], object]:
+        """CELLAR's catalogue with the invented ACTS: (the questions asked, a stand-in for `_cellar_sparql`)."""
+        asked: list[str] = []
+
+        def answer(query: str, **_):
+            asked.append(query)
+            named = [act for act in self.ACTS if f'"{act}"' in query]
+            together = "?act" in query
+            if broken and together:
+                raise SystemExit(4)
+            rows = []
+            for act in named:
+                versions, by = self.ACTS[act]
+                own = [{"cons_celex": v, "date": ""} for v in versions] if "consolidated" in query else [{"c": by, "d": "2032-01-01"}] if by else []
+                rows += [{"act": act, **row} if together else row for row in own]
+            return [], rows
+
+        return asked, answer
+
+    def test_several_acts_are_asked_for_in_two_questions(self) -> None:
+        """The comparison of a regulation that six acts had changed sent 40 requests, 18 of them for the versions and amendments of those six."""
+        def told() -> list[object]:
+            return [(eu._eu_consolidated_versions(act), eu._eu_amended(act), eu._eu_amended(act, "2031-12-31"), eu._eu_amended(act, "2032-01-01")) for act in self.ACTS]
+
+        for broken in (False, True):
+            asked, answer = self._catalogue(broken)
+            with mock.patch.object(eu, "_cellar_sparql", side_effect=answer):
+                one_by_one = told()
+                with _http.run_cache():
+                    asked.clear()
+                    with contextlib.suppress(SystemExit):
+                        eu._eu_ask_for_all(list(self.ACTS))
+                    self.assertEqual(told(), one_by_one)
+                    if not broken:  # after a failure each act is asked for by itself
+                        self.assertEqual(len(asked), 2)
+                asked.clear()
+                eu._eu_ask_for_all(list(self.ACTS))
+                self.assertEqual(asked, [], "outside a run nothing would keep the answers")
+        self.assertEqual([v["cons_celex"] for v in one_by_one[0][0]], ["02031R0045-20330101", "02031R0045-20320101"])
+        self.assertEqual([row[1:] for row in one_by_one], [(True, False, True), (False, False, False), (False, False, False)])
+
+    def test_an_answer_that_may_be_cut_off_is_not_kept(self) -> None:
+        asked, answer = self._catalogue()
+        with mock.patch.object(eu, "_cellar_sparql", side_effect=answer), mock.patch.object(eu, "_MOST_ROWS", 2), _http.run_cache():
+            eu._eu_ask_for_all(list(self.ACTS))
+            asked.clear()
+            self.assertEqual(len(eu._eu_consolidated_versions("32031R0045")), 2)
+            self.assertEqual(len(asked), 1)
 
     def test_consolidated_version_and_date_before_the_act(self) -> None:
         rec = self._run("20200101", [{"date": "2019-05-01", "cons_celex": "02016R0679-20190501"}])

@@ -40,3 +40,4 @@ packages = ["fazan"]
 # The method for AI agents travels with the command; `fazan setup` links it to where agents look.
 [tool.hatch.build.targets.wheel.force-include]
 ".agents/skills" = "fazan/skills"
+".agents/agents" = "fazan/agents"

@@ -18,8 +18,8 @@ def _paragraph(style: str, text: str) -> str:
     return f"<w:p><w:pPr>{look}</w:pPr>{_run(text)}</w:p>"
 
 
-def docx(*lines: Line, counted: set[str] = frozenset(), ends: tuple[tuple[str, ...], ...] = ()) -> bytes:
-    """`counted`: styles whose paragraphs Word numbers itself. `ends`: the notes at the end, by their paragraphs."""
+def docx(*lines: Line, counted: set[str] = frozenset(), ends: tuple[tuple[str, ...], ...] = (), feet: tuple[tuple[str, ...], ...] = ()) -> bytes:
+    """`counted`: styles whose paragraphs Word numbers itself. `ends`, `feet`: the notes at the end and at the foot of a page, by their paragraphs."""
     names = sorted({line[0] for line in lines} - {"row", "", "framed"})
     styles = "".join(
         f"<w:style w:styleId='{escape(n.replace(' ', ''))}'><w:name w:val='{escape(n)}'/>{'<w:pPr><w:numPr><w:numId w:val=\"3\"/></w:numPr></w:pPr>' if n in counted else ''}</w:style>" for n in names
@@ -27,11 +27,11 @@ def docx(*lines: Line, counted: set[str] = frozenset(), ends: tuple[tuple[str, .
     body = "".join(
         "<w:tbl><w:tr>" + "".join(f"<w:tc>{_paragraph('', c)}</w:tc>" for c in line[1:]) + "</w:tr></w:tbl>" if line[0] == "row" else _paragraph(line[0], line[1]) for line in lines
     )
-    notes = "".join("<w:endnote>" + "".join(_paragraph("", p) for p in e) + "</w:endnote>" for e in ends)
+    notes = {kind: "".join(f"<w:{kind}>" + "".join(_paragraph("", p) for p in e) + f"</w:{kind}>" for e in held) for kind, held in (("endnote", ends), ("footnote", feet)) if held}
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as book:
         book.writestr("word/styles.xml", f"<w:styles {_NS}>{styles}</w:styles>")
         book.writestr("word/document.xml", f"<w:document {_NS}><w:body>{body}</w:body></w:document>")
-        if ends:
-            book.writestr("word/endnotes.xml", f"<w:endnotes {_NS}>{notes}</w:endnotes>")
+        for kind, held in notes.items():
+            book.writestr(f"word/{kind}s.xml", f"<w:{kind}s {_NS}>{held}</w:{kind}s>")
     return out.getvalue()

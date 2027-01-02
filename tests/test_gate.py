@@ -93,13 +93,13 @@ class Rechecks(Case):
         def body(today: str) -> str:
             return f"## In force on 20230501 (filed)\n\n### a5 — Artículo 5\n{OLD}\n\n## In force on {_law._today8()} (today)\n\n### a5 — Artículo 5\n{today}\n"
 
-        record = {"file": "x_applicable_1.md", "id": "BOE-A-2010-1", "version_or_as_of": "applicable", "edition": recheck.passages.EDITION, "citation_url": "a", "retrieved_at": NOW, "command": ["law", "boe", "applicable", "BOE-A-2010-1"]}
+        record = {"file": "x_applicable_1.md", "id": "BOE-A-2010-1", "version_or_as_of": "applicable", "edition": recheck.passages.edition("es"), "citation_url": "a", "retrieved_at": NOW, "command": ["law", "boe", "applicable", "BOE-A-2010-1"]}
         placed = [{"quote": OLD, "day": "today", "act": "", "provision": "a5", "rule": False}]
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / record["file"]
 
             def again(today: str, **changed: object) -> dict:
-                path.write_text("h\n\n---\n" + body(today))
+                path.write_text("h\n\n---\n" + body(today), encoding="utf-8")
                 with mock.patch.object(recheck, "_fetch_again", return_value=_http.Call([{**record, "path": str(path)}])):
                     return recheck._compare({**record, **changed}, [OLD], body(OLD), tmp, placed=placed)
 

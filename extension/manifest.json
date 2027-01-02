@@ -1,0 +1,31 @@
+{
+  "manifest_version": "0.4",
+  "name": "fazan",
+  "display_name": "Fazan: check legal citations",
+  "version": "0.5.0",
+  "description": "Check legal citations and read what a law said on a given day. Fazan runs on your computer and asks only official law sites.",
+  "author": {
+    "name": "Fazan"
+  },
+  "license": "MIT",
+  "server": {
+    "type": "uv",
+    "entry_point": "fazan/mcp.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--frozen", "--no-dev", "--directory", "${__dirname}", "fazan", "mcp"]
+    }
+  },
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": {
+      "python": ">=3.12"
+    }
+  },
+  "tools": [
+    {"name": "check_citations", "description": "Check the citations in a text against the official law."},
+    {"name": "law_on_dates", "description": "Read what a law said on the days you give."},
+    {"name": "what_changed", "description": "See which rules in a list have changed."},
+    {"name": "find_law", "description": "Find a law by words in its title."}
+  ]
+}

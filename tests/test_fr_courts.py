@@ -78,7 +78,7 @@ class TestText(CourtCase):
             self.assertIn(told, saved["credit"])
         self.assertIn("part of the decision", saved["terms"])
         self.assertEqual((saved["last_change_on_site"], saved["file_numbers"], saved["formation"], saved["published"]), ("2023-05-18", "999001", "6ème chambre", "A: published in the Recueil Lebon"))
-        self.assertIn("Licence Ouverte", (self.out / saved["file"]).read_text())
+        self.assertIn("Licence Ouverte", (self.out / saved["file"]).read_text(encoding="utf-8"))
         self.assertEqual(recheck.fresh_command(saved), ["law", "fr-courts", "text", KITE_ID])
 
     def test_right_words_pass_and_a_wrong_word_blocks(self) -> None:
@@ -86,7 +86,7 @@ class TestText(CourtCase):
         path = self.out.parent / "answer.md"
 
         def check(quote: str) -> dict:
-            path.write_text(f'The court held: "{quote}" [n° 999001](out/FR_CE_DCE_999001_20230510.md).\n')
+            path.write_text(f'The court held: "{quote}" [n° 999001](out/FR_CE_DCE_999001_20230510.md).\n', encoding="utf-8")
             return evidence.verify(path, {}, general=True)
 
         self.assertEqual(check("Celui qui tient la ficelle répond du cerf-volant")["result"], "passed")

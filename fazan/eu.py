@@ -11,7 +11,7 @@ from urllib.parse import quote, urljoin
 from lxml import etree, html as lxml_html
 
 from fazan import _law
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, safe_filename, write_artifact
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, in_run, info, run_memo, safe_filename, write_artifact
 from fazan._law import FRESH_S, LANG_3_TO_2, TOOL, _TRANSITION, _check_date8, _html_doc, _iso_date, _numbers, _warn_identity
 from fazan.passages import FOOTNOTES
 from fazan.stored import court_kind
@@ -19,15 +19,11 @@ from fazan.stored import court_kind
 CELLAR_SPARQL = "https://publications.europa.eu/webapi/rdf/sparql"
 CELLAR_CELEX = "https://publications.europa.eu/resource/celex/"
 # CELLAR serves only the exact format it stores. Recent CJEU texts often exist as text/html alone, and a PDF
-# is found only under its subtype.
+# is found only under its subtype. One request can name them all.
 CELLAR_FORMATS = (
     "application/xhtml+xml",
     "text/html",
-    "application/pdf;type=pdfa2a",
-    "application/pdf;type=pdfa1a",
-    "application/pdf;type=pdfa1b",
-    "application/pdf;type=pdfx",
-    "application/pdf",
+    ", ".join(("application/pdf;type=pdfa2a", "application/pdf;type=pdfa1a", "application/pdf;type=pdfa1b", "application/pdf;type=pdfx", "application/pdf")),
 )
 
 
@@ -84,6 +80,10 @@ SELECT DISTINCT ?work ?date ?title ?celex WHERE {{
         emit({"celex": celex, "work": r["work"], "date": r["date"], "title": r["title"], "fetch": fetch})
 
 
+# A title whose first verb changes another act. "on consumer rights, amending Directive 93/13/EEC" has a subject of its own.
+_CHANGES_ANOTHER = re.compile(r"(?:(?!\b(?:on|concerning|laying down|establishing|relating|regarding|sobre|relativ[oa]|por el que se establecen?)\b).)*?\b(?:amend|modif|adjust|adapt|correct|repeal|implement|supplement|derogat|extend|fixing|por (?:el|la) que se (?:modifica|deroga|corrige|adapta|completa|fija))", re.I | re.S)
+
+
 def cmd_eu_search(a: argparse.Namespace) -> None:
     lang3 = a.lang.upper()
     if not re.fullmatch(r"[A-Z]{3}", lang3):
@@ -95,15 +95,17 @@ def cmd_eu_search(a: argparse.Namespace) -> None:
         die(f"EU search query needs at least one word (>=2 chars), got {a.query!r}", EXIT_USAGE, tool=TOOL)
     bif_expr = " AND ".join(f'"{t}"' for t in tokens)
     sector_filter = ""
-    if a.sector == "3":
+    if acts := getattr(a, "acts", False):
+        sector_filter = 'FILTER(REGEX(STR(?celex), "^3[0-9]{4}[A-Z]+[0-9]+(\\\\([0-9]+\\\\))?$")) OPTIONAL { ?work cdm:resource_legal_in-force ?force }'
+    elif a.sector == "3":
         sector_filter = 'FILTER(STRSTARTS(STR(?celex), "3"))'
     elif a.sector == "6":
         sector_filter = 'FILTER(STRSTARTS(STR(?celex), "6"))'
 
     # Use Virtuoso full-text index (bif:contains) and sort client-side for <1s responses.
-    fetch_lim = min(200, max(a.limit * 5, 40))
+    fetch_lim = 200 if acts else min(200, max(a.limit * 5, 40))
     q = f"""PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
-SELECT ?celex ?date ?title ?ecli WHERE {{
+SELECT ?celex ?date ?title ?ecli{" ?force" if acts else ""} WHERE {{
   ?expr cdm:expression_title ?title ;
         cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/{lang3}> ;
         cdm:expression_belongs_to_work ?work .
@@ -112,7 +114,7 @@ SELECT ?celex ?date ?title ?ecli WHERE {{
   {sector_filter}
   OPTIONAL {{ ?work cdm:work_date_document ?date }}
   OPTIONAL {{ ?work cdm:case-law_ecli ?ecli }}
-}} LIMIT {fetch_lim}"""
+}} {"ORDER BY STRLEN(STR(?title)) " if acts else ""}LIMIT {fetch_lim}"""
     _, rows = _cellar_sparql(q, ttl_s=FRESH_S)
     if not rows:
         die(f"No EU CELLAR works matched {a.query!r} (lang={lang3}, sector={a.sector}): every word has to be in the title, so try fewer. This does not show that no such act exists", EXIT_NOT_FOUND, tool=TOOL)
@@ -123,7 +125,10 @@ SELECT ?celex ?date ?title ?ecli WHERE {{
         c = r.get("celex", "")
         if c and (c not in seen or (r.get("date", "") > seen[c].get("date", ""))):
             seen[c] = r
-    ordered = sorted(seen.values(), key=lambda r: r.get("date", ""), reverse=True)[: a.limit]
+    ordered = sorted(seen.values(), key=lambda r: r.get("date", ""), reverse=True)
+    if acts:
+        ordered.sort(key=lambda r: (bool(_CHANGES_ANOTHER.match(r["title"])), r.get("force") == "0", {"R": 0, "L": 0, "D": 1}.get(r["celex"][5], 2), len(r["title"])))
+    ordered = ordered[: a.limit]
     for r in ordered:
         celex = r["celex"]
         out_obj: dict[str, Any] = {
@@ -134,10 +139,16 @@ SELECT ?celex ?date ?title ?ecli WHERE {{
         }
         if r.get("ecli"):
             out_obj["ecli"] = r["ecli"]
+        if r.get("force"):
+            out_obj["in_force"] = r["force"] != "0"
         emit(out_obj)
 
 
 def _eu_consolidated_versions(celex: str) -> list[dict[str, str]]:
+    return run_memo(("consolidated versions", celex), lambda: _eu_ask_versions(celex))
+
+
+def _eu_ask_versions(celex: str) -> list[dict[str, str]]:
     safe_c = re.sub(r"[^A-Za-z0-9()/_-]", "", celex)
     q = f"""PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
 SELECT DISTINCT ?cons_celex ?date WHERE {{
@@ -158,6 +169,10 @@ SELECT DISTINCT ?cons_celex ?date WHERE {{
   OPTIONAL {{ ?cons cdm:work_date_document ?date }}
 }} ORDER BY DESC(?date) LIMIT 2000"""
         _, rows = _cellar_sparql(q2, ttl_s=FRESH_S)
+    return _newest_first(rows)
+
+
+def _newest_first(rows: list[dict[str, str]]) -> list[dict[str, str]]:
     for r in rows:  # CELLAR can leave out the date of a version, which its number holds too
         if not r.get("date") and (dated := re.search(r"-(\d{4})(\d\d)(\d\d)$", r.get("cons_celex", ""))):
             r["date"] = "-".join(dated.groups())
@@ -174,6 +189,9 @@ PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 """
 
 
+_MOST_ROWS = 10000
+
+
 def _celex_literal(celex: str) -> str:
     return f'"{re.sub(r"[^A-Za-z0-9()/_-]", "", celex)}"^^xsd:string'
 
@@ -186,7 +204,7 @@ def _eu_act_status(celex: str, iso_cutoff: str) -> tuple[str, str, str]:
   OPTIONAL {{ ?w cdm:resource_legal_date_entry-into-force ?entry }}
   OPTIONAL {{ ?w cdm:resource_legal_date_end-of-validity ?end }}
 }} LIMIT 200"""
-    _, rows = _cellar_sparql(q, ttl_s=FRESH_S)
+    rows = run_memo(("dates", celex), lambda: _cellar_sparql(q, ttl_s=FRESH_S)[1])
     # CELLAR writes 1001-01-01 for a date it does not know.
     dates = {k: sorted({r[k] for r in rows if r.get(k, "") > "1900"}) for k in ("doc", "entry", "end")}
     doc = dates["doc"][0] if dates["doc"] else ""
@@ -214,7 +232,7 @@ def _eu_amending(celex: str, until: str) -> list[str] | None:
   ?o cdm:resource_legal_amends_resource_legal ?w ; cdm:resource_legal_id_celex ?c .
   OPTIONAL {{ ?o cdm:work_date_document ?d }} OPTIONAL {{ ?o cdm:resource_legal_date_entry-into-force ?entry }} }} LIMIT 500"""
     try:
-        rows = _cellar_sparql(q, ttl_s=FRESH_S)[1]
+        rows = run_memo(("amended by, with its days", celex), lambda: _cellar_sparql(q, ttl_s=FRESH_S)[1])
     except SystemExit:
         return None
     return sorted({r["c"] for r in rows if "R(" not in r.get("c", "R(") and (r.get("entry") or r.get("d") or "")[:10] <= until})
@@ -226,9 +244,34 @@ def _eu_amended(celex: str, until: str = "") -> bool | None:
   ?o cdm:resource_legal_amends_resource_legal ?w ; cdm:resource_legal_id_celex ?c .
   OPTIONAL {{ ?o cdm:work_date_document ?d }} }} LIMIT 500"""
     try:
-        return any("R(" not in r.get("c", "") and (not until or not r.get("d") or r["d"][:10] <= until) for r in _cellar_sparql(q, ttl_s=FRESH_S)[1])
+        rows = run_memo(("amended by", celex), lambda: _cellar_sparql(q, ttl_s=FRESH_S)[1])
     except SystemExit:
         return None
+    return any("R(" not in r.get("c", "") and (not until or not r.get("d") or r["d"][:10] <= until) for r in rows)
+
+
+def _eu_ask_for_all(celexes: list[str]) -> None:
+    """Ask CELLAR in two questions for the consolidated versions of all these acts and for the acts that amended them, and keep the answers for this run.
+
+    One by one they were 3 of the 5 requests for each act, and the site gets one request every 0.3 seconds from all runs on a computer together."""
+    if not in_run():
+        return
+    for i in range(0, len(celexes), 100):  # CELLAR cuts off queries of about 8,000 characters
+        some = celexes[i : i + 100]
+        acts = f"VALUES ?act {{ {' '.join(map(_celex_literal, some))} }} ?w cdm:resource_legal_id_celex ?act ."
+        for key, kept, q in (
+            ("consolidated versions", _newest_first, f"""SELECT DISTINCT ?act ?cons_celex ?date WHERE {{ {acts}
+  ?cons cdm:act_consolidated_based_on_resource_legal ?w ; cdm:resource_legal_id_celex ?cons_celex .
+  OPTIONAL {{ ?cons cdm:work_date_document ?date }} }} LIMIT {_MOST_ROWS}"""),
+            ("amended by", list, f"""SELECT DISTINCT ?act ?c ?d WHERE {{ {acts}
+  ?o cdm:resource_legal_amends_resource_legal ?w ; cdm:resource_legal_id_celex ?c .
+  OPTIONAL {{ ?o cdm:work_date_document ?d }} }} LIMIT {_MOST_ROWS}"""),
+        ):
+            rows = _cellar_sparql(_SPARQL_PREFIXES + q, ttl_s=FRESH_S)[1]
+            if len(rows) >= _MOST_ROWS:  # perhaps not all: each act is then asked for by itself
+                continue
+            for celex in some:
+                run_memo((key, celex), lambda own=[{k: v for k, v in r.items() if k != "act"} for r in rows if r["act"] == celex], kept=kept: kept(own))
 
 
 def _eu_base_celex(consolidated: str) -> str:
@@ -300,7 +343,7 @@ def _eu_corrigenda(base_celex: str, consolidated_on: str, text: str) -> list[dic
 
     A consolidated text can include a corrigendum newer than its own date. It then names it with its OJ date.
     """
-    found = _eu_languages([f"{base_celex}R({n:02d})" for n in range(1, 100)])
+    found = run_memo(("corrigenda", base_celex), lambda: _eu_languages([f"{base_celex}R({n:02d})" for n in range(1, 100)]))
     if found is None:
         return None
     return [
@@ -417,6 +460,12 @@ def _pick_300_manifestation(body: bytes, base_url: str) -> str | None:
 
 
 def _eu_fetch(celex: str, base_celex: str, dated: str, lang3: str) -> tuple[tuple[str, bytes, dict[str, str], str] | None, int, str]:
+    """`_eu_ask`, once in a run. CELLAR lists consolidated texts that it holds no file of: a comparison needs such a text at several
+    places, and asked for it again in all seven formats each time."""
+    return run_memo(("eu_fetch", celex, base_celex, dated, lang3.upper()), lambda: _eu_ask(celex, base_celex, dated, lang3))
+
+
+def _eu_ask(celex: str, base_celex: str, dated: str, lang3: str) -> tuple[tuple[str, bytes, dict[str, str], str] | None, int, str]:
     """The document in the first format CELLAR has: ((format, body, headers, final URL) | None, HTTP error, reason).
 
     HTTP error is the first answer other than 404 (0 if none): the document may exist although no format was found.
@@ -454,8 +503,11 @@ def _eu_fetch(celex: str, base_celex: str, dated: str, lang3: str) -> tuple[tupl
 
 
 def _eu_text(celex: str, base: str, dated: str, lang: str) -> str | None:
-    doc = _eu_page(celex, base, dated, lang)
-    return None if doc is None else _eu_lines(doc)
+    def read() -> str | None:
+        doc = _eu_page(celex, base, dated, lang)
+        return None if doc is None else _eu_lines(doc)
+
+    return run_memo(("eu text", celex, base, dated, lang.upper()), read)  # the annexes of some acts make it megabytes long
 
 
 def _eu_page(celex: str, base: str, dated: str, lang: str) -> Any | None:
@@ -619,7 +671,10 @@ def cmd_eu_text(a: argparse.Namespace) -> None:
         if missing:
             mine = [f"{c['celex']} ({c['date']})" for c in missing if not c["langs"] or lang3 in c["langs"]]
             for c in [] if is_pdf else [c for c in missing if not c["langs"] or lang3 in c["langs"]]:
-                fixed = _eu_text(c["celex"], c["celex"], c["date"] or "", lang3)
+                try:
+                    fixed = _eu_text(c["celex"], c["celex"], c["date"] or "", lang3)
+                except SystemExit:  # the site has another page under its number: it stays in the list of those to read
+                    continue
                 if fixed and len(fixed) <= 15000:
                     printed.append(corrigendum_block(c, fixed))
             other = [f"{c['celex']} ({c['date']}: {', '.join(c['langs'])})" for c in missing if c["langs"] and lang3 not in c["langs"]]

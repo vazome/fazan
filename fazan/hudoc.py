@@ -7,7 +7,7 @@ import re
 from typing import Any
 from urllib.parse import quote
 
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, parse_json, safe_filename, write_artifact
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, parse_json, safe_filename, write_artifact
 from fazan._law import CREDITS, FRESH_S, MONTHS, TOOL, _html_doc, _numbers, _warn_identity, pdf_text, save_document
 
 HUDOC_SEARCH = "https://hudoc.echr.coe.int/app/query/results"
@@ -120,7 +120,7 @@ def _hudoc_site_search(a: argparse.Namespace) -> None:
     if a.site == "cpt":
         info("cptdocumentdate is the database's own date, not the day of publication: that stands on the title page", tool=TOOL)
     for iid, cols in list(found.items())[: a.limit]:
-        print(json.dumps({"itemid": iid, "title": " ".join((cols.get(fields[1]) or "").split()) or None, **{f: cols.get(f) for f in fields[2:]}, "fetch": f'fazan law hudoc text "{iid}" --site {a.site}'}, ensure_ascii=False), flush=True)
+        emit({"itemid": iid, "title": " ".join((cols.get(fields[1]) or "").split()) or None, **{f: cols.get(f) for f in fields[2:]}, "fetch": f'fazan law hudoc text "{iid}" --site {a.site}'})
 
 
 def _hudoc_site_meta(site: str, iid: str) -> dict[str, str]:
@@ -331,22 +331,18 @@ def cmd_hudoc_search(a: argparse.Namespace) -> None:
     for item in results[: a.limit]:
         cols = item.get("columns") or {}
         iid = cols.get("itemid")
-        print(
-            json.dumps(
-                {
-                    "itemid": iid,
-                    "docname": cols.get("docname"),
-                    "appno": cols.get("appno"),
-                    "ecli": cols.get("ecli"),
-                    "kpdate": cols.get("kpdate"),
-                    "respondent": cols.get("respondent"),
-                    "importance": cols.get("importance"),
-                    "lang": cols.get("languageisocode"),
-                    "citation_url": f"https://hudoc.echr.coe.int/eng?i={iid}" if iid else None,
-                },
-                ensure_ascii=False,
-            ),
-            flush=True,
+        emit(
+            {
+                "itemid": iid,
+                "docname": cols.get("docname"),
+                "appno": cols.get("appno"),
+                "ecli": cols.get("ecli"),
+                "kpdate": cols.get("kpdate"),
+                "respondent": cols.get("respondent"),
+                "importance": cols.get("importance"),
+                "lang": cols.get("languageisocode"),
+                "citation_url": f"https://hudoc.echr.coe.int/eng?i={iid}" if iid else None,
+            }
         )
 
 

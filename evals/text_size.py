@@ -17,8 +17,9 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 SAVED = ROOT / "evals/text_size.json"
 SKILLS = ROOT / ".agents/skills"
 HELP = ("", "search", "compare", "deadline", "law", "stats", "law boe text", "law boe search", "law eu text", "law eu search", "law hudoc search", "law es tc", "law es aepd search", "law un search", "coi ecoi search")
-SESSION = ("skill fazan-legal-research/SKILL.md", "skill fazan-legal-sources/SKILL.md", "skill fazan-legal-sources/references/spain.md", "skill fazan-legal-sources/references/eu.md",
-           "help law", "help law boe text", "help law eu text", "help compare", "print compare, one article", "print compare, 20 articles")
+# What a plain question loads since January 2027. A case adds CASE.
+SESSION = ("skill fazan-legal-research/SKILL.md", "skill fazan-legal-sources/SKILL.md", "help compare", "print compare, one article", "print compare, 20 articles")
+CASE = ("skill fazan-legal-research/references/case.md", "skill fazan-legal-research/references/answering.md", "skill fazan-legal-sources/references/spain.md", "skill fazan-legal-sources/references/eu.md")
 PER_TOKEN = 2.3  # characters: both skills were 14,303 tokens for Opus on 29 December 2026
 
 
@@ -55,6 +56,7 @@ def grown(old: dict[str, int], new: dict[str, int]) -> list[str]:
     """What grew too much. A new file or page alone is no growth: it counts once a session has to read it."""
     found = [f"{name}: {old[name]:,} -> {size:,} characters" for name, size in new.items() if name in old and size > 1.1 * old[name] and size > old[name] + 400]
     before, now = (sum(sizes.get(n, 0) for n in SESSION) for sizes in (old, new))
+    found += [f"a case: {was:,} -> {is_now:,} characters" for was, is_now in [[sum(sizes.get(n, 0) for n in CASE) for sizes in (old, new)]] if was and is_now > 1.05 * was]
     return found + ([f"a usual session: {before:,} -> {now:,} characters, about {round((now - before) / PER_TOKEN):,} tokens more"] if now > 1.05 * before else [])
 
 

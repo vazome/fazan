@@ -132,7 +132,7 @@ class TestText(CourtCase):
         name, answer = next(self.out.glob("*.md")).name, self.out.parent / "answer.md"
 
         def check(quote: str) -> dict:
-            answer.write_text(f'The court held: "{quote}" [10 Ob 999/30m](out/{name}).\n')
+            answer.write_text(f'The court held: "{quote}" [10 Ob 999/30m](out/{name}).\n', encoding="utf-8")
             return evidence.verify(answer, {}, general=True)
 
         self.assertEqual(check("Wer die Schnur hält, beherrscht den Drachen")["result"], "passed")

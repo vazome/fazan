@@ -30,7 +30,8 @@ EDITION = 8  # of `applicable`: raise it when a comparison finds more than befor
 # Edition 8: a comparison was called `same` though a printed rule names a day after the first date, when that day is written in numbers,
 # when the act that sets it began before that date, or when no act had changed the provision. That could happen in every place.
 # The EU once more: an article that writes others into another act was cut off at the first of them, and one of those could be taken for an article of the act.
-_AGAIN: frozenset[str] = frozenset({"eu"})  # places that alone need one edition more than the others
+# Spain once more: a wording was taken as the law from the one day that the BOE gives it, though a part of it had effect later or earlier.
+_AGAIN: frozenset[str] = frozenset({"eu", "es"})  # places that alone need one edition more than the others
 WHOLE = "act"  # the provision of BOE's opening note, which speaks of the act as a whole
 RULES = "## Transitional and application rules"
 COURTS = "## Court rulings and pending challenges"
@@ -60,7 +61,7 @@ _MARKED = re.compile(r"(?<!ACT )NOT IN FORCE|NOT YET IN FORCE|CHECK:")
 _SINCE = re.compile(r"(?:vigente desde|in force since|text of the act since|text of the act on)(?: (?P<day>\d{8})| unknown)?")
 # The other marks. They say nothing against the wording, or `act_over` and `annulled` read them.
 _KNOWN = re.compile(
-    rf"{_SINCE.pattern}|norma \S+|new wording from \d{{8}}|act as a whole starts .+|ACT NOT IN FORCE.*|ACT NOT YET PUBLISHED.*|{ANNULLED}.*|no effective date in BOE data.*"
+    rf"{_SINCE.pattern}|norma \S+|new wording from \d{{8}}|act as a whole starts .+|ACT NOT IN FORCE.*|ACT NOT YET PUBLISHED.*|{ANNULLED}.*|no effective date in BOE data.*|a part has effect only from \d{{8}}"
     r"|applies in .+ only|as first made, without later changes|as first published|consolidated \d{8}|original diario publication|publicada \S+"
 )
 
@@ -235,3 +236,13 @@ def read(body: str) -> tuple[Passage, ...]:
 
 def at(passages: tuple[Passage, ...], line: int) -> Passage:
     return next(p for p in reversed(passages) if p.start <= line)
+
+
+def plain_marks(heading: str) -> str:
+    """What the brackets of a heading say, in plain words."""
+    marks = re.search(r"\[(.*)\]", heading)
+    if not marks:
+        return ""
+    plain = marks[1].replace("vigente desde", "in force since").replace("norma BOE", "written by BOE").replace("new wording from", "a newer wording starts on").replace("original diario publication", "as first published").replace("publicada", "published")
+    plain = re.sub(r"text of the act on \d{8}", "the law on this day; the source does not tell since when", plain)
+    return " [" + re.sub(r"\b(\d{4})(\d\d)(\d\d)\b", r"\1-\2-\3", plain) + "]"

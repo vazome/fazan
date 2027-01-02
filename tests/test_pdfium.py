@@ -8,7 +8,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,7 +18,7 @@ from unittest import mock
 import unittest
 import zlib
 
-from fazan import _law, doubts, pdf_extract, pdfium, quotes, sources, us_states_editions
+from fazan import _law, doctor, doubts, pdf_extract, pdfium, quotes, sources, us_states_editions
 
 LEFT = [f"left column line {n} speaks of kites" for n in "one two three four five six seven eight nine ten".split()]
 RIGHT = [f"right column line {n} speaks of boats" for n in "one two three four five six seven eight nine ten".split()]
@@ -300,7 +299,19 @@ class LineEnds(unittest.TestCase):
     def test_a_hyphen_that_the_file_calls_soft_stays_in_a_number(self) -> None:
         self.assertEqual(self.with_pdftotext("The pages 10\u00ad\n20 of the recog\u00ad\nnised file.\n\f", ["The pages 10\u00ad", "20 of the recog\u00ad", "nised file."])[0], "The pages 10-20 of the recognised file.")
 
-    @unittest.skipUnless(shutil.which("pdftotext"), "needs pdftotext")
+    def test_the_pdftotext_of_git_for_windows_is_as_good_as_none(self) -> None:
+        def xpdf(command: list[str], **_: object) -> subprocess.CompletedProcess[bytes]:
+            return subprocess.CompletedProcess(command, 0 if "-v" in command else 99, b"", b"pdftotext version 4.06 [www.xpdfreader.com]\nCopyright 1996-2025 Glyph & Cog, LLC\n")
+
+        body = made(column(["The kite belongs to", "whoever holds the string."]))
+        with mock.patch.object(_law.subprocess, "run", xpdf), mock.patch.object(_law.shutil, "which", lambda name: name):
+            self.assertFalse(_law.has_pdftotext())
+            self.assertIn("whoever holds the string.", _law.pdf_text(body))
+            self.assertEqual(_law.pdftotext("-", body=body), ("", _law.NO_PDFTOTEXT))
+            self.assertEqual(_law.scanned_pages(made(column(["A map"]), ink="60 100 400 500 re f ")), [1])
+            self.assertEqual(doctor._pdf()[1], "OPTIONAL")
+
+    @unittest.skipUnless(_law.has_pdftotext(), "needs pdftotext")
     def test_the_real_program_and_pdfium_agree(self) -> None:
         body = made(column(self.PAGE), [*column([*LEFT, "for the pages 10-"]), *column(["2012 is the year of the note"], 60, 300), *column(["20 of the file", *RIGHT], 320)])
         text = said_by(_law.pdf_text, body)[0]

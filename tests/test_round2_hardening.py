@@ -71,7 +71,7 @@ class TestEvidenceRound2Hardening(unittest.TestCase):
             {
                 "id": "BOE-A-2000-1",
                 "article": "5",
-                "version_or_as_of": "applicable", "edition": passages.EDITION,
+                "version_or_as_of": "applicable", "edition": passages.edition("es"),
                 "events": {"filed": "20230501"},
                 "act_status": {"filed": "in_force", "today": "in_force"},
                 "decision": "choose",

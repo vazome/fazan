@@ -41,6 +41,8 @@ class Docx(unittest.TestCase):
         whole = docx(("Body", "x"), ends=(("S. 7: told", "more"),))
         self.assertEqual(reader.endnotes(whole), ["S. 7: told\nmore"])
         self.assertEqual(reader.endnotes(docx(("Body", "x"))), [])
+        feet = docx(("Body", "x"), feet=(("see s. 9",), ("one", "two")))
+        self.assertEqual((reader.footnotes(feet), reader.endnotes(feet)), (["see s. 9", "one\ntwo"], []))
         for broken in (b"", b"PK\x03\x04", whole[:200], b"<html>"):
             self.assertEqual((reader.paragraphs(broken), reader.endnotes(broken)), ([], []))
         with mock.patch.object(reader, "MAX_PART", 50):

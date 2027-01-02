@@ -108,14 +108,19 @@ def _styles(sheet: Any) -> tuple[dict[str, str], set[str]]:
     return names, out
 
 
-def endnotes(body: bytes) -> list[str]:
+def endnotes(body: bytes, part: str = "word/endnotes.xml") -> list[str]:
     """The notes that Word puts at the end, a line for each paragraph. [] when there are none, or when the file is not whole."""
     try:
         with zipfile.ZipFile(io.BytesIO(body)) as book:
-            held = _part(book, "word/endnotes.xml") if "word/endnotes.xml" in book.namelist() else ()
+            held = _part(book, part) if part in book.namelist() else ()
     except (zipfile.BadZipFile, etree.XMLSyntaxError, KeyError, ValueError, RuntimeError, NotImplementedError, EOFError, OSError):
         return []
     return [text for e in held if (text := "\n".join(filter(None, (_words(p) for p in e.iter(f"{_W}p")))))]
+
+
+def footnotes(body: bytes) -> list[str]:
+    """The notes at the foot of the pages, where a brief has most of its citations."""
+    return endnotes(body, "word/footnotes.xml")
 
 
 def paragraphs(body: bytes) -> list[Paragraph]:

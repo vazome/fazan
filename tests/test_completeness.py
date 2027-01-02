@@ -28,7 +28,7 @@ class TheRecordOfAText(unittest.TestCase):
 
     def save(self, **said: object) -> dict[str, object]:
         record = {"file": "a.md", "sha256": stored.hashlib.sha256(BODY.encode()).hexdigest(), "kind": "law", "id": "ie/act/2020/7", "jurisdiction": "ie", "official": True, "act_status": "in_force", "version_or_as_of": "20261225", "retrieved_at": "2026-12-25T00:00:00Z", "source_url": "https://revisedacts.lawreform.ie/x", **said}
-        (self.dir / "a.md").write_text(BODY, encoding="utf-8")
+        (self.dir / "a.md").write_bytes(BODY.encode("utf-8"))
         (self.dir / "manifest.jsonl").write_text(json.dumps(record) + "\n", encoding="utf-8")
         return record
 
@@ -75,7 +75,7 @@ class TheRecordOfAText(unittest.TestCase):
     def test_a_recheck_tells_a_new_delay_and_no_old_one(self) -> None:
         fresh = self.dir / "fresh"
         fresh.mkdir()
-        (fresh / "a.md").write_text(BODY, encoding="utf-8")
+        (fresh / "a.md").write_bytes(BODY.encode("utf-8"))
 
         def again(record: dict[str, object], **said: object) -> str:
             row = {**record, **said, "path": str(fresh / "a.md")}

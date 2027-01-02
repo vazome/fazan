@@ -6,7 +6,6 @@ where robots.txt keeps crawlers out (robots.txt is about crawlers, and this is o
 from __future__ import annotations
 
 import argparse
-import json
 import re
 from typing import Any
 from urllib.parse import quote, unquote, urljoin, urlsplit
@@ -15,14 +14,14 @@ import httpx
 from lxml import etree
 
 from fazan import _http, _law, sources
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, info, parse_json, safe_filename, write_artifact
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, parse_json, safe_filename, write_artifact
 from fazan._law import FRESH_S, pdf_text, save_document
 
 TOOL = "law"
 
 
 def _row(**fields: Any) -> None:
-    print(json.dumps(fields, ensure_ascii=False), flush=True)
+    emit(fields)
 
 
 def _flat(node: Any) -> str:

@@ -4,11 +4,11 @@
 [![Tests](https://img.shields.io/github/actions/workflow/status/vazome/fazan/ci.yml?branch=main&label=tests)](https://github.com/vazome/fazan/actions/workflows/ci.yml)
 [![Python 3.12 or newer](https://img.shields.io/badge/Python-3.12%2B-blue)](https://pypi.org/project/fazan/)
 [![MIT licence](https://img.shields.io/github/license/vazome/fazan?label=licence)](https://github.com/vazome/fazan/blob/main/LICENSE)
-[![3 agent skills](https://img.shields.io/badge/agent_skills-3-blue)](#skills)
+[![4 agent skills](https://img.shields.io/badge/agent_skills-4-blue)](#skills)
 
 **Law for AI agents. Stops made-up facts and wrong dates. Saves tokens.**
 
-Fazan is a command-line law checker, with three [skills](#skills) that let your AI agent work a whole case with it. It finds official law, shows what it said on the dates of your case, and blocks an answer that misquotes it.
+Fazan is a command-line law checker, with four [skills](#skills) that let your AI agent work a whole case with it. It finds official law, shows what it said on the dates of your case, and blocks an answer that misquotes it.
 
 <a href="https://github.com/vazome/fazan/blob/main/assets/film.mp4"><picture><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film-dark.png"><source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film.png"><source media="(prefers-color-scheme: dark)" type="image/heic" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film-apple-dark.avif"><source type="image/heic" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film-apple.avif"><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film-dark.avif"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/film.avif" alt="Questions of other people fly past: Evicted in Texas? Fired in Austria? Flight cancelled in the EU? Then you ask: I rented in Madrid in February 2019. I can stay 5 years, right? My landlord says 3. The agent answers that your landlord is wrong, you can stay 5 years, and quotes Spanish law: cinco años. fazan check says BLOCKED, wrong date. fazan compare turns article 9 back, page by page, from today, cinco años (5 years), to February 2019, tres años (3 years). The agent corrects itself: your landlord is right, you can stay 3 years. QUOTATIONS MATCH. This law, in tokens: 5,795 with Fazan, 51,648 for the full law. Law for AI agents. Stops made-up facts and wrong dates. Saves tokens. Beside it run the flags of the places whose law Fazan finds. At the end: uv tool install fazan, vazome/fazan on GitHub, and beside three small pages: research skills included." width="840"></picture></a>
 
@@ -68,13 +68,45 @@ BLOCKED: 1 to correct in answer.md
 1. paragraph 1: not found word for word: 'durante un periodo de quince días naturales sin indicar el motivo'
 ```
 
+## A letter somebody wrote
+
+Give Fazan a letter, a brief or the answer of a model. It looks up every citation, in seconds and without an AI call:
+
+```console
+$ fazan audit letter.md signed=2019-02-10
+4 citations of law and judgments found: 2 wrong, 2 for you to compare, 0 not checked, 0 exact.
+...
+* point 1, line 1: artículo 9.1 LAU
+  DEPENDS ON THE DATE: "si esta fuera inferior a cinco años" is the law on today 2027-01-02, and not on signed 2019-02-10
+  On signed 2019-02-10: "Si ésta fuera inferior a tres años,"
+* point 4, line 7: STC 999/2019
+  NO SUCH DECISION FOUND: the Constitutional Court has no decision STC 999/2019
+```
+
+It lists what it could not check, and most Spanish judgments are among that. What the writer says in their own words stands beside the text of the law, for you or your agent to compare.
+
+## A list of laws you rely on
+
+`fazan watch` tells which of them changed, were repealed, or will change by an act that is already published:
+
+```console
+$ fazan watch register.txt --since 2026-01-01
+BOE-A-1992-28740 34  REPEALED already on 2026-01-01, since 2021-07-01 by BOE-A-2021-6872
+32016R0679 30(5)     WILL CHANGE 2027-01-18 by 32026R2835: -"250 persons" +"1 000 persons" ; ...
+32019L0771 7         CHANGED 2026-07-31 by 32024L1799: +", repairability"
+```
+
+Both are in the [guide](https://github.com/vazome/fazan/blob/main/docs/guide.md#check-the-citations-of-a-letter), also for apps without a terminal.
+
 ## Install
 
-Requires [uv](https://docs.astral.sh/uv/). On Windows, run it in WSL. `pdftotext` is optional (`sudo apt install poppler-utils` or `brew install poppler`). Without it Fazan still reads PDFs, but it asks you to check more pages against the original PDF, and it cannot compare the laws of Indiana, Iowa and Maryland, or some acts of Connecticut.
+Requires [uv](https://docs.astral.sh/uv/). Fazan runs on Windows, macOS and Linux. `pdftotext` is optional (`sudo apt install poppler-utils` or `brew install poppler`). Without it Fazan still reads PDFs, but it asks you to check more pages against the original PDF, and it cannot compare the laws of Indiana, Iowa and Maryland, or some acts of Connecticut.
+
+No terminal? The [desktop extension](https://github.com/vazome/fazan/blob/main/extension/README.md) brings the same checks to Claude Desktop.
 
 ```bash
 uv tool install fazan
-fazan setup     # install the three agent skills (recommended way to use Fazan)
+fazan setup     # install the four agent skills (recommended way to use Fazan)
 fazan doctor    # check dependencies, network access, and optional keys
 ```
 
@@ -84,9 +116,10 @@ fazan doctor    # check dependencies, network access, and optional keys
 
 A skill is a set of instructions that teaches an AI agent how to carry out a task. Here the skills guide the agent, while the `fazan` command does the downloading and checking.
 
-Run `fazan setup` to install all three, then restart your agent session so it loads them.
+Run `fazan setup` to install all four, then restart your agent session so it loads them.
 
-- **[`fazan-legal-research`](https://github.com/vazome/fazan/blob/main/.agents/skills/fazan-legal-research/SKILL.md)**: start here. It runs a case from the question to a checked answer: collects the dates, finds the law in force on each, counts deadlines, writes the answer with a source link beside each quotation, and has `fazan check` compare the quotations and dates. It also audits a draft or letter you already have, and calls on the other two skills when needed. Example: *"Audit this draft letter against the law in force on 14 March 2024."*
+- **[`fazan`](https://github.com/vazome/fazan/blob/main/.agents/skills/fazan/SKILL.md)**: only when you type it. `/fazan letter.md` checks a letter, a list of laws or one question beside your conversation: a small, cheap model reads the official texts, and a strong one judges the result.
+- **[`fazan-legal-research`](https://github.com/vazome/fazan/blob/main/.agents/skills/fazan-legal-research/SKILL.md)**: start here with a case. It runs a case from the question to a checked answer: collects the dates, finds the law in force on each, counts deadlines, writes the answer with a source link beside each quotation, and has `fazan check` compare the quotations and dates. It also audits a draft or letter you already have, and calls on the other two skills when needed. Example: *"Audit this draft letter against the law in force on 14 March 2024."*
 - **[`fazan-legal-sources`](https://github.com/vazome/fazan/blob/main/.agents/skills/fazan-legal-sources/SKILL.md)**: knows which official source and command to use, and the traps of each: Spanish, EU and UK law, Strasbourg and UN decisions, trademark registers, country reports and official statistics. Example: *"Find the UK Consumer Rights Act 2015 and save section 20."*
 - **[`fazan-web-archives`](https://github.com/vazome/fazan/blob/main/.agents/skills/fazan-web-archives/SKILL.md)**: finds what a web page or document said on a past date, and recovers deleted pages (Wayback Machine, Arquivo.pt). With a free Internet Archive key it also archives a public page. Example: *"Find what `example.com/returns` said on 10 October 2023."*
 
@@ -112,6 +145,8 @@ fazan search Defensa de los Consumidores
 fazan compare BOE-A-2007-20555 102
 ```
 
+For one question without a case folder, add the dates to the command: `fazan compare BOE-A-2007-20555 102 purchase=2026-08-20`.
+
 Write your answer in `answer.md`, put the `Cite:` link from `compare` right after each quote, and run `fazan check`. The [guide](https://github.com/vazome/fazan/blob/main/docs/guide.md) walks through this case step by step and explains every status label.
 
 ## Benchmarks
@@ -124,7 +159,15 @@ On 29 December 2026, seven models got 43 questions with known answers, once with
 - **Strong models were right almost every time without Fazan.** With it they cost more.
 - **Luna stayed about the same:** 35 right without Fazan, 34 with it.
 
-We wrote the questions and the answers ourselves, and the test is small. Costs leave out web search fees, which change the result for some models: see the [full report](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md#cost-and-time).
+**`/fazan` costs about a tenth of Opus alone.** On 1 and 2 January 2027 Opus 5.6 got 48 harder questions, 14 letters with planted faults and two lists of laws. `/fazan` got the same: there Haiku does the work, and Opus only judges the result. Nobody who changed Fazan had read them.
+
+<a href="https://github.com/vazome/fazan/blob/main/docs/benchmarks.md#a-small-model-reads-a-strong-one-judges"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-judge-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-judge.svg" alt="Opus 5.6 alone beside the command /fazan, where Haiku 5.5 does the work and Opus judges it. Questions on little-known Spanish law, Opus alone: 24 of 24 right, $0.443 each. Questions on little-known Spanish law, /fazan: 23 of 24 right, $0.022 each. Hard questions: Spain, the EU, 13 other countries, Opus alone: 24 of 24 right, $0.441 each. Hard questions: Spain, the EU, 13 other countries, /fazan: 22 of 24 right, $0.064 each. Faults planted in letters, Opus alone: 81 of 82 right, $0.518 each. Faults planted in letters, /fazan: 82 of 82 right, $0.072 each." width="720"></picture></a>
+
+- **Letters:** it found all 82 faults for $0.07 a letter. Opus alone found 81 for $0.52.
+- **Questions:** it was right on 45 of 48, and Opus alone on all. On the hard ones it could show the deciding sentence 15 times, and Opus 23 times.
+- **Time:** it is slower, on questions two to three times.
+
+We made the questions and the answers ourselves, the harder ones with AI models, and the tests are small. The costs in the first figure leave out web search fees, which change the result for some models: see the [full report](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md#cost-and-time).
 
 ## Limits
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from itertools import product
 from math import comb
+import random
 
 LEVEL = .05
 
@@ -28,6 +29,15 @@ def flip_test(differences: list[float]) -> float:
     seen = abs(sum(differences)) / len(differences)
     means = _means(differences)
     return sum(m >= seen - 1e-12 for m in means) / len(means)
+
+
+def chance(differences: list[float], tries: int = 20_000) -> float:
+    """The same test for any number of pairs: every way to swap the sides when there are few, else many random ones (always the same)."""
+    if len(differences) <= 16:
+        return flip_test(differences)
+    seen, dice = abs(sum(differences)), random.Random(1)
+    hits = sum(abs(sum(d if dice.random() < .5 else -d for d in differences)) >= seen - 1e-12 for _ in range(tries))
+    return (hits + 1) / (tries + 1)
 
 
 def least(differences: list[float]) -> float | None:

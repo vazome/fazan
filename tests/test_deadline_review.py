@@ -379,7 +379,7 @@ class TestReview(unittest.TestCase):
         _run_cli("new", str(case), "delivery=2026-08-24")
         src = case / "sources" / "law.md"
         body = "# Law\n\n---\n\n### Article 102\nThe buyer has fourteen days to withdraw without giving a reason.\n"
-        src.write_text(body, encoding="utf-8")
+        src.write_bytes(body.encode("utf-8"))
         src_sha = hashlib.sha256(body.encode()).hexdigest()
         (case / "sources" / "manifest.jsonl").write_text(
             json.dumps({"file": "law.md", "kind": "data", "source_url": "https://example.org/x", "retrieved_at": "2026-12-25T00:00:00Z", "sha256": src_sha}) + "\n",

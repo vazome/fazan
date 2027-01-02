@@ -117,6 +117,7 @@ def build_parser(kind: type[argparse.ArgumentParser] = Parser) -> argparse.Argum
     p.add_argument("--author", help="EU body code, e.g. EDPS, EUAA, FRA (find it with `fazan sources find`); searches every kind of document")
     p.add_argument("--lang", default="ENG", help="3-letter EU language code (ENG, SPA, FRA, DEU...)")
     p.add_argument("--sector", default="3", choices=["3", "6", "all"], help="3=legislation, 6=CJEU case law, all")
+    p.add_argument("--acts", action="store_true", help="legislation without its corrigenda: acts in force first, and those that only change others last, instead of the newest first")
     p.add_argument("--limit", type=int, default=20)
     p.set_defaults(fn=eu.cmd_eu_search)
 
