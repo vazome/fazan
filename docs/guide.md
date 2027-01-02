@@ -41,7 +41,7 @@ Fazan saves the downloaded source under `sources/`, prints the wording for each 
 fazan compare BOE-A-2007-20555 102 purchase=2026-08-20 delivery=2026-08-24
 ```
 
-Without an article, it compares the provision that says when the act starts, and lists its other rules on time.
+You know the law and not the article? Name the law alone. Fazan then lists its articles as they stood on the first date, says which of them had other words later, and names the file with the whole text, where you or your agent can search. It also compares the provision that says when the act starts, and lists its other rules on time.
 
 ### 4. Write `answer.md`
 
