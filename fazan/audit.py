@@ -92,14 +92,22 @@ class Law:
     corrected: str = ""  # the whole text of an EU act with the corrigenda printed below it
     dates: dict[str, str] = field(default_factory=dict)  # of a Spanish act as a whole, as the BOE gives them, with its note on the end
 
-    def out_of_force(self, day: str) -> str:
-        """Why the act as a whole was not the law on that day, or "". The BOE ends an act without closing its articles: their own dates do not tell."""
+    def _status(self, day: str) -> tuple[str, str]:
         if not self.dates:
-            return ""
+            return "", ""
         from fazan import boe
 
-        status, why = boe._boe_act_status(self.dates, day, self.dates.get("note") or "")
+        return boe._boe_act_status(self.dates, day, self.dates.get("note") or "")
+
+    def out_of_force(self, day: str) -> str:
+        """Why the act as a whole was not the law on that day, or "". The BOE ends an act without closing its articles: their own dates do not tell."""
+        status, why = self._status(day)
         return why if status in ("not_in_force", "not_yet_in_force") else ""
+
+    def perhaps_over(self, day: str) -> str:
+        """Why it is not certain that the act was the law on that day: some acts end in stages."""
+        status, why = self._status(day)
+        return why if status == "unknown" else ""
 
     def in_force(self, day: str) -> bool:
         """Whether one of its articles was the law on that day."""
@@ -875,30 +883,76 @@ _NO_RULE = re.compile(r"\[?(?:informaci[óo]n relacionada|pre[áa]mbulo|pr|expos
 class Spell(NamedTuple):
     """A time in which the words were the law."""
 
-    begins: str  # the day, as it is told
+    begins: str  # the day, as it is told: two days when the source does not say which of them counts for these words
     until: str  # until when and why, or "" when they still are the law
     first: Wording  # the wording that brought them
+    start: str  # the day as YYYYMMDD: the later one of two
     ends: str = ""  # the last of the days on which they can have ended, as YYYYMMDD
     then: Wording | None = None  # the wording that came after them
+    doubt: str = ""  # why a day is not certain
+
+
+_MONTHS = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
+_EFFECTS = re.compile(rf"\b(?:efectos?|vigor|aplica\w*|aplicaci[óo]n)\b[^.;]{{0,40}}?\b(\d{{1,2}})\.?[ºo]? de ({'|'.join(_MONTHS)}) de (\d{{4}})", re.I)
+
+
+def _begins(w: Wording, quote: str, here: Wording) -> tuple[str, str, str]:
+    """(the day on which a wording begins for these words, as it is told; the same as YYYYMMDD; why it is not certain). A part of an article can
+    have effect on another day than the rest: the note of the BOE says which, mostly by the number of the paragraph. here: the wording that has the words."""
+    other = w.later if w.later > w.begins else w.earlier
+    if not other:
+        return _iso_date(w.begins), w.begins, ""
+    within = {n for n, lines in _paragraphs(here.lines).items() if _holds("\n".join(lines), quote)}
+    said = [(f"{m[3]}{_MONTHS.index(m[2].lower()) + 1:02d}{int(m[1]):02d}", {n for part in _PARTS.finditer(note) for n in re.findall(r"\d+", part[1])}, note)
+            for note in w.notes if (w.by in note or not re.search(r"BOE-A-\d", note)) and (m := _EFFECTS.search(note))]
+    mine = {day for day, named, _ in said if named & within}
+    if len(mine) == 1:
+        return _iso_date(day := mine.pop()), day, ""
+    if within and said and all(named and not named & within for _, named, _ in said):
+        return _iso_date(w.begins), w.begins, ""
+    days = sorted((w.begins, other))
+    return " or ".join(map(_iso_date, days)), days[1], f"a part of that change has effect on another day than the rest{f': {said[0][2][:300]}' if said else ''}"
 
 
 def _spells(wordings: list[Wording], quote: str) -> list[Spell]:
-    """Each time in which the words were the law: words can leave it and come back."""
-    ruled = [w for n, w in enumerate(wordings) if not (n + 1 < len(wordings) and w.begins == wordings[n + 1].begins and not w.undated)]  # replaced on its first day
+    """Each time in which the words were the law: words can leave it and come back. The wordings stand in the order in which they were published:
+    one that a later act replaced before it began never was the law. One without a day of its own ends nothing and begins nothing for certain."""
+    ruled = [(n, w) for n, w in enumerate(wordings) if not w.undated and not any(later.begins <= w.begins for later in wordings[n + 1 :] if not later.undated)]
     out: list[Spell] = []
-    begun: Wording | None = None
-    for n, w in enumerate(ruled):
-        there = _holds(w.text, quote)
-        if there and not begun:
-            begun = w
-        elif begun and not there:
-            when = f"a change published on {_iso_date(w.begins)}, whose first day the BOE does not give" if w.undated else _iso_date(w.begins)
-            out.append(Spell(_iso_date(begun.begins), f"until {when}" + (f", when {w.by} changed them" if w.by and not w.undated else f" ({w.by})" if w.by else ""), begun, w.begins, w))
+    begun: tuple[str, str, str, Wording] | None = None
+    last = -1  # the place of the last wording that had the words
+
+    def other(before: int) -> Wording | None:
+        """Other words that were published in the meantime, for a day that the BOE does not give."""
+        return next((w for w in wordings[last + 1 : before] if w.undated and not _holds(w.text, quote)), None)
+
+    for n, w in ruled:
+        if _holds(w.text, quote):
+            begun, last = begun or (*_begins(w, quote, w), w), n
+        elif begun:
+            told, day, doubt = _begins(w, quote, wordings[last])
+            when = f"until {told}" + (f", when {w.by} changed them" if w.by else "")
+            if loose := other(n):
+                when = f"until a day that the BOE does not give: {loose.by or 'an act'} published other words on {_iso_date(loose.begins)}, and {w.by or 'another act'} changed them on {told} at the latest"
+            out.append(Spell(begun[0], when, begun[3], begun[1], day, w, "; ".join(filter(None, [begun[2], doubt, "the BOE gives no day for a change in between" if loose else ""]))))
             begun = None
     if begun:
-        ends = ruled[-1]._ends()
-        out.append(Spell(_iso_date(begun.begins), "" if not ends else f"until {_iso_date(ends[0])}, when the article was removed" if len(ends) == 1 else f"until the article was removed, between {_iso_date(ends[0])} and {_iso_date(ends[-1])}", begun, ends[-1] if ends else ""))
+        ends = wordings[last]._ends()
+        when = "" if not ends else f"until {_iso_date(ends[0])}, when the article was removed" if len(ends) == 1 else f"until the article was removed, between {_iso_date(ends[0])} and {_iso_date(ends[-1])}"
+        doubt = begun[2]
+        if not ends and (loose := other(len(wordings))):
+            when = f"until a change published on {_iso_date(loose.begins)}, whose first day the BOE does not give" + (f" ({loose.by})" if loose.by else "")
+            return [*out, Spell(begun[0], when, begun[3], begun[1], loose.begins, loose, "; ".join(filter(None, [doubt, "the BOE gives no day from which the change is the law"])))]
+        out.append(Spell(begun[0], when, begun[3], begun[1], ends[-1] if ends else "", None, doubt))
     return out
+
+
+def _never(past: list[Wording]) -> str:
+    """What is told of words that stood in a wording, and were the law on no day that the source gives."""
+    w = past[0]
+    if all(w.undated for w in past):
+        return f"stood in a wording that {w.by or 'an act'} published on {_iso_date(w.begins)}, and the BOE gives no day from which it was the law"
+    return f"stood in a wording of {_iso_date(w.begins)} that another one replaced before it began, or on its first day"
 
 
 def _told_spells(spells: list[Spell]) -> str:
@@ -942,7 +996,7 @@ def _quoted(quote: str, claim: str, c: cited.Cited, law: Law, key: str, live: di
     if past:
         near = _nearest(quote, [(key, now)])
         spells = _spells(law.articles[key], quote)
-        said = f"was the law {_told_spells(spells)}" if past[0].begins and spells else f"stood in a wording of {_iso_date(past[0].begins)} that another one of the same day replaced" if past[0].begins else f"was the law on {', '.join(map(_iso_date, past[0].days))}"
+        said = f"was the law {_told_spells(spells)}" if past[0].begins and spells else _never(past) if past[0].begins else f"was the law on {', '.join(map(_iso_date, past[0].days))}"
         return "wrong", f"WORDS OF ANOTHER DATE: \"{cut}\" {said}, not on {shown_days(days)}", [
             f"The law on {shown_days(list(live)[:1])} ({_since(law.articles[key], now, near[4] if near else now.text)}): \"{near[4] if near else _beside(quote, now.lines, 400)}\""]
     if law.whole:

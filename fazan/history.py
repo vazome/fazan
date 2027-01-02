@@ -4,7 +4,7 @@ One request for each law, which brings all its wordings. Only words and dates ar
 for the reader."""
 from __future__ import annotations
 
-from dataclasses import replace
+from collections.abc import Iterable
 from pathlib import Path
 import re
 from typing import NamedTuple
@@ -41,7 +41,10 @@ def report(wanted: list[str], acts: list[str], folder: Path, run: audit.Run) -> 
         else:
             ended = law.out_of_force(today)
             out.append(f"{law.id}  {law.title[:160]}" + (f"  {audit.iso(ended)}" if ended else ""))
-            out += [f"  {audit.iso(note)[:500]}" for note in law.notes if not ended]
+            if doubt := law.perhaps_over(today):
+                out.append(f"  {audit.iso(doubt)[:600]}")
+            elif law.dates.get("note"):
+                out.append(f"  The BOE's note on the whole law: \"{law.dates['note'][:500]}\"")
     read = [law for law in laws if not law.unread]
     if not read:
         return out, EXIT_UPSTREAM
@@ -64,33 +67,39 @@ def told(quote: str, laws: list[audit.Law], today: str, *, several: bool = False
 
     def when(s: audit.Spell) -> tuple[bool, bool, str, str]:
         """Today's words go first, then those that ended last, then those that come."""
-        begun = s.first.begins <= today
-        return begun and (not s.until or s.ends > today), begun, s.ends, s.first.begins
+        return s.start <= today and (not s.until or s.ends > today), s.start <= today, s.ends, s.start
 
-    places.sort(key=lambda p: max(map(when, p.spells)), reverse=True)
+    # An article that says it goes before the title of another one.
+    places.sort(key=lambda p: (not _title_only(quote, max(p.spells, key=when).first), *max(map(when, p.spells))), reverse=True)
     law, key, spells = place = places[0]
     best = max(spells, key=when)
+    wordings = law.articles[key]
     since = f"since {best.begins}" + (f" ({best.first.by})" if best.first.by else "")
     lives, begun, *_ = when(best)
-    court = audit._judged(next(iter(reversed(audit._on(law.articles[key], today))), best.first), _paragraphs_of(quote, best.first)) if lives else []
+    court = list(dict.fromkeys(note for w in wordings if audit._holds(w.text, quote) and best.first.begins <= w.begins for note in audit._judged(w, _paragraphs_of(quote, w))))
+    title = _title_only(quote, best.first)
+    still = "STILL IN THE TEXT" if court or title or best.doubt or law.perhaps_over(today) else "STILL THE LAW,"
     if not begun:
         said = f"NOT YET THE LAW, only {since.replace('since', 'from', 1)}"
-    elif court:
-        said = f"STILL IN THE TEXT {since}, BUT A COURT ANNULLED OR LIMITED A PART OF THIS ARTICLE: read the note"
-    elif lives and law.notes:
-        said = f"STILL IN THE TEXT {since}, and it is NOT CERTAIN that this law is in force: read what stands beside its name above"
     elif lives:
-        said = f"STILL THE LAW, {since}" + (f", but only {best.until}" if best.until else "")
+        said = f"{still} {since}" + (f", but only {best.until}" if best.until else "")
+    elif best.then is not None and best.then.undated:
+        said = f"NOT CERTAIN WHETHER STILL THE LAW: {best.then.by or 'an act'} published other words on {_iso_date(best.then.begins)}, and the BOE gives no day from which they apply. They were from {since.removeprefix('since ')}"
     else:
-        said = f"NO LONGER THE LAW since {best.until.removeprefix('until ')}. They were from {since.removeprefix('since ')}"
+        said = f"NO LONGER THE LAW {best.until.replace('until ', 'since ')}. They were from {since.removeprefix('since ')}"
+    if title:
+        said += ", AS THE TITLE OF AN ARTICLE, which is no rule by itself"
+    if court:
+        said += f", {'BUT' if lives else 'AND'} A COURT ANNULLED OR LIMITED A PART OF THIS ARTICLE: read the note"
+    if lives and law.perhaps_over(today):
+        said += ", and it is NOT CERTAIN that this law is in force: read what stands below its name above"
     if rest := [s for s in spells if s is not best]:
-        said += f"; {'before that' if all(s.first.begins < best.first.begins for s in rest) else 'another time'} {audit._told_spells(rest)}"
-    more = [(f"{law.id}, " if several else "") + place.name, *(f"The BOE's note: \"{note[:600]}\"" for note in court)]
-    for w in (best.first, best.then):
-        if w and (doubt := w.doubt(w.begins) or w.earlier and f"a part of this wording had effect already from {_iso_date(w.earlier)}"):
-            more.append(f"CHECK the day, in the wording of {_iso_date(w.begins)}: {doubt}")
+        said += f"; {'before that' if all(s.start < best.start for s in rest) else 'another time'} {audit._told_spells(rest)}"
+    more = [(f"{law.id}, " if several else "") + place.name, *(f"The BOE's note: \"{note[:600]}\"" for note in court[:3])]
+    if best.doubt:
+        more.append(f"CHECK the day: {best.doubt}")
     if lives:
-        more += _around(quote, law.articles[key], best.first, today)
+        more += _around(quote, wordings, best.first, today)
     elif begun and not law.out_of_force(today):
         more += _now(quote, place, today)
     if also := [f"{p.law.id + ', ' if several else ''}{p.name} ({audit._told_spells(p.spells)})" for p in places[1:]]:
@@ -98,13 +107,24 @@ def told(quote: str, laws: list[audit.Law], today: str, *, several: bool = False
     return said, more
 
 
+def _title_only(quote: str, w: audit.Wording) -> bool:
+    """Whether the words stand in the title of the article and nowhere else in it."""
+    return len(w.lines) > 1 and len(w.lines[0]) < 250 and audit._ARTICLE_WORD.match(w.lines[0]) is not None and audit._holds(w.lines[0], quote) and not audit._holds("\n".join(w.lines[1:]), quote)
+
+
 def _now(quote: str, place: Place, today: str) -> list[str]:
     """What stands today in the place of words that are gone: in their article, or in another one where it is nearly the same."""
     live = {key: [w for w in audit._on(ws, today) if not w.over(today)] for key, ws in place.law.articles.items() if not audit._NO_RULE.match(_name(key))}
     here = live[place.key]
-    near = audit._nearest(quote, [(place.key, w) for w in here])
+
+    def nearest(wordings: Iterable[tuple[str, audit.Wording]]) -> tuple[float, str, audit.Wording, list[str], str] | None:
+        """Not words that stand far apart in a long paragraph: every second paragraph has those of a short sentence."""
+        near = audit._nearest(quote, wordings)
+        return near if near and len(near[4].split()) <= 2 * len(quote.split()) else None
+
+    near = nearest((place.key, w) for w in here)
     if near is None or near[0] < audit.SURELY_NEAR:
-        away = audit._nearest(quote, ((key, w) for key, ws in live.items() for w in ws))
+        away = nearest((key, w) for key, ws in live.items() for w in ws)
         near = away if away and away[0] >= audit.SURELY_NEAR else near
     if near:
         where = "" if near[1] == place.key else f", in {_name(near[1])}"
@@ -142,21 +162,36 @@ def _paragraphs_of(quote: str, w: audit.Wording) -> set[str]:
 
 def _whole(law: audit.Law, spells: list[audit.Spell], today: str) -> list[audit.Spell]:
     """The same times within those of the act as a whole: the BOE does not close the articles of an act that ends."""
-    begins = law.dates.get("fecha_vigencia") or ""
+    begins, note = law.dates.get("fecha_vigencia") or "", law.dates.get("note") or ""
     if begins > today:
-        return [s._replace(begins=_iso_date(begins), first=replace(s.first, begins=begins)) if s.first.begins < begins else s for s in spells]
-    last = min((day for name in ("fecha_derogacion", "fecha_anulacion") if (day := law.dates.get(name))), default="")
-    if last:
-        return [s._replace(until=f"until {_iso_date(last)}, when the whole law ended", ends=last, then=None) if not s.until or s.ends > last else s for s in spells if s.first.begins < last]
-    if law.out_of_force(today):
-        return [s if s.until and s.ends <= today else s._replace(until="until the whole law ended, on a day that the BOE does not give", ends=today, then=None) for s in spells]
-    return spells
+        return [s._replace(begins=_iso_date(begins), start=begins) if s.start < begins else s for s in spells]
+    if not law.out_of_force(today):
+        return spells
+    from fazan import boe
+
+    last = min((day for name in ("fecha_derogacion", "fecha_anulacion") if (day := law.dates.get(name))), default="") or boe._boe_note_last_hour(note)
+    by = f" ({m[1]})" if (m := re.search(r"\bnorma derogada\b.*?\b(BOE-[A-Z]-\d{4}-\d+)", note, re.I | re.S)) else ""
+    if not last:
+        return [s if s.until and s.ends <= today else s._replace(until="until the whole law ended, on a day that the BOE does not give: read its note above", ends=today, then=None) for s in spells]
+    first = boe._boe_note_repeal_date(note)
+    out = []
+    for s in (s for s in spells if s.start < last):
+        ends = min(s.ends or last, last)
+        if first and first < ends:
+            s = s._replace(until=f"until {_iso_date(first)}, when the law was repealed{by}, or until {_iso_date(ends)} if this is one of the provisions that lasted longer: read the BOE's note above", ends=ends, then=None)
+        elif not s.until or s.ends > last:
+            s = s._replace(until=f"until {_iso_date(last)}, when the whole law ended{by}", ends=last, then=None)
+        out.append(s)
+    return out
 
 
 def _nowhere(quote: str, laws: list[audit.Law], today: str) -> tuple[str, list[str]]:
     for law in laws:
         if any(audit._holds(w.text, quote) for key, ws in law.articles.items() if audit._NO_RULE.match(_name(key)) for w in ws):
             return "IN THE PREAMBLE OR A HEADING, which is no rule", []
+        for key, ws in law.articles.items():
+            if past := [w for w in ws if audit._holds(w.text, quote)]:
+                return "NOT KNOWN TO HAVE BEEN THE LAW ON ANY DAY", [f"{law.id}, {_name(key)}: they {audit._never(past)}"]
     every = [((law, key), w) for law in laws for key, ws in law.articles.items() if not audit._NO_RULE.match(_name(key)) for w in ws]
     live = [(at, w) for at, w in every if w in audit._on(at[0].articles[at[1]], today) and not w.over(today)]
     of = f"{NOWHERE} of {' or '.join(law.id for law in laws)}"
