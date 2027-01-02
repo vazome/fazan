@@ -202,9 +202,15 @@ def cmd_boe_search(a: argparse.Namespace) -> None:
 _ES_MONTHS = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
 
 
+_REPEALED = re.compile(r"\bnorma derogada\b", re.I)
+_LATER_TOLD = re.compile(r"\b(?:t[eé]ngase en cuenta|no obstante)\b", re.I)  # what comes behind it can have a day of its own
+
+
 def _boe_note_repeal_date(note: str) -> str:
     """Date (YYYYMMDD) from which BOE's opening note says the act was repealed, "" if it gives none."""
-    m = re.search(r"\bnorma derogada\b.{0,60}?efectos (?:de|desde)(?:l| el)? (\d{1,2})\.?[ºo]? de ([a-z]+) de (\d{4})", note, re.I | re.S)
+    told = _REPEALED.search(note)
+    words = _LATER_TOLD.split(note[told.end():])[0] if told else ""
+    m = re.search(r"(?:\befectos (?:de|desde)(?:l| el)?|\bdesde el) (\d{1,2})\.?[ºo]? de ([a-z]+) de (\d{4})", words, re.I)
     if not m or m[2].lower() not in _ES_MONTHS:
         return ""
     return f"{m[3]}{_ES_MONTHS.index(m[2].lower()) + 1:02d}{int(m[1]):02d}"
@@ -216,8 +222,34 @@ def _boe_note_last_hour(note: str) -> str:
     return f"{m[3]}{_ES_MONTHS.index(m[2].lower()) + 1:02d}{int(m[1]):02d}" if m and m[2].lower() in _ES_MONTHS else ""
 
 
-def _boe_act_status(meta: dict[str, Any], cutoff: str, note: str = "") -> tuple[str, str]:
+def opening_note(root: Any) -> tuple[str, str]:
+    """BOE's note on the act as a whole, its newest text first, and the day (YYYYMMDD) from which it says that the act was repealed, or "".
+
+    Where a single provision lasted longer, BOE's data say that the act was not repealed: only this note tells it. It seldom writes a day then, but
+    each of its texts has one.
+    """
+    texts = []
+    for block in root.xpath("//*[local-name()='bloque'][@tipo='nota_inicial']")[:1]:
+        texts = [(v.get("fecha_publicacion") or "", " ".join("".join(v.itertext()).split()), v.get("fecha_vigencia") or v.get("fecha_publicacion") or "") for v in block.xpath("./*[local-name()='version']") or [block]]
+    texts.sort(key=lambda text: text[0], reverse=True)
+    days = [_boe_note_repeal_date(words) or day for _, words, day in texts if _REPEALED.search(words)]
+    return " ".join(words for _, words, _ in texts), min((day for day in days if day), default="")
+
+
+_KIND = r"(?:disposici[oó]n(?:es)?|adicional(?:es)?|transitorias?|final(?:es)?)"
+_COUNT = r"(?:\d+|primera|segunda|tercera|cuarta|quinta|sexta|s[eé]ptima|octava|novena|(?:un|duo)?d[eé]cima|decimo\w+|(?:vi|tri)g[eé]sima|[uú]nica)"
+_NO_ARTICLE = re.compile(rf"norma derogada,?(?: con efectos [^,]+,)? (?:excepto|salvo) (?:(?:sus?|las?|y|e|a|{_KIND}|{_COUNT})(?:[\s,]+|(?=,)))+(?:con efectos [^,]+, )?por la disposici[oó]n derogatoria ", re.I)
+
+
+def _ended_with_the_act(note: str, provision: str) -> bool:
+    """Whether BOE's note leaves no doubt that this article did not outlive the act: it spares only provisions of other kinds."""
+    return bool(re.fullmatch(r"a\d.*", provision)) and not _LATER_TOLD.search(note) and not re.search(r"\bvig(?:or|encia|ente)", note, re.I) and len(_NO_ARTICLE.findall(note)) == len(_REPEALED.findall(note))
+
+
+def _boe_act_status(meta: dict[str, Any], cutoff: str, note: str = "", repealed: str = "", provision: str = "") -> tuple[str, str]:
     """Whether the act as a whole was in force on cutoff: (in_force | not_in_force | not_yet_in_force | unknown, text).
+
+    note, repealed: what `opening_note` gives. provision: the ID of the block in question, as one article can have ended where another did not.
 
     BOE repeals an act without closing its blocks, so their dates alone make a repealed act look current.
     An act can end in stages: fecha_derogacion is then the last stage, and only the opening note tells the first.
@@ -228,9 +260,13 @@ def _boe_act_status(meta: dict[str, Any], cutoff: str, note: str = "") -> tuple[
         return "not_in_force", f"ACT NOT IN FORCE since {ended}"
     if starts > cutoff:
         return "not_yet_in_force", f"ACT NOT YET IN FORCE, starts {starts}"
-    first_end = _boe_note_repeal_date(note)
+    first_end = _boe_note_repeal_date(note) or ("" if ended else repealed)
     if first_end and first_end <= cutoff:
+        if not ended and _ended_with_the_act(note, provision):
+            return "not_in_force", f"ACT NOT IN FORCE since {first_end}, and this article is not among those that lasted longer; BOE note: {note[:400]}"
         return "unknown", f"CHECK: act repealed from {first_end}, only some provisions lasted longer; BOE note: {note[:400]}"
+    if not ended and not first_end and _REPEALED.search(note):
+        return "unknown", f"CHECK: act repealed on a day that BOE does not give; BOE note: {note[:400]}"
     if meta.get("vigencia_agotada") == "S" and not ended:
         if cutoff >= _law._today8():
             return "not_in_force", "ACT NOT IN FORCE (BOE gives no end date)"
@@ -768,6 +804,14 @@ def _extract_boe_diario_analisis(xml_bytes: bytes, boe_id: str) -> dict[str, Any
     }
 
 
+def _opening_block(boe_id: str) -> bytes | None:
+    """BOE's note on the act as a whole. It stands first and without a title, and its ID is not always the same."""
+    first = next(iter(_boe_index_blocks(boe_id, ttl_s=FRESH_S)), {})
+    if not first.get("id") or first.get("titulo"):
+        return None
+    return _boe_get(f"/legislacion-consolidada/id/{boe_id}/texto/bloque/{first['id']}", "application/xml", ttl_s=FRESH_S, allow_404=True)[0]
+
+
 def _write_boe_consolidated_artifact(
     a: argparse.Namespace,
     meta: dict[str, Any],
@@ -795,24 +839,24 @@ def _write_boe_consolidated_artifact(
             pass
         die(f"BOE block not found: {path}.{hint_s}", EXIT_NOT_FOUND, tool=TOOL)
 
-    ends = bool(meta.get("fecha_derogacion") or meta.get("vigencia_agotada") == "S")
-    act_xml = xml_bytes
-    if ends or b"fecha_caducidad=\"" in xml_bytes:
-        act_xml = _boe_get(f"/legislacion-consolidada/id/{a.id}/texto", "application/xml", ttl_s=FRESH_S)[0] or xml_bytes
+    act_xml = opening_xml = xml_bytes
+    if meta.get("fecha_derogacion") or meta.get("vigencia_agotada") == "S" or b"fecha_caducidad=\"" in xml_bytes:
+        act_xml = opening_xml = _boe_get(f"/legislacion-consolidada/id/{a.id}/texto", "application/xml", ttl_s=FRESH_S)[0] or xml_bytes
+    else:
+        opening_xml = _opening_block(a.id) or xml_bytes
     try:
-        act_root = etree.fromstring(act_xml)
+        act_root, opening_root = etree.fromstring(act_xml), etree.fromstring(opening_xml)
     except etree.XMLSyntaxError as exc:
         die(f"BOE did not return valid XML: {exc}", EXIT_UPSTREAM, tool=TOOL)
-    save_wording(a, meta, xml_bytes, act_root, final_url, retrieved_at, as_of=as_of, block_id=block_id)
+    save_wording(a, meta, xml_bytes, act_root, final_url, retrieved_at, as_of=as_of, block_id=block_id, opening=opening_note(opening_root))
 
 
-def save_wording(a: argparse.Namespace, meta: dict[str, Any], xml_bytes: bytes, act_root: Any, final_url: str, retrieved_at: str, *, as_of: str | None, block_id: str | None) -> None:
-    """Save one provision, or the whole act, from XML that was fetched already. act_root: the whole act, whose dates decide when a provision was removed."""
+def save_wording(a: argparse.Namespace, meta: dict[str, Any], xml_bytes: bytes, act_root: Any, final_url: str, retrieved_at: str, *, as_of: str | None, block_id: str | None, opening: tuple[str, str] | None = None) -> None:
+    """Save one provision, or the whole act, from XML that was fetched already. act_root: the whole act, whose dates decide when a provision was removed.
+    opening: BOE's note on the whole act, where act_root does not hold it."""
     cutoff = as_of or _law._today8()
-    ends = bool(meta.get("fecha_derogacion") or meta.get("vigencia_agotada") == "S")
-    opening = act_root.xpath("//*[local-name()='bloque'][@tipo='nota_inicial']")
-    note = " ".join("".join(opening[0].itertext()).split()) if ends and opening else ""
-    act_status, status_text = _boe_act_status(meta, cutoff, note)
+    note, repealed = opening or opening_note(act_root)
+    act_status, status_text = _boe_act_status(meta, cutoff, note, repealed, block_id or "")
     act_note = "" if act_status == "in_force" else status_text
     body_text, counts = _extract_boe_xml(
         xml_bytes,
@@ -890,7 +934,7 @@ def save_wording(a: argparse.Namespace, meta: dict[str, Any], xml_bytes: bytes, 
             "estado_consolidacion": estado or None,
             "vigencia_agotada": vig_agotada,
             "fecha_derogacion": fecha_derog or None,
-            "act_dates": {name: meta[name] for name in ("fecha_publicacion", "fecha_vigencia", "fecha_derogacion", "fecha_anulacion", "vigencia_agotada") if meta.get(name)} | ({"note": note[:600]} if note else {}),
+            "act_dates": {name: meta[name] for name in ("fecha_publicacion", "fecha_vigencia", "fecha_derogacion", "fecha_anulacion", "vigencia_agotada") if meta.get(name)} | ({"note": note[:3000]} if note and (_REPEALED.search(note) or meta.get("fecha_derogacion") or meta.get("vigencia_agotada") == "S") else {}) | ({"repealed": repealed} if repealed else {}),
             "blocks_included": counts["included"],
             "blocks_skipped_after_as_of": counts["skipped"],
             "blocks_removed": counts["removed"],

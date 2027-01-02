@@ -113,6 +113,15 @@ class History(unittest.TestCase):
         self.assertIn("The same words, but the paragraph has other words around them, in force since 2002-01-01, written by BOE-A-2001-5. Today: \"1. El farero encenderá la luz al ponerse el sol. La apagará al amanecer.\"", out)
         self.assertNotIn("around them", self.one("Los barcos entrarán en el puerto durante el día."))
 
+    def test_a_clause_added_to_the_same_sentence_stands_in_the_first_line(self) -> None:
+        """"Still the law" and the new clause only below it: who reads the first line alone takes half a rule for the whole."""
+        one = lambda day, by, *lines: audit.Wording(list(lines), "x", day, by)  # noqa: E731
+        rule = "El perro viejo duerme en la casa del farero"
+        for now, other in ((f"1. {rule}, salvo que ladre.", True), (f"1. Solo en invierno {rule[0].lower()}{rule[1:]}.", True), (f"1. {rule}. Otra frase.", False), (f"2. {rule};", False)):
+            act = audit.Law(ACT, articles={"a1\tArtículo 1": [one("19900101", ACT, f"1. {rule}."), one("20000101", "BOE-A-1999-3", now), one("20100101", "BOE-A-2009-3", now, "9. Otra cosa.")]})
+            said = history.told(f"{rule}.", [act], "20270102")[0]
+            self.assertEqual(said, f"STILL IN THE TEXT since 1990-01-01 ({ACT}), BUT THEIR SENTENCE SAYS MORE OR LESS THAN BEFORE since 2000-01-01 (BOE-A-1999-3): read it below" if other else f"STILL THE LAW, since 1990-01-01 ({ACT})", now)
+
     def test_a_paragraph_that_got_another_number_says_the_same(self) -> None:
         one = lambda day, *lines: audit.Wording(list(lines), "x", day, ACT)  # noqa: E731
         act = audit.Law(ACT, articles={"a1\tArtículo 1": [one("19900101", "1. El gato duerme.", "3. El perro viejo duerme en la casa del farero."), one("20000101", "2. El perro viejo duerme en la casa del farero.")]})
