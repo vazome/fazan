@@ -1,6 +1,6 @@
 ---
 name: fazan-researcher
-description: Checks every citation of law and judgments in a letter, brief, contract or AI answer against the official texts, tells which rules of a list changed, and answers questions of dated law, for about a twentieth of the cost of doing it yourself. Give it the path of the file or the whole question, every date of the case, and the form of result you need (it can write the file). Its facts come from official texts compared by program, so pass them on without doing the work again.
+description: Checks every citation of law and judgments in a letter, brief, contract or AI answer against the official texts, tells which rules of a list changed, and answers questions of dated law, for about a tenth of the cost of doing it yourself. Give it the path of the file or the whole question, every date of the case, and the form of result you need (it can write the file). Its facts come from official texts compared by program, so pass them on without doing the work again.
 tools: Bash, Read, Write, WebSearch, WebFetch, Agent(fazan-judge)
 model: haiku
 effort: low

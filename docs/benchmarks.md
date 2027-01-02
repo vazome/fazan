@@ -41,6 +41,8 @@ The 43 questions below are mostly about well-known laws, and strong models were 
 |  | `/fazan` | 35 of 35 | 0 | $0.063 | 102 s |
 | 8 new letters | Opus alone | 47 of 47 | 0 | $0.537 | 59 s |
 |  | `/fazan` | 47 of 47 | 0 | $0.080 | 89 s |
+| The same 8, in Codex | Sol alone | 47 of 47 | 6 | $0.249 | 118 s |
+|  | `$fazan`: Luna, judged by Sol | 47 of 47 | 4 | $0.093 | 201 s |
 | 2 lists of 40 rules | Opus alone | 100% | 1 | $1.273 | 300 s |
 | | `/fazan` | 100% | 0 | $0.045 | 118 s |
 
@@ -55,9 +57,9 @@ What to know before you rely on it:
 - **It is slower**, on questions above all (p < 0.001). Many sessions ran at the same time here and waited for one another at the official sites. One at a time, practice questions took 33 to 97 seconds.
 - **The sentence is missing mostly outside Spain.** Of the 8 right answers without it, one was on Spanish law, three on EU law and four on other countries. On the practice questions the reasons were a place without a source in Fazan, a site that was down, and right words from another official text than the one in the key.
 - **You have to type it.** Asked in plain words, Opus used the helper and then did the work again itself: $0.48 for a letter.
-- **The 6 letters and the lists were used six times.** We changed Fazan between these rounds, and looked only at the numbers. All rounds are in the table below. So the 8 new letters came last, and ran once. After them only a fault with PDFs on Windows was corrected.
+- **The 6 letters and the lists were used six times.** We changed Fazan between these rounds, and looked only at the numbers. All rounds are in the table below. So the 8 new letters came last, and ran once. After them only a fault with PDFs on Windows and the price in the helper's description were corrected.
 - **The judge is of the same family as the other side.** A mistake that Opus makes alone, it can make as a judge too.
-- **In Codex** Luna reads and the model that you talk to judges. We tried that with Sol on practice letters only: 19 of 19 faults, no false alarm, $0.065 a letter.
+- **In Codex** Luna reads and the model that you talk to judges. With GPT-6.2 Sol this found all 47 faults of the new letters, as Sol did alone, for $0.09 instead of $0.25 a letter (p = 0.008). It took 201 seconds instead of 118. Sol alone raised 6 false alarms, and the helper 4 of the same ones. Another session of Opus compared these paragraphs with the law: five are right but worded loosely, and one may be a real fault that nobody had planned. Only Sol alone saw that one. We did not test the questions there.
 
 <details>
 <summary>All rounds on the 6 letters with 35 faults and the 2 lists of 40 rules</summary>
