@@ -1,0 +1,184 @@
+"""`fazan quotes "the words" --law NUMBER`: since when words are the law, until when, and who changed them. An invented law; no site is asked."""
+from __future__ import annotations
+
+import contextlib
+import io
+from pathlib import Path
+import tempfile
+import unittest
+from unittest import mock
+
+from fazan import audit, history, kit, law, passages
+from fazan._http import EXIT_BLOCKED, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, Call, write_artifact
+
+ACT = "BOE-A-1990-1"
+NOTE = f"{passages.BOE_NOTE}Téngase en cuenta que se declara la inconstitucionalidad y nulidad del inciso destacado del apartado 2, por la Sentencia del TC 9/2020, de 19 de noviembre. Ref. BOE-A-2020-9"
+FAROS = f"""
+### pr — [preambulo] [vigente desde 19900101; norma {ACT}]
+La luz de los faros guía a los barcos desde siempre.
+
+### a1 — Artículo 1 [vigente desde 19900101; norma {ACT}]
+Artículo 1. Luz.
+1. El farero encenderá la luz al ponerse el sol.
+2. El farero cobrará cien pesetas por cada noche de guardia.
+
+### a1 — Artículo 1 [vigente desde 20020101; norma BOE-A-2001-5]
+Artículo 1. Luz.
+1. El farero encenderá la luz al ponerse el sol. La apagará al amanecer.
+2. El farero cobrará un euro por cada noche de guardia.
+
+### a1 — Artículo 1 [vigente desde 20100101; norma BOE-A-2009-7]
+Artículo 1. Luz.
+1. El farero encenderá la luz al ponerse el sol. La apagará al amanecer.
+2. El farero cobrará nueve euros por cada noche de guardia.
+
+### a2 — Artículo 2 [vigente desde 19900101; norma {ACT}]
+Artículo 2. Barcos.
+1. Los barcos entrarán en el puerto durante el día.
+2. El barco sin permiso de la autoridad pagará una multa.
+
+### a2 — Artículo 2 [{passages.ANNULLED} or limited by a court, see the BOE note below; vigente desde 20201222; norma BOE-A-2020-9]
+Artículo 2. Barcos.
+1. Los barcos entrarán en el puerto durante el día.
+2. El barco sin permiso de la autoridad pagará una multa.
+{NOTE}
+
+### a3 — Artículo 3 [vigente desde 19900101; norma {ACT}]
+Artículo 3. Redes.
+Las redes viejas se guardarán en la casa del farero durante el invierno.
+
+### a3 — Artículo 3 [vigente desde 20050101; norma BOE-A-2004-3]
+Artículo 3. Perros.
+Los perros no entrarán en el faro.
+
+### a4 — Artículo 4 [vigente desde 20050101; norma BOE-A-2004-3]
+Artículo 4. Redes.
+Las redes viejas se guardarán en la casa del farero durante todo el invierno.
+
+### a4 — Artículo 4 [vigente desde 20990101; norma BOE-A-2026-4]
+Artículo 4. Redes.
+Las redes viejas se quemarán en la playa grande el primer día de marzo.
+
+### a5 — Artículo 5 [vigente desde 19900101; norma {ACT}]
+Artículo 5. Pan.
+El farero comerá pan con aceite los lunes por la mañana.
+
+### a5 — Artículo 5 [vigente desde 20000101; norma BOE-A-1999-2]
+Artículo 5. Pan.
+El farero comerá pan con queso todos los días del año.
+
+### a5 — Artículo 5 [vigente desde 20150101; norma BOE-A-2014-6]
+Artículo 5. Pan.
+El farero comerá pan con aceite los lunes por la mañana.
+"""
+
+
+class History(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.asked: list[list[str]] = []
+        self.dates: dict[str, str] = {"fecha_vigencia": "19900101"}
+        self.status = "in_force"
+
+    def run_law(self, args: list[str], out: object = None) -> Call:
+        self.asked.append(args)
+        if args[2] != ACT:
+            return Call(code=EXIT_UPSTREAM, error="[law] ERROR: HTTP 503")
+        with contextlib.redirect_stdout(io.StringIO()):
+            write_artifact(Path(str(out)), "faros.md", f"# Ley 1/1990, de Faros\n\n---\n{FAROS}", kind="law", source_url="https://www.boe.es/x", retrieved_at="2027-01-01T00:00:00Z", version_or_as_of="x", extra={"id": ACT, "jurisdiction": "es", "official": True, "act_status": self.status, "act_dates": self.dates})
+        return Call([{"path": str(Path(str(out)) / "faros.md")}])
+
+    def call(self, *words: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with mock.patch("sys.argv", ["fazan", "quotes", *words, "--sources", str(self.dir / "sources")]), mock.patch.object(law, "run", self.run_law), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), self.assertRaises(SystemExit) as stop:
+            kit.main()
+        return stop.exception.code, out.getvalue()
+
+    def one(self, words: str) -> str:
+        return self.call(words, "--law", ACT)[1].partition("\n1 ")[2]
+
+    def test_several_sentences_take_one_request(self) -> None:
+        code, out = self.call("El farero cobrará cien pesetas por cada noche de guardia.", "Los barcos entrarán en el puerto durante el día.", "--law", ACT)
+        self.assertEqual((code, len(self.asked)), (EXIT_OK, 1), out)
+        self.assertIn('\n1 NO LONGER THE LAW since 2002-01-01, when BOE-A-2001-5 changed them. They were from 1990-01-01 (BOE-A-1990-1): "El farero cobrará cien', out)
+        self.assertIn("The nearest words today, in force since 2010-01-01, written by BOE-A-2009-7: \"El farero cobrará nueve euros por cada noche de guardia.\"", out)
+        self.assertIn("'cien pesetas' is 'nueve euros' there", out)
+        self.assertIn(f"\n2 STILL THE LAW, since 1990-01-01 ({ACT}): \"Los barcos", out)
+
+    def test_a_sentence_that_was_added_behind_the_words_is_told(self) -> None:
+        out = self.one("El farero encenderá la luz al ponerse el sol.")
+        self.assertTrue(out.startswith("STILL THE LAW, since 1990-01-01"), out)
+        self.assertIn("The same words, but the paragraph has other words around them, in force since 2002-01-01, written by BOE-A-2001-5. Today: \"1. El farero encenderá la luz al ponerse el sol. La apagará al amanecer.\"", out)
+        self.assertNotIn("around them", self.one("Los barcos entrarán en el puerto durante el día."))
+
+    def test_a_paragraph_that_got_another_number_says_the_same(self) -> None:
+        one = lambda day, *lines: audit.Wording(list(lines), "x", day, ACT)  # noqa: E731
+        act = audit.Law(ACT, articles={"a1\tArtículo 1": [one("19900101", "1. El gato duerme.", "3. El perro viejo duerme en la casa del farero."), one("20000101", "2. El perro viejo duerme en la casa del farero.")]})
+        for number in ("3. ", ""):
+            said, more = history.told(f"{number}El perro viejo duerme en la casa del farero.", [act], "20270102")
+            self.assertEqual((said, more[1]), (f"STILL THE LAW, since 1990-01-01 ({ACT})", f"Only the number before them is another one: 3. then, 2. today, in force since 2000-01-01, written by {ACT}"))
+
+    def test_words_that_a_court_annulled_are_not_told_as_law(self) -> None:
+        out = self.one("El barco sin permiso de la autoridad pagará una multa.")
+        self.assertTrue(out.startswith("STILL IN THE TEXT since 1990-01-01 (BOE-A-1990-1), BUT A COURT ANNULLED OR LIMITED"), out)
+        self.assertIn("Sentencia del TC 9/2020", out)
+
+    def test_words_that_moved_to_another_article_are_found_there(self) -> None:
+        out = self.one("Las redes viejas se guardarán en la casa del farero durante el invierno.")
+        self.assertTrue(out.startswith("NO LONGER THE LAW since 2005-01-01, when BOE-A-2004-3 changed them"), out)
+        self.assertIn("The nearest words today, in Artículo 4, in force since 2005-01-01", out)
+
+    def test_a_change_that_is_still_to_come(self) -> None:
+        self.assertIn("STILL THE LAW, since 2005-01-01 (BOE-A-2004-3), but only until 2099-01-01, when BOE-A-2026-4 changed them", self.call("Las redes viejas se guardarán en la casa del farero durante todo el invierno.", "--law", ACT)[1])
+        self.assertTrue(self.one("Las redes viejas se quemarán en la playa grande").startswith("NOT YET THE LAW, only from 2099-01-01 (BOE-A-2026-4)"))
+
+    def test_words_that_left_the_law_and_came_back(self) -> None:
+        self.assertTrue(self.one("El farero comerá pan con aceite los lunes por la mañana.").startswith("STILL THE LAW, since 2015-01-01 (BOE-A-2014-6); before that from 1990-01-01 until 2000-01-01, when BOE-A-1999-2 changed them"))
+
+    def test_no_word_of_a_law_that_ended_is_still_the_law(self) -> None:
+        """The BOE ends an act and leaves its articles as they were."""
+        words = "Los barcos entrarán en el puerto durante el día."
+        self.dates, self.status = {"fecha_vigencia": "19900101", "fecha_derogacion": "20220401", "vigencia_agotada": "S"}, "not_in_force"
+        out = self.call(words, "--law", ACT)[1]
+        self.assertIn("ACT NOT IN FORCE since 2022-04-01", out)
+        self.assertIn("\n1 NO LONGER THE LAW since 2022-04-01, when the whole law ended. They were from 1990-01-01", out)
+        self.assertIn("1 NO LONGER THE LAW since 2002-01-01, when BOE-A-2001-5", self.call("El farero cobrará cien pesetas por cada noche de guardia.", "--law", ACT)[1], "they had gone before")
+        self.dates = {"fecha_vigencia": "19900101", "vigencia_agotada": "S"}
+        self.assertIn("NO LONGER THE LAW since the whole law ended, on a day that the BOE does not give", self.call(words, "--law", ACT)[1])
+        self.dates, self.status = {"fecha_vigencia": "20980101"}, "not_yet_in_force"
+        self.assertTrue(self.one(words).startswith("NOT YET THE LAW, only from 2098-01-01"))
+        self.dates, self.status = {"fecha_vigencia": "19900101"}, "unknown"
+        self.assertIn("STILL IN THE TEXT since 1990-01-01 (BOE-A-1990-1), and it is NOT CERTAIN that this law is in force", self.call(words, "--law", ACT)[1])
+
+    def test_words_that_stand_in_no_wording(self) -> None:
+        code, out = self.call("El farero encenderá la luz roja al ponerse el sol.", "El tren sale a las ocho de la tarde.", "La luz de los faros guía a los barcos", "--law", ACT)
+        self.assertEqual(code, EXIT_BLOCKED)
+        self.assertIn(f"1 IN NO WORDING of {ACT}: ", out)
+        self.assertIn("'roja' is '(nothing)' there", out)
+        self.assertIn(f"2 IN NO WORDING of {ACT}, and nothing there is near them", out)
+        self.assertIn("3 IN THE PREAMBLE OR A HEADING, which is no rule", out)
+
+    def test_two_laws_and_one_that_does_not_answer(self) -> None:
+        code, out = self.call("Los barcos entrarán en el puerto durante el día.", "--law", ACT, "--law", "BOE-A-1991-2")
+        self.assertEqual(code, EXIT_UPSTREAM)
+        self.assertIn("BOE-A-1991-2 NOT READ: HTTP 503", out)
+        self.assertIn(f"    {ACT}, Artículo 2\n", out)
+        self.assertEqual(self.call("x y", "--law", "BOE-A-1991-2")[0], EXIT_UPSTREAM)
+
+    def test_wrong_calls(self) -> None:
+        for number in ("32016R0679", "ukpga/2015/15", "Ley de faros"):
+            self.assertEqual(self.call("x", "--law", number)[0], EXIT_USAGE, number)
+        self.assertEqual(self.asked, [])
+
+    def test_the_same_words_in_two_articles(self) -> None:
+        one = lambda day, *lines: audit.Wording(list(lines), "x", day, ACT)  # noqa: E731
+        act = audit.Law(ACT, articles={"a1\tArtículo 1": [one("19900101", "El perro duerme en la casa."), one("20000101", "Nada.")], "a2\tArtículo 2": [one("19950101", "El perro duerme en la casa.")]})
+        said, more = history.told("El perro duerme en la casa.", [act], "20270102")
+        self.assertEqual((said, more[0]), (f"STILL THE LAW, since 1995-01-01 ({ACT})", "Artículo 2"))
+        self.assertIn(f"The same words in: Artículo 1 (from 1990-01-01 until 2000-01-01, when {ACT} changed them)", more)
+
+
+if __name__ == "__main__":
+    unittest.main()

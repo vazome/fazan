@@ -19,6 +19,7 @@ fazan search arrendamientos urbanos                          # the number of a l
 fazan sources find "Finland"                                 # the commands for another country, court or register
 fazan deadline --from 2024-03-01 --months 2 --regime civil   # or eu, es-admin, es-court, ecthr
 fazan quotes "the sentence you will quote" "another one"     # whether the saved texts have these words, and for which dates
+fazan quotes "a sentence of an old letter" "another one" --law BOE-A-1994-26003   # since when and until when it was the law, who changed it, what the law says now (Spain; all sentences in one call)
 ```
 
 The commands work as they stand here: no `--help`, no `fazan doctor` first. What they print is the official text, compared by program. Do not fetch again what is on your screen.

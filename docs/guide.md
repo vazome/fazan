@@ -241,6 +241,21 @@ fazan quotes "si esta fuera inferior a tres años"
 
 It looks in the texts saved under `sources/` by `compare`, `audit`, `find` or `fazan law ... text`, says since when these words are the law, and names the words that differ when they are not there. A draft or a JSON file works too: `fazan quotes answer.md`.
 
+An old letter or a manual quotes a Spanish law? Name the law, and every sentence is looked for in all wordings that the law ever had:
+
+```bash
+fazan quotes "La duración del arrendamiento será libremente pactada por las partes. Si ésta fuera inferior a cinco años" --law BOE-A-1994-26003
+```
+
+```text
+BOE-A-1994-26003  Ley 29/1994, de 24 de noviembre, de Arrendamientos Urbanos.
+Every wording of this law was compared, up to today, 2027-01-02.
+1 STILL THE LAW, since 2019-03-06 (BOE-A-2019-3108); before that from 1995-01-01 until 2013-06-06, when BOE-A-2013-5941 changed them, and from 2018-12-19 until 2019-01-24, when BOE-A-2019-799 changed them: "La duración del arrendamiento será libremente pactada por las partes. Si ésta fu..."
+    Artículo 9
+```
+
+It is one request for each law, whatever the number of sentences. A sentence that was added behind the words later, a judgment that annulled a part of the article, and the end of the whole law are told too. Spain only: no other source gives every wording in one document. For another law, `fazan audit` compares the text with the law of the days that you name.
+
 ### Use it in an app without a terminal
 
 `fazan mcp` serves the same work to apps that speak the Model Context Protocol, such as Claude Desktop. Add it to the settings of the app:
@@ -358,7 +373,7 @@ A command that saves a file ends with one line of JSON: the path, the state of t
 | `fazan new`, `search`, `compare`, `deadline`, `check`, `review`, `recheck` | Run a case from start to finish (including deadline counting and second-reader checks) |
 | `fazan audit` | Every citation of law and judgments in a letter, a brief or an answer of a model: wrong, to compare, not checked, exact |
 | `fazan find` | The article that decides, as it stood on a day, when you do not know the law (Spain) |
-| `fazan quotes` | Whether quotations stand in the texts saved here, and since when they are the law |
+| `fazan quotes` | Whether quotations stand in the texts saved here, and since when they are the law. With `--law` (Spain): until when they were, and who changed them |
 | `fazan mcp` | The same work for an app without a terminal |
 | `fazan watch` | Which laws of a list changed since a day, were repealed, or will change |
 | `fazan setup`, `fazan doctor` | Link agent skills; check dependencies and network access; `--keys` tells how to get each optional key (`--json` supported) |

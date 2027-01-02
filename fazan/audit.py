@@ -13,7 +13,7 @@ from functools import lru_cache
 from pathlib import Path
 import re
 import sys
-from typing import Any
+from typing import Any, NamedTuple
 
 from fazan import _law, cited, passages, quotes
 from fazan._http import EXIT_NOT_FOUND, EXIT_USAGE, Call, die, run_cache, with_ctx
@@ -171,6 +171,11 @@ def _words(text: str) -> list[str]:
 
 def _fold(word: str) -> str:
     return "".join("ñ" if letter in "ñÑ" else cited.plain(letter) for letter in word)
+
+
+def iso(text: str) -> str:
+    """The same text with its days as 2026-12-31."""
+    return re.sub(r"\b(\d{4})(\d\d)(\d\d)\b", r"\1-\2-\3", text)
 
 
 def _holds(text: str, quote: str) -> bool:
@@ -860,10 +865,20 @@ def _by_its_words(item: _Item, law: Law | None, days: dict[str, str]) -> _Item |
 _NO_RULE = re.compile(r"\[?(?:informaci[óo]n relacionada|pre[áa]mbulo|pr|exposici[óo]n|firma|fi|nota\w*|recitals?|t[íi]tulo|cap[íi]tulo|(?:sub)?secci[óo]n|libro)\b", re.I)
 
 
-def _spells(wordings: list[Wording], quote: str) -> list[tuple[str, str]]:
-    """(from, until) of each time in which the words were the law: words can leave it and come back. "until" is empty for today's."""
+class Spell(NamedTuple):
+    """A time in which the words were the law."""
+
+    begins: str  # the day, as it is told
+    until: str  # until when and why, or "" when they still are the law
+    first: Wording  # the wording that brought them
+    ends: str = ""  # the last of the days on which they can have ended, as YYYYMMDD
+    then: Wording | None = None  # the wording that came after them
+
+
+def _spells(wordings: list[Wording], quote: str) -> list[Spell]:
+    """Each time in which the words were the law: words can leave it and come back."""
     ruled = [w for n, w in enumerate(wordings) if not (n + 1 < len(wordings) and w.begins == wordings[n + 1].begins and not w.undated)]  # replaced on its first day
-    out: list[tuple[str, str]] = []
+    out: list[Spell] = []
     begun: Wording | None = None
     for n, w in enumerate(ruled):
         there = _holds(w.text, quote)
@@ -871,16 +886,16 @@ def _spells(wordings: list[Wording], quote: str) -> list[tuple[str, str]]:
             begun = w
         elif begun and not there:
             when = f"a change published on {_iso_date(w.begins)}, whose first day the BOE does not give" if w.undated else _iso_date(w.begins)
-            out.append((_iso_date(begun.begins), f"until {when}" + (f", when {w.by} changed them" if w.by and not w.undated else f" ({w.by})" if w.by else "")))
+            out.append(Spell(_iso_date(begun.begins), f"until {when}" + (f", when {w.by} changed them" if w.by and not w.undated else f" ({w.by})" if w.by else ""), begun, w.begins, w))
             begun = None
     if begun:
         ends = ruled[-1]._ends()
-        out.append((_iso_date(begun.begins), "" if not ends else f"until {_iso_date(ends[0])}, when the article was removed" if len(ends) == 1 else f"until the article was removed, between {_iso_date(ends[0])} and {_iso_date(ends[-1])}"))
+        out.append(Spell(_iso_date(begun.begins), "" if not ends else f"until {_iso_date(ends[0])}, when the article was removed" if len(ends) == 1 else f"until the article was removed, between {_iso_date(ends[0])} and {_iso_date(ends[-1])}", begun, ends[-1] if ends else ""))
     return out
 
 
-def _told_spells(spells: list[tuple[str, str]]) -> str:
-    return ", and ".join(f"from {begins} {until}" if until else f"since {begins}" for begins, until in spells)
+def _told_spells(spells: list[Spell]) -> str:
+    return ", and ".join(f"from {begins} {until}" if until else f"since {begins}" for begins, until, *_ in spells)
 
 
 def _quoted(quote: str, claim: str, c: cited.Cited, law: Law, key: str, live: dict[str, list[Wording]], days: dict[str, str], shown_days: Callable[[Iterable[str]], str]) -> tuple[str, str, list[str]]:
@@ -912,7 +927,7 @@ def _quoted(quote: str, claim: str, c: cited.Cited, law: Law, key: str, live: di
         other = next((live[n][-1] for n in bad if n in live), None)
         near = _nearest(quote, [(key, other)]) if other else None
         spells = _spells(law.articles[key], quote) if law.dated else []
-        told = _told_spells(spells) if len(spells) > 1 else _since(law.articles[key], has[good[0]], quote) + (f"; the law {spells[0][1]}" if spells and spells[0][1] else "")
+        told = _told_spells(spells) if len(spells) > 1 else _since(law.articles[key], has[good[0]], quote) + (f"; the law {spells[0].until}" if spells and spells[0].until else "")
         return "wrong", f"DEPENDS ON THE DATE: \"{cut}\" is the law on {shown_days(good)} ({told}), and not on {shown_days(bad)}", [
             f"On {shown_days([bad[0]])} ({_since(law.articles[key], other, near[4])}): \"{near[4]}\"" if near else f"On {shown_days([bad[0]])} it said: \"{_beside(quote, other.lines, 400)}\"" if other else "On that day the article was not in force"]
     past = [w for w in law.articles[key] if _holds(w.text, quote)]

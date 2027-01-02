@@ -48,7 +48,7 @@ class Quoted(unittest.TestCase):
     def ask(self, *given: str) -> tuple[int, str]:
         out = io.StringIO()
         with self.assertRaises(SystemExit) as stop, contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            kit.cmd_quotes(kit.argparse.Namespace(what=list(given), sources=str(self.dir / "sources")))
+            kit.cmd_quotes(kit.argparse.Namespace(what=list(given), law=None, sources=str(self.dir / "sources")))
         return stop.exception.code, out.getvalue()
 
     def test_a_right_quotation_comes_with_its_place_and_dates(self) -> None:
@@ -101,7 +101,7 @@ class Quoted(unittest.TestCase):
 
     def test_nothing_saved_and_nothing_quoted(self) -> None:
         with self.assertRaises(SystemExit) as stop, contextlib.redirect_stderr(io.StringIO()):
-            kit.cmd_quotes(kit.argparse.Namespace(what=["x"], sources=str(self.dir / "none")))
+            kit.cmd_quotes(kit.argparse.Namespace(what=["x"], law=None, sources=str(self.dir / "none")))
         self.assertEqual(stop.exception.code, EXIT_NOT_FOUND)
         draft = self.dir / "draft.md"
         draft.write_text("No quotation here.", encoding="utf-8")
