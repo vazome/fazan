@@ -129,7 +129,7 @@ class TestLawBoe(unittest.TestCase):
                 out="/tmp",
             )
             stderr = io.StringIO()
-            with mock.patch.object(boe, "_boe_json", return_value=(None, "https://example/404", "2026-01-02T03:04:05Z")):
+            with mock.patch.object(boe, "_boe_json", return_value=(None, "https://example/404", "2026-01-02T03:04:05Z")), mock.patch.object(boe, "whole", return_value=None):
                 with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit) as cm:
                     boe.cmd_boe_text(ns)
             self.assertEqual(cm.exception.code, EXIT_USAGE)
