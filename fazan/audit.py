@@ -24,6 +24,7 @@ from fazan.stored import read_source
 TOOL = "fazan"
 Run = Callable[..., Call]
 SHOWN = 900  # characters of a paragraph of the law beside what a writer says of it
+TABLE = 900  # characters of a table that is shown whole
 NEAR = 0.55  # of the words in the same order: below this a quotation is not a changed copy of a passage
 MENTIONED = 6  # days that a text speaks of, for which an EU act is read too: each can be another consolidated text
 SAID = 420  # characters of the writer's own sentences
@@ -500,9 +501,14 @@ def _letter(c: cited.Cited) -> str:
     return found[-1] if found and not several else ""
 
 
-def _of_letter(lines: list[str], letter: str) -> list[int]:
-    """Which lines begin with that letter."""
-    return [n for n, line in enumerate(lines) if re.match(rf"\W?\(?{re.escape(letter)}\)", line)] if letter else []
+def _of_letter(lines: list[str], letter: str) -> list[str]:
+    """The lines that begin with that letter."""
+    return [line for line in lines if re.match(rf"\W?\(?{re.escape(letter)}\)", line)] if letter else []
+
+
+def _empty(line: str) -> bool:
+    """Whether a line of a list has its letter and no rule: "d) (Derogada)"."""
+    return bool(_GONE.match(re.sub(r"^\W?\(?[a-zñ ]{1,8}\)", "", line)))
 
 
 def _beside(claim: str, lines: list[str], size: int = SHOWN, letter: str = "") -> str:
@@ -518,11 +524,12 @@ def _beside(claim: str, lines: list[str], size: int = SHOWN, letter: str = "") -
     claimed = _terms(claim)
     units = {u for _, u in claimed}
     score = [sum(weight[w] for w in asked & h) + (0.7 if units & {u for _, u in _terms(p)} else 0) + (2 if p.startswith("|") and claimed.keys() & _terms(p).keys() else 0) for (_, p), h in zip(parts, held)]
-    must = _of_letter(lines, letter)[:2]
-    chosen: set[int] = set()
-    left = size
+    cited_lines = _of_letter(lines, letter)[:2]
+    must = {at for at, line in enumerate(lines) if line in cited_lines}
+    chosen = _table(claim, [p for _, p in parts])
+    left = size - sum(len(parts[n][1]) + 1 for n in chosen) // 2  # a table is short lines: the sentence above it has to be read too
     for n in sorted(range(len(parts)), key=lambda n: (parts[n][0] not in must, -score[n])):
-        if len(parts[n][1]) + 4 <= left and (score[n] > 0 or not chosen or parts[n][0] in must):
+        if n not in chosen and len(parts[n][1]) + 4 <= left and (score[n] > 0 or not chosen or parts[n][0] in must):
             chosen.add(n)
             left -= len(parts[n][1]) + 4
         elif not chosen:
@@ -534,6 +541,14 @@ def _beside(claim: str, lines: list[str], size: int = SHOWN, letter: str = "") -
         out += (["[...]"] if n != last + 1 else []) + [parts[n][1]]
         last = n
     return " ".join([*out, *(["[...]"] if last != len(parts) - 1 else [])])
+
+
+def _table(claim: str, parts: list[str]) -> set[int]:
+    """The rows of a small table, when the claim gives a figure: which row it is about often stands in another sentence of the letter."""
+    for c in cited.laws(claim):
+        claim = claim.replace(c.words, " ")
+    rows = {n for n, p in enumerate(parts) if p.startswith("|")}
+    return rows if re.search(r"\d", claim) and 1 < len(rows) and sum(len(parts[n]) for n in rows) <= TABLE else set()
 
 
 # ---------------- one citation ----------------
@@ -728,12 +743,11 @@ def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str
             there = next(n[c.paragraph] for n in counts.values() if c.paragraph in n)
             return say("wrong", f"NO SENTENCE {named[1]} in this paragraph: it has {_sentences(there)}" + (f" on {shown_days(live)}" if len(days) > 1 else ""), f"The law: \"{_beside(item.claim, there, 2 * SHOWN)}\"")
     if letter := _letter(c):
-        rows = {name: [line for lines in [_paragraphs(w[-1].lines).get(c.paragraph, w[-1].lines)] for n in _of_letter(lines, letter) for line in [lines[n]]] for name, w in live.items()}
-        ended = [name for name, lines in rows.items() if lines and all(_GONE.match(re.sub(r"^\W?\(?[a-zñ ]{1,8}\)", "", line)) for line in lines)]
-        if ended:
-            before = next((lines[n] for w in reversed(wordings) for lines in [_paragraphs(w.lines).get(c.paragraph, w.lines)] for n in _of_letter(lines, letter) if not _GONE.match(re.sub(r"^\W?\(?[a-zñ ]{1,8}\)", "", lines[n]))), "")
-            gone = next(w[-1] for name, w in live.items() if name == ended[0])
-            return say("wrong", f"LETTER {letter}) IS REPEALED on {shown_days(ended)}" + (f", and not on {shown_days(n for n in live if n not in ended)}" if len(ended) < len(live) else "") + f": the article says \"{rows[ended[0]][0]}\" ({_since(wordings, gone, rows[ended[0]][0])})",
+        rows = {name: _of_letter(_paragraphs(w[-1].lines).get(c.paragraph, w[-1].lines), letter) for name, w in live.items()}
+        if ended := [name for name, lines in rows.items() if lines and all(map(_empty, lines))]:
+            before = next((line for w in reversed(wordings) for line in _of_letter(_paragraphs(w.lines).get(c.paragraph, w.lines), letter) if not _empty(line)), "")
+            line = rows[ended[0]][0]
+            return say("wrong", f"LETTER {letter}) IS REPEALED on {shown_days(ended)}" + (f", and not on {shown_days(n for n in live if n not in ended)}" if len(ended) < len(live) else "") + f": the article says \"{line}\" ({_since(wordings, live[ended[0]][-1], line)})",
                        f"Claim: {item.claim[:SAID]}", f"Before that it said: \"{before[:SHOWN]}\"" if before else "", *notes)
     if item.quotes:
         told = [_quoted(q, item.claim, c, law, key, live, days, shown_days) for q in item.quotes]
@@ -831,7 +845,7 @@ def _with_court(found: Finding, item: _Item, law: Law, days: dict[str, str]) -> 
     if found.kind not in ("exact", "read"):
         return replace(found, more=[*found.more, *more])
     first = f"LOOK FIRST: A COURT ANNULLED OR LIMITED A PART OF THIS ARTICLE, and its words still stand in the text: read the note. {'What is quoted is ' if found.kind == 'exact' else ''}"
-    return replace(found, kind="read", why=first + found.why.removeprefix("LOOK FIRST: "), more=[*more, *([] if found.more or found.kind == "read" else [f"Claim: {item.claim[:SAID]}"]), *found.more])
+    return replace(found, kind="read", why=(first + ("" if found.why == "in the writer's words" else found.why.removeprefix("LOOK FIRST: "))).rstrip(), more=[*more, *([] if found.more or found.kind == "read" else [f"Claim: {item.claim[:SAID]}"]), *found.more])
 
 
 def _sentences(lines: list[str]) -> int:
