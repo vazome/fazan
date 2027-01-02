@@ -10,6 +10,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date
+from itertools import combinations
 import math
 from pathlib import Path
 import re
@@ -21,6 +22,7 @@ from fazan.act import recognise
 
 TOOL = "fazan"
 MOST_TITLES = 1000
+FEW = 12  # titles with two of the words: below this, those with one are asked for too
 READ = 5  # laws read for one question
 SHOWN = 10
 SAID = 260  # characters of the sentence shown of an article
@@ -44,26 +46,60 @@ class Hit:
     said: str
 
 
+_ENDINGS = re.compile(
+    r"(?:amientos?|imientos?|aciones|acion|uciones|ucion|adoras?|adores|ador|ancias?|encias?|mente|idades|idad|ivas?|ivos?|ables?|ibles?|istas?|icas?|icos?|osas?|osos?|antes?"
+    r"|adas?|ados?|idas?|idos?|ando|iendo|ales|al|ar|er|ir|es|as|os|a|o|e|s)$"
+)
+
+
+def stem(word: str) -> str:
+    """A Spanish word without its ending: autorización, autorizar and autorizado are one, autoridad is another."""
+    cut = _ENDINGS.sub("", word)
+    return cut if len(cut) >= 4 else re.sub(r"(?<=[^aeiou])es$|s$", "", word) if len(word) > 3 else word
+
+
+def _words(text: str) -> list[str]:
+    return [w for w in re.findall(r"[a-z0-9ñ]{3,}", cited.plain(text)) if w not in _COMMON]
+
+
 def stems(text: str) -> list[str]:
-    """The words that can find something, without accents and endings: pensiones and pensión are one."""
-    return [w[:6].rstrip("s") if len(w) < 7 else w[:6] for w in re.findall(r"[a-z0-9ñ]{3,}", cited.plain(text)) if w not in _COMMON]
+    """The words that can find something, without accents and endings."""
+    return [stem(w) for w in _words(text)]
 
 
-def title_query(words: str) -> str:
-    """Any of these words in the title, with any ending."""
-    plain = list(dict.fromkeys(w for w in re.findall(r"[a-z0-9ñ]{3,}", cited.plain(words)) if w not in _COMMON))
-    return " OR ".join(f"titulo:{(w[:-1] if w.endswith('s') else w)}*" if len(w) > 4 else f"titulo:{w}" for w in plain)
+def title_query(words: str, together: int = 2) -> str:
+    """For the BOE: laws with so many of these words in the title, or in the name of who made them, as a region does not always stand in the title."""
+    each = [f"(titulo:{s}{'*' if len(s) > 3 else ''} OR departamento:{w})" for s, w in {stem(w): w for w in _words(words)}.items()]
+    return " OR ".join(f"({' AND '.join(some)})" for some in combinations(each, min(together, len(each)))) if each else ""
+
+
+def _about(record: dict[str, str]) -> str:
+    """The title of a law, with the region that made it."""
+    return record["titulo"] + (f" {record.get('departamento') or ''}" if record.get("ambito") == "Autonómico" else "")
 
 
 def rank_titles(found: list[dict[str, str]], title: str, words: str) -> list[tuple[float, str, str]]:
     """(score, number, title) of each law, the best first. The words of the question help a little: a title often has one of them."""
     wanted, also = set(stems(title)), set(stems(words))
-    docs = [(r["id"], r["titulo"], set(stems(r["titulo"]))) for r in found]
+    docs = [(r["id"], r["titulo"], set(stems(_about(r)))) for r in found]
     common = Counter(w for *_, has in docs for w in has)
     rare = lambda w: math.log(1 + LAWS_OF_SPAIN / (1 + common[w]))  # noqa: E731
     usual = sum(len(has) for *_, has in docs) / max(1, len(docs)) or 1
     out = [((sum(map(rare, wanted & has)) + 0.5 * sum(map(rare, (also - wanted) & has))) / (0.6 + 0.4 * len(has) / usual), number, name) for number, name, has in docs]
     return sorted((x for x in out if x[0] > 0), key=lambda x: (-x[0], x[1]))
+
+
+def titles(title: str) -> tuple[list[dict[str, str]], str]:
+    """(the laws of Spain whose titles have at least two of the words, or one when few have two; why the BOE could not be asked)"""
+    found: dict[str, dict[str, str]] = {}
+    for together in (2, 1):
+        got = law.run(["boe", "search", "--raw", title_query(title, together), "--limit", str(MOST_TITLES)])
+        if got.code not in (EXIT_OK, EXIT_NOT_FOUND):
+            return [], got.error.partition("ERROR: ")[2] or got.error
+        found.update({r["id"]: r for r in got.records})
+        if len(found) >= FEW or len(set(stems(title))) < 2:
+            break
+    return list(found.values()), ""
 
 
 def rank_articles(laws: list[audit.Law], words: str, day: str, weight: dict[str, float]) -> list[Hit]:
@@ -115,18 +151,18 @@ def cmd_find(a: argparse.Namespace) -> None:
         if asked:
             read, weight = [act.id for _, act in asked], {}
         else:
-            if not (query := title_query(title)):
+            if not stems(title):
                 die("give words of the title of the law: --title \"arrendamientos urbanos\"", EXIT_USAGE, tool=TOOL)
-            got = law.run(["boe", "search", "--raw", query, "--limit", str(MOST_TITLES)])
-            if got.code not in (EXIT_OK, EXIT_NOT_FOUND):
-                die(f"the BOE could not be asked, so this says nothing on whether there is such a law: {got.error.partition('ERROR: ')[2] or got.error}", EXIT_UPSTREAM, tool=TOOL)
-            ranked = rank_titles(got.records, title, words)
+            found, why = titles(title)
+            if why:
+                die(f"the BOE could not be asked, so this says nothing on whether there is such a law: {why}", EXIT_UPSTREAM, tool=TOOL)
+            ranked = rank_titles(found, title, words)
             if not ranked:
                 die("no law of Spain has one of these words in its title. Try others with --title: the words of the title, not those of the facts. EU law: `fazan search --eu WORDS`", EXIT_NOT_FOUND, tool=TOOL)
             read, others = [x[1] for x in ranked[: a.laws]], ranked[a.laws : a.laws + 8]
             weight = {number: 0.5 + 0.5 * score / ranked[0][0] for score, number, _ in ranked[: a.laws]}
         kit._own_folder(out)
-        load = lambda number: audit._spain(number, out, law.run) if number.startswith("BO") else audit._eu(number, a.lang, {"day": day}, out, law.run)  # noqa: E731
+        load = lambda number: audit._eu(number, a.lang, {"day": day}, out, law.run) if re.match(r"3\d{4}[A-Z]", number) else audit._spain(number, out, law.run)  # noqa: E731
         with ThreadPoolExecutor(3) as pool:
             laws = list(pool.map(with_ctx(load), read))
     hits = rank_articles(laws, f"{words} {a.title or ''}", day, weight)[: a.limit]

@@ -61,8 +61,21 @@ Los barcos entran de día.
 
 class Ranking(unittest.TestCase):
     def test_the_words_that_are_asked_of_the_boe(self) -> None:
-        self.assertEqual(find.title_query("Ley de Faros y las señales del mar"), "titulo:faro* OR titulo:senale* OR titulo:mar")
+        faro, mar = "(titulo:faro* OR departamento:faros)", "(titulo:mar OR departamento:mar)"
+        self.assertEqual(find.title_query("Ley de los Faros del mar"), f"({faro} AND {mar})")
+        self.assertEqual(find.title_query("Ley de los Faros del mar", 1), f"({faro}) OR ({mar})")
+        self.assertEqual(find.title_query("faros"), f"({faro})")
+        self.assertEqual(find.title_query("faros señales mar").count(" AND "), 3, "any two of three")
         self.assertEqual(find.title_query("la ley general de la"), "")
+
+    def test_words_without_their_endings(self) -> None:
+        for alike in ("autorización autorizaciones autorizar autorizada", "pensión pensiones", "pública públicos", "agraria agrario agrarias", "Balears Baleares", "mes meses", "plazo plazos", "sanción sanciones sancionada"):
+            self.assertEqual(len(set(find.stems(alike))), 1, (alike, find.stems(alike)))
+        self.assertEqual(len(set(find.stems("autorización autoridad caza casa león"))), 5)
+
+    def test_the_region_that_made_a_law_counts_as_its_title(self) -> None:
+        two = [{"id": "BOE-A-1999-1", "titulo": "Ley de Puertos", "ambito": "Autonómico", "departamento": "Comunidad Autónoma de Galicia"}, {"id": "BOE-A-1999-2", "titulo": "Ley de Puertos", "ambito": "Estatal", "departamento": "Ministerio de Galicia"}]
+        self.assertEqual([x[1] for x in find.rank_titles(two, "puertos Galicia", "")], ["BOE-A-1999-1", "BOE-A-1999-2"])
 
     def test_a_rare_word_in_a_short_title_comes_first(self) -> None:
         ranked = [x[1] for x in find.rank_titles(TITLES, "señales marítimas faros", "farero vivienda")]
@@ -131,6 +144,14 @@ class Command(unittest.TestCase):
         self.assertEqual(code, EXIT_UPSTREAM, "the law that was not read can have the article")
         self.assertIn("Not the right law? Other titles with your words: BOE-A-1992-3 Ley 3/1992, de Puertos.", out)
         self.assertIn("NOTHING IN FORCE THAT DAY", self.call("barcos", "--law", "BOE-A-1992-3", "--on", "1980-01-01")[1])
+
+    def test_one_word_is_enough_when_few_titles_have_two(self) -> None:
+        self.call("farero", "--title", "faros señales", "--laws", "1")
+        self.assertEqual([" AND " in a[3] for a in self.asked if a[1] == "search"], [True, False])
+        self.asked.clear()
+        self.search = Call([{"id": f"BOE-A-2000-{n}", "titulo": f"Ley de Faros y señales de {n}"} for n in range(20)])
+        self.call("farero", "--title", "faros señales", "--laws", "1")
+        self.assertEqual([" AND " in a[3] for a in self.asked if a[1] == "search"], [True])
 
     def test_one_law_that_is_named_is_read_without_a_search(self) -> None:
         code, out = self.call("barcos", "--law", "BOE-A-1992-3")
