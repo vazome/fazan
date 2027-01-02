@@ -181,6 +181,9 @@ class Register(WatchCase):
         with mock.patch.object(audit, "number_of", lambda act, text, run: (ACT, "") if act.number == "Ley 9/2030" else ("", "two laws bear this number")):
             self.assertEqual([(r.act, r.article) for r in watch.read_register("Ley 9/2030 de faros, art. 4")], [(ACT, "4")])
             self.assertEqual([r.fault for r in watch.read_register("Ley 8/2030 de faros, art. 4")], ["two laws bear this number"])
+            said = self.watch(self.register(f"12. Ley 9/2030 de faros, art. 4\n{ACT} 4\n"))
+        self.assertIn(f"12. Ley 9/2030 de faros, art. 4 [{ACT} 4]  CHANGED", said)
+        self.assertRegex(said, rf"(?m)^{ACT} 4 +CHANGED")
 
     def test_a_whole_act_and_a_wrong_call_are_refused(self) -> None:
         self.assertIn("name an article", self.told(ACT))

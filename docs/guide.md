@@ -188,7 +188,7 @@ BOE-A-1992-28740 34  REPEALED already on 2026-01-01, since 2021-07-01 by BOE-A-2
 32016R0679 30(5)     WILL CHANGE 2027-01-18 by 32026R2835: -"250 persons" +"1 000 persons" ; -"9" +"35, in particular with regard to the cases referred to in..." ; -"Article 10" +"paragraphs 1 and 2 of this Article shall only apply to the..." ; and 4 more places
 32019L0771 7         CHANGED 2026-07-31 by 32024L1799: +", repairability"
 5 rules since 2026-01-01: 1 the same words (as the official sites stood today), 1 changed, 1 will change, 1 repealed, 1 not found in its act
-Texts: sources/
+Words compared by program on both days; the days and amending acts are those of the official version lists. Texts: sources/
 ```
 
 `-"..."` went, `+"..."` came. Only laws that need reading get a line; the last line counts all of them. Without `--since` it looks one year back. You can also name the laws in the command: `fazan watch 32016R0679 "30(5)" 32`.

@@ -63,6 +63,11 @@ class Rule:
     def name(self) -> str:
         return f"{self.act} {self.article}".strip() if self.act else self.typed
 
+    @property
+    def in_words(self) -> str:
+        """The line as it was typed, when it names its act in words: the reader looks for that line and not for a number."""
+        return self.typed if self.act and re.search(r"[^\W\d_]{2,}", self.typed) and not recognise(self.typed.split()[0]) and self.act.lower() not in self.typed.lower() else ""
+
 
 @dataclass
 class Found:
@@ -1221,8 +1226,8 @@ def _lines(found: list[Found]) -> list[str]:
     groups: dict[tuple[str, str], list[Found]] = {}
     for one in sorted(found, key=lambda f: f.state == "new version"):
         if one.state != "same":
-            groups.setdefault((one.rule.act or one.rule.typed, " | ".join(one.said)), []).append(one)
-    named = {key: some[0].rule.name + "".join(f", {one.rule.article}" for one in some[1:]) for key, some in groups.items()}
+            groups.setdefault((one.rule.in_words or one.rule.act or one.rule.typed, " | ".join(one.said)), []).append(one)
+    named = {key: (f"{said[:70]} [{some[0].rule.name}]" if (said := some[0].rule.in_words) else some[0].rule.name) + "".join(f", {one.rule.article}" for one in some[1:]) for key, some in groups.items()}
     width = min(28, max(map(len, named.values()), default=0))
     return [f"{named[key]:<{width}}  {'NOT READ: ' if some[0].state == 'not read' else ''}{key[1]}" for key, some in groups.items()]
 
@@ -1272,7 +1277,7 @@ def cmd_watch(a: argparse.Namespace) -> None:
             "rules": [{"rule": one.rule.typed, "act": one.rule.act or None, "article": one.rule.article or None, "state": one.state, "said": one.said, "changes": one.changes} for one in found],
         }, ensure_ascii=False, indent=1))
     else:
-        print("\n".join([*_lines(found), _counts(found, since), *([unlooked] if unlooked else []), *([f"Texts: {out}/"] if code != EXIT_USAGE else [])]))
+        print("\n".join([*_lines(found), _counts(found, since), *([unlooked] if unlooked else []), *([f"Words compared by program on both days; the days and amending acts are those of the official version lists. Texts: {out}/"] if code != EXIT_USAGE else [])]))
     if late:
         kit._leave(code)
     raise SystemExit(code)
