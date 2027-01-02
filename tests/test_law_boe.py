@@ -281,7 +281,9 @@ class TestBoeInForce(unittest.TestCase):
     def test_every_block_asked_for_is_saved(self) -> None:
         def saved(*typed: str) -> list[str]:
             a = law.build_parser().parse_args(["boe", "text", "BOE-A-1992-26318", *typed])
-            with mock.patch.object(boe, "_boe_json", return_value=({"data": [{}]}, "u", "t")), mock.patch.object(boe, "_write_boe_consolidated_artifact") as write:
+            act = boe.Whole({}, None, [], boe.etree.fromstring("<texto/>"), "u", "t")
+            with mock.patch.object(boe, "_boe_json", return_value=({"data": [{}]}, "u", "t")), mock.patch.object(boe, "whole", return_value=act), \
+                 mock.patch.object(boe, "_write_boe_consolidated_artifact") as write, mock.patch.object(boe, "save_wording", write):
                 boe.cmd_boe_text(a)
             return [call.kwargs["block_id"] for call in write.call_args_list]
 

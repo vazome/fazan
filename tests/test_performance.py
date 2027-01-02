@@ -145,18 +145,16 @@ class PerformanceSafetyTests(unittest.TestCase):
         self.assertEqual(run.returncode, 0, f"heavy imports leaked on startup: {run.stdout.strip()} {run.stderr.strip()}")
 
     def test_multi_article_compare_dedups_fetches_and_isolates_malformed_xml_crash(self) -> None:
-        meta_ok = {"status": {"code": "200"}, "data": {"identificador": "BOE-A-2020-90001", "titulo": "Ley de prueba", "fecha_publicacion": "20200101", "fecha_vigencia": "20200102", "vigencia_agotada": "N", "estado_consolidacion": {"codigo": "3", "texto": "Finalizado"}, "url_eli": "https://www.boe.es/eli/es/l/2020/01/01/1"}}
-        meta_bad = {**meta_ok, "data": {**meta_ok["data"], "identificador": "BOE-A-2020-90002"}}
-        index = {"status": {"code": "200"}, "data": [{"id": f"a{n}", "titulo": f"Artículo {n}"} for n in (1, 2, 3)]}
-        analisis = {"status": {"code": "200"}, "data": {"referencias": {"posteriores": []}}}
         xml = (
-            b"<response><data><texto>"
-            + b"".join(
-                f'<bloque id="a{n}" tipo="precepto" titulo="Art\xc3\xadculo {n}"><version id_norma="BOE-A-2020-90001" fecha_publicacion="20200101" fecha_vigencia="20200102"><p>Art\xc3\xadculo {n}. Regla de prueba n\xc3\xbamero {n}.</p></version></bloque>'.encode("utf-8")
+            '<response><data><metadatos><identificador>BOE-A-2020-90001</identificador><titulo>Ley de prueba</titulo><fecha_publicacion>20200101</fecha_publicacion><fecha_vigencia>20200102</fecha_vigencia>'
+            '<vigencia_agotada>N</vigencia_agotada><estado_consolidacion codigo="3">Finalizado</estado_consolidacion><url_eli>https://www.boe.es/eli/es/l/2020/01/01/1</url_eli></metadatos>'
+            "<analisis><referencias><posteriores/></referencias></analisis><texto>"
+            + "".join(
+                f'<bloque id="a{n}" tipo="precepto" titulo="Artículo {n}"><version id_norma="BOE-A-2020-90001" fecha_publicacion="20200101" fecha_vigencia="20200102"><p>Artículo {n}. Regla de prueba número {n}.</p></version></bloque>'
                 for n in (1, 2, 3)
             )
-            + b"</texto></data></response>"
-        )
+            + "</texto></data></response>"
+        ).encode()
         seen: dict[str, int] = {}
         lock = threading.Lock()
 
@@ -165,21 +163,8 @@ class PerformanceSafetyTests(unittest.TestCase):
             with lock:
                 seen[path] = seen.get(path, 0) + 1
             if "90002" in path:
-                if path.endswith("/metadatos"):
-                    return httpx.Response(200, json=meta_bad)
-                if path.endswith("/texto/indice"):
-                    return httpx.Response(200, json=index)
-                if path.endswith("/analisis"):
-                    return httpx.Response(200, json=analisis)
-                if path.endswith("/texto"):
-                    return httpx.Response(200, content=b"<broken><xml", headers={"content-type": "application/xml"})
-            if path.endswith("/metadatos"):
-                return httpx.Response(200, json=meta_ok)
-            if path.endswith("/texto/indice"):
-                return httpx.Response(200, json=index)
-            if path.endswith("/analisis"):
-                return httpx.Response(200, json=analisis)
-            if path.endswith("/texto"):
+                return httpx.Response(200, content=b"<broken><xml", headers={"content-type": "application/xml"})
+            if path.endswith("/BOE-A-2020-90001"):
                 return httpx.Response(200, content=xml, headers={"content-type": "application/xml"})
             return httpx.Response(404)
 
@@ -197,9 +182,7 @@ class PerformanceSafetyTests(unittest.TestCase):
                         kit.main()
             # Valid act fetched ONCE; malformed XML in 90002 isolated into FAILED without losing 90001's results or its file.
             self.assertEqual(stop.exception.code, _http.EXIT_UPSTREAM)
-            self.assertEqual(seen.get("/datosabiertos/api/legislacion-consolidada/id/BOE-A-2020-90001/metadatos"), 1, seen)
-            self.assertEqual(seen.get("/datosabiertos/api/legislacion-consolidada/id/BOE-A-2020-90001/texto"), 1, seen)
-            self.assertEqual(seen.get("/datosabiertos/api/legislacion-consolidada/id/BOE-A-2020-90001/analisis"), 1, seen)
+            self.assertEqual({path.rpartition("/id/")[2]: n for path, n in seen.items() if "90001" in path}, {"BOE-A-2020-90001": 1}, "one request for three articles")
             self.assertIn("FAILED:", out2.getvalue())
             self.assertIn("Cite: [Article 1](sources/BOE-A-2020-90001_applicable_", out2.getvalue())
             self.assertEqual(len(list((case / "compared").glob("BOE-A-2020-90001_1-2-3_BOE-A-2020-90002_1_2025-01-01_*.txt"))), 1)
