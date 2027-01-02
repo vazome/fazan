@@ -49,21 +49,28 @@ def _forms(celex: str) -> re.Pattern[str]:
     return re.compile(rf"(?<![\d/])(?:{year}/0*{number}|{number}/{year}|{year[2:]}/{number}|{number}/{year[2:]})(?!\d|/\d)")
 
 
-def _closes(text: str, closer: str) -> bool:
-    """Whether the new words end with this line. A term in marks at its end, "means a ‘trader’;", closes only itself."""
-    tail = re.search(rf"[\s;.,’”»\"'{closer}]*$", text)[0]
+def _closes(text: str, closer: str, terms: int = 0) -> tuple[bool, int]:
+    """(whether the new words end with this line, how many terms in marks are still open). "means a ‘trader’;" closes only its term, and "keeper’s" and
+    "Member States’ duties" nothing."""
     opener = next(a for a, b in _CLOSERS.items() if b == closer)
+    end = re.compile(rf"[\s;.,’”»\"'{closer}]*$")
     if opener == closer:
-        return closer in tail and text.count(closer) % 2 == 1
-    term = text.rfind(opener)
-    inner = term >= 0 and closer not in text[term : len(text) - len(tail)]
-    return tail.count(closer) > inner
+        return bool(re.search(rf"{closer}[\s;.,]*$", text)) and text.count(closer) % 2 == 1, 0
+    for i, sign in enumerate(text):
+        if sign == opener:
+            terms += 1
+        elif sign == closer and not re.match(r"\w.\w", text[i - 1 : i + 2] if i else " "):
+            if terms:
+                terms -= 1
+            elif end.match(text, i):
+                return True, 0
+    return False, terms
 
 
 def _outside(lines: list[str]) -> list[bool]:
     """Whether each line stands outside the new words, which are set in quotation marks. An order found inside them, or the next article of the act itself,
     counts as outside: then a mark was not closed."""
-    out, closer = [], ""
+    out, closer, terms = [], "", 0
     own = {a for a, _ in (eu_articles._own_lines(lines, eu_articles._act_end(lines)) or {}).values()}
     for i, line in enumerate(lines):
         text = line.strip()
@@ -73,9 +80,10 @@ def _outside(lines: list[str]) -> list[bool]:
         if not closer:
             begins = text if text.startswith(tuple(_CLOSERS)) else text.partition("following:")[2].strip()
             if begins.startswith(tuple(_CLOSERS)):
-                closer, text = _CLOSERS[begins[0]], begins[1:]
-        if closer and _closes(text, closer):
-            closer = ""
+                closer, text, terms = _CLOSERS[begins[0]], begins[1:], 0
+        if closer:
+            closed, terms = _closes(text, closer, terms)
+            closer = "" if closed else closer
     return out
 
 
@@ -188,7 +196,7 @@ def changes(text: str, celex: str, article: str, places: Iterable[str] = ()) -> 
                     found.append(Change(line.strip(), _new_words(lines, outside, i), frozenset(), False, False, day))
                 continue
         words = _new_words(lines, outside, i)
-        if re.search(r"\bfollowing (?:new )?Articles?\b", said, re.I):  # "after Article 5, the following Article is inserted" leaves 5 as it is
+        if re.search(r"\bfollowing (?:new )?(?:Articles?|Chapters?|Titles?|Sections?|Parts?)\b", said, re.I):  # "after Article 5, the following Article is inserted" leaves 5 as it is
             said = re.sub(r"\b(?:after|before|following)\s+Articles?\s+\d+[a-z]{0,3}\b", "", said, flags=re.I)
         if re.search(r"\bfollowing (?:new )?(?:Articles?|Chapters?|Titles?|Sections?|Parts?)\b", said, re.I):  # "the following Article is inserted: ‘Article 4a"
             named = _numbers(said) | {m[1].lower() for w in words if (m := re.match(r"[‘“«„\"]?Article\s+(\d+[a-z]{0,3})\b", w, re.I))}
@@ -262,7 +270,7 @@ def start(text: str, entries: Iterable[str], celex: str = "") -> Start:
 
 
 _DAY_IN_ENGLISH = re.compile(r"\b\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December) 20\d\d\b")
-_DELAY = re.compile(r"\bappl(?:y|icable)\b[^.;]{0,120}\b(?:months?|years?) (?:after|from|following)\b", re.I)
+_DELAY = re.compile(r"\bappl(?:y|icable)\b[^.;]{0,120}\b(?:days|weeks?|months?|years?) (?:after|from|following)\b", re.I)
 
 
 def names_later(text: str, today: str) -> bool:

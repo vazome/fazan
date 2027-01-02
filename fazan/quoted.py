@@ -53,7 +53,7 @@ def _strings(value: Any, named: bool = False) -> Iterator[str]:
     elif isinstance(value, str):
         yield from in_text(value) if value.lstrip()[:1] not in ("[", "{") else ()
     elif isinstance(value, dict):
-        last = {name: (re.findall(r"[^\W\d_]+?(?=[A-Z]|[\W\d_]|$)", name) or [""]) for name in value}  # its words: "source_sentence", "sourceSentence"
+        last = {name: (re.findall(r"[A-Z]+(?=[A-Z][a-z]|[\W\d_]|$)|[A-Z]?[^\W\d_A-Z]+", name) or [""]) for name in value}  # its words: "source_sentence", "sourceSentence", "quoteURL", "QUOTE"
         about = {name for name, words in last.items() if _ABOUT.fullmatch(words[-1])}
         quotes_here = {name for name, words in last.items() if name not in about and any(map(_QUOTE.fullmatch, words))}
         if named and not quotes_here:  # {"quotes": [{"article": "9", "text": "..."}]}
@@ -96,10 +96,14 @@ def look(quote: str, texts: list[tuple[str, str, dict[str, Any]]]) -> tuple[bool
     """(whether the words stand in a saved text, what to say about them)"""
     found: dict[str, str] = {}
     why = ""
+    act = lambda record: re.sub(r"^0(?=\d{4}[A-Z])", "3", re.sub(r"R\(\d+\)$|-\d{8}$", "", str(record.get("celex") or "")))  # noqa: E731
+    pairs: dict[str, list[tuple[str, str]]] = {}  # an act -> what its corrigenda replace, in whatever file they were saved
+    for name, body, record in texts:
+        pairs.setdefault(act(record) or name, []).extend(quotes.corrected_pairs(body))
     for name, body, record in texts:
         try:
             lines = quotes.locate_all(body, quote)
-            quotes.not_corrected(quote, quotes.corrected_pairs(body), body)
+            quotes.not_corrected(quote, pairs[act(record) or name], body)
             for line in lines:
                 found.setdefault(*_place(name, body, record, line))
         except quotes.Superseded as problem:  # also when another saved text, without the correction, has the words

@@ -62,6 +62,7 @@ class Law:
     notes: list[str] = field(default_factory=list)  # about the act as a whole
     faults: dict[str, str] = field(default_factory=dict)  # article -> why it was not found
     unread: str = ""  # why the act could not be read at all
+    corrected: str = ""  # the whole text of an EU act with the corrigenda printed below it
 
 
 @dataclass
@@ -274,6 +275,7 @@ def _eu(act: str, lang: str, days: dict[str, str], out: Path, run: Run) -> Law:
         body, record = read_source(Path(path))
         above = len(Path(path).read_text(encoding="utf-8").splitlines()) - len(body.splitlines())
         lines = body.splitlines()
+        law.corrected = body if "### CORRIGENDUM" in body else law.corrected
         if lang in eu_articles.LANGS:
             spans = eu_articles.article_lines(body)
         else:
@@ -472,6 +474,11 @@ def _place(text: str, at: int) -> str:
     return f"point {start[1]}, line {line}" if start else f"line {line}"
 
 
+# "Dice así: «...»" goes on about the article named before. "El contrato dice: «...»" and "Me escribió: «...»" do not.
+_SAYS_THE_LAW = re.compile(r"\b(?:dice|dispone|establece|señala|prevé|reza|precepto|art[ií]culo|apartado|norma|redacci[oó]n|literal\w*|tenor|reads?|provides?|states?|says|provision|section|lautet|bestimmt|heißt es|Vorschrift|Wortlaut|dispose|prévoit|énonce)\b", re.I)
+_ANOTHER_TEXT = re.compile(r"\b(?:contrat\w*|cl[aá]usula|carta|correo|e-?mail|mensaje|escrito|escribi\w*|respuesta|factura|contract|clause|letter|message|wrote|notice|Vertrag\w*|Klausel|Schreiben|Brief|Nachricht|schrieb|lettre|courriel|écrit)\b", re.I)
+
+
 def _items(text: str, known: dict[str, str], courts: Iterable[cited.Judgment] = ()) -> tuple[list[_Item], list[cited.Act], dict[int, list[str]]]:
     """Each provision cited, with the quotations and the sentence that belong to it; the acts named without one; and the quotations that stand behind a
     judgment: where it begins -> the words."""
@@ -488,12 +495,18 @@ def _items(text: str, known: dict[str, str], courts: Iterable[cited.Judgment] = 
     for a, b, words in spans:
         low, high = text.rfind("\n\n", 0, a), text.find("\n\n", b)
         near = [n for n, c in enumerate(outside) if low <= c.start and (high < 0 or c.start < high)]
-        set_off = not re.search(r"[^\W\d_]{2}", text[max(low, 0) : a])  # a quotation set off in a paragraph of its own belongs to the one above
-        court = max((j for j in courts if j.end <= a and (j.start >= low or set_off)), key=lambda j: j.start, default=None)
+        above = low
+        while above > 0 and not re.search(r"[^\W\d_]{2}", marked[above:a]):  # set off in a paragraph of its own, it belongs to the one above
+            above = text.rfind("\n\n", 0, above)
+        if above < low and not near:
+            near = [n for n, c in enumerate(outside) if above <= c.start < a][-1:]
+        court = max((j for j in courts if above <= j.start and j.end <= a), key=lambda j: j.start, default=None)
+        if not near and not court and _SAYS_THE_LAW.search(intro := marked[max(above, 0) : a]) and not _ANOTHER_TEXT.search(intro):  # "Dice así:"
+            near = [n for n, c in enumerate(outside) if c.start < a][-1:]
+            court = max((j for j in courts if j.end <= a), key=lambda j: j.start, default=None)
         if court and not any(court.start < outside[n].start < a for n in near):
             ruled.setdefault(court.start, []).append(words)
             continue
-        near = near or ([n for n, c in enumerate(outside) if c.start < a][-1:] if set_off else [])
         if near:
             best = min(near, key=lambda n: (a - outside[n].end if outside[n].end <= a else outside[n].start - b + 15 if outside[n].start >= b else 0))
             held.setdefault(best, []).append(words)
@@ -501,9 +514,12 @@ def _items(text: str, known: dict[str, str], courts: Iterable[cited.Judgment] = 
     german = language(text) == "DEU"
     ordinal = re.compile(r"\b\d{1,2}\.\s*$" if german else r"(?!)")  # "des 25. Lebensjahres" is no end of a sentence
     goes_on = re.compile(rf"\b(?:arts?|n[úu]m|Abs|Nr|No|Art|ss?|Sr|Sra|D|Dr|Mr|Mrs|S|pp?|apdo)\.\s*$|{ordinal.pattern}", re.I)
+    # "für Nr. 1 und 2. Der Mieter zahlte": here the full stop ends the sentence. "am 1. und 2. Mai" goes on.
+    ends_there = re.compile(r"(?:\b(?:und|oder|bis)|,)\s\d{1,2}\.\s+(?:Der|Die|Das|Den|Dem|Ein|Eine|Es|Er|Sie|Wir|Ich|Im|In|Am|An|Auf|Auch|Nach|Dies\w*|Für|Bei|Mit|Wenn|Hier\w*|Da\w*|So|Zu\w*|Ab|Als|Aber|Doch|Wer|Wird|Ist|Kein\w*)\b") if german else re.compile(r"(?!)")
+    stops = {m.start() + m[0].index(".") + 1 for m in ends_there.finditer(marked)}
     for n, c in enumerate(outside):
-        before = max(marked.rfind("\n", 0, c.start), *(m.end() for m in re.finditer(r"[.;!?]\s+(?=[A-ZÁÉÍÓÚÄÖÜ¿«\"“\0])", marked[: c.start]) if not goes_on.search(marked[: m.end()])), -1, 0)
-        ends = next((c.end + m.end() for m in re.finditer(r"[.;!?](?=\s+[A-ZÁÉÍÓÚÄÖÜ¿«\"“\0]|\s*\n|\s*$)", marked[c.end :]) if not ordinal.search(marked[: c.end + m.end()])), len(marked))
+        before = max(marked.rfind("\n", 0, c.start), *(m.end() for m in re.finditer(r"[.;!?]\s+(?=[A-ZÁÉÍÓÚÄÖÜ¿«\"“\0])", marked[: c.start]) if m.start() + 1 in stops or not goes_on.search(marked[: m.end()])), -1, 0)
+        ends = next((c.end + m.end() for m in re.finditer(r"[.;!?](?=\s+[A-ZÁÉÍÓÚÄÖÜ¿«\"“\0]|\s*\n|\s*$)", marked[c.end :]) if c.end + m.end() in stops or not ordinal.search(marked[: c.end + m.end()])), len(marked))
         claim = " ".join(re.sub(r"\0+", " ... ", marked[max(0, before) : ends]).replace("\0", "").split())
         stop = min([end for end in (marked.find("\n\n", ends),) if end >= 0] + [o.start for o in outside if o.start >= ends] + [len(marked)])
         rest = re.sub(r"\0+", " ... ", marked[ends:stop]).replace("\0", "")
@@ -541,6 +557,13 @@ def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str
     say = lambda kind, why, *more: Finding(kind, item.place, what, why, [m for m in more if m])  # noqa: E731
     if law.unread and not law.articles:
         return say("unchecked", f"{law.id} could not be read: {law.unread.partition('ERROR: ')[2] or law.unread}"[:400])
+    if failed := {name: day for name, day in days.items() if day in law.faults}:  # the source did not answer for that day, which says nothing on the law
+        why = f"NOT READ for {', '.join(f'{name} {_iso_date(day)}' for name, day in failed.items())}: {(law.faults[next(iter(failed.values()))].partition('ERROR: ')[2] or law.faults[next(iter(failed.values()))])[:200]}"
+        if len(failed) == len(days):
+            return say("unchecked", why)
+        found = _check(item, law, {name: day for name, day in days.items() if name not in failed}, _all_days)
+        # The article, the paragraph or the words can be those of the day that was not read.
+        return replace(found, kind="unchecked" if found.kind == "wrong" else "read" if found.kind == "exact" else found.kind, why=f"LOOK FIRST: {why}. For the other days: {found.why}")
     key, missing = _article_of(law, c.article, item)
     if not key:
         if law.unread:
@@ -548,12 +571,6 @@ def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str
         where = [name for name in law.articles if any(_holds(w.text, q) for q in item.quotes for w in law.articles[name])]
         return say("wrong", f"NO SUCH ARTICLE: {missing}"[:400], f"The quoted words stand in {', '.join(w.partition('\t')[2] for w in where[:3])}" if where else "")
     wordings = law.articles[key]
-    if failed := {name: day for name, day in days.items() if day in law.faults}:  # the source did not answer for that day, which says nothing on the law
-        why = f"NOT READ for {', '.join(f'{name} {_iso_date(day)}' for name, day in failed.items())}: {(law.faults[next(iter(failed.values()))].partition('ERROR: ')[2] or law.faults[next(iter(failed.values()))])[:200]}"
-        if len(failed) == len(days):
-            return say("unchecked", why)
-        found = _check(item, law, {name: day for name, day in days.items() if name not in failed}, _all_days)
-        return replace(found, kind="read" if found.kind == "exact" else found.kind, why=f"LOOK FIRST: {why}. For the other days: {found.why}" if found.kind != "wrong" else f"{found.why}. {why}")
     named = {name: _on(wordings, day) for name, day in days.items()}
     there = {name: w for name, w in named.items() if w}
     if there and not law.dated and not law.whole and len(there) < len(named):  # a source with the law of today only
@@ -648,6 +665,10 @@ def _quoted(quote: str, claim: str, c: cited.Cited, law: Law, key: str, live: di
                 wrong_paragraph = f"THE WORDS STAND IN {'ANOTHER PARAGRAPH' if counts.doubt else f'PARAGRAPH {stands[0]}'}, not {c.paragraph}"
         if wrong_paragraph:
             return "wrong", wrong_paragraph, []
+        try:
+            quotes.not_corrected(quote, quotes.corrected_pairs(law.corrected), law.corrected)
+        except quotes.Superseded:
+            return "wrong", "A CORRIGENDUM REPLACED THESE WORDS: the act was printed with a mistake", [f"The correction: {' '.join(law.corrected[law.corrected.index('### CORRIGENDUM') :].split())[:600]}"]
         return "exact", f"word for word, {_since(law.articles[key], has[good[-1]], quote)}" + (f"; CHECK: a part of this wording has effect only from {_iso_date(doubt.later)}" if doubt else ""), []
     cut = quote if len(quote) < 90 else quote[:87] + "..."
     if good:
@@ -787,9 +808,11 @@ _SUBJECT = re.compile(r"\bEn (?:el|la|los|las) (?:recursos?|cuesti[oó]n|cuestio
 _RULING = re.compile(r"^## (?:Fallo|Tenor|Ruling|Dispositif|Operative part)\b[^\n]*$", re.M)
 _RULING_OF = {
     "hudoc": re.compile(r"^\W*(?:(?:FOR THESE REASONS,? THE COURT|PAR CES MOTIFS,? LA COUR)\b(?:,? (?:UNANIMOUSLY|À L[’']UNANIMITÉ)\b)?|For these reasons, the Court, (?:unanimously|by a majority)\b|Par ces motifs, la Cour, à (?:l[’']unanimité|la majorité)\b)", re.M),
-    "eu": re.compile(
-        r"^\W*(?:(?:On those grounds|ON THOSE GROUNDS),?\s+(?:the|THE)\s[^:]{0,900}?\b(?:rules|orders|declares)|En virtud de todo lo expuesto,?\s+(?:el|EL)\s[^:]{0,900}?\b(?:declara|decide|resuelve)"
-        r"|(?:Par ces motifs|PAR CES MOTIFS),?\s+(?:la|LA|le|LE)\s[^:]{0,900}?\b(?:dit pour droit|déclare et arrête|ordonne)|Aus diesen Gründen\s[^:]{0,900}?\b(?:für Recht erkannt|für Recht erkannt und entschieden|entschieden))\b[^:\n]{0,60}:?", re.M),
+    "eu": re.compile(  # the court itself has to be named: a party has its own grounds
+        r"^\W*(?:On (?:those|these) grounds,?\s+the\s(?:general\s|first\sinstance\s)?(?:court|president|vice-president|civil\sservice\stribunal)\b[^:]{0,900}?(?:\bhereby\b[^:\n]{0,60}(?::|\n)|\b(?:rules|orders|declares)(?:\sas\sfollows)?\s?:)"
+        r"|En virtud de todo lo expuesto,?\s+(?:el\s(?:tribunal|presidente|vicepresidente)|la\svicepresidenta)\b[^:]{0,900}?\b(?:declara|decide|resuelve)\b[^:\n]{0,60}:"
+        r"|Par ces motifs,?\s+(?:la\scour|le\s(?:tribunal|pr[ée]sident|vice-pr[ée]sident))\b[^:]{0,900}?\b(?:dit pour droit|d[ée]clare|arr[êe]te|ordonne|d[ée]cide)\b[^:\n]{0,60}:"
+        r"|Aus diesen Gr[üu]nden\s+(?:hat|haben|beschließt|erlässt)\s[^:]{0,900}?\b(?:erkannt|entschieden|beschlossen)\b[^:\n]{0,60}:)", re.M | re.I),
 }
 _OPINION = re.compile(r"^\W*(?:JOINT |PARTLY |PARTIALLY |SEPARATE )*(?:(?:DIS|CON)S?[A-Z]+(?:ING|ANTE)? OPINIONS?|OPINION)\b|^\W*OPINION (?:DISSIDENTE|CONCORDANTE|EN PARTIE)", re.M)
 _RULED_END = re.compile(r"^(?:## |\W*(?:Done in |Publíquese |Dada en |Fait en |\[?Signatures?\b|\[?Firmas?\b|Delivered in open court))", re.M | re.I)

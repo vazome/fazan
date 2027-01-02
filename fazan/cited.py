@@ -48,7 +48,7 @@ class Judgment:
     before: str = ""  # those before it
 
 
-_BIS = r"(?:bis(?!\s\d)|ter|qu[aá]ter|quinquies|sexies|septies|octies|nonies|decies|undecies|duodecies)"
+_BIS = r"(?:bis(?!\s(?:§+\s?|[Aa]rt\.?\s)?\d)|ter|qu[aá]ter|quinquies|sexies|septies|octies|nonies|decies|undecies|duodecies)"
 # (not "12 bis 15", which is a range in German)
 _ORD = r"(?:primer[ao]|segund[ao]|tercer[ao]|cuart[ao]|quint[ao]|sext[ao]|s[eé]ptim[ao]|octav[ao]|noven[ao]|d[eé]cim[ao](?:\s?\w+[ao]\b)?|decimo\w+|und[eé]cim[ao]|duod[eé]cim[ao]|vig[eé]sim[ao](?:\s\w+[ao]\b)?|[uú]nic[ao]|\d{1,2}\.?\s?[ªa]?)"
 _NUMBER = (
@@ -57,7 +57,7 @@ _NUMBER = (
 )
 _ARTICLE = re.compile(
     rf"(?<!\w)(?:(?:[Aa]rt(?:[ií]culos?|icles?|icoli|icolo|igos?|ikeln?|s?\.|s)?|ART[IÍ]CULOS?|ARTICLES?|[Ss]ections?|[Ss]ects?\.|ss?\.)\s?(?={_NUMBER})|§§?\s?)"
-    rf"(?P<list>{_NUMBER}(?:\s?(?:,|;|y|e|o|u|a|al|and|or|to|und|oder|bis|et|ou|à|–|-)\s?(?:§\s?)?{_NUMBER}(?!\s?(?:de\s\w+\sde\s\d{{4}}|días|days|Tag|euro|%|€)))*)"
+    rf"(?P<list>{_NUMBER}(?:\s?(?:,|;|y|e|o|u|a|al|and|or|to|und|oder|bis|et|ou|à|–|-)\s?(?:§\s?|[Aa]rt\.\s)?{_NUMBER}(?!\s?(?:de\s\w+\sde\s\d{{4}}|días|days|Tag|euro|%|€)))*)"
 )
 _PROVISION = re.compile(rf"(?<!\w)(?P<kind>[Dd]isposici[oó]n(?:es)?\s(?:transitoria|adicional|final|derogatoria))\s(?P<which>{_ORD})", re.I)
 _ANNEX = re.compile(r"(?<!\w)(?P<kind>Annexe?|Anexo|Anhang|Allegato|Bijlage)\s(?P<which>[IVXLC]{1,7}|\d{1,2})\b")
@@ -86,7 +86,7 @@ _ALIAS = re.compile(r"\(\s?(?:(?:en adelante|en lo sucesivo|hereafter|hereinafte
 _SAME = re.compile(r"\s?,?\s?(?:de|del|of|der|des|dieser|dieses)\s?(?:la|el|the|that|this)?\s?(?:mism[ao]|citad[ao]|dich[ao]|referid[ao]|same|said|genannten)?\s?(?:ley|norma|texto|c[oó]digo|reglamento|directiva|act|regulation|directive|law|gesetz(?:es)?|verordnung|richtlinie)?", re.I)
 # "la Ley" is the act named before. "la Ley de Costas", "the Act of 1988" and "du Code civil" name another one.
 _ACT_WORD = r"(?:Ley|C[oó]digo|Reglamento|Decreto|Directiva|Estatuto|Norma|Act|Code|Law|Regulations?|Directive|Statute|Order|Rules|Loi|R[eè]glement|Gesetz(?:es)?|Verordnung|Richtlinie|Legge|Codice|Wet|Wetboek)"
-_MORE_NAME = r"\s(?:\d|del?\s|du\s|des?\s|of\s|sobre\s|relativ|f[uü]r\s|[uü]ber\s|zu[rm]?\s|sul|(?:civile?|p[eé]na[l]e?|g[eé]n[eé]ral)\b|[A-ZÁÉÍÓÚÄÖÜ])"
+_MORE_NAME = r"\s(?:\d|del?\s|du\s|des?\s|of\s|sobre\s|relativ|f[uü]r\s|[uü]ber\s|zu[rm]?\s|sul|(?:civile?|p[eé]na[l]e?|g[eé]n[eé]ral)\b|(?:Org[aá]nica|General|Hipotecaria|Concursal|Foral|Reguladora|B[aá]sica|Electoral|Tributaria|Presupuestaria|Municipal|Auton[oó]mica|Europe[ao]|Nacional|Estatal|Civile?|Penale?|P[eé]nal|Mercantil|Procesal|Notarial|Administrativ[oa]|Forestal|Sanitari[oa])\b)"  # no other capital: nouns in German, and "of the Regulation Member States shall"
 _ENDS = re.compile(r"[;:]|[.!?]\s+(?=[A-ZÁÉÍÓÚÄÖÜ¿«\"“])|\n\s*\n")
 _LINK = 220  # characters between an article and its act: "del texto refundido de la Ley General para la Defensa de ..., aprobado por el"
 
@@ -195,7 +195,9 @@ def _provisions(text: str) -> list[tuple[int, int, list[tuple[str, str]]]]:
     out: list[tuple[int, int, list[tuple[str, str]]]] = []
     for m in _ARTICLE.finditer(text):
         german = text[m.start()] == "§"
-        listed = [_split(x[0], german) for x in _ONE.finditer(m["list"])]
+        # "27 bis 1" is paragraph 1 of article 27 bis: a range goes up.
+        counted = re.sub(r"\b(\d+) bis (\d+)\b", lambda x: f"{x[1]} bis.{x[2]}" if int(x[2]) <= int(x[1]) else x[0], m["list"])
+        listed = [_split(x[0], german) for x in _ONE.finditer(counted)]
         end = m.end()
         if len(listed) == 1 and not listed[0][1]:
             after = (_GERMAN_PARAGRAPH if german or re.match(r"Art", m[0]) and re.match(r"\s?Abs", text[end : end + 5]) else _PARAGRAPH_AFTER).match(text, end)
@@ -217,13 +219,17 @@ _ANOTHER = re.compile(
     r"(?:(?:Convenio|Convention|Konvention|Tratado|Trait[eé]|Treaty|Carta|Charte|Charter|Protocolo?|Pacto|Covenant|Acuerdo|Agreement|Contrato|Contract|Vertrags?|convenio|contrato|contract|agreement|Estatutos|estatutos|Constituci[oó]n|Constitution)\b"
     rf"|{_ACT_WORD}{_MORE_NAME}|(?:[A-ZÁÉÍÓÚÄÖÜ][\w&'’-]*\s(?:(?:and|of|the|for)\s|\([A-Z][\w\s]{{2,30}}\)\s)*){{1,8}}{_ACT_WORD}\b|(?=\w*[A-Z]\w*[A-Z])[A-Z]\w{{1,9}}\b))"
 )
+# What can stand between the name of an act and its number: "de la Ley de Costas (Ley 22/1988", "del texto refundido ..., aprobado por el Real Decreto ...".
+_SAME_ACT = re.compile(r"[\s,(\[–-]*(?:(?:the|la|el|le|die|das)\s)?|.*\b(?:aprobad|promulgad|refundid|approuvé|approv|enacted|erlassen|in der Fassung).*", re.S)
 _AND = re.compile(r"\s(?:y|e|and|und|et)\s(?:(?:el|la|le|the|das|die|der)\s|l['’])?")
 
 
-def _called(text: str, another: re.Match[str]) -> str:
-    """The name of an act that is not recognised, to its end: "Code de la consommation", "Housing Act 1988"."""
-    more = re.match(r"(?:l[ao]s?\s|l['’])?[\w'’-]*(?:\s(?:\d{4}\b|(?:de|del|la|los|las|du|des|of|the|y|and|et|sobre|f[uü]r|[uü]ber)(?=\s[\w'’]+)|[A-ZÁÉÍÓÚÄÖÜ][\w'’-]*|(?<=\bde )\w+|(?<=\bla )\w+|civile?|p[eé]nal[e]?))*", text[another.end() : another.end() + 90])
-    return " ".join((another["of"] + more[0]).split())
+def _title_end(text: str, another: re.Match[str], stop: int) -> int:
+    """Where the name of an act that is not recognised ends: "Code de la consommation", "Housing Act 1988"."""
+    small = r"(?:de|del|la|los|las|du|des|of|the|sobre|f[uü]r|[uü]ber)(?=\s[\w'’]+)|(?:y|e|and|et|und)(?=\s(?!(?:la|el|the|le|les|die|der|das)\b)[\w'’]+)"
+    more = re.match(rf"(?:l[ao]s?\s|l['’])?[\w'’-]*(?:\s(?:\d{{4}}\b|{small}|[A-ZÁÉÍÓÚÄÖÜ][\w'’-]*|(?<=\bde )\w+|(?<=\bla )\w+|civile?|p[eé]nal[e]?))*", text[another.end() : max(another.end(), min(another.end() + 90, stop))])
+    name = re.sub(r"(?:\s(?:y|e|and|et|und|de|del|la|los|las|du|des|of|the))+\s*$", "", text[another.start("of") : another.end() + more.end()])
+    return another.start("of") + len(name.rstrip())
 
 
 def laws(text: str, known: dict[str, str] | None = None) -> list[Cited]:
@@ -239,8 +245,9 @@ def laws(text: str, known: dict[str, str] | None = None) -> list[Cited]:
         if after and following < after.start and not re.fullmatch(r"[\s,]*(?:y|e|o|and|or|und|et)?(?:\s(?:el|la|the|del?|of))*\s*", text[end:following]):
             after = None  # "article 5 says so, and article 9 of Act B": B is the act of 9 only
         another = _ANOTHER.match(text, end)
-        if after and (_AND.fullmatch(text, end, after.start) or another and another.end() <= after.start and re.search(rf"{_AND.pattern}$", text[end : after.start])):
-            after = None  # "article 6 and the GDPR"; "l'article 1240 du Code civil et le RGPD"
+        title = _title_end(text, another, next((a.start for a in named if a.start >= another.start("of")), len(text))) if another else end
+        if after and (_AND.fullmatch(text, end, after.start) or another and another.end() <= after.start and not _SAME_ACT.fullmatch(text, title, after.start)):
+            after = None  # "article 6 and the GDPR"; "l'article 1240 du Code civil, contrairement au RGPD"
         block = text.rfind("\n\n", 0, start) + 1
         before = next((a for a in reversed(named) if a.end <= start and a.start >= block and not _ENDS.search(text, a.end, start)), None)
         # "LAU, art. 9" and "Ley 29/1994 (art. 9)": the act stands just before, and nothing but signs is between
@@ -251,7 +258,7 @@ def laws(text: str, known: dict[str, str] | None = None) -> list[Cited]:
         if not act and not another:
             act, guessed = next((a for a in reversed(named) if a.end <= start), None), True
         last = act.end if after and act else end
-        out += [Cited(start, max(end, last), " ".join(text[start : max(end, last)].split()), act, article, paragraph, guessed, _called(text, another) if another and not act else "") for article, paragraph in listed]
+        out += [Cited(start, max(end, last), " ".join(text[start : max(end, last)].split()), act, article, paragraph, guessed, " ".join(text[another.start("of") : title].split()) if another and not act else "") for article, paragraph in listed]
     seen = {(c.act.id or c.act.number) for c in out if c.act}
     for act in named:
         if (act.id or act.number) not in seen:
@@ -305,13 +312,14 @@ _STATES = {  # English name, as the Court writes it -> how other languages call 
     "the United Kingdom": "United Kingdom|Reino Unido|Vereinigtes Königreich|Royaume-Uni",
 }
 _STATE = {word: english for english, others in _STATES.items() for word in [english.removeprefix("the "), *filter(None, others.split("|"))]}
-_NAME = r"[A-ZÁÉÍÓÚÑÇÖÜŠŽČĆĂÂÎȘȚ][\w'’.-]*"
+_CAPITAL = "[A-ZÁÉÍÓÚÑÇÖÜŠŽČĆĂÂÎȘȚ]"
+_NAME = rf"(?:(?:{_CAPITAL}\.)+|(?:Mr|Mrs|Dr|St|Ltd|Inc|Co|Corp|S\.A)\.|{_CAPITAL}[\w'’-]*(?:\.\w[\w'’-]*)*)"  # a full stop ends a sentence, but for initials
 _STRASBOURG = re.compile(
-    rf"(?P<who>{_NAME}(?:(?:(?<=[A-Z]),)?\s(?:{_NAME}|de|del|la|van|von|der|and|y|e|et|und)){{0,9}}?)(?:\s(?:and|y|et|und)\s(?:[Oo]thers|[Oo]tr[oa]s|[Aa]utres|[Aa]ndere))?\s(?:v\.|vs\.?|c\.|contra|contre|gegen)\s(?:the\s|el\s|la\s|los\s|les?\s|l['’]|die\s)?(?P<state>{'|'.join(sorted(_STATE, key=len, reverse=True))})\b"
+    rf"(?P<who>{_NAME}(?:(?:(?<=[A-Z.]),)?\s(?:{_NAME}|de|del|la|van|von|der|and|y|e|et|und)){{0,9}}?)(?:\s(?:and|y|et|und)\s(?:[Oo]thers|[Oo]tr[oa]s|[Aa]utres|[Aa]ndere))?\s(?:v\.|vs\.?|c\.|contra|contre|gegen)\s(?:the\s|el\s|la\s|los\s|les?\s|l['’]|die\s)?(?P<state>{'|'.join(sorted(_STATE, key=len, reverse=True))})\b"
 )
 # What stands before the name: "En la STEDH López Ribalda", "See ECtHR, Handyside", "In Case Handyside".
 _BEFORE_NAME = re.compile(
-    r"(?:.*\b(?:S?TEDH|ECtHR|ECHR|EGMR|CEDH|CEDU),?|(?:(?:La|El|The|la|el|the)\s)?(?:Sentencia|Case|Asunto|Caso|Arr[eê]t|Affaire|Urteil|Judgment|Court|Gran Sala)(?:\s(?:de|del|of|in))?|See|In|And|En|Y|As|Como|Vgl\.?|Siehe|Voir|Dans)\s+(?=\S)")
+    r"(?:.*\b(?:S?TEDH|ECtHR|ECHR|EGMR|CEDH|CEDU),?|(?:(?:La|El|The|la|el|the)\s)?(?:Sentencia|Case|Asunto|Caso|Arr[eê]t|Affaire|Urteil|Judgment|Court|Gran Sala)(?:\s(?:de|del|of|in))?|See|In|And|En|Y(?=\s[A-ZÁÉÍÓÚ]\w)|As|Como|Vgl\.?|Siehe|Voir|Dans)\s+(?=\S)")
 _HUMAN_RIGHTS = re.compile(r"Derechos Humanos|Human Rights|TEDH|ECHR|ECtHR|EGMR|CEDH|CEDU|Menschenrecht|droits de l['’]homme|Estrasburgo|Stra[sß]+b(?:ur|our)g|Convenio Europeo", re.I)
 
 
@@ -357,6 +365,8 @@ def judgments(text: str) -> list[Judgment]:
             who = m["who"]
             while before := _BEFORE_NAME.match(who):
                 who = who[before.end() :]
+            if not re.search(r"[^\W\d_]{3}", re.sub(r"\bund\b", "", who)):  # "A, B y C contra Irlanda": the Court writes its cases in English
+                who = re.sub(r"\s(?:y|e|et|und)\s", " and ", who)
             add(m, ("hudoc", "search", f"{who} v. {_STATE[m['state']]}", "--limit", "10"))
     return sorted(out, key=lambda j: j.start)
 

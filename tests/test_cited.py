@@ -75,6 +75,10 @@ class Whose(unittest.TestCase):
 
     def test_a_german_range_is_no_article_bis(self) -> None:
         self.assertEqual(laws("Nach §§ 12 bis 15 BGB gilt das."), [("de/bgb", "12", ""), ("de/bgb", "15", "")])
+        for text in ("Nach §§ 12 bis § 15 BGB.", "Nach § 12 bis 15 BGB."):
+            self.assertEqual(laws(text), [("de/bgb", "12", ""), ("de/bgb", "15", "")], text)
+        self.assertEqual(laws("Nach Art. 12 bis Art. 15 DSGVO.")[0], ("32016R0679", "12", ""))
+        self.assertEqual(laws("El artículo 27 bis 1 de la LAU."), [("BOE-A-1994-26003", "27 bis", "1")], "a range goes up")
         self.assertEqual(laws("Nach Art. 12 bis 15 DSGVO. Y el artículo 12 bis.1 LAU."), [("32016R0679", "12", ""), ("32016R0679", "15", ""), ("BOE-A-1994-26003", "12 bis", "1")])
 
     def test_an_act_can_stand_before_its_article(self) -> None:
@@ -91,6 +95,23 @@ class Whose(unittest.TestCase):
         for same in ("Article 7 of the Regulation does not apply.", "El artículo 10 de la Ley también.", "El artículo 11 de la misma ley.", "Article 8 of the Act applies here.", "Article 9 too.", "§ 5 des Gesetzes gilt."):
             self.assertEqual([a for a, _, _ in laws(f"Article 6 of the GDPR applies. {same}")], ["32016R0679"] * 2, same)
         self.assertEqual(laws("L'article 1240 du Code civil et le RGPD disent cela."), [("", "1240", ""), ("32016R0679", "", "")])
+
+    def test_an_unknown_act_before_a_known_one_in_the_same_sentence(self) -> None:
+        for text, name in {"Section 21 of the Housing Act 1988, unlike the GDPR, requires two months.": "Housing Act 1988", "El artículo 5 de la Ley de Costas, en relación con la LAU, lo dice.": "Ley de Costas", "L'article 1240 du Code civil, contrairement au RGPD, le dit.": "Code civil",
+                           "El artículo 5 de la Ley de Costas y la LAU regulan eso.": "Ley de Costas", "El artículo 8 del Convenio y el artículo 9 LAU.": "Convenio", "El artículo 5 de la Ley de Costas y la nueva orden lo dicen.": "Ley de Costas"}.items():
+            found = cited.laws(text)[0]
+            self.assertEqual((found.act, found.of), (None, name), text)
+        for text, act in {"El artículo 5 de la Ley de Costas (Ley 22/1988) lo dice.": "Ley 22/1988", "El artículo 5 de la Ley de Costas, Ley 22/1988, lo dice.": "Ley 22/1988", "Section 9 of the Consumer Rights Act 2015 (ukpga/2015/15).": "",
+                          "El artículo 8 del texto refundido de la Ley de Aguas, aprobado por el Real Decreto Legislativo 1/2001, lo dice.": "Real Decreto Legislativo 1/2001"}.items():
+            found = cited.laws(text)[0]
+            self.assertEqual(found.act.number if found.act else "", act, text)
+
+    def test_a_capital_behind_the_law_is_no_other_law(self) -> None:
+        for text, act in {"Die Richtlinie 2011/83/EU (im Folgenden «die Richtlinie») gilt. Nach Art. 9 der Richtlinie Verbraucher ein Widerrufsrecht haben.": "32011L0083", "Article 6 of Regulation (EU) 2016/679 applies. Under Article 7 of the Regulation Member States shall act.": "32016R0679",
+                          "Regulation (EU) 2016/679 (the Regulation) applies. Under Article 7 of the Regulation Member States may act.": "32016R0679"}.items():
+            self.assertEqual(cited.laws(text)[-1].act.id, act, text)
+        self.assertEqual(laws("La Ley 29/1994 (en adelante, la Ley) rige. El artículo 9 de la Ley España lo aplica.")[-1], ("Ley 29/1994", "9", ""))
+        self.assertEqual(laws("La Ley 29/1994 (en adelante, la Ley) rige. El artículo 9 de la Ley Forestal lo aplica.")[-1], ("", "9", ""))
 
     def test_what_the_text_calls_an_act_that_is_not_known(self) -> None:
         for text, name in {"section 21 of the Housing Act 1988, notice": "Housing Act 1988", "L'article 1240 du Code civil s'applique.": "Code civil", "L'article L. 121-1 du Code de la consommation dit.": "Code de la consommation", "El artículo 8 del CEDH también.": "CEDH", "El artículo 5 de la Ley de Costas dice.": "Ley de Costas",
@@ -124,7 +145,9 @@ class Judgments(unittest.TestCase):
 
     def test_the_name_of_a_case_without_what_stands_before_it(self) -> None:
         for text, name in {"En la STEDH López Ribalda y Otros contra España, se dijo.": "López Ribalda v. Spain", "So ECtHR, Handyside v. the United Kingdom.": "Handyside v. the United Kingdom", "CEDH X contre le Royaume-Uni.": "X v. the United Kingdom", "In ECHR case X v. France, no.": "X v. France",
-                           "The ECtHR in M.S.S. v. Belgium and Greece.": "M.S.S. v. Belgium", "The ECtHR in A, B and C v. Ireland.": "A, B and C v. Ireland", "ECHR, De Souza v. France.": "De Souza v. France", "In La Rosa v. Italy the ECtHR.": "La Rosa v. Italy"}.items():
+                           "The ECtHR in M.S.S. v. Belgium and Greece.": "M.S.S. v. Belgium", "The ECtHR in A, B and C v. Ireland.": "A, B and C v. Ireland", "ECHR, De Souza v. France.": "De Souza v. France", "In La Rosa v. Italy the ECtHR.": "La Rosa v. Italy",
+                           "The ECtHR in Y and Z v. Germany.": "Y and Z v. Germany", "En la STEDH A, B y C contra Irlanda.": "A, B and C v. Ireland", "The ECtHR in A., B. and C. v. Ireland.": "A., B. and C. v. Ireland", "Y López contra España, del TEDH.": "López v. Spain",
+                           "The Court invalidated Privacy Shield. Faro v. Spain, says the ECtHR.": "Faro v. Spain"}.items():
             self.assertEqual([j.command[2] for j in cited.judgments(text)], [name], text)
 
     def test_each_court_is_asked_by_its_own_command(self) -> None:

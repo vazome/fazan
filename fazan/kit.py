@@ -304,7 +304,7 @@ def _spelled(word: str) -> list[str]:
         plain = (re.search(r"BOE-[A-Z]-\d{4}-\d+(?:#[\w-]+)?|(?<=CELEX:)\w+(?:\(\d+\))?", plain) or [word])[0]
     for start in (r"(?:boe|es)[:/] ?(?=BOE-)", r"(?:celex|eu)[:/ ] ?(?=\d{5}[A-Z])", r"(?:uk|gb)[:/](?=[a-z]+/\d)", r"nl[:/](?=BWBR)"):
         plain = re.sub(rf"^{start}", "", plain, flags=re.I)
-    plain = re.sub(r"^0(\d{4}[A-Z]\d{4})(?:-\d{8})?$", r"3\1", plain)  # a consolidated text: its act is what is compared on each date
+    plain = re.sub(r"^0(\d{4}[A-Z]\d{4})(?:-\d{8})?$", lambda m: f"3{m[1].upper()}", plain, flags=re.I)  # a consolidated text: its act is what is compared on each date
     number, mark, article = plain.partition("#") if plain[:4].upper() == "BOE-" else (plain, "", "")
     return [number, article] if mark and article and recognise(number) else [plain if recognise(plain) else word]
 

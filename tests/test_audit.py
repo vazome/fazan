@@ -227,6 +227,22 @@ class Provisions(Case):
         for own in ("> «Si esta fuera inferior a seis años, se prorrogará».", "«Si esta fuera inferior a seis años, se prorrogará»."):
             self.assertEqual([f.kind for f in self.find(law.replace("se prorroga.", "se prorroga:") + own)], ["wrong"], own)
 
+    def test_a_judgment_far_above_does_not_take_the_quotations_of_the_law(self) -> None:
+        self.answers["es tc text STC 182/2021"] = self.act("El Tribunal anula el impuesto sobre los faros.\n")
+        text = "En la STC 182/2021 se anuló el impuesto.\n\n{}El artículo 9.1 LAU {}:\n\n> «Si esta fuera inferior a diez años, se prorrogará.»\n"
+        for between, says in (("", "dispone literalmente"), ("Otra cosa.\n\n", "dispone"), ("", "no dice nada del faro\n\nDice así")):
+            found = self.find(text.format(between, says))
+            self.assertEqual([(f.kind, "THESE WORDS ARE NOT in" in f.why) for f in found if f.what.startswith("artículo")], [("wrong", False)], found)
+            self.assertNotIn("THESE WORDS ARE NOT in the text of this judgment", str(found))
+        for other in ("El farero me escribió:", "El contrato dice:"):
+            self.assertEqual([f.kind for f in self.find(f"El artículo 9.1 LAU fija el plazo.\n\n{other}\n\n> «Te pago cada noche del año en el faro.»\n")], ["read"], other)
+
+    def test_a_german_sentence_that_ends_with_a_number(self) -> None:
+        german = "Der Mieter hat die Kündigung nicht verstanden, und das ist auch kein Wunder. "
+        for text, claim in {"Gemäß § 573 Abs. 2 BGB gilt das für Nr. 1 und 2. Der Mieter zahlte 500 Euro für die Renovierung.": "Gemäß § 573 Abs. 2 BGB gilt das für Nr. 1 und 2.", "Nach § 573 Abs. 2 BGB gilt das am 1. und 2. Mai in der Wohnung.": "Nach § 573 Abs. 2 BGB gilt das am 1. und 2. Mai in der Wohnung.",
+                            "Das gilt für Nr. 1 und 2. Die Frist steht in § 573 Abs. 2 BGB.": "Die Frist steht in § 573 Abs. 2 BGB."}.items():
+            self.assertEqual(audit._items(german + text, {})[0][0].claim, claim)
+
     def test_two_numbers_are_not_one(self) -> None:
         for text, term in {"Según el artículo 10, 5 años dura la fianza.": "5 años", "Son 1.500 euros.": "1.500 euros", "Son 1,500.50 euros.": "1,500.50 euros", "Dura 2,5 años.": "2,5 años", "En 2019, 30 días.": "30 días"}.items():
             self.assertEqual([m[0] for m in audit._TERM.finditer(text)][-1:], [term], text)
@@ -306,12 +322,24 @@ class Union(Case):
             self.assertEqual(found.kind, "read", "not wrong, and not exact: one day is open")
             self.assertIn("LOOK FIRST: NOT READ for flight 2022-01-01: CELLAR HTTP 503", found.why)
             self.assertNotIn("not in force", str(found))
-        self.assertIn("NO PARAGRAPH 9", self.one("Article 2(9) of Regulation (EU) 2019/1 says so.", flight="20220101").why)
+        for other in ("Article 2(9) of Regulation (EU) 2019/1 says so.", "Article 9 of Regulation (EU) 2019/1 says so.", 'Article 2(1) of Regulation (EU) 2019/1 says: "Passengers shall receive EUR 100 within nine days".'):
+            found = self.one(other, flight="20220101")
+            self.assertEqual((found.kind, "CELLAR HTTP 503" in found.why), ("unchecked", True), "it can have been the law of the day that was not read")
         self.answers["eu text 32019R0001 --as-of 20220101"] = Call(code=EXIT_NOT_FOUND, error="[law] ERROR: 32019R0001 did not exist yet on 20220101")
         self.assertIn("DEPENDS ON THE DATE", self.one(words.format("\"", "\""), flight="20220101").why)
         self.assertIn("in the writer's words. NOT IN FORCE on flight 2022-01-01", self.one(words.format("", ""), flight="20220101").why)
         self.answers["eu text 32019R0001"] = Call(code=EXIT_UPSTREAM, error="[law] ERROR: CELLAR HTTP 503")
         self.assertEqual(self.one(words.format("", ""), flight="20220101").kind, "unchecked")
+
+
+    def test_words_that_a_corrigendum_replaced(self) -> None:
+        body = f"{EU}\n### CORRIGENDUM 32019R0001R(01) (2020-02-02), replaces the wording above where it says so\nOn page 3, Article 2(1):\nfor: 'within seven days',\nread: 'within nine days'.\n"
+        with contextlib.redirect_stdout(io.StringIO()):
+            write_artifact(self.dir, "corrected.md", f"# Act\n\n---\n{body}", kind="law", source_url="https://www.boe.es/x", retrieved_at="2027-01-01T00:00:00Z", version_or_as_of="x", extra={"celex": "32019R0001", "jurisdiction": "eu", "official": True, "act_status": "in_force"})
+        self.answers["eu text"] = Call([{"path": str(self.dir / "corrected.md")}])
+        found = self.one('Under Article 2(1) of Regulation (EU) 2019/1, "Passengers shall receive EUR 250 within seven days".')
+        self.assertEqual((found.kind, "A CORRIGENDUM REPLACED THESE WORDS" in found.why, "within nine days" in str(found.more)), ("wrong", True, True), found)
+        self.assertEqual(self.one('Under Article 1(2) of Regulation (EU) 2019/1, "It does not apply to trams that run on a beach".').kind, "exact")
 
 
 class OtherCountries(Case):
@@ -423,6 +451,13 @@ class Courts(Case):
             said = self.luxembourg(f"(Reference for a preliminary ruling – Lighthouses)\n\nOn those grounds the applicant asked for more.\n\n27.\n\nWords.\n\n{opens}\n1.\n{long} {verb} precluding such a fee.\n[Signatures]\n* Language of the case: Spanish.\n")
             self.assertRegex(said, rf"^It decided: Article 6 of Directive 2031/7/EU?.* \[\.\.\.\] {verb} precluding such a fee\.$")
 
+    def test_each_way_in_which_luxembourg_begins_its_ruling(self) -> None:
+        for opens in ("On those grounds, the Court (Grand Chamber) hereby:\n1.", "On those grounds,\nTHE GENERAL COURT (Ninth Chamber)\nhereby:\n1.", "On those grounds, THE COURT (Sixth Chamber), in answer to the questions of the court of Faro, hereby rules:", "En virtud de todo lo expuesto,\nEL TRIBUNAL GENERAL (Sala Novena)\ndecide:\n1)",
+                      "On those grounds,\nthe Court (Grand Chamber)\nhereby\n1.", "Par ces motifs, la Cour (troisième chambre) dit pour droit :", "Aus diesen Gründen hat der Gerichtshof (Dritte Kammer) beschlossen:", "Aus diesen Gründen hat der Gerichtshof (Dritte Kammer) für Recht erkannt:"):
+            self.assertEqual(self.luxembourg(f"Words.\n\n{opens}\nThe appeal is dismissed.\n"), "It decided: The appeal is dismissed.", opens)
+        for other in ("On those grounds, the applicant submits that the national rules are contrary to EU law and claims: the Court should annul the decision.", "En virtud de todo lo expuesto, la demandante solicita que el Tribunal declare: la nulidad."):
+            self.assertEqual(self.luxembourg(f"Words.\n\n{other}\n\nThe action is inadmissible.\n"), "", other)
+
     def test_only_what_the_court_itself_rules_is_its_ruling(self) -> None:
         for source in (self.decided, self.luxembourg, self.strasbourg):
             for other in ("The applicant asks the Court to annul it:\n\nOn those grounds the applicant claims that the Court should:\n\nannul the act.", "As we said in another case, the court ruled:\n\nthe fee is unlawful.",
@@ -484,6 +519,9 @@ class Courts(Case):
         self.assertEqual(asked("In X v. France (1 January 2028), no.", {**row("001-1", "CASE OF X v. FRANCE"), "appno": "1/29"}, {**row("001-2", "CASE OF X v. FRANCE", "2028-01-01"), "appno": "2/28"}), "001-2")
         self.assertEqual(asked("In M.S.S. v. Belgium, no.", row("001-1", "CASE OF M.S. v. BELGIUM"), row("001-2", "CASE OF M.S.S. v. BELGIUM AND GREECE")), "001-2")
         self.assertEqual(asked("In Faro v. Turkey, no.", row("001-1", "AFFAIRE FARO c. TÜRKİYE")), "001-1")
+        for text in ("En la STEDH A, B y C contra Irlanda, no.", "In A., B. and C. v. Ireland, no.", "Affaire A, B et C contre Irlande, non."):
+            self.assertEqual(asked(text, row("001-1", "CASE OF A v. IRELAND"), row("001-2", "CASE OF A, B AND C v. IRELAND")), "001-2", text)
+        self.assertEqual(asked("In Y and Z v. Germany, no.", row("001-1", "CASE OF Z v. GERMANY"), row("001-2", "CASE OF Y AND Z v. GERMANY")), "001-2")
         two = row("001-1", "CASE OF FARO v. SPAIN", "2028-01-09"), row("001-2", "CASE OF FARO v. SPAIN")
         for day in ("17/10/2029", "17 October 2029", "October 17, 2029", "17.10.2029"):
             self.assertEqual(asked(f"In Faro v. Spain ({day}), no.", *two), "001-2", day)

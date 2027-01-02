@@ -127,10 +127,21 @@ class Quoted(unittest.TestCase):
         self.assertEqual((code, "a corrigendum replaced this sentence" in out, "FOUND word for word" in out), (EXIT_BLOCKED, True, False), out)
         self.assertEqual(self.ask("The deadline shall be thirty days from receipt of the lamp")[0], EXIT_OK)
 
+    def test_a_correction_that_was_saved_in_a_file_of_its_own(self) -> None:
+        with contextlib.redirect_stdout(io.StringIO()):
+            for name, celex, body in (("eu.md", "02031L0007-20310101", "Article 1\n\nThe deadline shall be fourteen days from receipt of the lamp.\n"), ("corr.md", "32031L0007R(01)", "### CORRIGENDUM 32031L0007R(01)\n\nfor: \"fourteen days\"\n\nread: \"thirty days\"\n"),
+                                      ("other.md", "32031L0009", "Article 1\n\nThe keeper has fourteen days for it.\n")):
+                write_artifact(self.dir / "sources", name, "# Directive\n\n---\n" + body, kind="corrigendum" if "R(" in celex else "law", source_url="https://eur-lex.europa.eu/x", retrieved_at="2027-01-01T00:00:00Z", version_or_as_of="x", extra={"celex": celex, "jurisdiction": "eu", "official": True, "act_status": "in_force"})
+        code, out = self.ask("The deadline shall be fourteen days from receipt of the lamp")
+        self.assertEqual((code, "a corrigendum replaced this sentence" in out), (EXIT_BLOCKED, True), out)
+        self.assertEqual(self.ask("The keeper has fourteen days for it")[0], EXIT_OK, "the correction is of another act")
+
     def test_which_fields_of_a_json_file_are_quotations(self) -> None:
         for value, wanted in (
             ({"quote": "a b", "quote_url": "https://x", "citation": "art. 9", "quoteId": "7", "quota": "5"}, ["a b"]),
             ({"source_sentence": "a b", "sourceQuote": "c d"}, ["a b", "c d"]),
+            ({"quoteURL": "https://x", "quoteID": "Q-1", "QUOTE": "a b", "Cita": "c d"}, ["a b", "c d"]),
+            ({"quotes": [{"quoteURL": "https://x", "text": "a b"}]}, ["a b"]),
             ({"quotes": [{"article": "9", "text": "a b", "url": "https://x"}, "c d"]}, ["a b", "c d"]),
             ({"quotes": {"first": "a b", "source": "x"}}, ["a b"]),
         ):

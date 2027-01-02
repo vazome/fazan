@@ -73,6 +73,8 @@ class Orders(unittest.TestCase):
     def test_the_article_before_a_new_one_stays_as_it_is(self) -> None:
         body = HEAD + "after Article 5, the following Article is inserted:\n‘Article 5a\nBuoys\nA buoy is no lighthouse.’;"
         self.assertEqual([len(orders(body, n)) for n in ("5", "5a")], [0, 1])
+        body = HEAD + "after Article 5, the following Chapter is inserted:\n‘CHAPTER IIa\nArticle 5a\nBuoys\nA buoy is no lighthouse.’;"
+        self.assertEqual([len(orders(body, n)) for n in ("5", "5a")], [0, 1])
         self.assertEqual(len(orders(HEAD + "in Article 5, after paragraph 2, the following paragraph is inserted:\n‘2a. Count the lamps.’;")), 1)
 
     def test_a_term_in_marks_does_not_end_the_new_words(self) -> None:
@@ -80,8 +82,10 @@ class Orders(unittest.TestCase):
         self.assertEqual(one.words, ("5. This does not apply to a ‘keeper’;", "where the lamp is small, or to the Member States’ ‘pilots’."))
         two, = orders(HEAD + "in Article 5, paragraph 5 is replaced by the following:\n\"5. This does not apply to a \"keeper\";\nor to others.\";")
         self.assertEqual(len(two.words), 2)
-        for line, mark, ends in (('or to others.";', '"', True), ('to a "keeper";', '"', False), ("to a ‘keeper’;", "’", False), ("to a ‘keeper’.’;", "’", True), ("a „lamp“ or more.“", "“", True), ("the keeper’s ‘lamp’ is lit.’;", "’", True)):
-            self.assertEqual(eu_amending._closes(line, mark), ends, line)
+        three, = orders(HEAD + "in Article 5, paragraph 5 is replaced by the following:\n‘5. In this Article, ‘very long\ndefined term’;\nis a lamp of the Member States’ keepers.’;\n(2)\nArticle 6 is deleted;")
+        self.assertEqual(len(three.words), 3, "a term over two lines")
+        for line, mark, ends in (('or to others.";', '"', True), ('to a "keeper";', '"', False), ("to a ‘keeper’;", "’", False), ("to a ‘keeper’s lamp’;", "’", False), ("to a ‘keeper’.’;", "’", True), ("a „lamp“ or more.“", "“", True), ("the keeper’s ‘lamp’ is lit.’;", "’", True)):
+            self.assertEqual(eu_amending._closes(line, mark)[0], ends, line)
 
 
 class Starts(unittest.TestCase):
@@ -95,6 +99,8 @@ class Starts(unittest.TestCase):
 
     def test_a_delay_is_no_day(self) -> None:
         self.assertEqual(self.start("This Regulation shall enter into force on 1 March 2033. It shall apply from 18 months after the date of entry into force.", "20330301"), ("", ("20330301",)))
+        self.assertEqual(self.start("This Regulation shall enter into force on 1 March 2033. It shall apply from 90 days after the date of its entry into force.", "20330301")[0], "")
+        self.assertEqual(self.start("This Regulation shall enter into force on the twentieth day following its publication. It shall apply from 1 October 2033.", "20330301")[0], "20331001")
 
     def test_exceptions_leave_the_day_open_and_are_named(self) -> None:
         self.assertEqual(self.start("It shall apply from 1 October 2033. However, Article 1, point (1), shall apply from 1 January 2035.", "20330301"), ("", ("20330301", "20331001", "20350101")))
