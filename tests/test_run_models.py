@@ -46,7 +46,20 @@ class Used(unittest.TestCase):
             rows += [{"payload": {"info": {"total_token_usage": {"output_tokens": n}}}} for n in (tokens // 2, tokens)]
             (self.dir / f"rollout-{name}.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
         found = agent_logs.helpers([{"type": "thread.started", "thread_id": "a"}], self.dir)
-        self.assertEqual([t["output_tokens"] for t in found], [20, 300])
+        self.assertEqual([t["output_tokens"] for _, t in found], [20, 300])
+
+    def test_a_helper_is_priced_as_its_own_model(self):
+        """On 2 January 2027 a session of Sol whose helper ran on Luna was counted as $0.120, and it was $0.035."""
+        sessions = self.dir / "sessions"
+        sessions.mkdir()
+        use = {"input_tokens": 1_000_000, "cached_input_tokens": 0, "output_tokens": 0}
+        for name, source, model in (("a", "exec", "gpt-6.2-sol"), ("b", {"subagent": {"thread_spawn": {"parent_thread_id": "a"}}}, "gpt-6-luna")):
+            rows = [{"type": "session_meta", "payload": {"id": name, "source": source}}, {"type": "turn_context", "payload": {"model": model}}, {"type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": use}}}]
+            (sessions / f"rollout-{name}.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+        self.log({"type": "thread.started", "thread_id": "a"}, {"type": "turn.completed", "usage": use})
+        self.assertAlmostEqual(agent_logs.used("sol", self.dir)["usd"], 2 + .10)
+        self.log({"type": "thread.started", "thread_id": "a"})  # it still runs: both are counted from the logs of Codex
+        self.assertAlmostEqual(agent_logs.used("sol", self.dir)["usd"], 2 + .10)
 
     def test_a_session_that_still_runs_is_counted_from_its_log_so_far(self):
         step = {"event": "step_update", "step_update": {"usage": {"input_tokens": 1000, "cache_read_tokens": 2000, "output_tokens": 100}}}

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Fazan"
+  short_description: "Check the citations of a text, a list of laws, or answer a question of dated law"
+policy:
+  allow_implicit_invocation: false

@@ -25,7 +25,7 @@ fazan quotes "the sentence you will quote" "another one"     # whether the saved
 
 - `WRONG`: a fault, with the words of the law it shows. `DEPENDS ON THE DATE`: decide which day counts for this sentence, and take the words of that day.
 - `IN THE WRITER'S WORDS`: compare the claim with the law printed beside it, part by part: who, how much, how long, from when, on what condition, with what exception. A claim that says something else than the law is a fault. A true short form is none.
-- `EXACT`: the quotation is right. Is a condition or an exception that stands around it left out, or is the conclusion another one? Then it is a fault too.
+- `EXACT`: the quotation is right, and what the writer says outside the quotation marks need not be word for word. Is a condition or an exception that stands around it left out, or is the conclusion another one? Then it is a fault too.
 - `NOT CHECKED`: name it as not checked. Never call it right or invented.
 - The passages shown are the official text: quote from them and do not fetch them again. A judgment of another subject: say what the real one is about.
 

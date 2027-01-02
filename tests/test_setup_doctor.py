@@ -247,7 +247,7 @@ class TestHonestMessages(Home):
         for path in (root / ".agents").rglob("*"):
             with self.subTest(path=path.name):
                 self.assertFalse(path.is_symlink())
-                if path.is_file() and path.name != "icon.png":
+                if path.is_file() and path.name not in ("icon.png", "openai.yaml"):  # Codex reads that one: a name, and that only the user starts the skill
                     self.assertIn(path.suffix, {".md", ".json"})
                     self.assertNotRegex(path.read_text(encoding="utf-8"), r"uv tool install|uv run|pip install|curl -|fazan setup|install instructions")
 

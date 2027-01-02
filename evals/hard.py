@@ -52,16 +52,17 @@ REGISTER = f"""The file register.txt is a list of legal provisions that a firm k
 
 Write `answers.json` in the current folder: a JSON list with one object for each line that is not simply the same, and none for the others:
 {{"line": 7, "status": "changed, repealed or will_change", "day": "YYYY-MM-DD from which the new words apply (the first such day in that time, or the coming day)", "by": "official number of the act that changes or repeals it"}}"""
-TYPED = "/fazan "  # the side `typed`: what a person types in Claude Code. The command does the whole work on the small model of its helper
+TYPED = "fazan "  # the side `typed`: what a person types, after / in Claude Code and $ in Codex. The command gives the whole work to the small model of its helper
 DID = "\n\nUse fazan and its skills for the work. No case folder or answer.md is needed: only answers.json."
 
 
-def prompt(question: dict, side: str) -> str:
+def prompt(question: dict, side: str, model: str = "") -> str:
     """What the agent is asked. Every side but `without` has Fazan, and `typed` calls it with the command of its skill."""
     typed, fazan = side.startswith("typed"), side != "without" and not side.startswith("typed")
+    command = f"{'$' if model in CODEX else '/'}{TYPED}" if typed else ""
     if "file" in question:
-        return (TYPED if typed else "") + (LETTER if "faults" in question else REGISTER) + (DID if fazan else "")
-    return f"{TYPED if typed else ''}Answer this question from official sources. Today is {TODAY}.\n\n{question['question']}\n{TAIL}{WITH if fazan else ''}"
+        return command + (LETTER if "faults" in question else REGISTER) + (DID if fazan else "")
+    return f"{command}Answer this question from official sources. Today is {TODAY}.\n\n{question['question']}\n{TAIL}{WITH if fazan else ''}"
 
 
 def load(folder: Path) -> dict[str, dict]:
@@ -164,7 +165,7 @@ def results(out: Path, side: str, model: str, slot: str, key: str) -> list[Path]
 
 
 def run(out: Path, side: str, model: str, slot: str, question: dict, o: argparse.Namespace) -> dict:
-    text = prompt(question, side)
+    text = prompt(question, side, model)
     group, key = out / f"{side}-{model}" / slot, key_of(model, text)
     folder = group / f"{key}-{len(list(group.glob(f'{key}-*'))) + 1}"
     work = folder / "work"
@@ -214,7 +215,7 @@ def table(out: Path, questions: dict[str, dict], show: bool) -> dict[str, dict[s
     for group in sorted(p for p in out.iterdir() if re.match(r"(?:with|typed)[\w.]*-", p.name)):
         side, model = group.name.rsplit("-", 1)
         for slot, question in questions.items():
-            done = [f for f in results(out, side, model, slot, key_of(model, prompt(question, side))) if json.loads((f / "result.json").read_text())["status"] != "failed"]
+            done = [f for f in results(out, side, model, slot, key_of(model, prompt(question, side, model))) if json.loads((f / "result.json").read_text())["status"] != "failed"]
             if not done:
                 continue
             try:
@@ -298,7 +299,7 @@ def main() -> None:
         for model in o.models:
             sides = o.sides.split(",")
             dice.shuffle(sides)
-            jobs += [(side, model, slot) for side in sides if not any(json.loads((f / "result.json").read_text())["status"] != "failed" for f in results(o.out, side, model, slot, key_of(model, prompt(question, side))))]
+            jobs += [(side, model, slot) for side in sides if not any(json.loads((f / "result.json").read_text())["status"] != "failed" for f in results(o.out, side, model, slot, key_of(model, prompt(question, side, model))))]
     for who in dict.fromkeys(login(m) for m in o.models):
         print(f"{who}: {sum(login(j[1]) == who for j in jobs)} sessions to run; a session at most ${o.session_usd:g} and {o.minutes:g} minutes", flush=True)
     if not o.go:
