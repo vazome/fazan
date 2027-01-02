@@ -24,6 +24,7 @@ from fazan.stored import read_source
 TOOL = "fazan"
 Run = Callable[..., Call]
 SHOWN = 900  # characters of a paragraph of the law beside what a writer says of it
+TABLE = 900  # characters of a table that is shown whole
 NEAR = 0.55  # of the words in the same order: below this a quotation is not a changed copy of a passage
 MENTIONED = 6  # days that a text speaks of, for which an EU act is read too: each can be another consolidated text
 SAID = 420  # characters of the writer's own sentences
@@ -489,30 +490,68 @@ def _told(law: Law, c: cited.Cited) -> str:
     return f"{'art. ' if re.match(r'\d|[LRD]\*?\.?\s?\d', c.article) and not law.id.startswith('de/') else '§ ' if c.article[:1].isdigit() else ''}{c.article}{f'({c.paragraph})' if c.paragraph else ''} {law.id}".strip()
 
 
-def _beside(claim: str, lines: list[str], size: int = SHOWN) -> str:
-    """The sentences of an article that what a writer says is about: the whole of it when it is short."""
+_ONE_LETTER = r"\(?[a-zñ]{1,2}(?:\s(?:bis|ter|qu[aá]ter))?\)"
+_LETTERS = rf"(?P<letters>{_ONE_LETTER}(?:(?:\s?,\s?|\s(?:y|e|o|u|and|or|und|oder)\s){_ONE_LETTER})*)(?!\s(?:a|to|bis)\s{_ONE_LETTER})"
+_LETTER_BEHIND = re.compile(rf"(?:\d[ºª]?|\bletras?|\bBuchst\.?|\)|\bbis|\bter)[.,]?\s?{_LETTERS}|\d\.(?P<bare>[a-zñ])(?![\w)])")
+_LETTER_BEFORE = re.compile(rf"\b(?:letras?|apartados?|incisos?|supuestos?|causas?|points?|Buchst\.?)\s{_LETTERS}\s(?:del?|en el|of|des)\s(?:\w+\s)?$")
+_LISTED_ITEM = re.compile(r"\W?\(?(?:[a-zñ]{1,2}(?:\s(?:bis|ter|qu[aá]ter))?|\d{1,2}|[ivx]{1,4})\)|\W?\d{1,2}\.[ºª]|\|")
+
+
+def _letters(c: cited.Cited, claim: str = "") -> list[str]:
+    """The letters that are cited: "d" of "artículo 52.d)", "52.d" and "la letra d) del artículo 52", "b bis" of "37.3.b bis)", "f" of "Article 6(1)(f)"."""
+    words, claim = " ".join(c.words.split()), " ".join(claim.split())
+    found = [*_LETTER_BEHIND.finditer(words)][-1:] or ([m] if words in claim and (m := _LETTER_BEFORE.search(claim[: claim.index(words)])) else [])
+    return [one for m in found for one in ([m["bare"]] if m.groupdict().get("bare") else re.findall(r"([a-zñ]{1,2}(?:\s(?:bis|ter|qu[aá]ter))?)\)", m["letters"]))]
+
+
+def _of_letter(lines: list[str], letter: str) -> list[str]:
+    """The lines that begin with that letter."""
+    return [line for line in lines if re.match(rf"\W?\(?{re.escape(letter)}\)", line)]
+
+
+def _empty(line: str) -> bool:
+    """Whether a line of a list has its letter and no rule: "d) (Derogada)"."""
+    return bool(_GONE.match(re.sub(r"^\W?\(?[a-zñ ]{1,8}\)", "", line)))
+
+
+def _beside(claim: str, lines: list[str], size: int = SHOWN, letters: Iterable[str] = ()) -> str:
+    """The sentences of an article that what a writer says is about: the whole of it when it is short. The letter that is cited is always there,
+    and so is the sentence that opens a list, when a part of the list is shown: it says for whom, and from when a term runs."""
     whole = " ".join(" ".join(lines).split())
     if len(whole) <= size:
         return whole
     stems = lambda text: {cited.plain(w)[:6] for w in re.findall(r"[^\W\d_]{4,}", text)}  # noqa: E731
-    parts = [s for line in lines for s in re.split(r"(?<=[.;:])\s+(?=[A-ZÁÉÍÓÚÄÖÜ¿«(])", line) if s.strip()]
-    asked, held = stems(claim), [stems(p) for p in parts]
+    parts = [(at, s) for at, line in enumerate(lines) for s in re.split(r"(?<=[.;:])\s+(?=[A-ZÁÉÍÓÚÄÖÜ¿«(])", line) if s.strip()]
+    asked, held = stems(claim), [stems(p) for _, p in parts]
     weight = {w: 1 / sum(w in h for h in held) for w in asked if any(w in h for h in held)}
-    units = {u for _, u in _terms(claim)}
-    score = [sum(weight[w] for w in asked & h) + (0.7 if units & {u for _, u in _terms(p)} else 0) for p, h in zip(parts, held)]
-    chosen: set[int] = set()
-    left = size
-    for n in sorted(range(len(parts)), key=lambda n: -score[n]):
-        if len(parts[n]) + 4 <= left and (score[n] > 0 or not chosen):
+    claimed = _terms(claim)
+    units = {u for _, u in claimed}
+    score = [sum(weight[w] for w in asked & h) + (0.7 if units & {u for _, u in _terms(p)} else 0) + (2 if p.startswith("|") and claimed.keys() & _terms(p).keys() else 0) for (_, p), h in zip(parts, held)]
+    cited_lines = [line for letter in letters for line in _of_letter(lines, letter)[:2]][:4]
+    must = {at for at, line in enumerate(lines) if line in cited_lines}
+    chosen = _table(claim, [p for _, p in parts])
+    left = size - sum(len(parts[n][1]) + 1 for n in chosen) // 2  # a table is short lines: the sentence above it has to be read too
+    for n in sorted(range(len(parts)), key=lambda n: (parts[n][0] not in must, -score[n])):
+        if n not in chosen and len(parts[n][1]) + 4 <= left and (score[n] > 0 or not chosen or parts[n][0] in must):
             chosen.add(n)
-            left -= len(parts[n]) + 4
+            left -= len(parts[n][1]) + 4
         elif not chosen:
-            return parts[n][:size] + "..."
+            return parts[n][1][:size] + "..."
+    opening = {at: next((k for k in range(at - 1, -1, -1) if not _LISTED_ITEM.match(lines[k])), -1) for at in {parts[n][0] for n in chosen} if _LISTED_ITEM.match(lines[at])}
+    chosen |= {next(n for n in reversed(range(len(parts))) if parts[n][0] == at) for at in opening.values() if at >= 0 and lines[at].rstrip().endswith(":")}
     out, last = [], -1
     for n in sorted(chosen):
-        out += (["[...]"] if n != last + 1 else []) + [parts[n]]
+        out += (["[...]"] if n != last + 1 else []) + [parts[n][1]]
         last = n
     return " ".join([*out, *(["[...]"] if last != len(parts) - 1 else [])])
+
+
+def _table(claim: str, parts: list[str]) -> set[int]:
+    """The rows of a small table, when the claim gives a figure: which row it is about often stands in another sentence of the letter."""
+    for c in cited.laws(claim):
+        claim = claim.replace(c.words, " ")
+    rows = {n for n, p in enumerate(parts) if p.startswith("|")}
+    return rows if re.search(r"\d", claim) and 1 < len(rows) and sum(len(parts[n]) for n in rows) <= TABLE else set()
 
 
 # ---------------- one citation ----------------
@@ -706,6 +745,13 @@ def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str
         if (named := re.search(r"\b(?:Satz|S\.)\s?(\d)\b", c.words)) and all(0 < _sentences(n[c.paragraph]) < int(named[1]) for n in counts.values() if c.paragraph in n):
             there = next(n[c.paragraph] for n in counts.values() if c.paragraph in n)
             return say("wrong", f"NO SENTENCE {named[1]} in this paragraph: it has {_sentences(there)}" + (f" on {shown_days(live)}" if len(days) > 1 else ""), f"The law: \"{_beside(item.claim, there, 2 * SHOWN)}\"")
+    for letter in _letters(c, item.claim):
+        rows = {name: _of_letter(_paragraphs(w[-1].lines).get(c.paragraph, w[-1].lines), letter) for name, w in live.items()}
+        if ended := [name for name, lines in rows.items() if lines and all(map(_empty, lines))]:
+            before = next((line for w in reversed(wordings) for line in _of_letter(_paragraphs(w.lines).get(c.paragraph, w.lines), letter) if not _empty(line)), "")
+            line = rows[ended[0]][0]
+            return say("wrong", f"LETTER {letter}) IS REPEALED on {shown_days(ended)}" + (f", and not on {shown_days(n for n in live if n not in ended)}" if len(ended) < len(live) else "") + f": the article says \"{line}\" ({_since(wordings, live[ended[0]][-1], line)})",
+                       f"Claim: {item.claim[:SAID]}", f"Before that it said: \"{before[:SHOWN]}\"" if before else "", *notes)
     if item.quotes:
         told = [_quoted(q, item.claim, c, law, key, live, days, shown_days) for q in item.quotes]
         worst = next((t for kind in ("wrong", "read", "exact") for t in told if t[0] == kind))
@@ -802,7 +848,7 @@ def _with_court(found: Finding, item: _Item, law: Law, days: dict[str, str]) -> 
     if found.kind not in ("exact", "read"):
         return replace(found, more=[*found.more, *more])
     first = f"LOOK FIRST: A COURT ANNULLED OR LIMITED A PART OF THIS ARTICLE, and its words still stand in the text: read the note. {'What is quoted is ' if found.kind == 'exact' else ''}"
-    return replace(found, kind="read", why=first + found.why.removeprefix("LOOK FIRST: "), more=[*more, *([] if found.more or found.kind == "read" else [f"Claim: {item.claim[:SAID]}"]), *found.more])
+    return replace(found, kind="read", why=(first + ("" if found.why == "in the writer's words" else found.why.removeprefix("LOOK FIRST: "))).rstrip(), more=[*more, *([] if found.more or found.kind == "read" else [f"Claim: {item.claim[:SAID]}"]), *found.more])
 
 
 def _sentences(lines: list[str]) -> int:
@@ -1068,14 +1114,17 @@ def _in_own_words(item: _Item, live: dict[str, list[Wording]], wordings: list[Wo
     for name, ws in live.items():
         for w in ws:
             lines = _paragraphs(w.lines).get(item.cite.paragraph, w.lines) if item.cite.paragraph else w.lines
-            shown.setdefault(_beside(item.claim, lines), []).append(name)
+            shown.setdefault(_beside(item.claim, lines, letters=_letters(item.cite, item.claim)), []).append(name)
     terms = _terms(re.sub(r"\b\d{1,2} de \w+ de \d{4}\b|\b\d{4}-\d\d-\d\d\b", " ", item.claim))
     flags = []
+    whole = {words: _terms(" ".join(x for n in names for w in live[n] for x in w.lines)) for words, names in shown.items()}
     for words, names in shown.items():
-        there = _terms(words)
-        every = _terms(" ".join(x for n in names for w in live[n] for x in w.lines))
+        there, every = _terms(words), whole[words]
         for term, said in terms.items():
-            if term not in there and (same := [s for t, s in there.items() if t[1] == term[1]]):
+            if term not in every and (then := [n for other, ns in shown.items() if term in whole[other] for n in ns]):  # the day decides, and the figure is no mistake by itself
+                same = [s for t, s in there.items() if t[1] == term[1]]
+                flags.append(f"{said!r} is in the law on {shown_days(then)}, and not on {shown_days(names)}" + (f", which has {', '.join(map(repr, same[:4]))}" if same else ""))
+            elif term not in there and (same := [s for t, s in there.items() if t[1] == term[1]]):
                 flags.append(f"{said!r} is not in this passage, which has {', '.join(map(repr, same[:4]))}" + ("; another part of the article has it" if term in every else ""))
             elif term not in every:
                 flags.append(f"{said!r} is not in this article")

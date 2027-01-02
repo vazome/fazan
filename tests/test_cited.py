@@ -14,6 +14,15 @@ class Laws(unittest.TestCase):
         text = "El artículo 9.1 de la Ley 29/1994, de Arrendamientos Urbanos (LAU), y el art. 36.4 LAU. El artículo 1.973 del Código Civil. Art. 441.1 bis LEC. El artículo 27 bis de la Constitución Española."
         self.assertEqual(laws(text), [("Ley 29/1994", "9", "1"), ("Ley 29/1994", "36", "4"), ("BOE-A-1889-4763", "1973", ""), ("BOE-A-2000-323", "441", "1"), ("BOE-A-1978-31229", "27 bis", "")])
 
+    def test_the_same_article_again_in_one_paragraph_is_of_the_same_act(self) -> None:
+        """It was taken for the act named last, and an article of the civil code was read in the place of the one on rents."""
+        text = "El casero repara la casa (artículo 21.1 de la LAU y artículo 1554 del Código Civil). El inquilino puede repararla si es urgente (artículo 21.3)."
+        self.assertEqual(laws(text)[-1], ("BOE-A-1994-26003", "21", "3"))
+        self.assertEqual(laws(text.replace(". El inquilino", ".\n\nEl inquilino"))[-1], ("BOE-A-1889-4763", "21", "3"), "another paragraph: the act named last")
+        self.assertEqual(laws(text.replace("(artículo 21.3)", "(artículo 22.3)"))[-1], ("BOE-A-1889-4763", "22", "3"))
+        other = "Según el artículo 14 de la Constitución, todos son iguales. La Ley 39/2015, de 1 de octubre, lo repite (artículo 14.2)."
+        self.assertIn(("Ley 39/2015", "14", "2"), laws(other), "an act that is named without an article waits for its own")
+
     def test_the_act_can_stand_far_behind_its_article(self) -> None:
         text = "El artículo 102 del texto refundido de la Ley General para la Defensa de los Consumidores y Usuarios y otras leyes complementarias, aprobado por el Real Decreto Legislativo 1/2007, da catorce días."
         self.assertEqual([act for act, article, _ in laws(text) if article == "102"], ["BOE-A-2007-20555"])

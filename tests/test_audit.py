@@ -166,6 +166,65 @@ Artículo 7. Barcos.
         self.answers["boe text"] = self.act(wording("20040101", "BOE-A-2004-1", "El impuesto crece con los años de posesión de la casa.") + wording("20211110", "BOE-A-2021-2", "El impuesto crece con los años de posesión de la casa."))
         self.assertIn("COURT", self.one("Según el artículo 7 LAU, «El impuesto crece con los años de posesión de la casa».").why, "the later law says the same words")
 
+    LIST = """### a5 — Artículo 5 [vigente desde 20100101; norma BOE-A-1994-26003]
+Artículo 5. Fin del contrato.
+1. El contrato puede terminar por causas objetivas:
+a) Por ruina de la casa.
+b) Por falta de pago.
+d) Por faltas de asistencia al trabajo, aun justificadas pero intermitentes, que alcancen el veinte por ciento.
+2. El farero avisará.
+
+"""
+
+    def test_a_letter_that_was_repealed(self) -> None:
+        """The article stood, and its letter d) said "(Derogada)" behind a [...]: nobody was told."""
+        ended = self.LIST.replace("20100101; norma BOE-A-1994-26003", "20200220; norma BOE-A-2020-9").replace("d) Por faltas de asistencia al trabajo, aun justificadas pero intermitentes, que alcancen el veinte por ciento.", "d) (Derogada)")
+        self.answers["boe text"] = self.act(self.LIST + ended)
+        said = "Se le despide por faltas de asistencia (artículo 5.1.d) de la LAU)."
+        found = self.one(said, letter="20240301")
+        self.assertEqual(found.kind, "wrong", found)
+        self.assertIn("LETTER d) IS REPEALED on letter 2024-03-01, today 2027-01-01: the article says \"d) (Derogada)\" (in force since 2020-02-20, written by BOE-A-2020-9", found.why)
+        self.assertIn("Before that it said: \"d) Por faltas de asistencia", "".join(found.more))
+        for same in ("artículo 5.1.d de la LAU", "letra d) del artículo 5.1 de la LAU", "artículo 5.1, letras b) y d), de la LAU"):
+            self.assertIn("LETTER d) IS REPEALED", self.one(f"Se le despide por faltas de asistencia, según el {same}.", letter="20240301").why, same)
+        self.assertIn("LETTER d) IS REPEALED on today 2027-01-01, and not on letter 2019-03-01", self.one(said, letter="20190301").why)
+        self.assertNotIn("REPEALED", self.one("Se le despide por falta de pago (artículo 5.1.b) de la LAU).").why)
+
+    def test_which_letter_is_cited(self) -> None:
+        for words, letters in {
+            "artículo 52.d) del Estatuto de los Trabajadores": ["d"], "artículo 52.d del Estatuto de los Trabajadores": ["d"], "art. 52 d) del Estatuto de los Trabajadores": ["d"], "artículo 37.3.b bis) del Estatuto de los Trabajadores": ["b bis"],
+            "artículo 5.1, letra c) de la LAU": ["c"], "artículo 52, letras c) y d), del Estatuto de los Trabajadores": ["c", "d"], "artículo 5.1.a) y b) de la LAU": ["a", "b"], "artículo 5.1 de la LAU": [],
+            "supuesto de la letra d) del artículo 52 del Estatuto de los Trabajadores": ["d"], "apartado d) del artículo 52 del Estatuto de los Trabajadores": ["d"], "plazo (véase a) del artículo 5.1 de la LAU": [],
+        }.items():
+            text = f"Según el {words}, se paga."
+            self.assertEqual(audit._letters(cited.laws(text)[0], text), letters, words)
+        self.assertEqual(audit._letters(cited.laws("Under Article 6(1)(f) GDPR it is allowed.")[0]), ["f"])
+
+    def test_what_is_shown_of_a_long_list(self) -> None:
+        """The letter that is cited, and the sentence that opens the list: it says for whom, and from when the term runs."""
+        filler = " ".join(["Los faros de la costa norte tienen una luz blanca y los de la costa sur tienen una luz roja."] * 6)
+        lines = ["Artículo 5. Garantías.", "1. El constructor responde de los daños durante los plazos siguientes, contados desde la entrega de la obra:", f"a) Durante diez años, de los daños. {filler}", f"b) Durante tres años, del resto. {filler}", "c) Durante un año, de la pintura.", f"2. {filler}"]
+        shown = audit._beside("La pintura tiene garantía (artículo 5.1.c).", lines, 400, ["c"])
+        self.assertIn("contados desde la entrega de la obra: [...] c) Durante un año, de la pintura.", shown)
+        self.assertIn("b) Durante tres años", audit._beside("Una cosa sin palabras de la ley.", lines, 700, ["b"]), "the letter is there though it shares no word with the claim")
+
+    def test_a_small_table_is_shown_whole_beside_a_figure(self) -> None:
+        """The letter said "for that period the coefficient is 0,21", and the years stood in another sentence of it."""
+        filler = " ".join(["El periodo de los barcos que entran en el puerto se cuenta por noches completas y el coeficiente lo aprueba el puerto."] * 6)
+        lines = ["4. El coeficiente máximo es el siguiente según el periodo:", *(f"| {n} años. | 0,{n + 10} |" for n in range(1, 12)), filler]
+        self.assertIn("| 9 años. | 0,19 |", audit._beside("Para ese periodo el coeficiente máximo del artículo 107.4 es 0,21.", lines, 300))
+        self.assertNotIn("| 9 años. |", audit._beside("El coeficiente máximo lo aprueba el puerto (artículo 107.4).", lines, 300), "the number of the article is no figure")
+        self.assertIn("| 9 años. | 0,19 |", audit._beside("A los 9 años se paga menos.", [lines[0], *(f"| {n} años. | {'x' * 90} 0,{n + 10} |" for n in range(1, 12)), filler], 300).replace("x" * 90 + " ", ""), "of a large table the row with the same term")
+
+    def test_a_figure_that_was_right_on_the_day_of_the_case(self) -> None:
+        """"Twenty days" was the law then and is thirty now: the line said only that it is not in "this passage"."""
+        wording = lambda day, act, days: f"### a5 — Artículo 5 [vigente desde {day}; norma {act}]\nArtículo 5. Recurso.\n1. El recurso se resuelve en el plazo de {days} días.\n2. El farero avisará.\n\n"  # noqa: E731
+        self.answers["boe text"] = self.act(wording("20100101", "BOE-A-1994-26003", "veinte") + wording("20240320", "BOE-A-2023-9", "treinta"))
+        why = lambda days: self.one(f"El recurso se resuelve en {days} días según el artículo 5.1 de la LAU.", hechos="20240202").why  # noqa: E731
+        self.assertEqual(why("veinte"), "LOOK FIRST: 'veinte días' is in the law on hechos 2024-02-02, and not on today 2027-01-01, which has 'treinta días'")
+        self.assertEqual(why("treinta"), "LOOK FIRST: 'treinta días' is in the law on today 2027-01-01, and not on hechos 2024-02-02, which has 'veinte días'")
+        self.assertIn("'cuarenta días' is not in this passage, which has 'veinte días'", why("cuarenta"))
+
     def test_a_quotation_from_a_law_that_had_ended(self) -> None:
         """Every citation was "exact" on a day long after the end of the law, with one line at the top of the report."""
         right, said = "Según el artículo 9.1 LAU, «Si esta fuera inferior a cinco años, se prorrogará».", "El contrato dura al menos 5 años (artículo 9.1 LAU)."
