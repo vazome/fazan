@@ -28,6 +28,7 @@ NEAR = 0.55  # of the words in the same order: below this a quotation is not a c
 MENTIONED = 6  # days that a text speaks of, for which an EU act is read too: each can be another consolidated text
 SAID = 420  # characters of the writer's own sentences
 AROUND = 480  # characters of the law around an exact quotation
+SURELY_NEAR = 0.75  # share of the words, for a quotation that can be one of a contract
 RULED = 1200  # characters of what a court decided
 ELSEWHERE = 330  # characters of a sentence that limits the rule and stands at another place of the act
 
@@ -449,7 +450,7 @@ def _paragraphs(lines: list[str]) -> _Paragraphs:
 
 
 def _told(law: Law, c: cited.Cited) -> str:
-    return f"{'art. ' if re.match(r'[\dLRD]', c.article) and not law.id.startswith('de/') else '§ ' if c.article[:1].isdigit() else ''}{c.article}{f'({c.paragraph})' if c.paragraph else ''} {law.id}".strip()
+    return f"{'art. ' if re.match(r'\d|[LRD]\*?\.?\s?\d', c.article) and not law.id.startswith('de/') else '§ ' if c.article[:1].isdigit() else ''}{c.article}{f'({c.paragraph})' if c.paragraph else ''} {law.id}".strip()
 
 
 def _beside(claim: str, lines: list[str], size: int = SHOWN) -> str:
@@ -488,6 +489,7 @@ class _Item:
     quotes: list[str]
     claim: str  # the writer's sentence without its quotations
     after: list[str] = field(default_factory=list)  # the sentences that follow it, up to the next citation or the end of the paragraph
+    other: bool = False  # the sentence speaks of a contract, a letter or such, whose words these can be
     key: str = ""  # of the article in Law.articles, where the text names the act alone and the words told which article it is
 
 
@@ -505,13 +507,31 @@ _SAYS_THE_LAW = re.compile(r"\b(?:dice|dispone|establece|señala|prevé|reza|pre
 _ANOTHER_TEXT = re.compile(r"\b(?:contrat\w*|cl[aá]usula|carta|correo|e-?mail|mensaje|escrito|escribi\w*|respuesta|factura|contract|clause|letter|message|wrote|notice|Vertrag\w*|Klausel|Schreiben|Brief|Nachricht|schrieb|lettre|courriel|écrit)\b", re.I)
 
 
+_LISTED = re.compile(r"\s*(?:\(?(?:\d{1,2}|[a-z]{1,3})[.)ºª]|[-*•–])\s")
+# "(en adelante, «la Ley de Arrendamientos»)" gives a name, and quotes nothing.
+_NAMES_IT = re.compile(r"(?:en (?:adelante|lo sucesivo)|hereinafter|hereafter|im folgenden|nachfolgend|ci-après)\b[^\n.;]{0,25}$", re.I)
+
+
+def _intro(text: str, low: int) -> tuple[int, int] | None:
+    """Where the paragraph stands that leads a list: it ends with a colon, and only points of the list are between."""
+    while low > 0:
+        start = text.rfind("\n\n", 0, low)
+        one = text[start + 2 if start >= 0 else 0 : low]
+        if one.rstrip().endswith(":"):
+            return max(start, 0), low
+        if not _LISTED.match(one):
+            return None
+        low = start
+    return None
+
+
 def _items(text: str, known: dict[str, str], courts: Iterable[cited.Judgment] = ()) -> tuple[list[_Item], list[cited.Act], dict[int, list[str]]]:
     """Each provision cited, with the quotations and the sentence that belong to it, and each quotation under an act whose article is not named; the acts
     named with neither; and the quotations that stand behind a judgment: where it begins -> the words."""
     found = cited.laws(text, known)
     alone = [c.act for c in found if not c.article and c.act]
     cites = [c for c in found if c.article]
-    spans = [(a, b, words) for a, b, words, short in quotes._read_quotes(text) if not short or len(words.split()) > 3]
+    spans = [(a, a + len(text[a:b].rstrip("\n")), words) for a, b, words, short in quotes._read_quotes(text) if (not short or len(words.split()) > 3) and not _NAMES_IT.search(text[max(0, a - 60) : a])]
     marked = text
     for a, b, _ in spans:
         marked = marked[:a] + re.sub(r"[^\n]", "\0", marked[a:b]) + marked[b:]
@@ -520,31 +540,49 @@ def _items(text: str, known: dict[str, str], courts: Iterable[cited.Judgment] = 
     loose: list[_Item] = []
     held: dict[int, list[str]] = {}
     ruled: dict[int, list[str]] = {}
+    german = language(text) == "DEU"
+    full_stop = re.compile(r"(?<!\d)[.;!?]\s+|[;!?]\s+" if german else r"[.;!?]\s+")  # "am 10. Mai" goes on
+    free = [x for x in named if not any(c.act and c.act.start == x.start for c in outside)]
     for a, b, words in spans:
         low, high = text.rfind("\n\n", 0, a), text.find("\n\n", b)
-        near = [n for n, c in enumerate(outside) if low <= c.start and (high < 0 or c.start < high)]
+        begins = max([m.end() for m in full_stop.finditer(marked[:a])] + [low + 2 if low >= 0 else 0])
+        ends = b + m.end() if (m := re.search(r"[.;!?](?=\s|$)|\n\n", marked[b:])) else len(text)
+        here = lambda x: begins <= x.start < ends  # noqa: E731  # in the sentence of the quotation
+        beside = lambda x: (not here(x), a - x.end if x.end <= a else x.start - b + 15 if x.start >= b else 0)  # noqa: E731
+        within = lambda x: low <= x.start and (high < 0 or x.start < high)  # noqa: E731
+        near = [n for n, c in enumerate(outside) if within(c)]
         above = low
         while above > 0 and not re.search(r"[^\W\d_]{2}", marked[above:a]):  # set off in a paragraph of its own, it belongs to the one above
             above = text.rfind("\n\n", 0, above)
         if above < low and not near:
             near = [n for n, c in enumerate(outside) if above <= c.start < a][-1:]
         court = max((j for j in courts if above <= j.start and j.end <= a), key=lambda j: j.start, default=None)
-        if not near and not court and _SAYS_THE_LAW.search(intro := marked[max(above, 0) : a]) and not _ANOTHER_TEXT.search(intro):  # "Dice así:"
-            near = [n for n, c in enumerate(outside) if c.start < a][-1:]
-            court = max((j for j in courts if j.end <= a), key=lambda j: j.start, default=None)
-        if court and not any(court.start < outside[n].start < a for n in near):
+        acts = [x for x in free if within(x) or above <= x.start < a]
+        if not near and (behind := next((j for j in courts if b <= j.start and re.fullmatch(r"[\s(,;–—-]*", marked[b : j.start])), None)):  # "«...» (STC 999/2019)"
+            court, acts = behind, []
+        if near and (closer := [x for x in acts if here(x)]) and not any(here(outside[n]) for n in near):  # a law in this sentence, and the article in another one
+            near, acts = [], closer
+        intro = marked[max(above, 0) : a]
+        if not near and not court and not acts:
+            listed = _intro(marked, low) if _LISTED.match(marked[low + 2 if low >= 0 else 0 : a]) else None
+            if listed:  # "b) Registro: «...»" under "Dos reglas de la Ley 29/1994:"
+                near = [n for n, c in enumerate(outside) if listed[0] <= c.start < listed[1]][-1:]
+                acts = [x for x in free if listed[0] <= x.start < listed[1]]
+            elif _SAYS_THE_LAW.search(intro) and not _ANOTHER_TEXT.search(intro):  # "Dice así:"
+                near = [n for n, c in enumerate(outside) if c.start < a][-1:]
+                court = max((j for j in courts if j.end <= a), key=lambda j: j.start, default=None)
+                acts = [x for x in free if x.end <= a and all(x.start > outside[n].start for n in near) and not (court and court.start > x.start)][-1:]
+                near, court = ([], None) if acts else (near, court)
+        if court and not any(court.start < outside[n].start < a for n in near) and not any(court.start < x.start < a for x in acts):
             ruled.setdefault(court.start, []).append(words)
             continue
         if near:
-            best = min(near, key=lambda n: (a - outside[n].end if outside[n].end <= a else outside[n].start - b + 15 if outside[n].start >= b else 0))
+            best = min(near, key=lambda n: beside(outside[n])[1])
             held.setdefault(best, []).append(words)
-        elif acts := [x for x in named if above <= x.start and (x.end <= a or b <= x.start and (high < 0 or x.start < high))]:
-            act = min(acts, key=lambda x: a - x.end if x.end <= a else x.start - b + 15)
-            begins = max([m.end() for m in re.finditer(r"[.;!?]\s+", marked[:a])] + [low + 2 if low >= 0 else 0])
-            ends = re.compile(r"[.;!?](?=\s|$)|\n\n|$").search(marked, b)
-            loose.append(_Item(cited.Cited(a, b, act.words, act), _place(text, a), [words], " ".join(re.sub(r"\0+", " ... ", marked[begins : ends.end() if ends else b]).split())))
+        elif acts:
+            act = min(acts, key=beside)
+            loose.append(_Item(cited.Cited(a, b, act.words, act), _place(text, a), [words], " ".join(re.sub(r"\0+", " ... ", marked[begins:ends]).split()), other=bool(_ANOTHER_TEXT.search(marked[begins:a]))))
     items = []
-    german = language(text) == "DEU"
     ordinal = re.compile(r"\b\d{1,2}\.\s*$" if german else r"(?!)")  # "des 25. Lebensjahres" is no end of a sentence
     goes_on = re.compile(rf"\b(?:arts?|n[úu]m|Abs|Nr|No|Art|ss?|Sr|Sra|D|Dr|Mr|Mrs|S|pp?|apdo)\.\s*$|{ordinal.pattern}", re.I)
     # "für Nr. 1 und 2. Der Mieter zahlte": here the full stop ends the sentence. "am 1. und 2. Mai" goes on.
@@ -751,25 +789,45 @@ def _by_its_words(item: _Item, law: Law | None, days: dict[str, str]) -> _Item |
         return "QUOTED WITHOUT AN ARTICLE, and this law is read here one article at a time: name the article, or compare the words yourself"
     if law.unread and not law.articles:
         return f"{law.id} could not be read: {law.unread.partition('ERROR: ')[2] or law.unread}"[:400]
-    live = {key: [w for day in days.values() for w in _on(ws, day) if not w.over(day)] for key, ws in law.articles.items()}
-    holds = [key for key, ws in live.items() if any(_holds(w.text, quote) for w in ws)] or [key for key, ws in law.articles.items() if any(_holds(w.text, quote) for w in ws)]
-    near = None if holds else _nearest(quote, ((key, w) for key, ws in live.items() for w in ws)) or _nearest(quote, ((key, w) for key, ws in law.articles.items() for w in ws))
-    if not holds and not near:
-        return f"THESE WORDS STAND IN NO WORDING of this law, of today or of any day, and nothing in it is near them: \"{quote[:120]}\". Say where they come from"
-    key = holds[0] if holds else near[1]
+    rules = {key: ws for key, ws in law.articles.items() if not _NO_RULE.match(key.partition("\t")[2] or key)}
+    live = {key: [w for day in days.values() for w in _on(ws, day) if not w.over(day)] for key, ws in rules.items()}
+    often = {key: sum(any(_holds(w.text, quote) for w in _on(ws, day) if not w.over(day)) for day in days.values()) for key, ws in rules.items() if any(_holds(w.text, quote) for w in ws)}
+    if not often and any(_holds(w.text, quote) for key, ws in law.articles.items() if key not in rules for w in ws):
+        return f"THESE WORDS STAND IN THE PREAMBLE of this law, which gives its reasons and is no rule. It is not changed when an article changes: \"{quote[:120]}\""
+    near = None if often else _nearest(quote, ((key, w) for key, ws in live.items() for w in ws)) or _nearest(quote, ((key, w) for key, ws in rules.items() for w in ws))
+    if item.other and near and near[0] < SURELY_NEAR:
+        near = None
+    if not often and not near:
+        return "" if item.other else f"THESE WORDS STAND IN NO WORDING of this law, of today or of any day, and nothing in it is near them: \"{quote[:120]}\". Say where they come from"
+    key = max(often, key=lambda key: often[key]) if often else near[1]
     title = key.partition("\t")[2] or key
     return replace(item, key=key, cite=replace(item.cite, article=_ARTICLE_WORD.sub("", title)))
 
 
-def _ended(wordings: list[Wording], quote: str) -> str:
-    """Until when the words were the law, and the act that changed them."""
-    last = max((n for n, w in enumerate(wordings) if _holds(w.text, quote)), default=None)
-    if last is None:
-        return ""
-    after = next((w for w in wordings[last + 1 :] if w.begins > wordings[last].begins), None)
-    if after:
-        return f" until {_iso_date(after.begins)}" + (f", when {after.by} changed them" if after.by else "")
-    return f" until {_iso_date(wordings[last]._ends()[-1])}, when the article was removed" if wordings[last]._ends() else ""
+_NO_RULE = re.compile(r"(?:pre[áa]mbulo|pr|exposici[óo]n|firma|fi|nota\w*|recitals?|t[íi]tulo|cap[íi]tulo|secci[óo]n|libro)\b", re.I)
+
+
+def _spells(wordings: list[Wording], quote: str) -> list[tuple[str, str]]:
+    """(from, until) of each time in which the words were the law: words can leave it and come back. "until" is empty for today's."""
+    ruled = [w for n, w in enumerate(wordings) if not (n + 1 < len(wordings) and w.begins == wordings[n + 1].begins and not w.undated)]  # replaced on its first day
+    out: list[tuple[str, str]] = []
+    begun: Wording | None = None
+    for n, w in enumerate(ruled):
+        there = _holds(w.text, quote)
+        if there and not begun:
+            begun = w
+        elif begun and not there:
+            when = f"a change published on {_iso_date(w.begins)}, whose first day the BOE does not give" if w.undated else _iso_date(w.begins)
+            out.append((_iso_date(begun.begins), f"until {when}" + (f", when {w.by} changed them" if w.by and not w.undated else f" ({w.by})" if w.by else "")))
+            begun = None
+    if begun:
+        ends = ruled[-1]._ends()
+        out.append((_iso_date(begun.begins), "" if not ends else f"until {_iso_date(ends[0])}, when the article was removed" if len(ends) == 1 else f"until the article was removed, between {_iso_date(ends[0])} and {_iso_date(ends[-1])}"))
+    return out
+
+
+def _told_spells(spells: list[tuple[str, str]]) -> str:
+    return ", and ".join(f"from {begins} {until}" if until else f"since {begins}" for begins, until in spells)
 
 
 def _quoted(quote: str, claim: str, c: cited.Cited, law: Law, key: str, live: dict[str, list[Wording]], days: dict[str, str], shown_days: Callable[[Iterable[str]], str]) -> tuple[str, str, list[str]]:
@@ -800,13 +858,17 @@ def _quoted(quote: str, claim: str, c: cited.Cited, law: Law, key: str, live: di
         bad = [name for name in days if name not in good]
         other = next((live[n][-1] for n in bad if n in live), None)
         near = _nearest(quote, [(key, other)]) if other else None
-        return "wrong", f"DEPENDS ON THE DATE: \"{cut}\" is the law on {shown_days(good)} ({_since(law.articles[key], has[good[0]], quote)}{"; the law" * bool(ended := _ended(law.articles[key], quote))}{ended}), and not on {shown_days(bad)}", [
+        spells = _spells(law.articles[key], quote) if law.dated else []
+        told = _told_spells(spells) if len(spells) > 1 else _since(law.articles[key], has[good[0]], quote) + (f"; the law {spells[0][1]}" if spells and spells[0][1] else "")
+        return "wrong", f"DEPENDS ON THE DATE: \"{cut}\" is the law on {shown_days(good)} ({told}), and not on {shown_days(bad)}", [
             f"On {shown_days([bad[0]])} ({_since(law.articles[key], other, near[4])}): \"{near[4]}\"" if near else f"On {shown_days([bad[0]])} it said: \"{_beside(quote, other.lines, 400)}\"" if other else "On that day the article was not in force"]
     past = [w for w in law.articles[key] if _holds(w.text, quote)]
     now = next(iter(live.values()))[-1]
     if past:
         near = _nearest(quote, [(key, now)])
-        return "wrong", f"WORDS OF ANOTHER DATE: \"{cut}\" was the law from {_iso_date(past[0].begins)}{_ended(law.articles[key], quote)}, not on {shown_days(days)}", [
+        spells = _spells(law.articles[key], quote)
+        said = f"was the law {_told_spells(spells)}" if past[0].begins and spells else f"stood in a wording of {_iso_date(past[0].begins)} that another one of the same day replaced" if past[0].begins else f"was the law on {', '.join(map(_iso_date, past[0].days))}"
+        return "wrong", f"WORDS OF ANOTHER DATE: \"{cut}\" {said}, not on {shown_days(days)}", [
             f"The law on {shown_days(list(live)[:1])} ({_since(law.articles[key], now, near[4] if near else now.text)}): \"{near[4] if near else _beside(quote, now.lines, 400)}\""]
     if law.whole:
         others = [(name, w) for name, ws in law.articles.items() if name != key for day in days.values() for w in _on(ws, day)]
@@ -1113,10 +1175,15 @@ def audit(text: str, days: dict[str, str], folder: Path, run: Run, known: dict[s
             else:
                 if not item.cite.article:
                     found = _by_its_words(item, laws.get(number), days)
+                    if not found:  # words of a contract or a letter
+                        findings.append((act.start, Finding("named", _place(text, act.start), act.words, f"named without an article, so nothing of it was compared ({number})")))
+                        continue
                     if isinstance(found, str):
                         findings.append((item.cite.start, Finding("unchecked", item.place, f"{item.cite.words[:110]} [{number}]", found)))
                         continue
                     told = _limits(found, laws[number], _older(found, laws[number], _check(found, laws[number], days), days["today"], mentioned), days)
+                    if item.other and "NOT WORD FOR WORD" in told.why:
+                        told = replace(told, kind="read", why=f"LOOK FIRST: ARE THESE WORDS OF THE LAW, or of the other text that the sentence names? If of the law: {told.why}", more=[f"Text: {item.claim[:SAID]}", *told.more])
                     findings.append((item.cite.start, replace(told, why=f"{told.why}. The text names no article: this is {found.key.partition(chr(9))[2] or found.key}")))
                     continue
                 findings.append((item.cite.start, _limits(item, laws[number], _older(item, laws[number], _check(item, laws[number], days), days["today"], mentioned), days)))

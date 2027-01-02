@@ -103,6 +103,11 @@ class Case(unittest.TestCase):
     def find(self, text: str, known: dict[str, str] | None = None, **days: str) -> list[audit.Finding]:
         return audit.audit(text, {**days, **DAYS}, self.dir, self.run_law, known)
 
+    def act(self, body: str) -> Call:
+        with contextlib.redirect_stdout(io.StringIO()):
+            write_artifact(self.dir, "act.md", f"# Ley\n\n---\n\n{body}", kind="law", source_url="https://www.boe.es/x", retrieved_at="2027-01-01T00:00:00Z", version_or_as_of="x", extra={"id": "BOE-A-1994-26003", "jurisdiction": "es", "official": True, "act_status": "in_force"})
+        return Call([{"path": str(self.dir / "act.md")}])
+
     def one(self, text: str, **days: str) -> audit.Finding:
         found = self.find(text, **days)
         self.assertEqual(len(found), 1, found)
@@ -206,10 +211,71 @@ class WithoutAnArticle(Case):
         self.assertIn("QUOTED WITHOUT AN ARTICLE", found.why)
         self.assertEqual(self.asked, [])
 
+    LAU = "Ley 29/1994, de Arrendamientos Urbanos"
+
+    def kinds(self, text: str, **days: str) -> list[tuple[str, str]]:
+        return [(f.what, f.kind) for f in self.find(text.replace("LAU!", self.LAU), **days)]
+
+    def test_the_law_of_the_sentence_goes_before_an_earlier_article(self) -> None:
+        """"Dice" took the quotation to the last article above, and the exact one there became wrong."""
+        exact = ("Ley 29/1994 [art. 9 BOE-A-1994-26003]", "exact")
+        self.assertIn(exact, self.kinds("El artículo 10 LAU regula la fianza.\n\nLa LAU! dice: «El plazo comienza el día de la entrega»."))
+        self.assertIn(exact, self.kinds("El artículo 10 LAU regula la fianza. Sin embargo, la LAU! dispone: «El plazo comienza el día de la entrega»."))
+        self.assertIn(("artículo 9 LAU [art. 9 BOE-A-1994-26003]", "exact"), self.kinds("La LAU! lo regula. El artículo 9 LAU dice: «El plazo comienza el día de la entrega»."))
+        self.assertIn(("Reglamento (UE) 2019/1 [art. 1 32019R0001]", "exact"), self.kinds("No se trata de la LAU!. «This Regulation gives passengers of trams a right to be told of delays», dice el Reglamento (UE) 2019/1."))
+
+    def test_it_says_so_in_the_next_paragraph(self) -> None:
+        for text in ("La LAU! regula los contratos.\n\nDice así:\n\n> El plazo comienza el día de la entrega.\n\nEl artículo 10 LAU regula la fianza.",
+                     "Dos reglas de la LAU!:\n\na) Fianza del inquilino: «La fianza será de una mensualidad de renta»\n\nb) Cómputo del plazo: «El plazo comienza el día de la entrega»"):
+            self.assertIn(("Ley 29/1994 [art. 9 BOE-A-1994-26003]", "exact"), self.kinds(text), text)
+
+    def test_words_of_a_contract_or_a_judgment_are_not_called_a_wrong_quotation_of_the_law(self) -> None:
+        self.assertEqual(self.kinds("En nuestro contrato, sujeto a la LAU!, la cláusula tercera dice: «El faro se pinta de blanco cada primavera por la tarde»."), [("Ley 29/1994", "named")])
+        found = self.one(f"En el contrato, sujeto a la {self.LAU}, se dice: «La fianza será de dos mensualidades de renta, salvo pacto de las partes sobre garantías adicionales».")
+        self.assertEqual(found.kind, "read")
+        self.assertIn("ARE THESE WORDS OF THE LAW", found.why)
+        self.answers["es tc"] = Call([], code=EXIT_NOT_FOUND, error="[law] ERROR: the Constitutional Court has no decision STC 999/2019")
+        self.assertEqual([what for what, _ in self.kinds("En el ámbito de la LAU!, «el recurso deberá resolverse con imparcialidad en tres días» (STC 999/2019).") if "29/1994" not in what], ["STC 999/2019"])
+        self.assertEqual(self.kinds("Se aplica la LAU! (en adelante, «la Ley de Viviendas Especiales»)."), [("Ley 29/1994", "named")])
+
+    def test_the_preamble_is_no_rule(self) -> None:
+        """It keeps the first words of the law for ever, and so an old rule was exact for today."""
+        self.answers["boe text"] = self.act("### preambulo [vigente desde 19950101; norma BOE-A-1994-26003]\nEl plazo mínimo de los contratos será de cinco años de duración.\n\n"
+                                            "### a1 — Artículo 1 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 1. El plazo mínimo de los contratos será de cinco años de duración.\n\n"
+                                            "### a1 — Artículo 1 [vigente desde 20130606; norma BOE-A-2013-7]\nArtículo 1. El plazo mínimo de los contratos será de tres años de duración.\n\n"
+                                            "### a2 — Artículo 2 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 2. Gatos.\n")
+        found = self.one(f"La {self.LAU} dice: «El plazo mínimo de los contratos será de cinco años de duración».")
+        self.assertEqual(found.kind, "wrong")
+        self.assertIn("was the law from 1995-01-01 until 2013-06-06, when BOE-A-2013-7 changed them, not on today", found.why)
+        self.answers["boe text"] = self.act("### preambulo [vigente desde 19950101; norma BOE-A-1994-26003]\nEl plazo mínimo de los contratos será de cinco años de duración.\n\n### a2 — Artículo 2 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 2. Gatos.\n")
+        found = self.one(f"La {self.LAU} dice: «El plazo mínimo de los contratos será de cinco años de duración».")
+        self.assertEqual((found.kind, "IN THE PREAMBLE" in found.why), ("unchecked", True))
+
+    def test_words_that_left_the_law_and_came_back(self) -> None:
+        def wording(day: str, years: str, mark: str = "") -> str:
+            return f"### a1 — Artículo 1 [{mark}vigente desde {day}; norma BOE-A-{day[:4]}-1]\nArtículo 1. El contrato durará como mínimo {years} años en todo caso.\n\n"
+
+        quote = f"La {self.LAU} dice: «El contrato durará como mínimo cinco años en todo caso»."
+        self.answers["boe text"] = self.act(wording("19950101", "cinco") + wording("20130606", "tres") + wording("20190306", "cinco") + wording("20240101", "siete"))
+        both = "from 1995-01-01 until 2013-06-06, when BOE-A-2013-1 changed them, and from 2019-03-06 until 2024-01-01, when BOE-A-2024-1 changed them"
+        self.assertIn(f"was the law {both}, not on signed 2015-01-01, today 2027-01-01", self.one(quote, signed="20150101").why)
+        self.assertIn(f"is the law on signed 2010-01-01 ({both}), and not on today", self.one(quote, signed="20100101").why)
+        self.answers["boe text"] = self.act(wording("20200101", "cinco") + wording("20200101", "tres"))
+        self.assertIn("stood in a wording of 2020-01-01 that another one of the same day replaced", self.one(quote).why)
+        self.answers["boe text"] = self.act(wording("19950101", "cinco", "REMOVED between 20130605 and 20130701, NOT IN FORCE; "))
+        self.assertIn("until the article was removed, between 2013-06-05 and 2013-07-01), and not on today", self.one(quote, signed="20100101").why)
+
+    def test_of_two_articles_with_the_words_the_one_that_has_them_on_every_day(self) -> None:
+        self.answers["boe text"] = self.act("### a1 — Artículo 1 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 1. El plazo será de treinta días naturales.\n\n### a1 — Artículo 1 [vigente desde 20200101; norma BOE-A-2019-9]\nArtículo 1. No hay plazo.\n\n"
+                                            "### a2 — Artículo 2 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 2. El plazo será de treinta días naturales.\n")
+        found = self.one(f"La {self.LAU} dice: «El plazo será de treinta días naturales».", signed="20100101")
+        self.assertEqual((found.kind, found.what), ("exact", "Ley 29/1994 [art. 2 BOE-A-1994-26003]"))
+
     def test_the_number_given_for_a_name_decides_between_two_laws(self) -> None:
         """The report asked for it, and then did not take it."""
-        [found] = self.find("La Ley 29/1994 dice: «El plazo comienza el día de la entrega».", {"Ley 29/1994": "BOE-A-1994-5"})
-        self.assertEqual(found.what, "Ley 29/1994 [art. 9 BOE-A-1994-5]")
+        for name in ("Ley 29/1994", "Ley 29/94", "Ley 29/1994, de Montes"):
+            [found] = self.find("La Ley 29/1994 dice: «El plazo comienza el día de la entrega».", {name: "BOE-A-1994-5"})
+            self.assertEqual(found.what, "Ley 29/1994 [art. 9 BOE-A-1994-5]")
         self.assertFalse([asked for asked in self.asked if asked[:2] == ["boe", "search"]])
 
 
@@ -243,11 +309,6 @@ class Provisions(Case):
         self.assertEqual(found.kind, "read")
         self.assertEqual(found.why, "in the writer's words. NOT IN FORCE on signed 2019-02-10: its first wording starts on 2020-01-01")
         self.assertNotIn("NOT IN FORCE", self.one("El aviso se da por escrito (artículo 14 LAU).", signed="20200210").why)
-
-    def act(self, body: str) -> Call:
-        with contextlib.redirect_stdout(io.StringIO()):
-            write_artifact(self.dir, "act.md", f"# Ley\n\n---\n\n{body}", kind="law", source_url="https://www.boe.es/x", retrieved_at="2027-01-01T00:00:00Z", version_or_as_of="x", extra={"id": "BOE-A-1994-26003", "jurisdiction": "es", "official": True, "act_status": "in_force"})
-        return Call([{"path": str(self.dir / "act.md")}])
 
     def test_two_articles_with_one_number(self) -> None:
         """A decree and the regulation that it approves each have an article 4."""
