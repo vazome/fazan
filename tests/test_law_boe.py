@@ -484,6 +484,12 @@ class TestBoeInForce(unittest.TestCase):
             (f"Se modifica {ref}", "Esta modificación surte efectos desde el 1 de enero de 2025, según establece la disposición final 4 de la citada Ley."),
             (f"Se modifica {ref}", "Téngase en cuenta que esta modificación será de aplicación para los ejercicios que se inicien a partir del 1 de enero de 2025."),
             (f"Se modifica {ref}", "La modificación del apartado 1 entra en vigor el 1 de enero de 2025, según la disposición final 4."),
+            (f"Se modifica {ref}", "El apartado 1 se aplicará a partir del 1 de enero de 2025, según establece la disposición final 8 de la citada Ley."),
+            (f"Se modifica {ref}", "Téngase en cuenta que las previsiones sobre el registro entrarán en vigor el 1 de enero de 2025."),
+            (f"Se modifica {ref}", "Aplicable a los periodos de liquidación que se inicien desde el 1 de enero de 2025, según la disposición final 5."),
+            (f"Se modifica {ref}", "Esta modificación tiene efectos respecto de las cuotas devengadas desde el 1 de enero de 2025."),
+            (f"Se modifica {ref}", "Esta actualización entra en vigor el 22 de diciembre de 2024, salvo el apartado 1, que lo hará el 1 de enero de 2025."),
+            (f"Se modifica {ref}", "Téngase en cuenta que hasta el día 1 de enero de 2025 continuará siendo de aplicación lo previsto en la redacción anterior."),
         ):
             xml = _boe_xml("<bloque id='a29'>" + old + self._noted("20241222", "Al 20 por ciento.", *notes) + "</bloque>")
             body, counts = boe._extract_boe_xml(xml, as_of="20241227")
@@ -504,6 +510,9 @@ class TestBoeInForce(unittest.TestCase):
             (ours, "Redacción anterior:", "Esta modificación surte efectos desde el 1 de enero de 2025."),
             (ours, '"2. Los tipos del apartado 1 surten efectos desde el 1 de enero de 2025."'),
             ("Se deja sin efecto la modificación por Resolución de 1 de enero de 2025. Ref. BOE-A-2024-7",),
+            (ours, "Esta modificación tiene efectos para los gastos hechos entre el 22 de diciembre de 2024 y el 1 de enero de 2025."),
+            (ours, "Esta modificación tiene efectos hasta el 1 de enero de 2025."),  # the end of a measure, and not its start
+            (ours, "Téngase en cuenta que queda suspendida la aplicación de este artículo desde el 1 de enero de 2025."),  # the words stay the law: the note tells it
             (ours.replace("2024-7#", "2024-71#"), "Esta modificación surte efectos desde el 1 de enero de 2025."),
         ):
             body, counts = boe._extract_boe_xml(_boe_xml("<bloque id='a29'>" + old + self._noted("20241222", "Al 20 por ciento.", *notes) + "</bloque>"), as_of="20241227")
@@ -535,6 +544,16 @@ class TestBoeInForce(unittest.TestCase):
         self.assertEqual((body.count("Al 25."), body.count("Al 20."), body.count("CHECK"), counts["undated"]), (1, 2, 3, 1))
         body, counts = boe._extract_boe_xml(xml, as_of="20250101")
         self.assertEqual(("dos meses" in body, "Al 25." in body, "CHECK" in body), (True, False, False))
+
+    def test_a_wording_without_a_day_hides_no_other(self) -> None:
+        """BOE gave a wording of 2015 no day, and the next one names a part with effect since 2015: that one was not shown."""
+        old, undated = _version("20100101", "Uno.", "20091201"), _version("", "Dos.", "20150703")
+        early = self._noted("20210430", "Tres.", "Téngase en cuenta que el apartado 3 entra en vigor el 15 de octubre de 2015. Ref. BOE-A-2024-7")
+        late = self._noted("20141222", "Tasa.", "Se modifica, con efectos desde el 1 de enero de 2016. Ref. BOE-A-2024-7")
+        for wordings, shown in (((undated, early), ("Dos.", "Tres.")), ((old, undated, early), ("Uno.", "Dos.", "Tres.")), ((old, late, undated), ("Uno.", "Tasa.", "Dos."))):
+            body, counts = boe._extract_boe_xml(_boe_xml("<bloque id='a67'>" + "".join(wordings) + "</bloque>"), as_of="20151101")
+            self.assertEqual(([w for w in ("Uno.", "Tasa.", "Dos.", "Tres.") if w in body], counts["undated"]), (list(shown), 1))
+            self.assertIn("CHECK", body)
 
     def test_every_later_wording_with_an_earlier_effect_is_shown(self) -> None:
         note = "Se modifica, con efectos desde el 1 de enero de 2025, por el art. 2 del Real Decreto-ley. Ref. {}"
