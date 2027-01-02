@@ -159,7 +159,15 @@ On 29 December 2026, seven models got 43 questions with known answers, once with
 - **Strong models were right almost every time without Fazan.** With it they cost more.
 - **Luna stayed about the same:** 35 right without Fazan, 34 with it.
 
-We wrote the questions and the answers ourselves, and the test is small. Costs leave out web search fees, which change the result for some models: see the [full report](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md#cost-and-time).
+**`/fazan` costs about a tenth of Opus alone.** On 1 and 2 January 2027 Opus 5.6 got 48 harder questions, 14 letters with planted faults and two lists of laws. `/fazan` got the same: there Haiku does the work, and Opus only judges the result. Nobody who changed Fazan had read them.
+
+<a href="https://github.com/vazome/fazan/blob/main/docs/benchmarks.md#a-small-model-reads-a-strong-one-judges"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-judge-dark.svg"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/bench-judge.svg" alt="Opus 5.6 alone beside the command /fazan, where Haiku 5.5 does the work and Opus judges it. Questions on little-known Spanish law, Opus alone: 24 of 24 right, $0.443 each. Questions on little-known Spanish law, /fazan: 23 of 24 right, $0.022 each. Hard questions: Spain, the EU, 13 other countries, Opus alone: 24 of 24 right, $0.441 each. Hard questions: Spain, the EU, 13 other countries, /fazan: 22 of 24 right, $0.064 each. Faults planted in letters, Opus alone: 81 of 82 right, $0.518 each. Faults planted in letters, /fazan: 82 of 82 right, $0.072 each." width="720"></picture></a>
+
+- **Letters:** it found all 82 faults for $0.07 a letter. Opus alone found 81 for $0.52.
+- **Questions:** it was right on 45 of 48, and Opus alone on all. On the hard ones it could show the deciding sentence 15 times, and Opus 23 times.
+- **Time:** it is slower, on questions two to three times.
+
+We made the questions and the answers ourselves, the harder ones with AI models, and the tests are small. The costs in the first figure leave out web search fees, which change the result for some models: see the [full report](https://github.com/vazome/fazan/blob/main/docs/benchmarks.md#cost-and-time).
 
 ## Limits
 
