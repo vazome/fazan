@@ -819,6 +819,19 @@ def cmd_quotes(a: argparse.Namespace) -> None:
     from fazan import quoted
 
     folder = Path(a.sources)
+    if a.law:
+        from fazan import _http, history, law
+
+        acts = [number for given in a.law for number in _spelled(given)[:1]]
+        if len(acts) < len(a.law) or any((act := recognise(number)) is None or act.source != "boe" for number in acts):
+            die("--law takes the number of a Spanish law, such as BOE-A-1994-26003: only the BOE gives every wording that a law ever had. For another law, give `fazan audit` the text and the days that count", EXIT_USAGE, tool=TOOL)
+        if not (wanted := quoted.asked(a.what)):
+            die("give the words themselves, each sentence in quotation marks, or a file that holds quotations", EXIT_USAGE, tool=TOOL)
+        _own_folder(folder)
+        with _http.run_cache():
+            lines, code = history.report(wanted, list(dict.fromkeys(acts)), folder, law.run)
+        print("\n".join(lines))
+        raise SystemExit(code)
     if not (folder / "manifest.jsonl").is_file():
         die(f"{folder} holds no saved texts: run `fazan compare` or `fazan law ... text` here first, or name their folder with --sources", EXIT_NOT_FOUND, tool=TOOL)
     lines, missing = quoted.report(a.what, folder)
@@ -980,6 +993,7 @@ def _main() -> None:
     p = sub.add_parser("quotes", help="Compare quotations with the texts saved here, without a case: where each stands and since when it is the law, or what the law says in its place")
     p.add_argument("what", nargs="+", metavar="QUOTATION|FILE", help="each quotation in quotation marks, or a file that holds them: a draft, or JSON with fields such as `quote`; - reads the standard input")
     p.add_argument("--sources", default="sources", help="folder of the saved texts (default: ./sources)")
+    p.add_argument("--law", action="append", metavar="NUMBER", help="look in every wording that this Spanish law ever had: since when the words are the law, until when they were, which act changed them, and what the article says today. One call for many sentences. Can be given several times")
     p.set_defaults(fn=cmd_quotes)
     p = sub.add_parser("audit", help="Check every citation of law and judgments in a letter, a brief or an answer of a model: wrong, to compare, not checked, exact. Needs no case folder and no links")
     p.add_argument("what", nargs="+", metavar="FILE [NAME=YYYY-MM-DD]", help="the text (.md, .txt, .docx, .pdf, or - for the standard input), and the days of the case that count, such as signed=2019-02-10: each citation is read on all of them and today")

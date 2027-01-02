@@ -305,10 +305,10 @@ def rank_articles(laws: list[audit.Law], words: str, day: str, weight: dict[str,
     """The articles in force on the day, by the words they share with the question (BM25; a heading counts twice)."""
     docs = []
     for act in laws:
-        for name, wordings in act.articles.items() if not act.out_of_force(day) else ():
+        for name, wordings in act.articles.items():
             key, _, called = name.partition("\t")
             then = audit._on(wordings, day)
-            if not then or then[-1].gone or len(then[-1].lines) < 1 or key == "pr" or re.match(r"(?:cap[ií]tulo|t[ií]tulo|secci[oó]n|libro|subsecci[oó]n|\[?pre[aá]mbulo|pr\.?$|\[?firma)", called.strip("[ "), re.I):
+            if not then or then[-1].gone or len(then[-1].lines) < 1 or act.out_of_force(day, name) or key == "pr" or re.match(r"(?:cap[ií]tulo|t[ií]tulo|secci[oó]n|libro|subsecci[oó]n|\[?pre[aá]mbulo|pr\.?$|\[?firma)", called.strip("[ "), re.I):
                 continue
             lines = then[-1].lines
             if audit._GONE.match(" ".join(lines[1:])) or len(lines) == 1 and re.search(r"[(\[](?:derogad|suprimid|anulad|sin contenido)[^()]{0,60}[)\]]?\W*$", lines[0], re.I):  # its heading stays printed
@@ -405,7 +405,7 @@ def report(hits: list[Hit], laws: list[audit.Law], others: list[Found], day: str
     title = lambda text: text if len(text) < 150 else f"{text[:60]} ... {text[-80:]}"  # noqa: E731
     out = [f"Laws read as they stood on {_iso_date(day)}:"]
     for act in laws:
-        why = f"NOT READ: {act.unread[:200]}" if act.unread else audit.iso(act.out_of_force(day)) or ("" if act.in_force(day) else "NOTHING IN FORCE THAT DAY")
+        why = f"NOT READ: {act.unread[:200]}" if act.unread else audit.iso(act.out_of_force(day) or act.perhaps_over(day))[:300] or ("" if act.in_force(day) else "NOTHING IN FORCE THAT DAY")
         out.append(f"  {act.id}  {title(act.title)}" + (f"  {why}" if why else ""))
     if hits:
         out += ["", "Their articles that share most words with yours, the best first. A list to choose from, no answer:"]

@@ -1,4 +1,4 @@
-"""Compare quotations with the texts saved in a folder: `fazan quotes`. It needs no case, and it asks no site.
+"""Compare quotations with the texts saved in a folder: `fazan quotes`. It needs no case, and it asks no site (with --law it does: history.py).
 
 It says where the words stand and on which dates they were the law, or which words of the law come nearest. Whether the sentence
 supports what is said with it is not checked, and neither is the choice between two wordings."""
@@ -155,4 +155,7 @@ def report(given: list[str], folder: Path) -> tuple[list[str], int]:
     if not wanted:
         return ["No quotation found in what was given. Give the words themselves, or a file with quotations in quotation marks."], 1
     out.append(f"{len(wanted) - missing} of {len(wanted)} stand word for word in the texts of {folder}/." + ("" if missing else " Whether each supports its claim is for the reader."))
+    acts = list(dict.fromkeys(re.findall(r"(?m)^ {4}(?:nearest: )?(BOE-A-\d{4}-\d+)", "\n".join(out))))
+    if acts and (missing or any("newer wording" in line for line in out)):
+        out.append(f"Until when these words were the law, and who changed them: the same command with {' '.join(f'--law {act}' for act in acts[:3])}")
     return out, missing

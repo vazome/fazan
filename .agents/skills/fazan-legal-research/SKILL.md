@@ -14,6 +14,7 @@ compatibility: Requires the fazan command (https://github.com/vazome/fazan#insta
 **Choose first:**
 
 - **A text to check** (a draft, a letter, the other side's brief, a contract, an answer of a model): `fazan audit FILE signed=2019-02-10 filed=2026-11-03`, with the days of the case that count. See "A text to check" below.
+- **Sentences copied from a Spanish law** (an old letter, a manual, a model form): are they still the law, since when not, who changed them? `fazan quotes "sentence" "sentence" --law BOE-A-1994-26003`, all sentences in one call. That is the whole answer: no `compare`, no search in files.
 - **A list of rules** (a compliance register, the laws of a contract or of a template): which changed, were repealed or will change: `fazan watch FILE --since 2026-01-01`. See "A list of rules" below.
 - **Somebody will act on the answer**, such as the user's own case, money, housing, a penalty, a court: read [references/case.md](references/case.md) now and follow it. It ends in an `answer.md` that `fazan check` compares with the sources.
 - **A plain question:** this page is enough. It needs no case folder, no `--help` and no other file.

@@ -244,7 +244,7 @@ class WithoutAnArticle(Case):
     def test_the_words_tell_the_article_and_since_when(self) -> None:
         found = self.one("La Ley 29/1994, de Arrendamientos Urbanos, dice: «El recargo será del dieciocho por ciento».", signed="20100101")
         self.assertEqual((found.kind, found.what), ("wrong", "Ley 29/1994 [art. 13 BOE-A-1994-26003]"))
-        self.assertIn("is the law on signed 2010-01-01 (in force since 2000-01-01, written by BOE-A-1999-3; the law until 2026-07-15, when BOE-A-2026-3 changed them), and not on today", found.why)
+        self.assertIn("is the law on signed 2010-01-01 (in force since 2000-01-01, written by BOE-A-1999-3; the law until 2026-07-15 or 2026-09-01, when BOE-A-2026-3 changed them), and not on today", found.why)
         self.assertTrue(found.why.endswith("The text names no article: this is Artículo 13"), found.why)
         self.assertEqual(self.one("La Ley 29/1994, de Arrendamientos Urbanos, dice: «El plazo comienza el día de la entrega».").kind, "exact")
 
@@ -327,7 +327,7 @@ class WithoutAnArticle(Case):
         self.assertIn(f"was the law {both}, not on signed 2015-01-01, today 2027-01-01", self.one(quote, signed="20150101").why)
         self.assertIn(f"is the law on signed 2010-01-01 ({both}), and not on today", self.one(quote, signed="20100101").why)
         self.answers["boe text"] = self.act(wording("20200101", "cinco") + wording("20200101", "tres"))
-        self.assertIn("stood in a wording of 2020-01-01 that another one of the same day replaced", self.one(quote).why)
+        self.assertIn("stood in a wording of 2020-01-01 that another one replaced before it began, or on its first day", self.one(quote).why)
         self.answers["boe text"] = self.act(wording("19950101", "cinco", "REMOVED between 20130605 and 20130701, NOT IN FORCE; "))
         self.assertIn("until the article was removed, between 2013-06-05 and 2013-07-01), and not on today", self.one(quote, signed="20100101").why)
 

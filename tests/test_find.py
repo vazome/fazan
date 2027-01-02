@@ -320,6 +320,8 @@ class Command(unittest.TestCase):
             self.assertIn("1. BOE-A-1992-3 a1", out)
             self.assertNotIn(" BOE-A-1997-8 a1", out)
             self.assertIn("1. BOE-A-1997-8 a1", self.call("barcos, día", "--title", "barcos", "--on", "2020-06-01", "--laws", "1")[1])
+            laws["BOE-A-1997-8"].dates["note"] = "Norma derogada, con efectos de 2 de octubre de 2016, por la Ley 39/2015."
+            self.assertIn("CHECK: act repealed from 2016-10-02, only some provisions lasted longer", self.call("barcos", "--law", "BOE-A-1997-8", "--on", "2018-06-01")[1])
             code, out = self.call("barcos", "--law", "BOE-A-1997-8", "--on", "2024-06-01")
             self.assertEqual((code, "ACT NOT IN FORCE since 2022-12-29" in out), (EXIT_NOT_FOUND, True), out)
 

@@ -216,6 +216,12 @@ def _boe_note_repeal_date(note: str) -> str:
     return f"{m[3]}{_ES_MONTHS.index(m[2].lower()) + 1:02d}{int(m[1]):02d}"
 
 
+def _boe_note_last_hour(note: str) -> str:
+    """Date (YYYYMMDD) from whose first minute BOE's opening note says the act is over, as of a state of alarm, "" if it gives none."""
+    m = re.search(r"\bfinaliz[óo] a las 0?0:00 horas del(?: d[ií]a)? (\d{1,2})\.?[ºo]? de ([a-z]+) de (\d{4})", note, re.I)
+    return f"{m[3]}{_ES_MONTHS.index(m[2].lower()) + 1:02d}{int(m[1]):02d}" if m and m[2].lower() in _ES_MONTHS else ""
+
+
 def opening_note(root: Any) -> tuple[str, str]:
     """BOE's note on the act as a whole, its newest text first, and the day (YYYYMMDD) from which it says that the act was repealed, or "".
 
@@ -248,7 +254,7 @@ def _boe_act_status(meta: dict[str, Any], cutoff: str, note: str = "", repealed:
     BOE repeals an act without closing its blocks, so their dates alone make a repealed act look current.
     An act can end in stages: fecha_derogacion is then the last stage, and only the opening note tells the first.
     """
-    ended = min((d for d in (meta.get("fecha_derogacion"), meta.get("fecha_anulacion")) if d), default="")
+    ended = min((d for d in (meta.get("fecha_derogacion"), meta.get("fecha_anulacion")) if d), default="") or _boe_note_last_hour(note)
     starts = meta.get("fecha_vigencia") or ""
     if ended and ended <= cutoff:
         return "not_in_force", f"ACT NOT IN FORCE since {ended}"
