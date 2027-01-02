@@ -510,13 +510,13 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
         idx_blocks = f_idx.result() if f_idx is not None else None
         later = f_later.result()
     xml_key = ("boe_xml", len(xml or b""), hashlib.sha256(xml or b"").digest())
-    root, versions, by_id, note = run_memo(
+    root, versions, by_id, (note, repealed) = run_memo(
         xml_key,
         lambda: (
             (r := etree.fromstring(xml or b"<x/>")),
             boe._boe_versions(r),
             {b.get("id"): b for b in r.xpath("//*[local-name()='bloque']")},
-            " ".join("".join(op[0].itertext()).split()) if (op := r.xpath("//*[local-name()='bloque'][@tipo='nota_inicial']")) else "",
+            boe.opening_note(r),
         ),
     )
     if a.block:
@@ -534,7 +534,8 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
     doubts: list[str] = []
     recent: set[str] = set()
     changing: set[str] = set()
-    status = {name: boe._boe_act_status(meta, day, note)[0] for name, day in days.items()}
+    told = {name: {boe._boe_act_status(meta, day, note, repealed, str(blk["id"])) for blk in chosen} for name, day in days.items()}
+    status = {name: next(iter(every))[0] if len({state for state, _ in every}) == 1 else "unknown" for name, every in told.items()}
     differs = False
     if set(status.values()) != {"in_force"}:
         notes.append("the act as a whole: " + ", ".join(f"{s} on {n}" for n, s in status.items()))
@@ -562,7 +563,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
                 etree.tostring(block),
                 as_of=day,
                 show_removed=True,
-                act_note="" if status[name] == "in_force" else boe._boe_act_status(meta, day, note)[1],
+                act_note="" if status[name] == "in_force" else boe._boe_act_status(meta, day, note, repealed, str(blk["id"]))[1],
                 act_versions=versions,
             )
             if counts["removed"]:

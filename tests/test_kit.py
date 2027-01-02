@@ -15,7 +15,7 @@ from unittest import mock
 from fazan import kit
 from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_USAGE, Call
 from fazan.applicable import gap_id
-from fazan.passages import BOE_NOTE, EDITION, RULES, SECTION
+from fazan.passages import BOE_NOTE, RULES, SECTION, edition
 
 NAME = "BOE-A-2009-1_applicable_ab.md"
 RULE = "Las solicitudes presentadas antes de esa fecha se regirán por la ley anterior."
@@ -57,10 +57,14 @@ class Kit(unittest.TestCase):
         (self.case / "sources").mkdir(parents=True, exist_ok=True)
         (self.case / "sources" / NAME).write_text(body, encoding="utf-8")
         record: dict[str, object] = {
-            "path": f"sources/{NAME}", "kind": "comparison", "id": "BOE-A-2009-1", "article": "29", "today": "20261224", "edition": EDITION, "events": {"order": "20251202", "reply": "20260811"},
+            "path": f"sources/{NAME}", "kind": "comparison", "id": "BOE-A-2009-1", "article": "29", "today": "20261224", "edition": edition("es"), "events": {"order": "20251202", "reply": "20260811"},
             "act_status": {"order": "in_force", "reply": "in_force", "today": "in_force"}, "decision": decision, "notes": [], "rules_found": 1, "changing_acts": [{"id": "BOE-A-2026-1", "rules": 1}], "gaps": [gap],
         }
         return record
+
+    def test_the_marks_of_a_heading_in_plain_words(self) -> None:
+        plain = kit._heading_marks("### a5 — Artículo 5 [BOE note: corrección publicada en el BOE núm. 100; publicada 20200101; vigente desde 20200201]")
+        self.assertEqual(plain, " [BOE note: corrección publicada en el BOE núm. 100; published 2020-01-01; in force since 2020-02-01]")
 
     def test_a_recheck_sees_new_dates(self) -> None:
         self.run_kit("new", self.case, "filed=2025-01-01")

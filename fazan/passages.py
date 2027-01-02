@@ -30,7 +30,8 @@ EDITION = 8  # of `applicable`: raise it when a comparison finds more than befor
 # Edition 8: a comparison was called `same` though a printed rule names a day after the first date, when that day is written in numbers,
 # when the act that sets it began before that date, or when no act had changed the provision. That could happen in every place.
 # The EU once more: an article that writes others into another act was cut off at the first of them, and one of those could be taken for an article of the act.
-_AGAIN: frozenset[str] = frozenset({"eu"})  # places that alone need one edition more than the others
+# Spain once more: a law that was repealed with the exception of a few provisions was compared as if it were in force.
+_AGAIN: frozenset[str] = frozenset({"eu", "es"})  # places that alone need one edition more than the others
 WHOLE = "act"  # the provision of BOE's opening note, which speaks of the act as a whole
 RULES = "## Transitional and application rules"
 COURTS = "## Court rulings and pending challenges"
