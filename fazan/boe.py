@@ -805,7 +805,8 @@ def save_wording(a: argparse.Namespace, meta: dict[str, Any], xml_bytes: bytes, 
     cutoff = as_of or _law._today8()
     ends = bool(meta.get("fecha_derogacion") or meta.get("vigencia_agotada") == "S")
     opening = act_root.xpath("//*[local-name()='bloque'][@tipo='nota_inicial']")
-    act_status, status_text = _boe_act_status(meta, cutoff, " ".join("".join(opening[0].itertext()).split()) if ends and opening else "")
+    note = " ".join("".join(opening[0].itertext()).split()) if ends and opening else ""
+    act_status, status_text = _boe_act_status(meta, cutoff, note)
     act_note = "" if act_status == "in_force" else status_text
     body_text, counts = _extract_boe_xml(
         xml_bytes,
@@ -883,6 +884,7 @@ def save_wording(a: argparse.Namespace, meta: dict[str, Any], xml_bytes: bytes, 
             "estado_consolidacion": estado or None,
             "vigencia_agotada": vig_agotada,
             "fecha_derogacion": fecha_derog or None,
+            "act_dates": {name: meta[name] for name in ("fecha_publicacion", "fecha_vigencia", "fecha_derogacion", "fecha_anulacion", "vigencia_agotada") if meta.get(name)} | ({"note": note[:600]} if note else {}),
             "blocks_included": counts["included"],
             "blocks_skipped_after_as_of": counts["skipped"],
             "blocks_removed": counts["removed"],

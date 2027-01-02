@@ -18,7 +18,7 @@ from pathlib import Path
 import re
 
 from fazan import audit, cited, kit, law
-from fazan._http import EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, die, run_cache, with_ctx
+from fazan._http import Call, EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, die, run_cache, with_ctx
 from fazan._law import _iso_date
 from fazan.act import recognise
 
@@ -36,6 +36,7 @@ TOO_MANY = 400  # laws that have a pair: then it tells nothing
 READ_BY_TEXT, OTHERS_BY_TEXT = 3, 15
 OTHERS_BY_GROUPS = 20  # titles shown of the laws that were not read
 GROUPS = 5  # of terms, one request each
+TERMS = 3  # of a group: with more, hardly a law has them all
 GROUP_TELLS = 200  # laws that have all terms of a group: then it tells nothing
 REGION_UNNAMED = 0.6  # of the score of a region's law, when no guess names a region
 READ_BY_GROUPS = 6  # laws
@@ -54,6 +55,9 @@ _COMMON = frozenset(
     "de la el los las del y o u e en a por para con que se un una unos unas su sus al lo como sobre entre sin no es son ser ley real decreto orden resolucion reglamento regulan regula"
     " regulador reguladora aprueba establecen establece disposiciones normas norma general medidas determinadas materia ante desde hasta este esta estos estas si ya cual cuales donde cuando".split()
 )
+
+
+Found = tuple[float, str, str]  # score, number and title of a law
 
 
 @dataclass
@@ -100,7 +104,37 @@ def _about(record: dict[str, str]) -> str:
     return record["titulo"] + (f" {record.get('departamento') or ''}" if record.get("ambito") == "Autonómico" else "")
 
 
-def rank_titles(found: list[dict[str, str]], title: str, words: str) -> list[tuple[float, str, str]]:
+class Asked:
+    """What the BOE was asked for one question: the laws that it told of, and each request that failed, with its reason."""
+
+    def __init__(self, day: str = "") -> None:
+        self.day = day or f"{date.today():%Y%m%d}"
+        self.laws: dict[str, dict[str, str]] = {}
+        self.failed: dict[str, str] = {}
+        self.skipped: dict[str, str] = {}  # laws that stood among the first and cannot be the law of the day: number -> why
+
+    def __call__(self, query: str, limit: int, what: str) -> list[dict[str, str]]:
+        got = law.run(["boe", "search", "--raw", query, "--limit", str(limit)]) if query else Call()
+        if got.code not in (EXIT_OK, EXIT_NOT_FOUND):
+            self.failed[what] = got.error.partition("ERROR: ")[2] or got.error
+            return []
+        self.laws.update({r["id"]: r for r in got.records})
+        return got.records
+
+    def cannot(self, number: str) -> str:
+        """Why this law was not in force on the day, as far as the list of laws tells: reading it would be for nothing."""
+        r = self.laws.get(number, {})
+        if (r.get("publicada") or "") > self.day:
+            return f"published {_iso_date(r['publicada'])}"
+        return "no longer in force" if r.get("vigencia_agotada") == "S" and self.day >= f"{date.today():%Y%m%d}" else ""
+
+    def standing(self, order: list[Found], n: int) -> list[Found]:
+        """The same list without the laws that cannot be the law of the day."""
+        self.skipped |= {number: why for _, number, _ in order[:n] if (why := self.cannot(number))}
+        return [x for x in order if not self.cannot(x[1])]
+
+
+def rank_titles(found: list[dict[str, str]], title: str, words: str) -> list[Found]:
     """(score, number, title) of each law, the best first. The words of the question help a little: a title often has one of them."""
     wanted, also = set(stems(title)), set(stems(words))
     docs = [(r["id"], r["titulo"], set(stems(_about(r)))) for r in found]
@@ -111,23 +145,21 @@ def rank_titles(found: list[dict[str, str]], title: str, words: str) -> list[tup
     return sorted((x for x in out if x[0] > 0), key=lambda x: (-x[0], x[1]))
 
 
-def titles(title: str) -> tuple[list[dict[str, str]], str]:
-    """(the laws of Spain whose titles have at least two of the words, or one when few have two; why the BOE could not be asked)"""
+def titles(asked: Asked, title: str) -> list[dict[str, str]]:
+    """The laws of Spain whose titles have at least two of the words, or one when few have two."""
     found: dict[str, dict[str, str]] = {}
     for together in (2, 1):
-        got = law.run(["boe", "search", "--raw", title_query(title, together), "--limit", str(MOST_TITLES)])
-        if got.code not in (EXIT_OK, EXIT_NOT_FOUND):
-            return [], got.error.partition("ERROR: ")[2] or got.error
-        found.update({r["id"]: r for r in got.records})
-        if len(found) >= FEW or len(set(stems(title))) < 2:
+        what = f'the titles with "{title}"'
+        found.update({r["id"]: r for r in asked(title_query(title, together), MOST_TITLES, what)})
+        if len(found) >= FEW or len(set(stems(title))) < 2 or what in asked.failed:
             break
-    return list(found.values()), ""
+    return list(found.values())
 
 
-def by_turns(ranked: list[list[tuple[float, str, str]]]) -> list[tuple[float, str, str]]:
+def by_turns(ranked: list[list[Found]]) -> list[Found]:
     """One list from that of each guess at the title: the best of each, then the second of each. The score is the share of the best one's."""
     rows = [[(score / some[0][0], number, name) for score, number, name in some] for some in ranked if some]
-    out: dict[str, tuple[float, str, str]] = {}
+    out: dict[str, Found] = {}
     for n in range(max(map(len, rows), default=0)):
         for row in rows:
             if n < len(row):
@@ -136,31 +168,34 @@ def by_turns(ranked: list[list[tuple[float, str, str]]]) -> list[tuple[float, st
 
 
 def region_of(guesses: list[str]) -> str:
-    """The word that finds the laws of the region named in a guess at the title, or ""."""
+    """What finds the laws of the regions named in a guess at the title, after `departamento:`, or ""."""
     said = cited.plain(" ".join(guesses))
-    return next((word for called, word in REGIONS.items() if re.search(rf"\b(?:{called})", said)), "")
+    return " OR departamento:".join(word for called, word in REGIONS.items() if re.search(rf"\b(?:{called})", said))
 
 
-def choose(guesses: list[str], words: str, laws: int | None) -> tuple[list[tuple[float, str, str]], list[tuple[float, str, str]], str]:
-    """(the laws to read, others to name by title, why the BOE could not be asked). Where a guess names a region, its laws are ranked among
+def _of_another(record: dict[str, str], region: str) -> bool:
+    """A law of a region that no guess names, where one names a region."""
+    made_by = cited.plain(record.get("departamento") or "")
+    return bool(region) and record.get("ambito") == "Autonómico" and not any(word in made_by for word in region.split(" OR departamento:"))
+
+
+def choose(asked: Asked, guesses: list[str], words: str, laws: int | None) -> tuple[list[Found], list[Found]]:
+    """(the laws to read, others to name by title). Where a guess names a region, its laws are ranked among
     themselves: they are some 200, and one request lists them, so that a title which none of the guesses hits is there to be seen."""
     each, state = [], []
     for title in guesses:
-        found, why = titles(title)
-        if why:
-            return [], [], why
+        found = titles(asked, title)
         each.append(rank_titles(found, title, words))
         state.append(rank_titles([r for r in found if r.get("ambito") != "Autonómico"], title, words))
     if region := region_of(guesses):
-        got = law.run(["boe", "search", "--raw", f"departamento:{region}", "--limit", str(MOST_TITLES)])
-        if got.code not in (EXIT_OK, EXIT_NOT_FOUND):
-            return [], [], got.error.partition("ERROR: ")[2] or got.error
-        own, rest = by_turns([rank_titles(got.records, title, words) for title in guesses]), by_turns(state)
         b = max(laws // 3, min(1, laws - 1)) if laws else READ_REGION[1]
         a = laws - b if laws else READ_REGION[0]
-        return own[:a] + rest[:b], own[a : a + OTHERS[0]] + rest[b : b + OTHERS[1]], ""
-    ranked, n = by_turns(each), laws or max(READ, 2 * len(each))
-    return ranked[:n], ranked[n : n + sum(OTHERS)], ""
+        found = asked(f"departamento:{region}", MOST_TITLES, "the laws of the region")
+        own, rest = asked.standing(by_turns([rank_titles(found, title, words) for title in guesses]), a), asked.standing(by_turns(state), b)
+        return own[:a] + rest[:b], own[a : a + OTHERS[0]] + rest[b : b + OTHERS[1]]
+    n = laws or max(READ, 2 * len(each))
+    ranked = asked.standing(by_turns(each), n)
+    return ranked[:n], ranked[n : n + sum(OTHERS)]
 
 
 _EVERYWHERE = _COMMON | frozenset("mismo misma cada todo toda todos todas otro otra otros otras parte plazo caso casos derecho interesado persona personas presente efectos".split())
@@ -177,80 +212,77 @@ def _forms(word: str) -> list[str]:
     return [word, word[:-1]] if word.endswith("s") else [word, word + ("s" if word[-1] in "aeiouáéó" else "es")]
 
 
-def by_text(words: str, region: str = "") -> list[tuple[float, str, str]]:
-    """(score, number, title) of the laws in whose text two of the words stand near each other, the best first. A pair that few laws have
-    counts more. An answer that fails is left out: the titles were asked already, and this only adds to them."""
+def by_text(asked: Asked, words: str, region: str = "") -> list[Found]:
+    """The laws in whose text two of the words stand near each other, the best first. A pair that few laws have counts more."""
     telling: dict[str, str] = {}
     for w in re.findall(r"[a-záéíóúüñ]{4,}", words.lower()):
         if cited.plain(w) not in _EVERYWHERE:
             telling.setdefault(stem(cited.plain(w)), w)
+
     def ask(pair: tuple[str, str]) -> list[dict[str, str]]:
         near = " OR ".join(f'"{a} {b}"~{WINDOW}' for a in _forms(pair[0]) for b in _forms(pair[1]))
-        return law.run(["boe", "search", "--raw", f"texto:({near})", "--limit", str(TOO_MANY)]).records
+        return asked(f"texto:({near})", TOO_MANY, f'the texts with "{pair[0]}" near "{pair[1]}"')
+
     with ThreadPoolExecutor(3) as pool:
         answers = list(pool.map(with_ctx(ask), combinations(list(telling.values())[:TELLING], 2)))
     score: Counter[str] = Counter()
-    names: dict[str, str] = {}
-    mine = region.partition(" ")[0]
     for found in answers:
         if len(found) < TOO_MANY:
             for r in found:
-                if not (region and r.get("ambito") == "Autonómico" and mine not in cited.plain(r.get("departamento") or "") and not (mine == "balears" and "baleares" in cited.plain(r.get("departamento") or ""))):
+                if not _of_another(r, region):
                     score[r["id"]] += math.log(LAWS_OF_SPAIN / len(found))
-                    names[r["id"]] = r["titulo"]
-    return [(points, number, names[number]) for number, points in sorted(score.items(), key=lambda x: (-x[1], x[0]))]
+    return asked.standing([(points, number, asked.laws[number]["titulo"]) for number, points in sorted(score.items(), key=lambda x: (-x[1], x[0]))], READ_BY_TEXT)
 
 
-def groups_in(given: list[str]) -> list[list[str]]:
-    """The terms of each group: "tabaco crudo, acta" has two, of which the first stands in the text as it is written here. Single words make none."""
-    out = []
+def groups_in(given: list[str]) -> tuple[list[list[str]], list[str]]:
+    """(the terms of each group, the terms that are not looked for): "tabaco crudo, acta" has two, of which the first stands in the text as it
+    is written here. Single words make no group, and are looked for in another way when there is none."""
+    groups, left = [], []
     for one in given:
-        terms = [" ".join(re.sub(r"[^\w\s-]|_", " ", t).split()) for t in re.split(r"[,;+]", one)]
-        terms = [t for t in terms if any(w not in _EVERYWHERE for w in _words(t))]
-        if len(terms) == 1 and len(terms[0].split()) > 2:  # a list of words without commas
+        # a comma between two digits belongs to the number; a quotation mark would end the phrase
+        cut = [" ".join(re.sub(r'["\\“”«»]', " ", t).split()).strip(" .()") for t in re.split(r"[;+]|(?<!\d),|,(?!\d)", one)]
+        terms = list(dict.fromkeys(filter(None, cut)))
+        good = [t for t in terms if any(w not in _EVERYWHERE for w in re.findall(r"\w+", cited.plain(t)))]
+        if len(terms) < 2 and len(one.split()) != 2:  # one word, or a list of words without commas
             continue
-        if terms and (len(terms) > 1 or " " in terms[0]):
-            out.append(terms[:3])
-    return out[:GROUPS]
+        left += [t for t in terms if t not in good] + good[TERMS:]
+        if good:
+            groups.append(good[:TERMS])
+    once: dict[frozenset[str], list[str]] = {}  # a group that is given twice tells no more than once
+    for terms in groups:
+        once.setdefault(frozenset(map(cited.plain, terms)), terms)
+    groups = list(once.values())
+    return groups[:GROUPS], left + [", ".join(terms) for terms in groups[GROUPS:]]
 
 
-def by_groups(groups: list[list[str]], region: str = "") -> tuple[dict[str, float], dict[str, dict[str, str]], str]:
-    """(number of a law -> score, the laws, why the BOE could not be asked). A group that few laws have counts more."""
-    of_region = f"(departamento:{region}) AND " if region else ""
+def by_groups(asked: Asked, groups: list[list[str]], region: str = "") -> tuple[dict[str, float], list[int]]:
+    """(number of a law -> score, how many laws have each group). A group that few laws have counts more."""
 
-    def ask(terms: list[str]) -> tuple[list[dict[str, str]], str]:
-        said = "texto:(" + " AND ".join(f'"{t}"' if " " in t else t for t in terms) + ")"
-        for query in dict.fromkeys([of_region + said, said]):  # a law of the State can decide in a region
-            got = law.run(["boe", "search", "--raw", query, "--limit", str(GROUP_TELLS)])
-            if got.code not in (EXIT_OK, EXIT_NOT_FOUND):
-                return [], got.error.partition("ERROR: ")[2] or got.error
-            if got.records:
-                break
-        return got.records, ""
+    def ask(terms: list[str]) -> list[dict[str, str]]:
+        said, what = "texto:(" + " AND ".join(f'"{t}"' for t in terms) + ")", f'the texts with "{", ".join(terms)}"'
+        found = asked(said, GROUP_TELLS, what)
+        if region and len(found) >= GROUP_TELLS:
+            found = asked(f"(departamento:{region}) AND {said}", GROUP_TELLS, what)
+        return [r for r in found if not _of_another(r, region)]
 
     with ThreadPoolExecutor(3) as pool:
         answers = list(pool.map(with_ctx(ask), groups))
     score: Counter[str] = Counter()
-    names: dict[str, dict[str, str]] = {}
-    for found, _ in answers:
+    for found in answers:
         if len(found) < GROUP_TELLS:
             for r in found:
                 score[r["id"]] += math.log(LAWS_OF_SPAIN / len(found))
-                names[r["id"]] = r
-    return dict(score), names, next((why for _, why in answers if why), "") if not names else ""
+    return dict(score), list(map(len, answers))
 
 
-def choose_by_groups(groups: list[list[str]], guesses: list[str], laws: int | None) -> tuple[list[tuple[float, str, str]], list[tuple[float, str, str]], str]:
-    """(the laws to read, others to name by title, why the BOE could not be asked), by the title and by the text together."""
-    region = region_of(guesses)
-    score, found, why = by_groups(groups, region)
-    got = law.run(["boe", "search", "--raw", " OR ".join(filter(None, map(title_query, guesses))), "--limit", str(MOST_TITLES)])
-    why = why or ("" if got.code in (EXIT_OK, EXIT_NOT_FOUND) else got.error.partition("ERROR: ")[2] or got.error)
-    found.update({r["id"]: r for r in got.records})
+def choose_by_groups(asked: Asked, groups: list[list[str]], guesses: list[str], laws: int | None) -> tuple[list[Found], list[Found], list[int]]:
+    """(the laws to read, others to name by title, how many laws have each group), by the title and by the text together."""
+    region, n = region_of(guesses), laws or READ_BY_GROUPS
+    score, have = by_groups(asked, groups, region)
+    found = {number: asked.laws[number] for number in score}
+    found.update({r["id"]: r for r in asked(" OR ".join(filter(None, map(title_query, guesses))), MOST_TITLES, "the titles")})
     if region:
-        found.update({r["id"]: r for r in law.run(["boe", "search", "--raw", f"departamento:{region}", "--limit", str(MOST_TITLES)]).records})
-    if not found:
-        return [], [], why
+        found.update({r["id"]: r for r in asked(f"departamento:{region}", MOST_TITLES, "the laws of the region")})
     most = max(score.values(), default=1)
     by_title: dict[str, float] = {}
     total = {number: score.get(number, 0) / most for number in found}
@@ -261,17 +293,19 @@ def choose_by_groups(groups: list[list[str]], guesses: list[str], laws: int | No
         total[number] += TITLE_COUNTS * by_title.get(number, 0)
         if not region and r.get("ambito") == "Autonómico":  # who means the law of a region says so
             total[number] *= REGION_UNNAMED
-    best = max(total.values()) or 1
-    order = [(total[n] / best, n, found[n]["titulo"]) for n in sorted(total, key=lambda n: (-total[n], n)) if total[n]]
-    n = laws or READ_BY_GROUPS
-    return order[:n], order[n : n + OTHERS_BY_GROUPS], ""
+    best = max(total.values(), default=1) or 1
+    order = asked.standing([(total[n] / best, n, found[n]["titulo"]) for n in sorted(total, key=lambda n: (-total[n], n)) if total[n]], n)
+    if n > 1 and not any(x[1] in score for x in order[:n]) and (hit := next((x for x in order if x[1] in score), None)):
+        order.remove(hit)  # guesses at the title do not keep the best law out that the text finds
+        order.insert(n - 1, hit)
+    return order[:n], order[n : n + OTHERS_BY_GROUPS], have
 
 
 def rank_articles(laws: list[audit.Law], words: str, day: str, weight: dict[str, float]) -> list[Hit]:
     """The articles in force on the day, by the words they share with the question (BM25; a heading counts twice)."""
     docs = []
     for act in laws:
-        for name, wordings in act.articles.items():
+        for name, wordings in act.articles.items() if not act.out_of_force(day) else ():
             key, _, called = name.partition("\t")
             then = audit._on(wordings, day)
             if not then or then[-1].gone or len(then[-1].lines) < 1 or key == "pr" or re.match(r"(?:cap[ií]tulo|t[ií]tulo|secci[oó]n|libro|subsecci[oó]n|\[?pre[aá]mbulo|pr\.?$|\[?firma)", called.strip("[ "), re.I):
@@ -302,7 +336,7 @@ def _sentence(lines: list[str], wanted: list[str]) -> str:
 
 
 def cmd_find(a: argparse.Namespace) -> None:
-    words, groups = " ".join(a.words), groups_in(a.words)
+    words, (groups, left) = " ".join(a.words), groups_in(a.words)
     guesses = a.title or [words]
     try:
         day = date.fromisoformat(a.on).strftime("%Y%m%d") if a.on else f"{date.today():%Y%m%d}"
@@ -310,45 +344,69 @@ def cmd_find(a: argparse.Namespace) -> None:
         die(f"--on {a.on!r}: write a real date as YYYY-MM-DD", EXIT_USAGE, tool=TOOL)
     if not stems(words):
         die("give words that the article itself would use, in the language of the law", EXIT_USAGE, tool=TOOL)
-    asked = [(number, act) for given in a.law or [] for number in kit._spelled(given)[:1] if (act := recognise(number))]
-    if a.law and (len(asked) < len(a.law) or any(act.source not in ("boe", "eu") for _, act in asked)):
+    named = [(number, act) for given in a.law or [] for number in kit._spelled(given)[:1] if (act := recognise(number))]
+    if a.law and (len(named) < len(a.law) or any(act.source not in ("boe", "eu") for _, act in named)):
         die("--law takes the number of a Spanish or an EU law, such as BOE-A-1994-26003 or 32016R0679", EXIT_USAGE, tool=TOOL)
     out = Path(a.folder) / "sources"
-    others: list[tuple[float, str, str]] = []
+    asked, others, told = Asked(day), [], []
+    load = lambda number: audit._eu(number, a.lang, {"day": day}, out, law.run) if re.match(r"3\d{4}[A-Z]", number) else audit._spain(number, out, law.run)  # noqa: E731
+
+    def read(numbers: list[str]) -> list[audit.Law]:
+        with ThreadPoolExecutor(3) as pool:
+            return list(pool.map(with_ctx(load), numbers))
+
     with run_cache():
-        if asked:
-            read, weight = [act.id for _, act in asked], {}
+        if named:
+            kit._own_folder(out)
+            laws, weight = read([act.id for _, act in named]), {}
         else:
             if not any(map(stems, guesses)):
                 die("give words of the title of the law: --title \"arrendamientos urbanos\"", EXIT_USAGE, tool=TOOL)
             guesses = [g for g in guesses if stems(g)]
-            chosen, others, why = choose_by_groups(groups, guesses, a.laws) if groups else choose(guesses, words, a.laws)
-            if why:
-                die(f"the BOE could not be asked, so this says nothing on whether there is such a law: {why}", EXIT_UPSTREAM, tool=TOOL)
-            found = [] if a.laws or groups else [x for x in by_text(words, region_of(guesses)) if x[1] not in {c[1] for c in chosen}]
-            if not chosen and not found:
-                die("no law of Spain has one of these words in its title. Try others with --title: the words of the title, not those of the facts. EU law: `fazan search --eu WORDS`", EXIT_NOT_FOUND, tool=TOOL)
-            read, weight = [x[1] for x in chosen], {number: 0.5 + 0.5 * score for score, number, _ in chosen}
-            if found:
-                read += [x[1] for x in found[:READ_BY_TEXT]]
-                weight |= {x[1]: 0.75 for x in found[:READ_BY_TEXT]}
-                others = [x for x in others if x[1] not in read]
-                listed = {x[1] for x in others}
-                others += [x for x in found[READ_BY_TEXT:] if x[1] not in listed][:OTHERS_BY_TEXT]
-        kit._own_folder(out)
-        load = lambda number: audit._eu(number, a.lang, {"day": day}, out, law.run) if re.match(r"3\d{4}[A-Z]", number) else audit._spain(number, out, law.run)  # noqa: E731
-        with ThreadPoolExecutor(3) as pool:
-            laws = list(pool.map(with_ctx(load), read))
+            if groups:
+                chosen, others, have = choose_by_groups(asked, groups, guesses, a.laws)
+                told = [(", ".join(terms), n) for terms, n in zip(groups, have)]
+            else:
+                chosen, others = choose(asked, guesses, words, a.laws)
+                known = {x[1] for x in chosen}
+                found = [] if a.laws else [(0.5, number, name) for _, number, name in by_text(asked, words, region_of(guesses)) if number not in known]
+                chosen, known = chosen + found[:READ_BY_TEXT], {x[1] for x in others}
+                others = [x for x in others if x not in found[:READ_BY_TEXT]] + [x for x in found[READ_BY_TEXT:] if x[1] not in known][:OTHERS_BY_TEXT]
+            if not chosen:
+                if asked.failed:
+                    die(f"the BOE could not be asked, so this says nothing on whether there is such a law: {next(iter(asked.failed.values()))}", EXIT_UPSTREAM, tool=TOOL)
+                late = f" and that was law on {_iso_date(day)} (not {'; '.join(f'{number}, {why}' for number, why in asked.skipped.items())})" if asked.skipped else ""
+                looked = "has one of these groups of terms in its text, or words of a --title in its title. Try fewer or other terms, as the article itself would say them, and other titles" if groups else "has one of these words in its title. Try others with --title: the words of the title, not those of the facts"
+                die(f"no law of Spain that the BOE keeps up to date{late} {looked}. EU law: `fazan search --eu WORDS`", EXIT_NOT_FOUND, tool=TOOL)
+            kit._own_folder(out)
+            laws = read([x[1] for x in chosen])
+            if empty := sum(not act.unread and not act.in_force(day) for act in laws):  # the next ones take the place of the laws that had ended
+                chosen, others = chosen + others[:empty], others[empty:]
+                laws += read([x[1] for x in chosen[len(laws) :]])
+            weight = {number: 0.5 + 0.5 * score for score, number, _ in chosen}
     hits = rank_articles(laws, " ".join([words, *(a.title or []), *(a.like or [])]), day, weight)[: a.limit]
-    print("\n".join(report(hits, laws, others, day, a.folder)))
-    raise SystemExit(EXIT_OK if hits else EXIT_UPSTREAM if any(act.unread for act in laws) else EXIT_NOT_FOUND)
+    print("\n".join([*searched(asked, told, left), *report(hits, laws, others, day, a.folder)]))
+    raise SystemExit(EXIT_OK if hits else EXIT_UPSTREAM if asked.failed or any(act.unread for act in laws) else EXIT_NOT_FOUND)
 
 
-def report(hits: list[Hit], laws: list[audit.Law], others: list[tuple[float, str, str]], day: str, folder: str) -> list[str]:
+def searched(asked: Asked, told: list[tuple[str, int]], left: list[str]) -> list[str]:
+    """What the search for the laws came to: how many have each group, what was not looked for, and what failed."""
+    out = [f"INCOMPLETE: the BOE did not answer for {what}: {why[:200]}. The right law can be missing: run this again" for what, why in asked.failed.items()]
+    if told:
+        out.append("Laws with each group of terms: " + "; ".join(f'"{said}" ' + ("?" if f'the texts with "{said}"' in asked.failed else f"{GROUP_TELLS} or more, too many to help" if n >= GROUP_TELLS else str(n)) for said, n in told))
+        if left:
+            out.append(f"Not looked for in the texts: {'; '.join(left)}. At most {GROUPS} groups of {TERMS} terms, and no word that every law has")
+    if asked.skipped:
+        out.append("Not read, as they were not the law that day: " + "; ".join(f"{number} ({why})" for number, why in asked.skipped.items()))
+    return out
+
+
+def report(hits: list[Hit], laws: list[audit.Law], others: list[Found], day: str, folder: str) -> list[str]:
     title = lambda text: text if len(text) < 150 else f"{text[:60]} ... {text[-80:]}"  # noqa: E731
     out = [f"Laws read as they stood on {_iso_date(day)}:"]
     for act in laws:
-        out.append(f"  {act.id}  {title(act.title)}" + (f"  NOT READ: {act.unread[:200]}" if act.unread else "  NOTHING IN FORCE THAT DAY" if not any(audit._on(w, day) for w in act.articles.values()) else ""))
+        why = f"NOT READ: {act.unread[:200]}" if act.unread else re.sub(r"\b(\d{4})(\d\d)(\d\d)\b", r"\1-\2-\3", act.out_of_force(day)) or ("" if act.in_force(day) else "NOTHING IN FORCE THAT DAY")
+        out.append(f"  {act.id}  {title(act.title)}" + (f"  {why}" if why else ""))
     if hits:
         out += ["", "Their articles that share most words with yours, the best first. A list to choose from, no answer:"]
         for n, h in enumerate(hits, 1):

@@ -331,6 +331,7 @@ class TestBoeInForce(unittest.TestCase):
         for place in (text.split("---")[0], heading, err):
             self.assertIn("ACT NOT IN FORCE since 20210402", place)
         self.assertNotIn("in force on", text)
+        self.assertEqual(rec["act_dates"], {"fecha_vigencia": "19930227", "fecha_derogacion": "20210402", "vigencia_agotada": "S"}, "a search for another day needs them")
         rec, text, _ = self._run_text(meta, as_of="20150101")
         self.assertEqual(rec["act_status"], "in_force")
         self.assertNotIn("NOT IN FORCE", text)

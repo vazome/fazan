@@ -84,6 +84,20 @@ class Law:
     faults: dict[str, str] = field(default_factory=dict)  # article -> why it was not found
     unread: str = ""  # why the act could not be read at all
     corrected: str = ""  # the whole text of an EU act with the corrigenda printed below it
+    dates: dict[str, str] = field(default_factory=dict)  # of a Spanish act as a whole, as the BOE gives them, with its note on the end
+
+    def out_of_force(self, day: str) -> str:
+        """Why the act as a whole was not the law on that day, or "". The BOE ends an act without closing its articles: their own dates do not tell."""
+        if not self.dates:
+            return ""
+        from fazan import boe
+
+        status, why = boe._boe_act_status(self.dates, day, self.dates.get("note") or "")
+        return why if status in ("not_in_force", "not_yet_in_force") else ""
+
+    def in_force(self, day: str) -> bool:
+        """Whether one of its articles was the law on that day."""
+        return not self.out_of_force(day) and any(_on(wordings, day) for wordings in self.articles.values())
 
 
 @dataclass
@@ -258,6 +272,7 @@ def _spain(act: str, out: Path, run: Run) -> Law:
     law.title = path.read_text(encoding="utf-8").partition("\n")[0].removeprefix("# ")
     if record.get("act_status") not in ("in_force", None):
         law.notes.append(next((line for line in got.said if act in line and "WARNING" in line), f"the act is {record['act_status']}").partition("WARNING: ")[2] or f"the act is {record['act_status']}")
+    law.dates = record.get("act_dates") or {}
     above = len(path.read_text(encoding="utf-8").splitlines()) - len(body.splitlines())
     lines = body.splitlines()
     for p in passages.read(body):
