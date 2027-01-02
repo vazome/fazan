@@ -91,7 +91,7 @@ For another country, US state, or region, replace `boe` with its code (for examp
 
 ### Search other countries, the EU, or the UK
 
-Use `fazan search --eu <words>` for EU law, `fazan search --uk <words>` for UK law, or `fazan search --in COUNTRY <words>` for any other supported country, US state, or region (`fazan search --in list` shows all codes). Then pass the act ID (such as `32019L0771`, `ukpga/2015/15`, or `us-ny/RPP`) to `fazan compare` the same way as a BOE ID.
+Use `fazan search --eu <words>` for EU law (acts in force come first, and those no longer in force are marked), `fazan search --uk <words>` for UK law, or `fazan search --in COUNTRY <words>` for any other supported country, US state, or region (`fazan search --in list` shows all codes). Then pass the act ID (such as `32019L0771`, `ukpga/2015/15`, or `us-ny/RPP`) to `fazan compare` the same way as a BOE ID.
 
 Search South Korea in Korean: `fazan search --in kr 근로기준법`. Its official service does not know English names. When that service does not answer, Fazan reads a copy that is not official. It says so in the result, and `fazan check` blocks quotations from it. Run the command again later.
 

@@ -8,6 +8,7 @@ Two sets of questions with known answers: `dated_law.md` (31) and `discovery_cas
 | Sites | `python evals/gate.py OUT` | none, a few minutes | by itself before and after each run |
 | Small set | `python evals/run_models.py OUT luna --small --go` | a cheap one, 8 questions | after a change to skills or commands |
 | Full set | `python evals/run_models.py OUT neon opus --go` | the ones to publish | before a release |
+| Hard set | `python evals/hard.py OUT SET opus --sides without,typed --go` | the ones to publish | after a change to the audit, `/fazan` or the agents |
 
 Run them with `uv run --frozen`. Without `--go` the runner only prints the plan: what it would run, what it reuses and how old that is, the estimated cost, and how much of the 5-hour limit is gone. `run_models.py OUT collect` scores the answers.
 
@@ -26,3 +27,25 @@ Run them with `uv run --frozen`. Without `--go` the runner only prints the plan:
 `question_base.json` marks each question steady, doubtful or unfit by its source alone. The small set is an **alarm for something broken and no evidence**: its questions were chosen from the steady ones because models had failed them before (`small_set.json` has the rule).
 
 A sealed set outside the repository: put files with the names `dated_law.md`, `dated_law.json`, `discovery_cases.md`, `discovery_cases.json` and `official_texts.json` in a folder and set `FAZAN_EVAL_QUESTIONS` to it. The small set belongs to the public questions only.
+
+## The hard set: questions and letters that nobody here has read
+
+The 43 public questions are too easy for strong models, and everybody who works on Fazan knows them. `hard.py` runs questions and jobs from a folder outside the repository. A question is one JSON file with its text, the right values and the sentence that decides. A job is a letter with planted faults, or a list of rules of which some changed.
+
+- **Who wrote them.** Sessions of Claude, GPT and Gemini wrote them from the official texts, each told to save every text and to check its keys against it. A part is for practice and may be read. The rest is sealed: whoever changes Fazan sees only numbers. `--score` prints no question and no answer; `--show` does, and is for the practice part.
+- **Sides.** `without` has the web only. `with` has Fazan and its skills. `typed` is asked with the command `/fazan`, so the small model works and the strong one judges. The sides of a question run back to back, in random order.
+- **One session, one question.** So each question is a pair of its own in the paired test. In the public set up to four share a session.
+- **The day.** The prompt names the real day. An earlier one said another day than the clock of the computer, and agents lost turns over it. To score an old round, set `FAZAN_EVAL_TODAY` to its day.
+- **A question is asked once a side for the published numbers.** Letters and lists are few, so the same eight were used for six rounds while Fazan changed. Every round is in the report, and letters that no round had seen came last.
+
+`results/sealed/scores.json` holds the marks, tokens, costs and seconds of every sealed round, by question number, without a word of a question.
+
+What was tried on the practice part and did not help, so that nobody tries it again without a new idea:
+
+| Tried | What happened |
+|---|---|
+| Haiku as its own judge | It doubted nearly everything |
+| Sonnet as the judge | It let 1 wrong answer of 6 pass, at half the cost of Opus |
+| A full-text search of the BOE beside the search by titles | The laws that were missed stayed missed: 14 of 20 before and after. The judge brought 18 |
+| More steps for countries without a source in Fazan | $0.10 a question instead of $0.05, and no more right answers |
+| A strong model that may start the helper by itself, without `/fazan` | It did the work again: $0.48 a letter |

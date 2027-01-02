@@ -2,7 +2,8 @@
 # requires-python = ">=3.11"
 # dependencies = ["fonttools==4.69.1", "uharfbuzz==0.57.0"]
 # ///
-"""Draws the figures of docs/benchmarks.md, light and dark, from evals/results/lean/scores.json: 'uv run design/benchmarks.py'."""
+"""Draws the figures of docs/benchmarks.md, light and dark, from evals/results/lean/scores.json and, for the command /fazan, from
+evals/results/sealed/scores.json: 'uv run design/benchmarks.py'."""
 from functools import cache
 from itertools import combinations
 import json
@@ -19,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "assets"
 DATA = json.loads((HERE.parent / "evals/results/lean/scores.json").read_text(encoding="utf-8"))
 DATA["with-luna"] = json.loads((HERE.parent / "evals/results/after-quoting-rule/round-2/scores.json").read_text(encoding="utf-8"))["with-luna"]  # its last run
+SEALED = json.loads((HERE.parent / "evals/results/sealed/scores.json").read_text(encoding="utf-8"))
 MODELS = {"opus": "Opus 5.6", "sonnet": "Sonnet 5.6", "haiku": "Haiku 5.5", "sol": "GPT-6.2 Sol", "astra": "GPT-6.3 Astra", "luna": "GPT-6 Luna", "neon": "Gemini 4 Neon"}
 TESTS = {"find": ("Finding documents", 12), "dated": ("Law on a date", 31)}
 DATED = {
@@ -184,6 +186,42 @@ def answers(p):
     p.save("bench-answers", low + 34, "43 questions, each asked once without and once with Fazan.", " ".join(about))
 
 
+# What is asked -> the rounds of Opus alone and of the command /fazan, and how many of a round count. Lists have no planted faults.
+JUDGED = {
+    "Questions on little-known Spanish law": (["little-known law / Opus alone"], ["little-known law / typed"]),
+    "Hard questions: Spain, the EU, 13 other countries": (["hard questions / Opus alone"], ["hard questions / typed"]),
+    "Faults planted in letters": (["jobs / Opus alone", "new letters / Opus alone"], ["jobs / typed, version 4 (with the judge)", "new letters / typed"]),
+}
+
+
+def judged(p):
+    """Opus alone beside Haiku with Opus as its judge: a square for each answer or fault, and the mean cost of one question or letter."""
+    t, about, y = p.text, [], 20
+    means = {}
+    for name, rounds in JUDGED.items():
+        for n, names in enumerate(rounds):
+            rows = [r for one in names for r in SEALED.get(one, {}).values() if "planted" in r or "jobs" not in one]
+            total = sum(r.get("planted", 1) for r in rows)
+            means[name, n] = (round(sum(r["right"] * r.get("planted", 1) for r in rows)), total, sum(r["usd_searches"] for r in rows) / len(rows), len(rows))
+    most = max(usd for *_, usd, _ in means.values())
+    for name in JUDGED:
+        t(0, y, name, 20, bold=True)
+        for n, who in enumerate(("Opus alone", "/fazan")):
+            good, total, usd, _ = means[name, n]
+            at, step = y + 32 + n * 30, 256 / total
+            t(0, at, who, 19)
+            for k in range(total):
+                p.box(112 + k * step, at - 14, step * .78, 15, "pale" if not n else "ink", k >= good) if k < good or step > 8 else p.box(112 + k * step, at - 1, step * .78, 2, "sub")
+            end = t(380, at, f"{good} of {total}", 19)
+            assert end < 462
+            wide = 110 * usd / most
+            p.box(468, at - 14, max(wide, 2), 15, "pale" if not n else "ink")
+            t(468 + wide + 7, at, f"${usd:.2f}", 19)
+            about.append(f"{name}, {who}: {good} of {total} right, ${usd:.3f} each.")
+        y += 110
+    p.save("bench-judge", y - 24, "Opus 5.6 alone beside the command /fazan, where Haiku 5.5 does the work and Opus judges it.", " ".join(about))
+
+
 def ratios(p, stem, title, less, more, panels):
     """With Fazan divided by without, all sessions together. Half and double take the same distance."""
     t, about, row, scale = p.text, [], 40, 48
@@ -230,7 +268,7 @@ def changed():
 
 
 if __name__ == "__main__":
-    for draw in (answers, cost, time):
+    for draw in (judged, answers, cost, time):
         for dark in (False, True):
             draw(Plate(dark))
     changed()
