@@ -232,23 +232,34 @@ def _row(tr: Any) -> str:
     return f"| {' | '.join(cells)} |" if len(cells) > 1 and any(cells) else "".join(cells)
 
 
-_EFFECTS = re.compile(rf"\bcon efectos (?:de|desde)(?: el)?(?: d[ií]a)? (?P<day>{_law.DAY})", re.I)
+# "con efectos desde el", "surte efectos para los períodos impositivos que se inicien a partir del", "será aplicable a partir del", "no entrará en vigor hasta el".
+_EFFECTS = re.compile(
+    rf"(?:\bcon efectos?|\b(?:surt|produc|tien|tend)\w* efectos?|\bser(?:á|án) (?:de aplicación|aplicables?)|\bentr(?:a|an|ará|arán) en vigor(?: y surten? efectos?)?)"
+    rf"(?: para l[ao]s? [^.;]{{3,120}}?\b(?:a partir del?|desde(?: el)?)| (?:de|desde|el|a partir del?|hasta)(?: el)?)(?: d[ií]a)? (?P<day>{_law.DAY})", re.I)
+# The paragraph after the one that names the act: "Esta modificación tiene efectos ..., según establece la disposición final 7 de la citada Ley".
+_OF_THE_CHANGE = re.compile(r"(?:Téngase en cuenta que |Atención: )?(?:est[ae]s?|las?) (?:últimas? )?(?:modificaci|actualizaci|incorporaci|derogaci|adici|redacci|supresi|art[ií]culo|disposici|apartado|letra)", re.I)
 
 
 def _effects(version: Any) -> list[str]:
-    """The days from which BOE's notes say that parts of this wording have effect, where they are not its own day.
+    """The days from which BOE's notes say that parts of this wording have effect, where no wording of the same act starts on that day.
 
     A note of class noDesde20120901 stands above the wording until that day: "esta última actualización del apartado 1 surte efectos desde el
-    1 de septiembre de 2012". A note below it says so of each change, with the act that made it: only those of this wording's own act count."""
-    days = []
+    1 de septiembre de 2012". A note below it says so of each change, with the act that made it: only those of this wording's own act count.
+    An act that changes an article from two days on has a wording for each of them, and the later one repeats the notes of the first."""
+    act, days = version.get("id_norma") or "-", set()
     for note in version.iter("{*}blockquote"):
         if until := re.fullmatch(r"noDesde((?:19|20)\d{6})", note.get("class") or ""):
-            days.append(until[1])
+            days.add(until[1])
+        own = False  # whether the act named last is the one that made this wording
         for line in note.iter("{*}p"):
-            words = " ".join("".join(line.itertext()).split())
-            if (found := _EFFECTS.search(words)) and re.search(rf"\b{re.escape(version.get('id_norma') or '-')}(?!\d)", words):
-                days += _law.dates_in(found["day"])[:1]
-    return sorted({d for d in days if d != version.get("fecha_vigencia")})
+            words, old, _ = " ".join("".join(line.itertext()).split()).partition("Redacción anterior")
+            by_it = bool(re.search(rf"\b{re.escape(act)}(?!\d)", words))
+            same = by_it or own and not re.search(r"\bBOE-[A-Z]-\d{4}-\d+", words)
+            if by_it or same and _OF_THE_CHANGE.match(words):
+                days |= {_law.dates_in(found["day"])[0] for found in _EFFECTS.finditer(words)}
+            own = same and not old
+    of_act = version.itersiblings("{*}version", preceding=True), version.itersiblings("{*}version")
+    return sorted(days - {version.get("fecha_vigencia")} - {v.get("fecha_vigencia") for side in of_act for v in side if v.get("id_norma") == act})
 
 
 def _extract_boe_xml(
@@ -324,6 +335,11 @@ def _extract_boe_xml(
             started = [v for v in dated if v.get("fecha_vigencia") <= cutoff]
             published = [v for v in undated if (v.get("fecha_publicacion") or "") <= cutoff]
             upcoming = sorted((v for v in dated if v.get("fecha_vigencia") > cutoff), key=lambda v: v.get("fecha_vigencia"))
+            # One day is given for a whole wording, and a part of it can have effect later, or had it before: VAT of 21 % stands in a
+            # wording of 15 July 2012, and was owed from 1 September. All are printed, or the wrong one would pass for the law.
+            late = [(n, d[-1]) for n, v in enumerate(started) if (d := [d for d in _effects(v) if d > cutoff])]
+            early = [(v, d[0]) for v in upcoming if (d := [d for d in _effects(v) if d <= cutoff])]
+            already = [f"CHECK: BOE starts this wording on {v.get('fecha_vigencia')}, and a part of it had effect already from {d}, see BOE's note on it" for v, d in early]
             if started or published:
                 chosen = [(started or published)[-1]]
                 merged = [v for v in upcoming if started and order(v) < order(chosen[0])]
@@ -336,6 +352,9 @@ def _extract_boe_xml(
                     )
                 if later:
                     notes.append(f"new wording from {later[0].get('fecha_vigencia')}")
+            elif early:  # a provision added in July "con efectos desde el 1 de enero" was not in force in April, said the answer
+                chosen = [v for v, _ in early]
+                marked = dict(enumerate(already))
             else:
                 counts["future"] += 1
                 first = upcoming[0].get("fecha_vigencia") if upcoming else "an unknown date"
@@ -350,19 +369,17 @@ def _extract_boe_xml(
                 notes.append(f"CHECK: newer wording published {newer[-1].get('fecha_publicacion')} has no effective date in BOE data")
                 # Two decrees of one day that start on two days make one wording without a date. The older one alone would pass for the law of this day.
                 chosen = [*chosen, newer[-1]]
-            elif (now := chosen[0]) in started:
-                # One day is given for a whole wording, and a part of it can have effect later, or had it before: VAT of 21 % stands in a
-                # wording of 15 July 2012, and was owed from 1 September. Both wordings are printed, or the wrong one would pass for the law.
-                before = [v for v in started if v is not now]
-                if late := [d for d in _effects(now) if d > cutoff]:
-                    if before:
-                        marked[0] = f"CHECK: the next wording had replaced it, but a part of that has effect only from {late[0]}"
-                    marked[len(before[-1:])] = f"CHECK: a part of this wording has effect only from {late[0]}, see BOE's note on it"
-                    chosen = [*before[-1:], now]
-                elif early := next(((v, d) for v in upcoming for d in _effects(v) if d <= cutoff), None):
-                    marked[0] = f"CHECK: a part of the next wording had effect already from {early[1]}"
-                    marked[1] = f"CHECK: BOE starts this wording on {early[0].get('fecha_vigencia')}, and a part of it had effect already from {early[1]}, see BOE's note on it"
-                    chosen = [now, early[0]]
+            elif chosen[0] in started:
+                if late:
+                    first, until = late[0][0], max(d for _, d in late)
+                    chosen = started[max(first - 1, 0):]
+                    marked = {n: f"CHECK: a part of this wording has effect only from {until}, see BOE's note on it" for n in range(len(chosen))}
+                    if first:
+                        marked[0] = f"CHECK: the next wording had replaced it, but a part of that has effect only from {until}"
+                if early:
+                    marked.setdefault(len(chosen) - 1, f"CHECK: a part of the next wording had effect already from {early[0][1]}")
+                    marked |= dict(enumerate(already, len(chosen)))
+                    chosen = [*chosen, *(v for v, _ in early)]
             if newer or marked or not chosen[0].get("fecha_vigencia"):
                 counts["undated"] += 1
 
@@ -376,8 +393,8 @@ def _extract_boe_xml(
                 meta_bits.append(f"{ANNULLED} or limited by a court, see the BOE note below")
             if all_versions and fv > cutoff:
                 meta_bits.append(f"NOT YET IN FORCE, starts {fv}")
-            if all_versions and fv and (late := [d for d in _effects(v) if d > fv]):
-                meta_bits.append(f"a part has effect only from {late[0]}")
+            if all_versions and fv:
+                meta_bits += [f"a part has effect only from {d}" if d > fv else f"a part had effect already from {d}" for d in _effects(v)]
             if fv:
                 meta_bits.append(f"vigente desde {fv}")
             elif vers:

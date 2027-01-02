@@ -466,6 +466,83 @@ class TestBoeInForce(unittest.TestCase):
         body, _ = boe._extract_boe_xml(xml, as_of="19950121")
         self.assertEqual(("Quince" in body, "CHECK" in body), (False, False))
 
+    def _noted(self, starts: str, words: str, *notes: str, act: str = "BOE-A-2024-7", published: str = "") -> str:
+        below = "".join(f"<p class='nota_pie'>{note}</p>" for note in notes)
+        return _version(starts, words, published or starts).replace("id_norma='N'", f"id_norma='{act}'").replace("</version>", f"<blockquote>{below}</blockquote></version>")
+
+    def test_every_way_in_which_boe_says_from_when_a_change_has_effect_is_read(self) -> None:
+        """Only "con efectos desde" and "con efectos de" were read. The rates of a tax "para los períodos impositivos que se inicien a partir del
+        1 de enero" were shown for the last days of December, as the law of that day and without a word. In 129 laws 125 provisions had such a day."""
+        ref = "por el art. 3 de la Ley 7/2024, de 20 de diciembre. Ref. BOE-A-2024-7#a3"
+        old = _version("20200101", "Al 25 por ciento.")
+        for notes in (
+            (f"Se modifica, con efectos para los períodos impositivos que se inicien a partir del 1 de enero de 2025, {ref}",),
+            (f"Se modifica, con efectos para los periodos impositivos iniciados a partir de 1 de enero de 2025 y vigencia indefinida, {ref}",),
+            (f"Se modifica el apartado 1, con efectos a partir de 1 de enero de 2025, {ref}",),
+            (f"Téngase en cuenta que esta actualización, establecida {ref}, produce efectos desde el 1 de enero de 2025.",),
+            (f"Téngase en cuenta que no será de aplicación hasta el 1 de enero de 2025 lo previsto en el apartado 1, {ref}",),
+            (f"Se modifica {ref}", "Esta modificación surte efectos desde el 1 de enero de 2025, según establece la disposición final 4 de la citada Ley."),
+            (f"Se modifica {ref}", "Téngase en cuenta que esta modificación será de aplicación para los ejercicios que se inicien a partir del 1 de enero de 2025."),
+            (f"Se modifica {ref}", "La modificación del apartado 1 entra en vigor el 1 de enero de 2025, según la disposición final 4."),
+        ):
+            xml = _boe_xml("<bloque id='a29'>" + old + self._noted("20241222", "Al 20 por ciento.", *notes) + "</bloque>")
+            body, counts = boe._extract_boe_xml(xml, as_of="20241227")
+            self.assertEqual((body.count("Al 25"), body.count("Al 20"), counts["undated"]), (1, 1, 1), notes)
+            self.assertIn("CHECK: a part of this wording has effect only from 20250101", body)
+            for day, alone in (("20241221", "Al 25"), ("20250101", "Al 20")):
+                body, counts = boe._extract_boe_xml(xml, as_of=day)
+                self.assertEqual((alone in body, body.count(" por ciento."), "CHECK" in body, counts["undated"]), (True, 1, False, 0), (day, notes))
+
+    def test_a_day_of_effect_that_is_not_of_this_wording_is_left_alone(self) -> None:
+        old = _version("20200101", "Al 25 por ciento.")
+        other = "Se modifica, con efectos desde el 1 de enero de 2025, por el art. 1 de la Ley 2/2019. Ref. BOE-A-2019-2"
+        ours = "Se modifica por el art. 3 de la Ley 7/2024, de 20 de diciembre. Ref. BOE-A-2024-7#a3"
+        for notes in (
+            (ours, other),
+            (ours, other, "Esta modificación surte efectos desde el 1 de enero de 2025, según establece la disposición final 4."),
+            (ours, 'Redacción anterior: "El tipo será aplicable a partir del 1 de enero de 2025."'),
+            (ours, "Redacción anterior:", "Esta modificación surte efectos desde el 1 de enero de 2025."),
+            (ours, '"2. Los tipos del apartado 1 surten efectos desde el 1 de enero de 2025."'),
+            ("Se deja sin efecto la modificación por Resolución de 1 de enero de 2025. Ref. BOE-A-2024-7",),
+            (ours.replace("2024-7#", "2024-71#"), "Esta modificación surte efectos desde el 1 de enero de 2025."),
+        ):
+            body, counts = boe._extract_boe_xml(_boe_xml("<bloque id='a29'>" + old + self._noted("20241222", "Al 20 por ciento.", *notes) + "</bloque>"), as_of="20241227")
+            self.assertEqual(("Al 25" in body, "CHECK" in body, counts["undated"]), (False, False, 0), notes)
+
+    def test_an_act_that_has_a_wording_for_each_of_its_days_is_no_doubt(self) -> None:
+        """One decree raised a pension in 2024 and again in 2025. BOE has a wording for each, and repeats in the second the note of the first."""
+        note = "La modificación del apartado 2 entra en vigor el 1 de enero de 2024, según la disposición final 10 del citado Real Decreto-ley. Ref. BOE-A-2024-7"
+        xml = _boe_xml("<bloque id='a58'>" + _version("20200101", "Uno.") + self._noted("20240101", "Dos.", note, published="20230317") + self._noted("20250101", "Tres.", note, published="20230317") + "</bloque>")
+        for day, words in (("20231231", "Uno."), ("20240601", "Dos."), ("20250601", "Tres.")):
+            body, counts = boe._extract_boe_xml(xml, as_of=day)
+            self.assertEqual((words in body, "has effect only" in body, "had effect already" in body), (True, False, False), day)
+
+    def test_a_provision_added_with_effect_from_an_earlier_day_is_not_hidden(self) -> None:
+        """A levy added in March "con efectos desde el 1 de enero" was "not in force" in February."""
+        added = self._noted("20230318", "Se cotizará un 0,6.", "Se añade, con efectos desde el 1 de enero de 2023, por el art. 1 del Real Decreto-ley 2/2023. Ref. BOE-A-2024-7")
+        body, counts = boe._extract_boe_xml(_boe_xml("<bloque id='a127bis'>" + added + "</bloque>"), as_of="20230208")
+        self.assertEqual(("Se cotizará" in body, counts["skipped"], counts["undated"]), (True, 0, 1))
+        self.assertIn("CHECK: BOE starts this wording on 20230318, and a part of it had effect already from 20230101", body)
+        body, counts = boe._extract_boe_xml(_boe_xml("<bloque id='a127bis'>" + added + "</bloque>"), as_of="20221231")
+        self.assertEqual(("Se cotizará" in body, counts["skipped"], counts["undated"]), (False, 1, 0))
+
+    def test_a_change_between_does_not_hide_a_part_without_effect(self) -> None:
+        """Act A writes a rate for next year, and act B changes another paragraph three days later: on the day after, only B's wording was looked at."""
+        first = self._noted("20241222", "Al 20. Plazo: un mes.", "Se modifica, con efectos para los períodos impositivos que se inicien a partir del 1 de enero de 2025, por la Ley 7/2024. Ref. BOE-A-2024-7")
+        then = self._noted("20241225", "Al 20. Plazo: dos meses.", "Se modifica el apartado 2 por el Real Decreto-ley 9/2024. Ref. BOE-A-2024-9", act="BOE-A-2024-9")
+        xml = _boe_xml("<bloque id='a29'>" + _version("20200101", "Al 25. Plazo: un mes.") + first + then + "</bloque>")
+        body, counts = boe._extract_boe_xml(xml, as_of="20241228")
+        self.assertEqual((body.count("Al 25."), body.count("Al 20."), body.count("CHECK"), counts["undated"]), (1, 2, 3, 1))
+        body, counts = boe._extract_boe_xml(xml, as_of="20250101")
+        self.assertEqual(("dos meses" in body, "Al 25." in body, "CHECK" in body), (True, False, False))
+
+    def test_every_later_wording_with_an_earlier_effect_is_shown(self) -> None:
+        note = "Se modifica, con efectos desde el 1 de enero de 2025, por el art. 2 del Real Decreto-ley. Ref. {}"
+        later = [self._noted(day, f"Al {n}.", note.format(act), act=act) for day, n, act in (("20251225", 10, "BOE-A-2025-5"), ("20260205", 15, "BOE-A-2026-2"))]
+        body, counts = boe._extract_boe_xml(_boe_xml("<bloque id='da17'>" + _version("20200101", "Al 5.") + "".join(later) + "</bloque>"), as_of="20250629")
+        self.assertEqual([n in body for n in ("Al 5.", "Al 10.", "Al 15.")], [True] * 3)
+        self.assertEqual((body.count("CHECK: BOE starts this wording on"), counts["undated"]), (2, 1))
+
     def test_article_number_matches_spelled_out_titles(self) -> None:
         titles = {"1": "Artículo primero", "22": "Artículo veintidós", "31": "Artículo treinta y uno", "100": "Artículo cien",
                   "107": "Artículo ciento siete", "348 bis": "Artículo trescientos cuarenta y ocho bis", "541": "Artículo quinientos cuarenta y uno"}
