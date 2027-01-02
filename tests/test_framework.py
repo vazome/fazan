@@ -187,6 +187,7 @@ class TestApplicable(Case):
             r = self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", "6", "--event", "filed=2023-05-01")
         self.assertEqual(r["decision"], "choose")
 
+    @mock.patch("fazan._http.time.sleep", new=lambda seconds: None)  # the pause before a second try
     def test_what_could_not_be_read_is_incomplete_not_the_same(self) -> None:
         with (
             mock.patch("fazan.eu._eu_consolidated_versions", return_value=[]),
@@ -414,6 +415,7 @@ class TestApplicable(Case):
         self.assertIsNone(r["changing_acts"][-1]["rules"])
         self.assertIn("could not be read", " ".join(r["gaps"]))
 
+    @mock.patch("fazan._http.time.sleep", new=lambda seconds: None)  # the pause before a second try
     def test_repealed_act_is_never_the_same_law(self) -> None:
         """An order placed after the repeal: the act has one status on both dates, yet another act governs."""
         with (
