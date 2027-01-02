@@ -213,7 +213,7 @@ class Command(unittest.TestCase):
                 return run(args, out)
             if not args[3].startswith("texto:"):
                 return Call([{"id": f"BOE-A-2000-{n}", "titulo": f"Ley {n}/2000, de faros"} for n in range(9)])
-            rare = [{"id": "BOE-A-1992-3", "titulo": "Ley 3/1992, de Puertos."}]
+            rare = [{"id": "BOE-A-1992-3", "titulo": "Ley 3/1992, de Puertos."}, *({"id": f"BOE-A-2000-{n}", "titulo": "Ley de faros"} for n in (5, 6, 7, 8))]
             return Call(rare if '"barcos muelle"' in args[3] else [{"id": f"BOE-A-2000-{n}", "titulo": "Ley de faros"} for n in range(300)])
         with mock.patch.object(law, "run", answer):
             self.assertEqual([x[1] for x in find.by_text("barcos muelle grúa")][0], "BOE-A-1992-3", "two common pairs are worth less than one rare one")
