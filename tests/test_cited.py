@@ -89,6 +89,7 @@ class Judgments(unittest.TestCase):
         self.assertEqual(command("El TC, en el auto núm. 7/2030, lo inadmitió."), [("es", "tc", "text", "ATC 7/2030")])
         self.assertEqual(command("El Tribunal Constitucional calla. La Audiencia Provincial de Lugo, en la sentencia 44/2029, lo niega."), [()])
         self.assertEqual(command("Lo dijo la sentencia 44/2029.\n\nEl Tribunal Constitucional calla."), [()], "another paragraph names another court")
+        self.assertEqual(command("El Tribunal Constitucional calla.\n\nLo dijo la sentencia 44/2029."), [()])
         self.assertEqual(command("La STC 31/2030 lo dijo."), [("es", "tc", "text", "STC 31/2030")])
 
     def test_a_case_of_strasbourg_by_its_name_alone(self) -> None:
