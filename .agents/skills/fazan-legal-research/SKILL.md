@@ -1,6 +1,6 @@
 ---
 name: fazan-legal-research
-description: "Official law with dates, read by program: what a law said on a day, which wording or transitional rule governs a case, deadlines, and whether the citations of a letter, brief or AI answer are right (laws and judgments). Use it before the web. For a plain question this is all you need: run `fazan compare LAW ARTICLE... LAW ARTICLE... signed=2015-06-01 paid=2024-03-01` once, with all laws and dates (BOE-A-1994-26003 9 10, 32011L0083 9, ukpga/2015/15 9, de/bgb 573; no article: from when it applies). It prints the words on each date and the rules that say which date counts. Number unknown: `fazan search WORDS` (Spain), `--eu`, `--in de`. Another country, court or treaty: `fazan sources find \"Finland\"`. Before you answer: `fazan quotes \"the sentence\"`. A text to check: `fazan audit letter.md signed=2019-02-10`. A list of rules, which changed or will change: `fazan watch list.txt --since 2026-01-01`. Load this skill for somebody's own case, for a draft, or when a command fails."
+description: "Official law with dates, read by program: what a law said on a day, which wording or transitional rule governs a case, deadlines, and whether the citations of a letter, brief or AI answer are right (laws and judgments). Use it before the web. For a plain question this is all you need: run `fazan compare LAW ARTICLE... LAW ARTICLE... signed=2015-06-01 paid=2024-03-01` once, with all laws and dates (BOE-A-1994-26003 9 10, 32011L0083 9, ukpga/2015/15 9, de/bgb 573; no article: from when it applies). It prints the words on each date and the rules that say which date counts. Law unknown: `fazan find WORDS --title WORDS --on DAY` (Spain), `fazan search --eu`, `--in de`. Another country, court or treaty: `fazan sources find \"Finland\"`. Before you answer: `fazan quotes \"the sentence\"`. A text to check: `fazan audit letter.md signed=2019-02-10`. A list of rules, which changed or will change: `fazan watch list.txt --since 2026-01-01`. Load this skill for somebody's own case, for a draft, or when a command fails."
 license: MIT
 metadata:
   source: https://github.com/vazome/fazan
@@ -20,12 +20,14 @@ compatibility: Requires the fazan command (https://github.com/vazome/fazan#insta
 
 ```bash
 fazan search arrendamientos urbanos        # the number of a law by its title: Spain; --eu, --in de. Skip it when you know the number
+fazan find muro contención distancia linde autorización --title "carreteras Galicia" --on 2012-05-03   # which article, when you do not know the law (Spain)
 fazan compare BOE-A-1994-26003 9 10 32011L0083 9 signed=2015-06-01 left=2024-03-01
 fazan deadline --from 2024-03-01 --months 2 --regime civil       # or eu, es-admin, es-court, ecthr
 fazan sources find "Germany"               # the command for any other law, court, register or statistic
 ```
 
 - **`fazan compare` comes first for every question with a date.** Put all laws, articles and dates of the question into **one** call: it loads them together. It prints the words on each date, what changed, and the rules that say from when and to which cases the law applies. Only asked from when? Leave out the article.
+- **You do not know which law decides?** That is usual for regional laws, orders, old or technical rules, and a guess from memory is often wrong. `fazan find`: 8 to 15 words that **the article itself would use** (not the facts), 2 to 5 words of the law's **title**, and the day. It reads the laws whose titles fit and lists their articles as they stood that day. Then `fazan compare` on the right one. Nothing fits? Change the words of the title first.
 - **Work from what it printed.** Do not fetch a law again that is there. For more, search in the file it names, at the line it gives.
 - `DEPENDS ON THE DATE`: a printed rule decides which date counts, not the newest wording. An exception or a later act can move a date: read those rules before you say yes or no.
 - **One quotation is one unbroken passage**, word for word: the whole sentence that decides, with its number or date. Never join two.

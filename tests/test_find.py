@@ -1,0 +1,139 @@
+"""`fazan find`: laws ranked by their titles, articles by their words on a day. Invented laws; no site is asked."""
+from __future__ import annotations
+
+import contextlib
+import io
+from pathlib import Path
+import tempfile
+import unittest
+from unittest import mock
+
+from fazan import find, kit, law
+from fazan._http import EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, Call, write_artifact
+
+TITLES = [
+    {"id": "BOE-A-1990-1", "titulo": "Ley 1/1990, de 2 de enero, de Faros y señales marítimas."},
+    {"id": "BOE-A-1991-2", "titulo": "Real Decreto 2/1991, por el que se aprueba el Reglamento de los fareros y de otras profesiones del mar, de la costa y de los puertos de interés general del Estado."},
+    {"id": "BOE-A-1992-3", "titulo": "Ley 3/1992, de Puertos."},
+    {"id": "BOE-A-1993-4", "titulo": "Ley 4/1993, de medidas determinadas en materia general."},
+]
+FAROS = """
+### pr — [preambulo] [vigente desde 19900101; norma BOE-A-1990-1]
+El farero vive en el faro y recibe una indemnización.
+
+### tii — TÍTULO II [vigente desde 19900101; norma BOE-A-1990-1]
+Indemnización del farero.
+
+### a1 — Artículo 1 [vigente desde 19900101; norma BOE-A-1990-1]
+Artículo 1. Objeto.
+Esta ley regula los faros.
+
+### a2 — Artículo 2 [vigente desde 19900101; norma BOE-A-1990-1]
+Artículo 2. Indemnización.
+El farero que deje la vivienda recibirá una indemnización de cien pesetas por cada noche.
+
+### a2 — Artículo 2 [vigente desde 20100101; norma BOE-A-2009-7]
+Artículo 2. Indemnización.
+El farero que deje la vivienda recibirá una indemnización de nueve euros por cada noche. Se pagará en junio.
+
+### a3 — Artículo 3 [vigente desde 20200101; norma BOE-A-2019-8]
+Artículo 3. Vivienda.
+La vivienda del farero tendrá una ventana y el farero recibirá indemnización si no la tiene.
+
+### a4 — Artículo 4 [vigente desde 19900101; norma BOE-A-1990-1]
+Artículo 4. Indemnización de la vivienda del farero.
+Indemnización del farero por la vivienda.
+
+### a4 — Artículo 4 [vigente desde 20050101; norma BOE-A-2004-9]
+(Derogado)
+"""
+PUERTOS = """
+### a1 — Artículo 1 [vigente desde 19920101; norma BOE-A-1992-3]
+Artículo 1. Barcos.
+Los barcos entran de día.
+"""
+
+
+class Ranking(unittest.TestCase):
+    def test_the_words_that_are_asked_of_the_boe(self) -> None:
+        self.assertEqual(find.title_query("Ley de Faros y las señales del mar"), "titulo:faro* OR titulo:senale* OR titulo:mar")
+        self.assertEqual(find.title_query("la ley general de la"), "")
+
+    def test_a_rare_word_in_a_short_title_comes_first(self) -> None:
+        ranked = [x[1] for x in find.rank_titles(TITLES, "señales marítimas faros", "farero vivienda")]
+        self.assertEqual(ranked[0], "BOE-A-1990-1")
+        self.assertNotIn("BOE-A-1993-4", ranked)
+        self.assertEqual(find.rank_titles(TITLES, "puertos", "")[0][1], "BOE-A-1992-3", "the shorter title is more about the word")
+        two = [{"id": "BOE-A-1999-1", "titulo": "Ley de Puertos de Aragón"}, {"id": "BOE-A-1999-2", "titulo": "Ley de Puertos de Galicia"}]
+        self.assertEqual(find.rank_titles(two, "puertos", "barcos en Galicia")[0][1], "BOE-A-1999-2", "words of the question decide between two")
+
+
+class Command(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.asked: list[list[str]] = []
+        self.search = Call(TITLES)
+
+    def run_law(self, args: list[str], out: object = None) -> Call:
+        self.asked.append(args)
+        if args[1] == "search":
+            return self.search
+        body = {"BOE-A-1990-1": FAROS, "BOE-A-1992-3": PUERTOS}.get(args[2])
+        if body is None:
+            return Call(code=EXIT_UPSTREAM, error="[law] ERROR: HTTP 503")
+        with contextlib.redirect_stdout(io.StringIO()):
+            write_artifact(Path(str(out)), f"{args[2]}.md", f"# {next(t['titulo'] for t in TITLES if t['id'] == args[2])}\n\n---\n{body}", kind="law", source_url="https://www.boe.es/x", retrieved_at="2027-01-01T00:00:00Z", version_or_as_of="x", extra={"id": args[2], "jurisdiction": "es", "official": True, "act_status": "in_force"})
+        return Call([{"path": str(Path(str(out)) / f"{args[2]}.md")}])
+
+    def call(self, *words: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with mock.patch("sys.argv", ["fazan", "find", *words, "--folder", str(self.dir)]), mock.patch.object(law, "run", self.run_law), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), self.assertRaises(SystemExit) as stop:
+            kit.main()
+        return stop.exception.code, out.getvalue()
+
+    def test_the_article_as_it_stood_on_the_day(self) -> None:
+        code, out = self.call("indemnización farero vivienda noche", "--title", "faros señales", "--on", "2001-05-05")
+        self.assertEqual(code, EXIT_OK)
+        self.assertIn("1. BOE-A-1990-1 a2  Artículo 2. Indemnización. (in force since 1990-01-01, written by BOE-A-1990-1; 2 wordings)", out.replace("a4  Artículo 4", "a4"))
+        self.assertIn("cien pesetas", out)
+        self.assertNotIn("nueve euros", out)
+        self.assertNotIn("a3 ", out, "it began in 2020")
+        self.assertIn("fazan compare BOE-A-1990-1 a", out)
+        later = self.call("indemnización farero vivienda noche", "--title", "faros señales", "--on", "2026-05-05")[1]
+        self.assertIn("nueve euros", later)
+        self.assertNotIn("a4 ", later, "it is repealed")
+        self.assertNotRegex(later, r"\d\. BOE-A-1990-1 (?:pr|tii)", "headings and the preamble decide nothing")
+
+    def test_laws_that_were_not_read_are_told(self) -> None:
+        code, out = self.call("indemnización farero", "--title", "fareros faros", "--laws", "2")
+        self.assertEqual(code, EXIT_OK)
+        self.assertRegex(out, r"(?m)^  BOE-A-1991-2  .*NOT READ: .*503")
+        code, out = self.call("indemnización farero", "--title", "profesiones puertos", "--laws", "1")
+        self.assertEqual(code, EXIT_UPSTREAM, "the law that was not read can have the article")
+        self.assertIn("Not the right law? Other titles with your words: BOE-A-1992-3 Ley 3/1992, de Puertos.", out)
+        self.assertIn("NOTHING IN FORCE THAT DAY", self.call("barcos", "--law", "BOE-A-1992-3", "--on", "1980-01-01")[1])
+
+    def test_one_law_that_is_named_is_read_without_a_search(self) -> None:
+        code, out = self.call("barcos", "--law", "BOE-A-1992-3")
+        self.assertEqual((code, [a[1] for a in self.asked]), (EXIT_OK, ["text"]))
+        self.assertIn("1. BOE-A-1992-3 a1  Artículo 1. Barcos.", out)
+        self.assertEqual(self.call("ballena", "--law", "BOE-A-1992-3")[0], EXIT_NOT_FOUND)
+
+    def test_a_site_that_is_down_says_nothing_on_the_law(self) -> None:
+        self.search = Call(code=EXIT_UPSTREAM, error="[law] ERROR: HTTP 503")
+        code, out = self.call("farero", "--title", "faros")
+        self.assertEqual(code, EXIT_UPSTREAM)
+        self.assertIn("says nothing on whether there is such a law", out)
+        self.search = Call(code=EXIT_NOT_FOUND, error="[law] ERROR: nothing")
+        self.assertEqual(self.call("farero", "--title", "ballenas")[0], EXIT_NOT_FOUND)
+
+    def test_wrong_calls(self) -> None:
+        for words in (["de la"], ["farero", "--title", "ley de la"], ["farero", "--on", "2026-02-30"], ["farero", "--law", "LAU"], ["farero", "--law", "de/bgb"]):
+            self.assertEqual(self.call(*words)[0], EXIT_USAGE, words)
+        self.assertEqual(self.asked, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

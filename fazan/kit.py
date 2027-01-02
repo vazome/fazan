@@ -868,6 +868,12 @@ def _cmd_deadline(a: argparse.Namespace) -> None:
     deadline.cmd_deadline(a)
 
 
+def _cmd_find(a: argparse.Namespace) -> None:
+    from fazan import find
+
+    find.cmd_find(a)
+
+
 def _cmd_mcp(_: argparse.Namespace) -> None:
     from fazan import mcp
 
@@ -893,7 +899,7 @@ def _main() -> None:
     from fazan.deadline import REGIMES
 
     ap = Parser(prog=TOOL, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = ap.add_subparsers(dest="cmd", required=True, metavar="{new,search,compare,audit,watch,quotes,deadline,check,review,recheck,mcp,setup,doctor}")
+    sub = ap.add_subparsers(dest="cmd", required=True, metavar="{new,search,find,compare,audit,watch,quotes,deadline,check,review,recheck,mcp,setup,doctor}")
     ap.add_argument("--version", action="version", version=f"fazan {version('fazan')}")
     p = sub.add_parser("new", help="Make the folder of a case, with its dates")
     p.add_argument("folder", help="folder to create for the case, e.g. studies/my-case")
@@ -907,6 +913,16 @@ def _main() -> None:
     which.add_argument("--in", dest="country", type=_country, metavar="COUNTRY", help="country, US state, or region code or name (e.g. uk, de, us-ny, ca-on); without it, the law of Spain. Run `fazan search --in list` to see all codes.")
     which.add_argument("--uk", dest="country", action="store_const", const="uk", help="the same as --in uk")
     p.set_defaults(fn=cmd_search)
+    p = sub.add_parser("find", help="Find the article that decides, as it stood on a day, when you do not know the law: reads the Spanish laws whose title fits, and ranks their articles")
+    p.add_argument("words", nargs="+", help="8 to 15 words that the article itself would use, in the language of the law: not the facts, and no names")
+    p.add_argument("--title", metavar="WORDS", help="2 to 5 words of the title of the law, such as \"prevención de riesgos laborales construcción\"")
+    p.add_argument("--on", metavar="YYYY-MM-DD", help="the day that counts (default: today). The words of another day are not looked at")
+    p.add_argument("--law", action="append", metavar="NUMBER", help="search only in this law of Spain or the EU. Can be given several times")
+    p.add_argument("--laws", type=int, default=5, metavar="N", help="how many laws are read (default 5)")
+    p.add_argument("--limit", type=int, default=10, metavar="N", help="how many articles are shown (default 10)")
+    p.add_argument("--lang", default="ENG", choices=["ENG", "SPA", "FRA", "DEU", "ITA"], help="language of an EU law given with --law (default ENG)")
+    p.add_argument("--folder", default=".", help="where ./sources is made for the texts (default: here)")
+    p.set_defaults(fn=_cmd_find)
     p = sub.add_parser("compare", help="The wording of articles on every date, the rules that decide between them, and what is still open. Needs no case folder when the dates are in the command")
     p.add_argument("what", nargs="+", metavar="LAW ARTICLE NAME=DATE", help='one law or several, each followed by its articles (none: only its rules on time), and the dates: BOE-A-2007-20555 102 "66 ter" 32019L0771 15 16 ordered=2026-08-20. Name them all in one call: it saves requests. In the folder of a case, leave out the dates')
     p.add_argument("--lang", default="ENG", choices=["ENG", "SPA", "FRA"], help="for EU law (default ENG)")
