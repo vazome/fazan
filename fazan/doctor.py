@@ -24,13 +24,14 @@ from fazan._http import EXIT_BLOCKED, EXIT_OK, cache_dir, certificate_fault, mak
 SITES = {"Spain": "https://www.boe.es/robots.txt", "EU": "https://publications.europa.eu/robots.txt", "UK": "https://www.legislation.gov.uk/robots.txt", "Human rights court": "https://hudoc.echr.coe.int/robots.txt"}
 ARCHIVE_KEYS = ("IA_S3_ACCESS_KEY", "IA_S3_SECRET_KEY")
 NETWORK_FIX = "check your connection. In Codex, add to ~/.codex/config.toml under [sandbox_workspace_write]: network_access = true"
+KEYS = "Optional API keys"
 Finding = tuple[str, str, str, str]  # group, state, what was found, how to fix it. Only MISSING makes the exit code 1
 
 
 def _skills() -> list[Path]:
     """The instructions packed with the command, or those of the repository when it runs from there."""
     packed = Path(__file__).resolve().parent / "skills"
-    return sorted((packed if packed.is_dir() else repo_root() / ".agents" / "skills").glob("fazan-*"))
+    return sorted((packed if packed.is_dir() else repo_root() / ".agents" / "skills").glob("fazan*"))
 
 
 def _places() -> list[Path]:
@@ -238,7 +239,8 @@ def _keys() -> Iterator[Finding]:
     wanted.append(("US series and their past versions (FRED), shown and never saved", (stats_fred.KEY,), stats_fred.GET_KEY))
     for use, names, how in wanted:
         unset = [n for n in names if not os.environ.get(n, "").strip()]
-        yield ("Optional API keys", "OPTIONAL", f"{use}: {' and '.join(unset)} not set", how) if unset else ("Optional API keys", "OK", f"{use}: {' and '.join(names)} set", "")
+        half = f", but {' and '.join(n for n in names if n not in unset)} is" if len(unset) < len(names) else ""
+        yield (KEYS, "OPTIONAL", f"{use}: {' and '.join(unset)} not set{half}", how) if unset else (KEYS, "OK", f"{use}: {' and '.join(names)} set", "")
 
 
 def cmd_doctor(a: argparse.Namespace) -> None:
@@ -259,6 +261,11 @@ def cmd_doctor(a: argparse.Namespace) -> None:
         raise SystemExit(EXIT_BLOCKED if missing else EXIT_OK)
     print(f"fazan {version('fazan')} (Python {platform.python_version()}, {platform.system()})")
     current, shown_fixes = None, set()
+    # Nobody needs a key for the law of a case, so the ways to get fifteen of them are shown to those who ask. Half a pair is a mistake: always told.
+    unset = [] if getattr(a, "keys", False) else [f for f in found if f[2].endswith(" not set")]
+    if unset:
+        named = "; ".join(what.partition(": ")[0] for _, _, what, _ in unset)
+        found = [*(f for f in found if f not in unset), (KEYS, "OPTIONAL", f"{len(unset)} sources need a free key of your own, and have none: {named}", "nothing to do, unless you need one of them: `fazan doctor --keys` tells how to get it")]
     for group, state, what, how in found:
         if group != current:
             print(f"\n{group}")

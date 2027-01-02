@@ -232,6 +232,23 @@ class Union(Case):
         self.assertIn("its last one is 3", found[2].why)
         self.assertEqual(self.asked[0], ["eu", "text", "32019R0001", "--as-of", "20270101", "--lang", "ENG"])
 
+    def test_words_near_those_of_another_article_come_with_the_article_cited(self) -> None:
+        found = self.one('Under Article 2(1) of Regulation (EU) 2019/1, "This Regulation gives passengers of trams a right to be warned of delays".')
+        self.assertEqual((found.kind, found.why), ("wrong", "NOT IN THIS ARTICLE, and word for word in no other. The nearest words stand in Article 1"))
+        self.assertIn('The article cited (as read for 2027-01-01): "1. Passengers shall receive EUR 250', found.more[0])
+        self.assertIn("right to be told of delays", found.more[1])
+
+    def test_on_which_days_the_words_were_read(self) -> None:
+        cited = "Under Article 2(1) of Regulation (EU) 2019/1 passengers get money within seven days."
+        self.assertIn("Law (the same words on every day above): 1. Passengers", self.one(cited, flight="20220101").more[1])
+        later = EU.replace("EUR 250", "EUR 300")
+        with contextlib.redirect_stdout(io.StringIO()):
+            write_artifact(self.dir, "later.md", f"# Act\n\n---\n{later}", kind="law", source_url="https://www.boe.es/x", retrieved_at="2027-01-01T00:00:00Z", version_or_as_of="x", extra={"celex": "32019R0001", "jurisdiction": "eu", "official": True, "act_status": "in_force"})
+        self.answers["eu text 32019R0001 --as-of 20270101"] = Call([{"path": str(self.dir / "later.md")}])
+        told = "\n".join(self.one(cited, flight="20220101", claim="20230101").more)
+        self.assertIn("(as read for 2022-01-01, 2023-01-01): 1. Passengers shall receive EUR 250", told)
+        self.assertIn("(as read for 2027-01-01)", told)
+
 
 class Courts(Case):
     def record(self, title: str, day: str, *said: str) -> Call:

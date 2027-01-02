@@ -276,7 +276,7 @@ It ends with exit code `0` when there is nothing to read and `1` when there is. 
 
 Most statutes and court judgments need no keys. Free keys are needed for trademark registers, the laws and the ordinary courts of France (both on PISTE), the laws of Chile and New York, searching lower US federal courts, US Census, BEA and FRED figures, higher daily limits at the US BLS, and saving web pages to the Wayback Machine.
 
-1. Run `fazan doctor` to see which environment variables are already set and where to request any missing ones.
+1. Run `fazan doctor --keys` to see which environment variables are already set and where to request any missing ones.
 2. Supply the environment variables however you already manage secrets (1Password, Bitwarden, a system keychain, or your shell). Fazan never writes keys to disk or prints them.
 3. If you use an AI agent, it checks `fazan doctor` and guides you through setting up a key or opening the official web page in your browser (`--open`).
 
@@ -329,7 +329,7 @@ A command that saves a file ends with one line of JSON: the path, the state of t
 | `fazan quotes` | Whether quotations stand in the texts saved here, and since when they are the law |
 | `fazan mcp` | The same work for an app without a terminal |
 | `fazan watch` | Which laws of a list changed since a day, were repealed, or will change |
-| `fazan setup`, `fazan doctor` | Link agent skills; check dependencies, network access, and optional keys (`--json` supported) |
+| `fazan setup`, `fazan doctor` | Link agent skills; check dependencies and network access; `--keys` tells how to get each optional key (`--json` supported) |
 | `fazan law` | Search and download legislation and judgments |
 | `fazan law trademark` | Check trademark registers (EU, EU countries in TMview, Spain, France/WIPO, US single records; UK and WIPO in a browser) |
 | `fazan sources` | Look up the official command or URL for a body, or a law of another country (`find COUNTRY --law WORDS`); fetch a public document |

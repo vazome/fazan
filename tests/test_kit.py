@@ -169,6 +169,13 @@ class Kit(unittest.TestCase):
             self.assertIn(wanted, out)
         self.assertIn(f"line {(self.case / 'sources' / NAME).read_text(encoding="utf-8").splitlines().index('### dtprimera — Disposición transitoria primera [vigente desde 20260802; norma BOE-A-2026-1]') + 1}:", out)
 
+    def test_equal_words_with_a_later_rule_are_told_apart_from_other_words(self) -> None:
+        told = "BOE-A-2009-1 29: SAME WORDING, BUT A RULE BELOW NAMES A LATER DAY; open points: 1"
+        for changed, wanted in (({"differs": False}, True), ({"differs": True}, False), ({}, False), ({"differs": False, "act_status": {"order": "in_force", "reply": "repealed"}}, False)):
+            with self.subTest(changed=changed), mock.patch("fazan.law.run", return_value=Call([{**self.store(), **changed}])):
+                out = self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29", "30", "order=2025-12-02", "reply=2026-08-11")[1]  # two articles: a table stands before them
+                self.assertEqual((told in out, "DEPENDS ON THE DATE" in out), (wanted, not wanted))
+
     def test_dates_in_the_command_need_no_case(self) -> None:
         """In the benchmark of 29 December 2026 strong models called `compare` four times in 32 sessions: it wanted a folder first."""
         self.case.mkdir()

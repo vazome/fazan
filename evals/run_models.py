@@ -33,7 +33,7 @@ from fazan import doctor  # noqa: E402
 from evals.agent_logs import CLAUDE, CODEX, HOME, limit, login, no_answers, used  # noqa: E402
 
 KIT = HOME / ".cache" / f"fazan-kit{os.getenv('FAZAN_EVAL_KIT', '')}"  # the version under test: made by kit(), outside every hidden folder. Two versions at a time need two names
-SKILLS = ("fazan-legal-research", "fazan-legal-sources", "fazan-web-archives")
+SKILLS = ("fazan", "fazan-legal-research", "fazan-legal-sources", "fazan-web-archives")
 EFFORT = "medium"
 SETUP = "lean-1"  # raise it when the sandbox or what it hides changes: sessions of another setup are never reused or scored together
 RESULTS = ROOT / "evals/results"

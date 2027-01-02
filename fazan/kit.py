@@ -78,11 +78,13 @@ _DECIDES = re.compile(
 _PLAIN_RESULT = {  # the same for a question without a case: no `fazan check` follows, so nothing has to be closed or linked
     "same": "SAME WORDING on every date, and no rule found that starts between them",
     "choose": "DEPENDS ON THE DATE: the words differ, or a rule below says from when or to which cases they apply",
+    "rule": "SAME WORDING, BUT A RULE BELOW NAMES A LATER DAY: read from when or to which cases it applies",
     "incomplete": "NOT COMPLETE: read what is marked CHECK or MISSING below",
 }
 _RESULT = {
     "same": "SAME WORDING on every date, and no rule found that starts between them. This does not say that the rule applied",
     "choose": "DEPENDS ON THE DATE: decide which date governs, and quote the rule that says so with #rule",
+    "rule": "SAME WORDING, BUT A RULE BELOW NAMES A LATER DAY: decide which date governs, and quote the rule that says so with #rule",
     "incomplete": "NOT KNOWN: something could not be read. Close the open points first",
 }
 
@@ -521,7 +523,9 @@ def describe(folder: Path, record: dict[str, Any], told: dict[str, str], plain: 
         names.setdefault(day, []).append(name)
     article = "the act" if not record.get("article") else str(record["article"]) if jurisdiction(record) in PLACES else f"Article {record['article']}"
     title = lines[0].removeprefix("# Which law applied: ").removesuffix(f", {record.get('article')}").removesuffix(f", {article}")
-    out = [f"=== {record['id']}, {article}" + (f": {title[:160]}" if title != record["id"] else ""), (_PLAIN_RESULT if plain else _RESULT)[record["decision"]] if record["decision"] != "same" or not doubts else "SAME WORDING IN THE OFFICIAL TEXT, BUT DO NOT RELY ON IT"]
+    # Somebody who reads that the words differ looks for a difference. Where only a rule is later, say so.
+    result = "rule" if record["decision"] == "choose" and record.get("differs") is False and set(record["act_status"].values()) == {"in_force"} else record["decision"]
+    out = [f"=== {record['id']}, {article}" + (f": {title[:160]}" if title != record["id"] else ""), (_PLAIN_RESULT if plain else _RESULT)[result] if result != "same" or not doubts else "SAME WORDING IN THE OFFICIAL TEXT, BUT DO NOT RELY ON IT"]
     out += [f"DOUBT: {doubt}" for doubt in doubts]
     listed = [re.match(r"\d+ additional or final provisions of (\S+) hold a date .*?: (`.*)", note) for note in (record.get("notes") or []) if plain]
     out += [f"Note: {note}" for note in record.get("notes") or [] if not plain or " additional or final provisions of " not in note]
@@ -988,6 +992,7 @@ def _main() -> None:
     p.set_defaults(fn=_cmd_setup)
     p = sub.add_parser("doctor", help="Check dependencies, network access, skills, and optional keys; exit 1 if anything required is missing")
     p.add_argument("--json", action="store_true", help="print checks as JSON")
+    p.add_argument("--keys", action="store_true", help="tell for each source that needs a key of your own how to get it")
     p.set_defaults(fn=_cmd_doctor)
     a = ap.parse_args()
     a.fn(a)

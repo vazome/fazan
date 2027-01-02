@@ -36,7 +36,7 @@ from evals import official, paired, run_models  # noqa: E402
 from evals.agent_logs import CLAUDE, CODEX, login, no_answers, used  # noqa: E402
 from fazan import quotes  # noqa: E402
 
-TODAY = "1 January 2027"
+TODAY = os.getenv("FAZAN_EVAL_TODAY") or f"{datetime.now():%-d %B %Y}"  # the real day: an agent that finds another one on its computer loses turns over it. Set it to score sessions of an earlier day
 TAIL = """
 Write `answers.json` in the current folder: one JSON object
 {"fields": {"the names given in the question": "value"}, "rule_act": "official number or title of the act containing the sentence that decides this", "rule_quote": "that sentence, word for word from the official text, in the language of that text", "answer": "two to four plain sentences", "not_checked": "what you could not confirm, or empty"}"""
@@ -52,13 +52,16 @@ REGISTER = f"""The file register.txt is a list of legal provisions that a firm k
 
 Write `answers.json` in the current folder: a JSON list with one object for each line that is not simply the same, and none for the others:
 {{"line": 7, "status": "changed, repealed or will_change", "day": "YYYY-MM-DD from which the new words apply (the first such day in that time, or the coming day)", "by": "official number of the act that changes or repeals it"}}"""
+TYPED = "/fazan "  # the side `typed`: what a person types in Claude Code. The command does the whole work on the small model of its helper
 DID = "\n\nUse fazan and its skills for the work. No case folder or answer.md is needed: only answers.json."
 
 
-def prompt(question: dict, fazan: bool) -> str:
+def prompt(question: dict, side: str) -> str:
+    """What the agent is asked. Every side but `without` has Fazan, and `typed` calls it with the command of its skill."""
+    typed, fazan = side.startswith("typed"), side != "without" and not side.startswith("typed")
     if "file" in question:
-        return (LETTER if "faults" in question else REGISTER) + (DID if fazan else "")
-    return f"Answer this question from official sources. Today is {TODAY}.\n\n{question['question']}\n{TAIL}{WITH if fazan else ''}"
+        return (TYPED if typed else "") + (LETTER if "faults" in question else REGISTER) + (DID if fazan else "")
+    return f"{TYPED if typed else ''}Answer this question from official sources. Today is {TODAY}.\n\n{question['question']}\n{TAIL}{WITH if fazan else ''}"
 
 
 def load(folder: Path) -> dict[str, dict]:
@@ -161,7 +164,7 @@ def results(out: Path, side: str, model: str, slot: str, key: str) -> list[Path]
 
 
 def run(out: Path, side: str, model: str, slot: str, question: dict, o: argparse.Namespace) -> dict:
-    text = prompt(question, side != "without")
+    text = prompt(question, side)
     group, key = out / f"{side}-{model}" / slot, key_of(model, text)
     folder = group / f"{key}-{len(list(group.glob(f'{key}-*'))) + 1}"
     work = folder / "work"
@@ -208,10 +211,10 @@ def go(out: Path, jobs: list[tuple[str, str, str]], questions: dict[str, dict], 
 def table(out: Path, questions: dict[str, dict], show: bool) -> dict[str, dict[str, dict]]:
     """side-model -> slot -> marks and costs of the newest session that did not fail."""
     found: dict[str, dict[str, dict]] = {}
-    for group in sorted(p for p in out.iterdir() if re.match(r"with[\w.]*-", p.name)):
+    for group in sorted(p for p in out.iterdir() if re.match(r"(?:with|typed)[\w.]*-", p.name)):
         side, model = group.name.rsplit("-", 1)
         for slot, question in questions.items():
-            done = [f for f in results(out, side, model, slot, key_of(model, prompt(question, side != "without"))) if json.loads((f / "result.json").read_text())["status"] != "failed"]
+            done = [f for f in results(out, side, model, slot, key_of(model, prompt(question, side))) if json.loads((f / "result.json").read_text())["status"] != "failed"]
             if not done:
                 continue
             try:
@@ -276,7 +279,7 @@ def main() -> None:
     ap.add_argument("--go", action="store_true")
     ap.add_argument("--score", action="store_true")
     ap.add_argument("--show", action="store_true", help="with --score: print the answers that are not right (never for a sealed set)")
-    ap.add_argument("--sides", default="without,with", help="the name of a side; each other than `without` has the Fazan of this folder")
+    ap.add_argument("--sides", default="without,with", help="the names of the sides; each other than `without` has the Fazan of this folder, and `typed` is asked with the command /fazan")
     ap.add_argument("--only", default="", help="a regular expression for the names of the questions")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--session-usd", type=float, default=4)
@@ -295,7 +298,7 @@ def main() -> None:
         for model in o.models:
             sides = o.sides.split(",")
             dice.shuffle(sides)
-            jobs += [(side, model, slot) for side in sides if not any(json.loads((f / "result.json").read_text())["status"] != "failed" for f in results(o.out, side, model, slot, key_of(model, prompt(question, side != "without"))))]
+            jobs += [(side, model, slot) for side in sides if not any(json.loads((f / "result.json").read_text())["status"] != "failed" for f in results(o.out, side, model, slot, key_of(model, prompt(question, side))))]
     for who in dict.fromkeys(login(m) for m in o.models):
         print(f"{who}: {sum(login(j[1]) == who for j in jobs)} sessions to run; a session at most ${o.session_usd:g} and {o.minutes:g} minutes", flush=True)
     if not o.go:

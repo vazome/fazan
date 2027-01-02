@@ -64,7 +64,7 @@ class TestSetup(Home):
         self.assertEqual(self.run_kit("setup")[0], EXIT_OK)
         for place in (".agents", ".claude"):
             found = sorted(p.name for p in (self.home / place / "skills").iterdir())
-            self.assertEqual(found, ["fazan-legal-research", "fazan-legal-sources", "fazan-web-archives"])
+            self.assertEqual(found, ["fazan", "fazan-legal-research", "fazan-legal-sources", "fazan-web-archives"])
             for name in found:  # the name inside must be the name of the folder
                 self.assertIn(f"\nname: {name}\n", (self.home / place / "skills" / name / "SKILL.md").read_text(encoding="utf-8"))
         self.assertEqual({state for _, state, *_ in doctor._instructions()}, {"OK"})
@@ -132,8 +132,20 @@ class TestDoctor(Home):
         code, out = self.doctor(programs=("pdftotext",))
         self.assertEqual(code, EXIT_OK)
         self.assertNotIn("MISSING", out)
-        for said in ("Environment", "Official sources", "Agent integration", "Optional API keys", "npm install -g agent-browser", "-> fazan setup", "EUIPO_CLIENT_ID and EUIPO_CLIENT_SECRET not set", "https://dev.euipo.europa.eu"):
+        for said in ("Environment", "Official sources", "Agent integration", "Optional API keys", "npm install -g agent-browser", "-> fazan setup", "fazan doctor --keys"):
             self.assertIn(said, out)
+
+    def test_keys_that_are_not_set_take_one_line_unless_asked_for(self) -> None:
+        out, told = self.doctor()[1], self.doctor("--keys")[1]
+        self.assertEqual(out.partition("Optional API keys")[2].count("OPTIONAL"), 1)
+        self.assertRegex(out, r"\d+ sources need a free key of your own, and have none: .*Laws of New York")
+        self.assertNotIn("not set", out)
+        for said in ("EUIPO_CLIENT_ID and EUIPO_CLIENT_SECRET not set", "https://dev.euipo.europa.eu", "NYSENATE_API_KEY not set"):
+            self.assertIn(said, told)
+        with mock.patch.dict(os.environ, {"EUIPO_CLIENT_ID": "id-778899"}):  # half a pair is a mistake
+            out = self.doctor()[1]
+        self.assertIn("EUIPO_CLIENT_SECRET not set, but EUIPO_CLIENT_ID is", out)
+        self.assertNotIn("id-778899", out)
 
     def test_with_the_claude_plugin_it_does_not_ask_for_a_second_copy_of_the_skills(self) -> None:
         def listed(answer: str) -> str:

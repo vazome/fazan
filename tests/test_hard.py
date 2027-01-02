@@ -74,7 +74,7 @@ class Table(unittest.TestCase):
         with tempfile.TemporaryDirectory() as held, mock.patch.object(hard, "words_of", return_value=TEXT):
             out = Path(held)
             for side, usd, days in (("without", 3.0, "12"), ("with", 1.0, "10")):
-                key = hard.key_of("haiku", hard.prompt(QUESTION, side == "with"))
+                key = hard.key_of("haiku", hard.prompt(QUESTION, side))
                 for n, value, status in ((1, "99", "finished"), (2, days, "finished"), (3, "77", "failed")):
                     work = out / f"{side}-haiku/T01/{key}-{n}/work"
                     work.mkdir(parents=True)

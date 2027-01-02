@@ -345,7 +345,12 @@ def _on(wordings: list[Wording], day: str) -> list[Wording]:
 
 
 def _since(wordings: list[Wording], w: Wording, words: str) -> str:
-    """Since when these words are the law: an article can be written anew later without a change in them."""
+    """Since when these words are the law: an article can be written anew later without a change in them. Or on which days, where the source
+    tells no more: a reader who sees only the first of them reads the law again for the day that counts."""
+    if w.days:
+        read = {day for other in wordings for day in other.days}
+        same = {*w.days, *(day for other in wordings if not other.gone and _holds(other.text, words) for day in other.days)}
+        return ("the same words on every day above" if same == read and len(read) > 1 else f"as read for {', '.join(map(_iso_date, sorted(same)))}") + (f", written by {w.by}" if w.by else "")
     first = w
     for older in reversed(wordings[: next((n for n, other in enumerate(wordings) if other is w), 0)]):
         if older.gone or not _holds(older.text, words):
@@ -512,7 +517,7 @@ def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str
             last = list(next(iter(counts.values())))
             return say("wrong", f"NO PARAGRAPH {c.paragraph} in this article: it has {last[0]} to {last[-1]}" + (f" on {shown_days(live)}" if len(days) > 1 else ""), _best(item, next(iter(live.values()))[-1].lines))
     if item.quotes:
-        told = [_quoted(q, c, law, key, live, days, shown_days) for q in item.quotes]
+        told = [_quoted(q, item.claim, c, law, key, live, days, shown_days) for q in item.quotes]
         worst = next((t for kind in ("wrong", "read", "exact") for t in told if t[0] == kind))
         if worst[0] != "exact":
             return say(worst[0], worst[1], *worst[2], *notes)
@@ -554,7 +559,7 @@ def _best(item: _Item, lines: list[str]) -> str:
     return f"The law: \"{_beside(item.claim, lines)}\""
 
 
-def _quoted(quote: str, c: cited.Cited, law: Law, key: str, live: dict[str, list[Wording]], days: dict[str, str], shown_days: Callable[[Iterable[str]], str]) -> tuple[str, str, list[str]]:
+def _quoted(quote: str, claim: str, c: cited.Cited, law: Law, key: str, live: dict[str, list[Wording]], days: dict[str, str], shown_days: Callable[[Iterable[str]], str]) -> tuple[str, str, list[str]]:
     """(kind, why, more) for one quotation."""
     has = {name: next((w for w in reversed(ws) if _holds(w.text, quote)), None) for name, ws in live.items()}
     good = [name for name, w in has.items() if w]
@@ -596,7 +601,8 @@ def _quoted(quote: str, c: cited.Cited, law: Law, key: str, live: dict[str, list
             said.setdefault(f"({_since(law.articles[key], found[2], found[4])}): \"{found[4][:600]}\"", []).append(name)
         return "wrong", f"NOT WORD FOR WORD: {'; '.join(best[3][:5])}", [f"The law on {shown_days(names)} {words}" for words, names in said.items()]
     if law.whole and (far := _nearest(quote, others)):
-        return "wrong", f"NOT IN THIS ARTICLE. Nearest in {far[1].partition('\t')[2]}: {'; '.join(far[3][:4])}", [f"There: \"{far[4][:500]}\""]
+        return "wrong", f"NOT IN THIS ARTICLE, and word for word in no other. The nearest words stand in {far[1].partition('\t')[2]}", [
+            f"The article cited ({_since(law.articles[key], now, now.text)}): \"{_beside(f'{quote} {claim}', _paragraphs(now.lines).get(c.paragraph, now.lines), 500)}\"", f"The nearest: \"{far[4][:300]}\""]
     if language(quote) != language(now.text):
         return "read", "QUOTED IN ANOTHER LANGUAGE than this text of the law: a translation cannot be compared word for word", [f"The law: \"{_beside(quote, now.lines)}\""]
     return "wrong", f"THESE WORDS ARE NOT THERE: \"{cut}\"", [f"The article ({now.since()}): \"{_beside(quote, now.lines, 500)}\""]
