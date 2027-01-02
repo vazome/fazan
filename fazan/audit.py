@@ -350,6 +350,8 @@ def _article_of(law: Law, asked: str, item: _Item | None = None) -> tuple[str, s
     that holds the quotation of the item, or that shares most words with what it says."""
     from fazan import boe
 
+    if item and item.key:
+        return item.key, ""
     if law.id.startswith("BOE-") or law.dated:
         blocks = [{"id": key.partition("\t")[0], "titulo": key.partition("\t")[2]} for key in law.articles]
         from fazan._http import call_command
@@ -486,6 +488,7 @@ class _Item:
     quotes: list[str]
     claim: str  # the writer's sentence without its quotations
     after: list[str] = field(default_factory=list)  # the sentences that follow it, up to the next citation or the end of the paragraph
+    key: str = ""  # of the article in Law.articles, where the text names the act alone and the words told which article it is
 
 
 def _place(text: str, at: int) -> str:
@@ -503,8 +506,8 @@ _ANOTHER_TEXT = re.compile(r"\b(?:contrat\w*|cl[aá]usula|carta|correo|e-?mail|m
 
 
 def _items(text: str, known: dict[str, str], courts: Iterable[cited.Judgment] = ()) -> tuple[list[_Item], list[cited.Act], dict[int, list[str]]]:
-    """Each provision cited, with the quotations and the sentence that belong to it; the acts named without one; and the quotations that stand behind a
-    judgment: where it begins -> the words."""
+    """Each provision cited, with the quotations and the sentence that belong to it, and each quotation under an act whose article is not named; the acts
+    named with neither; and the quotations that stand behind a judgment: where it begins -> the words."""
     found = cited.laws(text, known)
     alone = [c.act for c in found if not c.article and c.act]
     cites = [c for c in found if c.article]
@@ -513,6 +516,8 @@ def _items(text: str, known: dict[str, str], courts: Iterable[cited.Judgment] = 
     for a, b, _ in spans:
         marked = marked[:a] + re.sub(r"[^\n]", "\0", marked[a:b]) + marked[b:]
     outside = [c for c in cites if "\0" not in marked[c.start : c.start + 4]]  # an article named inside a quotation is the law's own reference
+    named = cited.acts(marked, known)
+    loose: list[_Item] = []
     held: dict[int, list[str]] = {}
     ruled: dict[int, list[str]] = {}
     for a, b, words in spans:
@@ -533,6 +538,11 @@ def _items(text: str, known: dict[str, str], courts: Iterable[cited.Judgment] = 
         if near:
             best = min(near, key=lambda n: (a - outside[n].end if outside[n].end <= a else outside[n].start - b + 15 if outside[n].start >= b else 0))
             held.setdefault(best, []).append(words)
+        elif acts := [x for x in named if above <= x.start and (x.end <= a or b <= x.start and (high < 0 or x.start < high))]:
+            act = min(acts, key=lambda x: a - x.end if x.end <= a else x.start - b + 15)
+            begins = max([m.end() for m in re.finditer(r"[.;!?]\s+", marked[:a])] + [low + 2 if low >= 0 else 0])
+            ends = re.compile(r"[.;!?](?=\s|$)|\n\n|$").search(marked, b)
+            loose.append(_Item(cited.Cited(a, b, act.words, act), _place(text, a), [words], " ".join(re.sub(r"\0+", " ... ", marked[begins : ends.end() if ends else b]).split())))
     items = []
     german = language(text) == "DEU"
     ordinal = re.compile(r"\b\d{1,2}\.\s*$" if german else r"(?!)")  # "des 25. Lebensjahres" is no end of a sentence
@@ -548,7 +558,8 @@ def _items(text: str, known: dict[str, str], courts: Iterable[cited.Judgment] = 
         rest = re.sub(r"\0+", " ... ", marked[ends:stop]).replace("\0", "")
         after = [" ".join(s.split()) for s in re.split(rf"(?<=[.;!?]){r'(?<!\b\d\.)(?<!\b\d\d\.)' if german else ''}\s+(?=[A-ZÁÉÍÓÚÄÖÜ¿«\"“])", rest) if s.strip()]
         items.append(_Item(c, _place(text, c.start), held.get(n, []), claim, after if stop == len(marked) or marked[stop] == "\n" else after[:-1]))  # the last one belongs to the next citation
-    return items, alone, ruled
+    told = {i.cite.act.start for i in loose if i.cite.act}
+    return [*items, *loose], [act for act in alone if act.start not in told], ruled
 
 
 def _older(item: _Item, law: Law, found: Finding, today: str, mentioned: list[str]) -> Finding:
@@ -730,6 +741,37 @@ def _best(item: _Item, lines: list[str]) -> str:
     return f"The law: \"{_beside(item.claim, lines)}\""
 
 
+_ARTICLE_WORD = re.compile(r"^(?:art[íi]culo|article|artikel|articolo|artigo|art\.?)\s+(?=\S)", re.I)
+
+
+def _by_its_words(item: _Item, law: Law | None, days: dict[str, str]) -> _Item | str:
+    """The item with the article that has the quoted words on one of the days, or had them once, or has the nearest. Or why there is none."""
+    quote = item.quotes[0]
+    if law is None or not law.whole and not law.unread:
+        return "QUOTED WITHOUT AN ARTICLE, and this law is read here one article at a time: name the article, or compare the words yourself"
+    if law.unread and not law.articles:
+        return f"{law.id} could not be read: {law.unread.partition('ERROR: ')[2] or law.unread}"[:400]
+    live = {key: [w for day in days.values() for w in _on(ws, day) if not w.over(day)] for key, ws in law.articles.items()}
+    holds = [key for key, ws in live.items() if any(_holds(w.text, quote) for w in ws)] or [key for key, ws in law.articles.items() if any(_holds(w.text, quote) for w in ws)]
+    near = None if holds else _nearest(quote, ((key, w) for key, ws in live.items() for w in ws)) or _nearest(quote, ((key, w) for key, ws in law.articles.items() for w in ws))
+    if not holds and not near:
+        return f"THESE WORDS STAND IN NO WORDING of this law, of today or of any day, and nothing in it is near them: \"{quote[:120]}\". Say where they come from"
+    key = holds[0] if holds else near[1]
+    title = key.partition("\t")[2] or key
+    return replace(item, key=key, cite=replace(item.cite, article=_ARTICLE_WORD.sub("", title)))
+
+
+def _ended(wordings: list[Wording], quote: str) -> str:
+    """Until when the words were the law, and the act that changed them."""
+    last = max((n for n, w in enumerate(wordings) if _holds(w.text, quote)), default=None)
+    if last is None:
+        return ""
+    after = next((w for w in wordings[last + 1 :] if w.begins > wordings[last].begins), None)
+    if after:
+        return f" until {_iso_date(after.begins)}" + (f", when {after.by} changed them" if after.by else "")
+    return f" until {_iso_date(wordings[last]._ends()[-1])}, when the article was removed" if wordings[last]._ends() else ""
+
+
 def _quoted(quote: str, claim: str, c: cited.Cited, law: Law, key: str, live: dict[str, list[Wording]], days: dict[str, str], shown_days: Callable[[Iterable[str]], str]) -> tuple[str, str, list[str]]:
     """(kind, why, more) for one quotation."""
     has = {name: next((w for w in reversed(ws) if _holds(w.text, quote)), None) for name, ws in live.items()}
@@ -758,14 +800,13 @@ def _quoted(quote: str, claim: str, c: cited.Cited, law: Law, key: str, live: di
         bad = [name for name in days if name not in good]
         other = next((live[n][-1] for n in bad if n in live), None)
         near = _nearest(quote, [(key, other)]) if other else None
-        return "wrong", f"DEPENDS ON THE DATE: \"{cut}\" is the law on {shown_days(good)} ({_since(law.articles[key], has[good[0]], quote)}), and not on {shown_days(bad)}", [
+        return "wrong", f"DEPENDS ON THE DATE: \"{cut}\" is the law on {shown_days(good)} ({_since(law.articles[key], has[good[0]], quote)}{"; the law" * bool(ended := _ended(law.articles[key], quote))}{ended}), and not on {shown_days(bad)}", [
             f"On {shown_days([bad[0]])} ({_since(law.articles[key], other, near[4])}): \"{near[4]}\"" if near else f"On {shown_days([bad[0]])} it said: \"{_beside(quote, other.lines, 400)}\"" if other else "On that day the article was not in force"]
     past = [w for w in law.articles[key] if _holds(w.text, quote)]
     now = next(iter(live.values()))[-1]
     if past:
-        until = next((w.begins for w in law.articles[key] if w.begins > past[-1].begins), "")
         near = _nearest(quote, [(key, now)])
-        return "wrong", f"WORDS OF ANOTHER DATE: \"{cut}\" was the law from {_iso_date(past[0].begins)}" + (f" to {_iso_date(until)}" if until else "") + f", not on {shown_days(days)}", [
+        return "wrong", f"WORDS OF ANOTHER DATE: \"{cut}\" was the law from {_iso_date(past[0].begins)}{_ended(law.articles[key], quote)}, not on {shown_days(days)}", [
             f"The law on {shown_days(list(live)[:1])} ({_since(law.articles[key], now, near[4] if near else now.text)}): \"{near[4] if near else _beside(quote, now.lines, 400)}\""]
     if law.whole:
         others = [(name, w) for name, ws in law.articles.items() if name != key for day in days.values() for w in _on(ws, day)]
@@ -1047,7 +1088,7 @@ def audit(text: str, days: dict[str, str], folder: Path, run: Run, known: dict[s
         act_id = lambda a: a.id or solved[a.number][0]  # noqa: E731
         wanted: dict[str, list[str]] = {}
         for item in items:
-            if item.cite.act and (number := act_id(item.cite.act)):
+            if item.cite.act and (number := act_id(item.cite.act)) and (item.cite.article or (place := recognise(number)) and place.source in ("boe", "eu")):
                 wanted.setdefault(number, []).append(item.cite.article)
 
         def load(number: str) -> Law:
@@ -1070,6 +1111,14 @@ def audit(text: str, days: dict[str, str], folder: Path, run: Run, known: dict[s
             elif not (number := act_id(act)):
                 findings.append((item.cite.start, Finding("unchecked", item.place, item.cite.words[:140], f"{solved[act.number][1]}. Say which one: --act \"{act.words}=BOE-A-...\"")))
             else:
+                if not item.cite.article:
+                    found = _by_its_words(item, laws.get(number), days)
+                    if isinstance(found, str):
+                        findings.append((item.cite.start, Finding("unchecked", item.place, f"{item.cite.words[:110]} [{number}]", found)))
+                        continue
+                    told = _limits(found, laws[number], _older(found, laws[number], _check(found, laws[number], days), days["today"], mentioned), days)
+                    findings.append((item.cite.start, replace(told, why=f"{told.why}. The text names no article: this is {found.key.partition(chr(9))[2] or found.key}")))
+                    continue
                 findings.append((item.cite.start, _limits(item, laws[number], _older(item, laws[number], _check(item, laws[number], days), days["today"], mentioned), days)))
         for j, f in decided:
             found = f.result()

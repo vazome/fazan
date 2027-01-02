@@ -140,7 +140,8 @@ def acts(text: str, known: dict[str, str] | None = None) -> list[Act]:
             add(Act(m.start(), m.end(), m[0], celex(_EU_KIND[plain(m["kind"])[:2]], m["first"], m["second"])))
     for m in _SPANISH.finditer(text):
         kind = _SPELLED.get(re.sub(r"[. -]", "", m["kind"]).upper(), m["kind"])
-        add(Act(m.start(), m.end(), m[0], "", f"{kind} {m['number']}"))
+        said = next((to for name, to in (known or {}).items() if plain(name) in (plain(m[0]), plain(f"{kind} {m['number']}"))), "")  # two regions count a law each of this number
+        add(Act(m.start(), m.end(), m[0], said, "" if said else f"{kind} {m['number']}"))
     names = {**short_names(), **(known or {})}
     for act in sorted(found, key=lambda a: a.start):  # what the text itself calls a law, for the rest of the text
         stop = _ENDS.search(text, act.end)

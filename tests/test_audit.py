@@ -138,7 +138,7 @@ class Quotations(Case):
         self.assertIn("inferior a tres años", found.more[0])
         old = self.one(text.replace("cinco", "cuatro"), signed="20190210")
         self.assertIn("WORDS OF ANOTHER DATE", old.why)
-        self.assertIn("from 1995-01-01 to 2013-06-06", old.why)
+        self.assertIn("from 1995-01-01 until 2013-06-06, when BOE-A-2013-7 changed them", old.why)
 
     def test_a_day_that_the_letter_names_is_enough_to_ask(self) -> None:
         text = "Firmé el contrato el 10 de febrero de 2019.\n\nSegún el artículo 9.1 LAU, «Si esta fuera inferior a cinco años, se prorrogará»."
@@ -167,6 +167,50 @@ class Quotations(Case):
         self.assertIn("has effect only from 2026-09-01", self.one(text, sale="20260801").why)
         both = self.one("El recargo es del veintiuno por ciento (artículo 13 LAU).", sale="20260801")
         self.assertTrue(any("'dieciocho' is 'veintiuno'" in m or "'veintiuno' is 'dieciocho'" in m for m in both.more), f"on 2026-08-01 either wording can be the law: {both}")
+
+
+class WithoutAnArticle(Case):
+    """"The Ley 29/1994 says: «...»". The words tell which article it is."""
+
+    def test_the_words_tell_the_article_and_since_when(self) -> None:
+        found = self.one("La Ley 29/1994, de Arrendamientos Urbanos, dice: «El recargo será del dieciocho por ciento».", signed="20100101")
+        self.assertEqual((found.kind, found.what), ("wrong", "Ley 29/1994 [art. 13 BOE-A-1994-26003]"))
+        self.assertIn("is the law on signed 2010-01-01 (in force since 2000-01-01, written by BOE-A-1999-3; the law until 2026-07-15, when BOE-A-2026-3 changed them), and not on today", found.why)
+        self.assertTrue(found.why.endswith("The text names no article: this is Artículo 13"), found.why)
+        self.assertEqual(self.one("La Ley 29/1994, de Arrendamientos Urbanos, dice: «El plazo comienza el día de la entrega».").kind, "exact")
+
+    def test_words_that_are_the_law_of_no_day_asked_for(self) -> None:
+        found = self.one("La Ley 29/1994, de Arrendamientos Urbanos, dice: «El aviso se dará con treinta días de antelación».")
+        self.assertIn("REPEALED on today", found.why)
+        self.assertIn("this is Artículo 11", found.why)
+
+    def test_each_point_of_a_list_under_the_act(self) -> None:
+        found = self.find("Copio dos frases de la Ley 29/1994, de Arrendamientos Urbanos:\n\n1. «El plazo comienza el día de la entrega.»\n\n2. «Todo contrato se inscribirá en el registro.»")
+        self.assertEqual([(f.place.partition(",")[0], f.kind) for f in found], [("point 1", "exact"), ("point 2", "wrong")])
+        self.assertIn("NOT IN FORCE on today 2027-01-01: its first wording starts on 2030-01-01", found[1].why)
+
+    def test_an_article_named_in_the_quotation_hides_nothing(self) -> None:
+        """The reference of the law to another article was taken for the writer's, and the quotation was in no count at all."""
+        found = self.one("Según la Ley 29/1994, de Arrendamientos Urbanos: «La fianza del artículo 10 será de dos mensualidades de renta, salvo pacto de las partes sobre garantías adicionales».")
+        self.assertEqual(found.kind, "wrong")
+        self.assertIn("NOT WORD FOR WORD", found.why)
+
+    def test_words_that_no_wording_has_are_not_checked(self) -> None:
+        found = self.one("Según la Ley 29/1994, de Arrendamientos Urbanos, «el faro se pinta de blanco cada primavera por la tarde».")
+        self.assertEqual(found.kind, "unchecked")
+        self.assertIn("THESE WORDS STAND IN NO WORDING", found.why)
+
+    def test_a_law_read_by_its_articles_alone_asks_for_the_article(self) -> None:
+        [found] = self.find("The Housing Act 1988 says: “The tenant shall paint the lighthouse white every spring.”", {"Housing Act 1988": "ukpga/1988/50"})
+        self.assertEqual(found.kind, "unchecked")
+        self.assertIn("QUOTED WITHOUT AN ARTICLE", found.why)
+        self.assertEqual(self.asked, [])
+
+    def test_the_number_given_for_a_name_decides_between_two_laws(self) -> None:
+        """The report asked for it, and then did not take it."""
+        [found] = self.find("La Ley 29/1994 dice: «El plazo comienza el día de la entrega».", {"Ley 29/1994": "BOE-A-1994-5"})
+        self.assertEqual(found.what, "Ley 29/1994 [art. 9 BOE-A-1994-5]")
+        self.assertFalse([asked for asked in self.asked if asked[:2] == ["boe", "search"]])
 
 
 class Provisions(Case):
