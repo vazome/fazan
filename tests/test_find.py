@@ -164,6 +164,21 @@ class Command(unittest.TestCase):
         rows = [[(4.0, "A", "a"), (2.0, "B", "b"), (1.0, "C", "c")], [], [(9.0, "D", "d"), (3.0, "A", "a")]]
         self.assertEqual(find.by_turns(rows), [(1.0, "A", "a"), (1.0, "D", "d"), (0.5, "B", "b"), (0.25, "C", "c")])
 
+    def test_the_laws_of_a_region_are_ranked_among_themselves(self) -> None:
+        """On 2 January 2027 a small model asked for "arrendamientos rústicos Comunidad Valenciana". The act that decides has neither word in its title."""
+        of = {"ambito": "Autonómico", "departamento": "Comunidad Autónoma de Galicia"}
+        region = [{"id": "BOE-A-1992-3", "titulo": "Ley 3/1992, de Puertos.", **of}, {"id": "BOE-A-2013-9", "titulo": "Ley 9/2013, de contratos del campo.", **of}]
+        state = [{"id": "BOE-A-1990-1", "titulo": "Ley 1/1990, de 2 de enero, de Faros y señales marítimas.", "ambito": "Estatal"}, {"id": "BOE-A-1999-8", "titulo": "Ley de Faros de Murcia.", "ambito": "Autonómico", "departamento": "Murcia"}]
+        run = self.run_law
+        with mock.patch.object(self, "run_law", lambda args, out=None: Call(region) if args[1] == "search" and "departamento:galicia" == args[3] else Call(state) if args[1] == "search" else run(args, out)):
+            code, out = self.call("barcos", "--title", "faros Galicia", "--laws", "2")
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertRegex(out, r"  BOE-A-1992-3 .*\n  BOE-A-1990-1 ")
+        self.assertIn("  BOE-A-2013-9 Ley 9/2013, de contratos del campo\n", out, "no guess hits it, and it can be chosen from the list")
+        self.assertNotIn("BOE-A-1999-8", out, "the law of another region")
+        for said, word in (("agraria Castilla y León", "leon"), ("caza Castilla-La Mancha", "mancha"), ("función pública gallega", "galicia"), ("Illes Balears", "balears OR departamento:baleares"), ("Comunitat Valenciana", "valenciana"), ("arrendamientos urbanos", ""), ("galería de tiro", "")):
+            self.assertEqual(find.region_of([said]), word, said)
+
     def test_titles_that_fit_as_well_are_listed_to_choose_from(self) -> None:
         self.search = Call([{"id": "BOE-A-1990-1", "titulo": "Ley de Faros de Ejemplo"}, *({"id": f"BOE-A-2000-{n}", "titulo": f"Ley {n}/2000, de 3 de mayo, de {name} de Ejemplo."} for n, name in enumerate(["Caza", "Pesca", "Montes", "Aguas", "Juego", "Ferias", "Minas", "Deporte", "Museos", "Archivos", "Turismo"]))])
         listed = self.call("farero", "--title", "ejemplo", "--laws", "1")[1].partition("not read:\n")[2]

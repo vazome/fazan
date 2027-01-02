@@ -24,7 +24,14 @@ TOOL = "fazan"
 MOST_TITLES = 1000
 FEW = 12  # titles with two of the words: below this, those with one are asked for too
 READ = 5  # laws read for one question
-OTHERS = 40  # titles shown of the laws that were not read. Of 80 questions put by Haiku on 2 January 2027 the law was among those read for 45%, and for 74% with this list
+READ_REGION = (4, 2)  # of the region that a guess names, and of the State
+OTHERS = (40, 20)  # titles shown of the laws that were not read: of the region, or of all where none is named, and then of the State
+# Of 80 questions, with the words and guesses of Haiku, on 2 January 2027: the right law was among those read for 50%, and for 79% with this list.
+# How a region is called in a guess -> the word of its department at the BOE, which finds all its laws
+REGIONS = {
+    "andaluc": "andalucia", "aragon": "aragon", "asturi": "asturias", "balear": "balears OR departamento:baleares", "canari": "canarias", "cantabr": "cantabria", "mancha": "mancha", "leon": "leon",
+    "catal": "cataluna", "extrem": "extremadura", "gali|galleg": "galicia", "rioj": "rioja", "madrid": "madrid", "murcia": "murcia", "navarr": "navarra", "vasc|euskadi": "vasco", "valencia": "valenciana",
+}
 SHOWN = 10
 SAID = 260  # characters of the sentence shown of an article
 LAWS_OF_SPAIN = 12500  # about as many as the BOE has in consolidated form: what a rare word is measured against
@@ -114,6 +121,34 @@ def by_turns(ranked: list[list[tuple[float, str, str]]]) -> list[tuple[float, st
     return list(out.values())
 
 
+def region_of(guesses: list[str]) -> str:
+    """The word that finds the laws of the region named in a guess at the title, or ""."""
+    said = cited.plain(" ".join(guesses))
+    return next((word for called, word in REGIONS.items() if re.search(rf"\b(?:{called})", said)), "")
+
+
+def choose(guesses: list[str], words: str, laws: int | None) -> tuple[list[tuple[float, str, str]], list[tuple[float, str, str]], str]:
+    """(the laws to read, others to name by title, why the BOE could not be asked). Where a guess names a region, its laws are ranked among
+    themselves: they are some 200, and one request lists them, so that a title which none of the guesses hits is there to be seen."""
+    each, state = [], []
+    for title in guesses:
+        found, why = titles(title)
+        if why:
+            return [], [], why
+        each.append(rank_titles(found, title, words))
+        state.append(rank_titles([r for r in found if r.get("ambito") != "Autonómico"], title, words))
+    if region := region_of(guesses):
+        got = law.run(["boe", "search", "--raw", f"departamento:{region}", "--limit", str(MOST_TITLES)])
+        if got.code not in (EXIT_OK, EXIT_NOT_FOUND):
+            return [], [], got.error.partition("ERROR: ")[2] or got.error
+        own, rest = by_turns([rank_titles(got.records, title, words) for title in guesses]), by_turns(state)
+        b = max(laws // 3, min(1, laws - 1)) if laws else READ_REGION[1]
+        a = laws - b if laws else READ_REGION[0]
+        return own[:a] + rest[:b], own[a : a + OTHERS[0]] + rest[b : b + OTHERS[1]], ""
+    ranked, n = by_turns(each), laws or max(READ, 2 * len(each))
+    return ranked[:n], ranked[n : n + sum(OTHERS)], ""
+
+
 def rank_articles(laws: list[audit.Law], words: str, day: str, weight: dict[str, float]) -> list[Hit]:
     """The articles in force on the day, by the words they share with the question (BM25; a heading counts twice)."""
     docs = []
@@ -121,7 +156,7 @@ def rank_articles(laws: list[audit.Law], words: str, day: str, weight: dict[str,
         for name, wordings in act.articles.items():
             key, _, called = name.partition("\t")
             then = audit._on(wordings, day)
-            if not then or then[-1].gone or len(then[-1].lines) < 1 or key == "pr" or re.match(r"(?:cap[ií]tulo|t[ií]tulo|secci[oó]n|libro|subsecci[oó]n|\[?pre[aá]mbulo|\[?firma)", called.strip("[ "), re.I):
+            if not then or then[-1].gone or len(then[-1].lines) < 1 or key == "pr" or re.match(r"(?:cap[ií]tulo|t[ií]tulo|secci[oó]n|libro|subsecci[oó]n|\[?pre[aá]mbulo|pr\.?$|\[?firma)", called.strip("[ "), re.I):
                 continue
             lines = then[-1].lines
             counts = Counter(stems(" ".join(lines))) + Counter(stems(lines[0]))
@@ -165,19 +200,12 @@ def cmd_find(a: argparse.Namespace) -> None:
         else:
             if not any(map(stems, guesses)):
                 die("give words of the title of the law: --title \"arrendamientos urbanos\"", EXIT_USAGE, tool=TOOL)
-            each = []
-            for title in filter(stems, guesses):
-                found, why = titles(title)
-                if why:
-                    die(f"the BOE could not be asked, so this says nothing on whether there is such a law: {why}", EXIT_UPSTREAM, tool=TOOL)
-                each.append(rank_titles(found, title, words))
-            ranked = by_turns(each)
-            if not ranked:
+            chosen, others, why = choose([g for g in guesses if stems(g)], words, a.laws)
+            if why:
+                die(f"the BOE could not be asked, so this says nothing on whether there is such a law: {why}", EXIT_UPSTREAM, tool=TOOL)
+            if not chosen:
                 die("no law of Spain has one of these words in its title. Try others with --title: the words of the title, not those of the facts. EU law: `fazan search --eu WORDS`", EXIT_NOT_FOUND, tool=TOOL)
-            laws_read = a.laws or max(READ, 2 * len(each))  # the best two of each guess
-            read = [x[1] for x in ranked[:laws_read]]
-            others = ranked[laws_read : laws_read + OTHERS]
-            weight = {number: 0.5 + 0.5 * score for score, number, _ in ranked[:laws_read]}
+            read, weight = [x[1] for x in chosen], {number: 0.5 + 0.5 * score for score, number, _ in chosen}
         kit._own_folder(out)
         load = lambda number: audit._eu(number, a.lang, {"day": day}, out, law.run) if re.match(r"3\d{4}[A-Z]", number) else audit._spain(number, out, law.run)  # noqa: E731
         with ThreadPoolExecutor(3) as pool:

@@ -288,6 +288,12 @@ Changes to come are looked for in Spanish and EU acts only. The orders of an EU 
 
 It ends with exit code `0` when there is nothing to read and `1` when there is. A higher code means that a law could not be read, and the other lines still hold. `--json` prints the same for programs.
 
+To have it run by itself, every Monday at seven, put this line into your crontab. It looks eight days back and writes to you only when there is something to read:
+
+```bash
+0 7 * * 1  cd ~/laws && fazan watch register.txt --since "$(date -d '8 days ago' +\%F)" > week.txt || mail -s "Laws that changed" you@example.com < week.txt
+```
+
 ### Configure optional API keys
 
 Most statutes and court judgments need no keys. Free keys are needed for trademark registers, the laws and the ordinary courts of France (both on PISTE), the laws of Chile and New York, searching lower US federal courts, US Census, BEA and FRED figures, higher daily limits at the US BLS, and saving web pages to the Wayback Machine.
