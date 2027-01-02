@@ -61,7 +61,7 @@ _MARKED = re.compile(r"(?<!ACT )NOT IN FORCE|NOT YET IN FORCE|CHECK:")
 _SINCE = re.compile(r"(?:vigente desde|in force since|text of the act since|text of the act on)(?: (?P<day>\d{8})| unknown)?")
 # The other marks. They say nothing against the wording, or `act_over` and `annulled` read them.
 _KNOWN = re.compile(
-    rf"{_SINCE.pattern}|norma \S+|new wording from \d{{8}}|act as a whole starts .+|ACT NOT IN FORCE.*|ACT NOT YET PUBLISHED.*|{ANNULLED}.*|no effective date in BOE data.*|a part has effect only from \d{{8}}"
+    rf"{_SINCE.pattern}|norma \S+|new wording from \d{{8}}|act as a whole starts .+|ACT NOT IN FORCE.*|ACT NOT YET PUBLISHED.*|{ANNULLED}.*|no effective date in BOE data.*|a part has effect only from \d{{8}}|a part had effect already from \d{{8}}"
     r"|applies in .+ only|as first made, without later changes|as first published|consolidated \d{8}|original diario publication|publicada \S+"
 )
 

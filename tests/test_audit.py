@@ -143,7 +143,7 @@ class Quotations(Case):
         self.assertIn("NEWER THAN A DAY IN THE TEXT, which speaks of 2019-02-10", found.why)
         self.assertIn("inferior a tres años", found.more[-1])
         self.assertEqual(self.one(text.replace("2019", "2020")).kind, "exact")
-        same = self.one(text.replace("9.1", "10").replace("Si esta fuera inferior a cinco años, se prorrogará", "La fianza será de una mensualidad de renta"))
+        same = self.one(text.replace("9.1", "10").replace("Si esta fuera inferior a cinco años, se prorrogará", "La fianza será de una mensualidad de renta, salvo pacto de las partes sobre garantías adicionales"))
         self.assertEqual(same.kind, "exact")
 
     def test_right_words_of_another_article_and_paragraph(self) -> None:
@@ -260,10 +260,37 @@ class Provisions(Case):
         self.assertNotIn("aviso", two[0].more[0], "the sentence of the next citation belongs to that one")
 
     def test_an_exact_quotation_comes_with_the_law_around_it(self) -> None:
-        found = self.one("El artículo 10 LAU dice: «La fianza será de una mensualidad de renta», sin excepción.")
+        found = self.one("El artículo 9.1 LAU dice que la duración «será libremente pactada».")
         self.assertEqual(found.kind, "exact")
-        self.assertIn("salvo pacto de las partes sobre garantías", found.more[0])
+        self.assertIn("Si esta fuera inferior a cinco años", found.more[0])
         self.assertEqual(self.one("El artículo 9.2 LAU dice: «El plazo comienza el día de la entrega».").more, [])
+
+    def test_a_quotation_that_stops_before_the_exception_is_not_called_exact(self) -> None:
+        """Three of ten practice letters quoted a rule word for word up to the comma before "salvo", "excepto" or "except", and hid the case of
+        the client behind it. All three stood under EXACT."""
+        for words, told in {
+            "El artículo 10 LAU dice: «La fianza será de una mensualidad de renta», sin excepción.": "salvo pacto de las partes sobre garantías",
+            'Article 2(1) of Regulation (EU) 2019/1 says: "Passengers shall receive EUR 250 within seven days".': "unless the delay was caused by snow",
+        }.items():
+            found = self.one(words)
+            self.assertEqual(found.kind, "read", found)
+            self.assertIn("LOOK FIRST: THE SENTENCE GOES ON WITH AN EXCEPTION", found.why)
+            self.assertIn(told, found.why)
+        for words in (
+            "El artículo 10 LAU dice: «La fianza será de una mensualidad de renta», salvo que se pacte otra garantía.",
+            "El artículo 10 LAU dice: «La fianza será de una mensualidad de renta», y las partes no han hecho ningún pacto sobre garantías adicionales.",
+        ):
+            self.assertNotIn("EXCEPTION", self.one(words).why, "the writer tells it")
+
+    def test_a_no_just_before_the_words_quoted_is_told(self) -> None:
+        law = lambda words: audit.Law("X", whole=True, articles={"5\tArtículo 5": [audit.Wording([words], "x", "20200101")]})  # noqa: E731
+        item = lambda text: audit._items(text, {"ley de ejemplo": "BOE-A-2020-1"})[0][0]  # noqa: E731
+        cut = lambda words, text: audit._cut_off(text.split("«")[1].split("»")[0], law(words).articles["5\tArtículo 5"][0], item(text))  # noqa: E731
+        said = "El artículo 5 de la Ley 29/1994 dice que el arrendador «podrá resolver el contrato por obras»."
+        self.assertIn('THE LAW SAYS "no" JUST BEFORE', cut("El arrendador no podrá resolver el contrato por obras.", said))
+        self.assertEqual(cut("El arrendador no podrá resolver el contrato por obras.", said.replace("que el", "que no")), "")
+        self.assertEqual(cut("De no avisar, el arrendador podrá resolver el contrato por obras.", said), "")
+        self.assertEqual(cut("No cabe prórroga. El arrendador podrá resolver el contrato por obras, sin perjuicio de otras acciones.", said), "")
 
     def test_the_law_of_regions_with_the_same_number(self) -> None:
         for text, number in {
@@ -288,9 +315,46 @@ class Provisions(Case):
         self.assertEqual([a for a in self.asked if a[1] == "text"], [["boe", "text", "BOE-A-1994-26003", "--all-versions"]])
 
 
+class Effects(Case):
+    """BOE starts a whole wording on one day, and a part of it can have effect later or had it before."""
+    TAX = """
+### a29 — Artículo 29 [vigente desde 20200101; norma BOE-A-2019-1]
+El tipo será del 25 por ciento.
+
+### a29 — Artículo 29 [a part has effect only from 20250101; vigente desde 20241222; norma BOE-A-2024-7]
+El tipo será del 20 por ciento.
+
+### a29 — Artículo 29 [vigente desde 20241225; norma BOE-A-2024-9]
+El tipo será del 20 por ciento. El plazo es de un mes.
+
+### a30 — Artículo 30 [a part had effect already from 20230101; vigente desde 20230318; norma BOE-A-2023-2]
+Se cotizará un 0,6 por ciento.
+"""
+
+    def law(self) -> audit.Law:
+        with mock.patch(f"{__name__}.RENT", self.TAX):
+            return audit._spain("BOE-A-1994-26003", self.dir, self.run_law)
+
+    def test_which_wordings_are_looked_at(self) -> None:
+        law = self.law()
+        on = lambda article, day: [w.begins for w in audit._on(next(ws for name, ws in law.articles.items() if name.startswith(article)), day)]  # noqa: E731
+        self.assertEqual(on("a29", "20241221"), ["20200101"])
+        self.assertEqual(on("a29", "20241223"), ["20200101", "20241222"])
+        self.assertEqual(on("a29", "20241228"), ["20200101", "20241222", "20241225"], "a change by another act between does not end the doubt")
+        self.assertEqual(on("a29", "20250101"), ["20241225"])
+        self.assertEqual((on("a30", "20221231"), on("a30", "20230208"), on("a30", "20230401")), ([], ["20230318"], ["20230318"]))
+
+    def test_words_with_effect_from_an_earlier_day_are_exact_with_a_doubt(self) -> None:
+        with mock.patch(f"{__name__}.RENT", self.TAX):
+            found = self.one("El artículo 30 LAU dice: «Se cotizará un 0,6 por ciento».", paid="20230208")
+            self.assertEqual(found.kind, "exact", found)
+            self.assertIn("CHECK: a part of this wording had effect already from 2023-01-01", found.why)
+            self.assertEqual(self.one("El artículo 30 LAU dice: «Se cotizará un 0,6 por ciento».", paid="20221231").kind, "wrong")
+
+
 class Union(Case):
     def test_an_eu_act_in_the_language_of_the_letter(self) -> None:
-        found = self.find('Under Article 2(1) of Regulation (EU) 2019/1, "Passengers shall receive EUR 250 within seven days". Under Article 2(1) of Regulation (EU) 2019/1 passengers get EUR 600. Article 9 of Regulation (EU) 2019/1 is the basis of this.')
+        found = self.find('Under Article 2(1) of Regulation (EU) 2019/1, "Passengers shall receive EUR 250 within seven days, unless the delay was caused by snow". Under Article 2(1) of Regulation (EU) 2019/1 passengers get EUR 600. Article 9 of Regulation (EU) 2019/1 is the basis of this.')
         self.assertEqual([f.kind for f in found], ["exact", "read", "wrong"])
         self.assertIn("'EUR 600' is not in this passage", found[1].why)
         self.assertIn("its last one is 3", found[2].why)
@@ -601,7 +665,7 @@ class Command(Case):
 
     def test_faults_come_first_and_everything_is_counted(self) -> None:
         letter = self.dir / "letter.md"
-        letter.write_text("1. La fianza es de una mensualidad (artículo 10 LAU).\n\n2. El artículo 99 LAU lo permite.\n\n3. Así la STS 494/2020.\n\n4. El artículo 10 LAU dice: «La fianza será de una mensualidad de renta».\n\n5. Véase la Ley 29/1994, de Arrendamientos Urbanos.\n\n6. Dura siete años (artículo 9.1 LAU).\n", encoding="utf-8")
+        letter.write_text("1. La fianza es de una mensualidad (artículo 10 LAU).\n\n2. El artículo 99 LAU lo permite.\n\n3. Así la STS 494/2020.\n\n4. El artículo 10 LAU dice: «La fianza será de una mensualidad de renta, salvo pacto de las partes sobre garantías adicionales».\n\n5. Véase la Ley 29/1994, de Arrendamientos Urbanos.\n\n6. Dura siete años (artículo 9.1 LAU).\n", encoding="utf-8")
         code, out = self.call(str(letter), "signed=2019-02-10")
         self.assertEqual(code, EXIT_BLOCKED)
         self.assertIn("5 citations of law and judgments found: 1 wrong, 2 for you to compare, 1 not checked, 1 exact. Read on signed 2019-02-10, today", out)

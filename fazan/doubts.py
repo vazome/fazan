@@ -227,15 +227,20 @@ def _left_out_korean(skipped: str, after: str) -> str:
     return following.strip()[:90] if re.match(r"\s*(?:다만|그러하지 아니)", following) else ""
 
 
+def of_sentence(before: str, after: str) -> tuple[str, str]:
+    """What stands before and after a quotation in its own sentence."""
+    return re.split(rf"{_SHORT}[.;:] ", before, flags=re.I)[-1], re.split(rf"{_SHORT}[.;:](?: |$)", after, maxsplit=1, flags=re.I)[0]
+
+
 def of_quotation(body: str, quote: str, line: int, told: str) -> str:
     """Whether the sentence quoted says "no" just before the quotation, or goes on with an exception after it. `told`: all quotations of the answer."""
     before, skipped, after = around(body, quote, line)
     if _HANGUL.search(quote) or japanese.WRITTEN.search(quote):
         left = _left_out_korean(skipped, after) if _HANGUL.search(quote) else japanese.left_out(quote, skipped, after)
         return f"the sentence says more than this quotation, with \"{left}\". Say it if it touches the case: {cut(quote)}" if left and flat(left[:12]) not in told else ""
-    if no := _NO_BEFORE.search(re.split(rf"{_SHORT}[.;:] ", before, flags=re.I)[-1]):
+    head, rest = of_sentence(before, after)
+    if no := _NO_BEFORE.search(head):
         return f"the words just before this quotation are \"{no[0].strip()}\", and the answer leaves them out: {cut(quote)}"
-    rest = re.split(rf"{_SHORT}[.;:](?: |$)", after, maxsplit=1, flags=re.I)[0]
     if left := _GOES_ON.search(skipped[:160]) or _NO_BEFORE.search(skipped):
         return f"the part left out with [...] holds \"{skipped[max(0, left.start() - 60):left.start() + 160].strip()}\". Say it if it touches the case: {cut(quote)}"
     if (more := _GOES_ON.search(rest)) and rest[more.start() : more.start() + 40].rstrip(".;: ") not in told:

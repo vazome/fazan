@@ -42,7 +42,8 @@ class Wording:
     by: str = ""
     days: tuple[str, ...] = ()  # the days it was read for, when the source gives the law of a day and not its history
     gone: str = ""  # why it is no law, such as "REMOVED since 20130101, NOT IN FORCE"
-    later: str = ""  # the day from which a part of it has effect, when that is not the day it begins
+    later: str = ""  # the last day from which a part of it has effect, when that is after the day it begins
+    earlier: str = ""  # the first day from which a part of it had effect, when that is before the day it begins
 
     @property
     def text(self) -> str:
@@ -216,12 +217,13 @@ def _terms(text: str) -> dict[tuple[float, str], str]:
 # ---------------- reading the law ----------------
 
 
-def _marks(p: passages.Passage) -> tuple[str, str, str]:
-    """(written by, why it is no law, the day from which a part has effect) from the heading of a passage."""
+def _marks(p: passages.Passage) -> tuple[str, str, str, str]:
+    """(written by, why it is no law, the last day from which a part has effect, the first from which one had it) from the heading of a passage."""
     by = next((m.removeprefix("norma ") for m in p.marks if m.startswith("norma ")), "")
     gone = next((m for m in p.marks if "NOT IN FORCE" in m and not m.startswith("ACT ")), "")
-    later = next((m.rpartition(" ")[2] for m in p.marks if m.startswith("a part has effect only from ")), "")
-    return by, gone, later
+    later = max((m.rpartition(" ")[2] for m in p.marks if m.startswith("a part has effect only from ")), default="")
+    earlier = min((m.rpartition(" ")[2] for m in p.marks if m.startswith("a part had effect already from ")), default="")
+    return by, gone, later, earlier
 
 
 def _spain(act: str, out: Path, run: Run) -> Law:
@@ -242,10 +244,10 @@ def _spain(act: str, out: Path, run: Run) -> Law:
         if not p.heading:
             continue
         name = re.sub(r"^### (?:\S+ — )?", "", p.heading).partition(" [")[0]
-        by, gone, later = _marks(p)
+        by, gone, later, earlier = _marks(p)
         begins = p.begins or next((m.rpartition("published ")[2] for m in p.marks if m.startswith("no effective date")), "")
         words = [line for line in lines[p.start + 1 : p.end] if line.strip() and not passages.is_note(line)]
-        law.articles.setdefault(f"{p.provision}\t{name}", []).append(Wording(words, f"{path.name} line {above + p.start + 1}", begins, by, (), gone, later))
+        law.articles.setdefault(f"{p.provision}\t{name}", []).append(Wording(words, f"{path.name} line {above + p.start + 1}", begins, by, (), gone, later, earlier))
     return law
 
 
@@ -316,7 +318,7 @@ def _elsewhere(act: str, articles: list[str], days: dict[str, str], out: Path, r
         for p in passages.read(body):
             if p.heading and not p.rule:
                 last = p.days or last
-                by, gone, later = _marks(p)
+                by, gone, later, earlier = _marks(p)
                 words = [line for line in lines[p.start + 1 : p.end] if line.strip() and not passages.is_note(line)]
                 only_then = any(m.startswith("text of the act on ") for m in p.marks)  # the source does not say since when
                 if words and words != ["[not known]"]:
@@ -352,12 +354,13 @@ def _article_of(law: Law, asked: str, item: _Item | None = None) -> tuple[str, s
 
 
 def _on(wordings: list[Wording], day: str) -> list[Wording]:
-    """The wording of a day. Two of them when a part of the newer one has effect later."""
+    """The wording of a day. More than one when a part of the newest has effect later, or a part of a later one had it already."""
     read_for = [w for w in wordings if day in w.days]
     if read_for or any(w.days for w in wordings):
         return read_for
     begun = [w for w in wordings if not w.begins or w.begins <= day]
-    return begun[-2:] if begun and begun[-1].later > day else begun[-1:]
+    waits = next((n for n, w in enumerate(begun) if w.later > day), len(begun))
+    return [*begun[max(min(waits, len(begun)) - 1, 0) :], *(w for w in wordings if w.begins > day and "" < w.earlier <= day)]
 
 
 def _since(wordings: list[Wording], w: Wording, words: str) -> str:
@@ -603,9 +606,13 @@ def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str
         worst = next((t for kind in ("wrong", "read", "exact") for t in told if t[0] == kind))
         if worst[0] != "exact":
             return say(worst[0], worst[1], *worst[2], *notes)
+        cut = next((more for q in item.quotes for w in next(iter(live.values())) if (more := _cut_off(q, w, item))), "")
         if not _own_words(item):
-            return say("exact", worst[1], *notes, _around(item, next(iter(live.values()))[-1]))
+            around = _around(item, next(iter(live.values()))[-1])
+            return say("read", f"LOOK FIRST: {cut}. What is quoted is {worst[1]}", f"Claim: {item.claim[:SAID]}", *notes, around) if cut else say("exact", worst[1], *notes, around)
     found = _in_own_words(item, live, wordings, say, shown_days, notes, bool(item.quotes))
+    if item.quotes and cut:
+        found = replace(found, why=f"{found.why}; and {cut}" if found.why.startswith("LOOK FIRST") else f"LOOK FIRST: {cut}. What is quoted is exact")
     if absent := {name: day for name, day in days.items() if name not in there}:
         first = next((w.begins for w in wordings if w.begins), "")
         before = f"NOT IN FORCE on {', '.join(name if name == _iso_date(day) else f'{name} {_iso_date(day)}' for name, day in absent.items())}" + (f": its first wording starts on {_iso_date(first)}" if first else "")
@@ -639,6 +646,36 @@ def _own_words(item: _Item) -> bool:
     return bool(_terms(rest))
 
 
+# "sin perjuicio de" is not here: it keeps another right, and seldom takes anything back from the rule.
+_EXCEPTION = re.compile(
+    r"\b(?:salvo|excepto|a menos que|siempre que|unless|except|provided that|sauf|à moins que|à condition que|es sei denn|ausgenommen|(?:sofern|soweit) nicht|tranne|a meno che|exceto|tenzij|behalve)\b", re.I)
+_NOT = re.compile(r"\b(?:no(?! obstante)|not|nunca|never|tampoco|nicht|kein\w*|ne|niet|geen)\b(?: \w+){0,2} ?$", re.I)
+
+
+def _cut_off(quote: str, w: Wording, item: _Item) -> str:
+    """What an exact quotation leaves out of its sentence while the writer says nothing of it: a "no" before it, or the exception behind it."""
+    from fazan import doubts
+
+    said = " ".join([item.claim, *item.quotes, *item.after])
+    try:
+        before, skipped, after = quotes.around(w.text, quote, quotes.locate_all(w.text, quote, allow_short=True)[0])
+    except quotes.Problem:
+        return ""  # printed in another way, such as with other accents
+    head, rest = doubts.of_sentence(before, after)
+    if (no := _NOT.search(head)) and not re.search(rf"\b{no[0].split()[0]}\b", said, re.I):
+        return f"THE LAW SAYS \"{no[0].strip()}\" JUST BEFORE THESE WORDS"
+    if _EXCEPTION.search(said):
+        return ""
+    for left, where in ((skipped, "THE PART LEFT OUT HAS AN EXCEPTION"), (rest, "THE SENTENCE GOES ON WITH AN EXCEPTION")):
+        if found := _EXCEPTION.search(left):
+            exception = left[found.start() :]
+            named = {cited.plain(word)[:6] for word in re.findall(r"[^\W\d_]{5,}", exception[found.end() - found.start() :][:90])}
+            there = {cited.plain(word)[:6] for word in re.findall(r"[^\W\d_]{5,}", said)}
+            if not named or len(named & there) < 0.6 * len(named):  # else the writer tells it in own words
+                return f"{where}: \"{exception[:220].strip()}\""
+    return ""
+
+
 def _around(item: _Item, w: Wording) -> str:
     """The paragraph of an exact quotation, when it says more: what the writer builds on the words can be compared at once."""
     lines = _paragraphs(w.lines).get(item.cite.paragraph, w.lines)
@@ -657,7 +694,7 @@ def _quoted(quote: str, claim: str, c: cited.Cited, law: Law, key: str, live: di
     has = {name: next((w for w in reversed(ws) if _holds(w.text, quote)), None) for name, ws in live.items()}
     good = [name for name, w in has.items() if w]
     if len(good) == len(days):
-        doubt = next((w for name, w in has.items() if w and w.later > days[name]), None)
+        doubt = next((f"a part of this wording has effect only from {_iso_date(w.later)}" if w.later > days[name] else f"a part of this wording had effect already from {_iso_date(w.earlier)}" for name, w in has.items() if w and (w.later > days[name] or w.begins > days[name])), "")
         wrong_paragraph = ""
         if c.paragraph and (counts := _paragraphs(has[good[0]].lines)) and c.paragraph in counts and not _holds("\n".join(counts[c.paragraph]), quote):
             stands = [n for n, lines in counts.items() if _holds("\n".join(lines), quote)]
@@ -669,7 +706,7 @@ def _quoted(quote: str, claim: str, c: cited.Cited, law: Law, key: str, live: di
             quotes.not_corrected(quote, quotes.corrected_pairs(law.corrected), law.corrected)
         except quotes.Superseded:
             return "wrong", "A CORRIGENDUM REPLACED THESE WORDS: the act was printed with a mistake", [f"The correction: {' '.join(law.corrected[law.corrected.index('### CORRIGENDUM') :].split())[:600]}"]
-        return "exact", f"word for word, {_since(law.articles[key], has[good[-1]], quote)}" + (f"; CHECK: a part of this wording has effect only from {_iso_date(doubt.later)}" if doubt else ""), []
+        return "exact", f"word for word, {_since(law.articles[key], has[good[-1]], quote)}" + (f"; CHECK: {doubt}" if doubt else ""), []
     cut = quote if len(quote) < 90 else quote[:87] + "..."
     if good:
         bad = [name for name in days if name not in good]
