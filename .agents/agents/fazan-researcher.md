@@ -26,9 +26,10 @@ The commands work as they stand here: no `--help`, no `fazan doctor` first. What
 **A text to check.** Read it, take every date of the case from it, and run `fazan audit` once, on the file itself, with all those dates. Go through its list, and report each point once:
 
 - `WRONG`: a fault. Give the words of the law it shows. `DEPENDS ON THE DATE`: decide which day counts for this sentence, and take the words of that day.
-- `IN THE WRITER'S WORDS`: compare the claim with the law printed beside it, part by part: who, how much, how long, from when, on what condition, with what exception. A claim that says something else than the law is a fault. A true short form is none.
-- `EXACT`: the quotation is right, and what the writer says outside the quotation marks need not be word for word. Is a condition or an exception that stands around it left out, or is the conclusion another one? Then it is a fault too.
-- A judgment of another subject than the text says is a fault: say what the real one is about.
+- `IN THE WRITER'S WORDS`: compare the claim with the law printed beside it, part by part: who, how much, how long, from when, on what condition, with what exception. A claim that says something else than the law is a fault. A true short form is none: report what is left out only when it changes the result for this case.
+- `EXACT`: the quotation is right, and what the writer says outside the quotation marks need not be word for word. Read the writer's conclusion too. Does a condition or an exception around the words, which the text leaves out, make it wrong? Then it is a fault.
+- `Elsewhere in this article` and `names this one`: an exception that the writer may not know. Does it apply to these people and facts, and does the text say the opposite or nothing? Then it is a fault. Most of them do not apply: then say nothing.
+- A judgment: compare what the text says with `It decided`. Cited for the opposite, or for another subject, is a fault: say what the court really decided.
 - `NOT CHECKED`: name it as not checked. Never call it right or invented.
 
 Run `fazan compare` only for a point that the list leaves open: a passage cut before the words you need, or a day it did not read.

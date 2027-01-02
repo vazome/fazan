@@ -200,6 +200,10 @@ def _provisions(text: str) -> list[tuple[int, int, list[tuple[str, str]]]]:
     return sorted(out)
 
 
+# "el artículo 8 del Convenio": of something that is no act recognised here, so not of the act named before either.
+_ANOTHER = re.compile(r"(?:[\w.()ºª]{0,6},?)\s(?:del?|de la|of the|des|der)\s(?:Convenio|Convention|Konvention|Tratado|Treaty|Carta|Charter|Protocolo?|Pacto|Covenant|Acuerdo|Agreement|Contrato|Contract|Vertrags?|convenio|contrato|contract|agreement|Estatutos|estatutos)\b")
+
+
 def laws(text: str, known: dict[str, str] | None = None) -> list[Cited]:
     """Every provision the text cites, with its act, and every act that it names without a provision."""
     named = acts(text, known)
@@ -219,7 +223,7 @@ def laws(text: str, known: dict[str, str] | None = None) -> list[Cited]:
         if close and after and re.match(r"[\s)]*[,.;]", text[end:after.start] or ","):
             after = None
         act, guessed = after or close, False
-        if not act:
+        if not act and not _ANOTHER.match(text, end):
             act, guessed = next((a for a in reversed(named) if a.end <= start), None), True
         last = act.end if after and act else end
         out += [Cited(start, max(end, last), " ".join(text[start : max(end, last)].split()), act, article, paragraph, guessed) for article, paragraph in listed]
@@ -259,6 +263,27 @@ _COURTS: tuple[tuple[re.Pattern[str], tuple[str, ...] | None], ...] = (  # None:
 _APPLICATION = re.compile(r"\b(?:applications?|appl?\.|demandas?|requ[eê]tes?|Beschwerden?|Individualbeschwerde)\s?(?:[Nn]os?\.?|n[úu]ms?\.|n[º°]s?\.?|Nr\.)?\s?(?P<no>\d{2,6}/\d{2})\b", re.I)
 
 
+# "la sentencia 182/2021, de 26 de octubre, el Tribunal Constitucional ...": the number says nothing of the court, so the nearest one named does.
+_SENTENCIA = re.compile(r"\b(?:sentencias?|autos?)\s(?:n[ºo.]+\s|n[uú]m(?:ero|\.)?\s)?(?P<no>\d{1,5}/\d{4})", re.I)
+_COURT_NAMED = re.compile(r"\b(?:(?P<tc>Tribunal Constitucional|TC)|Tribunal Supremo|TS|Audiencia (?:Provincial|Nacional)|Tribunal Superior|TSJ\w*|Juzgado|Tribunal General|Tribunal de Justicia)\b")
+# A case of the European Court of Human Rights by its name: "López Ribalda y otros contra España".
+_STATES = {  # English name, as the Court writes it -> how other languages call it
+    "Albania": "", "Andorra": "", "Armenia": "", "Austria": "Österreich|Autriche", "Azerbaijan": "Azerbaiyán", "Belgium": "Bélgica|Belgien|Belgique", "Bosnia and Herzegovina": "Bosnia y Herzegovina", "Bulgaria": "Bulgarien|Bulgarie",
+    "Croatia": "Croacia|Kroatien|Croatie", "Cyprus": "Chipre|Zypern|Chypre", "the Czech Republic": "Czech Republic|República Checa|Tschechien", "Denmark": "Dinamarca|Dänemark|Danemark", "Estonia": "Estland", "Finland": "Finlandia|Finnland|Finlande",
+    "France": "Francia|Frankreich", "Georgia": "Georgien", "Germany": "Alemania|Deutschland|Allemagne", "Greece": "Grecia|Griechenland|Grèce", "Hungary": "Hungría|Ungarn|Hongrie", "Iceland": "Islandia|Island", "Ireland": "Irlanda|Irland|Irlande",
+    "Italy": "Italia|Italien|Italie", "Latvia": "Letonia|Lettland|Lettonie", "Lithuania": "Lituania|Litauen|Lituanie", "Luxembourg": "Luxemburgo|Luxemburg", "Malta": "", "Moldova": "Moldavia", "Montenegro": "", "the Netherlands": "Netherlands|Países Bajos|Niederlande|Pays-Bas",
+    "North Macedonia": "Macedonia del Norte", "Norway": "Noruega|Norwegen|Norvège", "Poland": "Polonia|Polen|Pologne", "Portugal": "", "Romania": "Rumanía|Rumania|Rumänien|Roumanie", "Russia": "Rusia|Russland|Russie", "San Marino": "", "Serbia": "Serbien|Serbie",
+    "Slovakia": "Eslovaquia|Slowakei", "Slovenia": "Eslovenia|Slowenien", "Spain": "España|Spanien|Espagne", "Sweden": "Suecia|Schweden|Suède", "Switzerland": "Suiza|Schweiz|Suisse", "Turkey": "Türkiye|Turquía|Türkei|Turquie", "Ukraine": "Ucrania",
+    "the United Kingdom": "United Kingdom|Reino Unido|Vereinigtes Königreich|Royaume-Uni",
+}
+_STATE = {word: english for english, others in _STATES.items() for word in [english.removeprefix("the "), *filter(None, others.split("|"))]}
+_NAME = r"[A-ZÁÉÍÓÚÑÇÖÜŠŽČĆĂÂÎȘȚ][\w'’.-]*"
+_STRASBOURG = re.compile(
+    rf"(?P<who>{_NAME}(?:\s(?:{_NAME}|de|del|la|van|von|der|and|y|e|et|und)){{0,7}}?)(?:\s(?:and|y|et|und)\s(?:others|otr[oa]s|autres|andere))?\s(?:v\.|vs\.?|c\.|contra|contre|gegen)\s(?:the\s|el\s|la\s|los\s|l['’]|die\s)?(?P<state>{'|'.join(sorted(_STATE, key=len, reverse=True))})\b"
+)
+_HUMAN_RIGHTS = re.compile(r"Derechos Humanos|Human Rights|TEDH|ECHR|ECtHR|EGMR|CEDH|CEDU|Menschenrecht|droits de l['’]homme|Estrasburgo|Stra[sß]+b(?:ur|our)g|Convenio Europeo", re.I)
+
+
 def judgments(text: str) -> list[Judgment]:
     """Every decision of a court that the text names by a number, with the command that asks for it."""
     out: list[Judgment] = []
@@ -267,7 +292,7 @@ def judgments(text: str) -> list[Judgment]:
         if not any(j.start < m.end() and m.start() < j.end for j in out):
             top = max(0, text.rfind("\n\n", 0, m.start()) + 2, m.start() - 160)
             above = text[top : m.start()].partition(" ")[2] if top == m.start() - 160 else text[top : m.start()]  # no half word
-            below = text[m.end() : m.end() + 120].partition("\n\n")[0]
+            below = text[m.end() : m.end() + 240].partition("\n\n")[0]
             out.append(Judgment(m.start(), m.end(), " ".join(m[0].split()), command, " ".join(f"{above}{m[0]}{below}".split()), " ".join(above[-120:].split())))
 
     for pattern, command in _COURTS:
@@ -280,7 +305,18 @@ def judgments(text: str) -> list[Judgment]:
             else:
                 add(m, tuple(re.sub(r"\s+", " ", word.format(**part)) for word in command))
     for m in _APPLICATION.finditer(text):
-        add(m, ("hudoc", "search", f'appno:"{m["no"]}"'))
+        add(m, ("hudoc", "search", f'appno:"{m["no"]}"', "--limit", "10"))
+    for m in _SENTENCIA.finditer(text):
+        top, end = text.rfind("\n\n", 0, m.start()) + 1, (text + "\n\n").find("\n\n", m.end())
+        named = [(c.start() - m.end() if c.start() >= m.end() else m.start() - c.end() + 20, c) for c in _COURT_NAMED.finditer(text, max(top, m.start() - 200), min(end, m.end() + 200))]
+        court = min(named, key=lambda x: x[0])[1] if named else None
+        add(m, ("es", "tc", "text", f"{'ATC' if m[0][:1] in 'aA' else 'STC'} {m['no']}") if court and court["tc"] else ())
+    for m in _STRASBOURG.finditer(text):
+        block = text[text.rfind("\n\n", 0, m.start()) + 1 : (text + "\n\n").find("\n\n", m.end())]
+        beside = text[max(0, m.start() - 90) : m.end() + 90]
+        if _HUMAN_RIGHTS.search(block) and not any(re.search(r"\d{2,6}/\d{2}\b", beside) and j.command[:1] == ("hudoc",) and abs(j.start - m.start()) < 120 for j in out):
+            who = re.sub(rf"^(?:(?:See|In|And|En|Y|Case|Asunto|Caso|Sentencia|Vgl\.?|Siehe) )+(?={_NAME})", "", m["who"])
+            add(m, ("hudoc", "search", f"{who} v. {_STATE[m['state']]}", "--limit", "10"))
     return sorted(out, key=lambda j: j.start)
 
 

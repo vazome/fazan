@@ -41,6 +41,12 @@ class Laws(unittest.TestCase):
         self.assertEqual([(c.article, c.guessed) for c in found], [("7", True)])
         self.assertFalse(cited.laws("The GDPR, Article 7, says so.")[0].guessed)
 
+    def test_the_article_of_something_else_is_not_of_the_act_named_before(self) -> None:
+        for other in ("del Convenio", "del contrato", "of the Convention"):
+            found = cited.laws(f"El artículo 9 LAU no basta. Además, el artículo 8 {other} lo impide.")[-1]
+            self.assertEqual((found.article, found.act, found.guessed), ("8", None, False), other)
+        self.assertEqual(cited.laws("El artículo 9 LAU no basta. El artículo 8 de la Ley lo impide.")[-1].act.id, "BOE-A-1994-26003")
+
     def test_an_article_without_any_act_is_not_dropped(self) -> None:
         self.assertEqual(laws("Article 7 says so."), [("", "7", "")])
         self.assertEqual(laws("Section 21 of the Letting Act says so.", **{"the Letting Act": "ukpga/1988/50"}), [("ukpga/1988/50", "21", "")])
@@ -69,13 +75,29 @@ class Judgments(unittest.TestCase):
         for text, command in (
             ("STC 32/2019", ("es", "tc", "text", "STC 32/2019")), ("Case C-311/18", ("eu", "text", "62018CJ0311")), ("asunto T-7/99", ("eu", "text", "61999TJ0007")), ("576 U.S. 644", ("us-courts", "text", "576 U.S. 644")),
             ("925 F.3d 1339", ("us-cases", "text", "925 F.3d 1339")), ("69 Cal. 2d 108", ("us-cases", "text", "69 Cal. 2d 108")), ("[2021] IESC 12", ("courts", "text", "ie", "[2021] IESC 12")),
-            ("BGH, Urteil vom 13. April 2011 - VIII ZR 220/10", ("de-courts", "text", "VIII ZR 220/10")), ("application no. 5029/71", ("hudoc", "search", 'appno:"5029/71"')), ("ECLI:NL:HR:2020:1", ("nl-courts", "text", "ECLI:NL:HR:2020:1")),
+            ("BGH, Urteil vom 13. April 2011 - VIII ZR 220/10", ("de-courts", "text", "VIII ZR 220/10")), ("application no. 5029/71", ("hudoc", "search", 'appno:"5029/71"', "--limit", "10")), ("ECLI:NL:HR:2020:1", ("nl-courts", "text", "ECLI:NL:HR:2020:1")),
         ):
             self.assertEqual([j.command for j in cited.judgments(f"See {text}, which decides.")], [command], text)
 
     def test_a_court_without_a_source_is_told_and_not_asked(self) -> None:
         for text in ("STS 494/2020", "[2020] UKSC 1", "SAP de Madrid 12/2020", "2019 WL 1234567"):
             self.assertEqual([j.command for j in cited.judgments(f"See {text}.")], [()], text)
+
+    def test_a_number_without_its_court_goes_to_the_court_named_nearest(self) -> None:
+        command = lambda text: [j.command for j in cited.judgments(text)]  # noqa: E731
+        self.assertEqual(command("No es así. En la sentencia 12/2031, de 26 de octubre, el Tribunal Constitucional lo anuló."), [("es", "tc", "text", "STC 12/2031")])
+        self.assertEqual(command("El TC, en el auto núm. 7/2030, lo inadmitió."), [("es", "tc", "text", "ATC 7/2030")])
+        self.assertEqual(command("El Tribunal Constitucional calla. La Audiencia Provincial de Lugo, en la sentencia 44/2029, lo niega."), [()])
+        self.assertEqual(command("Lo dijo la sentencia 44/2029.\n\nEl Tribunal Constitucional calla."), [()], "another paragraph names another court")
+        self.assertEqual(command("La STC 31/2030 lo dijo."), [("es", "tc", "text", "STC 31/2030")])
+
+    def test_a_case_of_strasbourg_by_its_name_alone(self) -> None:
+        names = lambda text: [j.command[2] for j in cited.judgments(text) if j.command]  # noqa: E731
+        self.assertEqual(names("En la sentencia de 1 de marzo de 2030, Faro Mar y otros contra España, el Tribunal Europeo de Derechos Humanos lo negó."), ["Faro Mar v. Spain"])
+        self.assertEqual(names("TEDH: Del Río Alto c. Reino Unido; Çelik v. the Netherlands"), ["Del Río Alto v. the United Kingdom", "Çelik v. the Netherlands"])
+        self.assertEqual(names("See Öz v. Turkey, European Court of Human Rights."), ["Öz v. Turkey"])
+        self.assertEqual(names("Öz v. Turkey (application no. 1234/20), European Court of Human Rights."), ['appno:"1234/20"'], "the number is enough")
+        self.assertEqual(names("El recurso de Pérez contra España ante el Juzgado."), [], "no word of that court")
 
     def test_no_number_is_taken_twice(self) -> None:
         self.assertEqual(len(cited.judgments("ECLI:EU:C:2020:559, C-311/18; STC 1/2000")), 3)

@@ -28,6 +28,8 @@ NEAR = 0.55  # of the words in the same order: below this a quotation is not a c
 MENTIONED = 6  # days that a text speaks of, for which an EU act is read too: each can be another consolidated text
 SAID = 420  # characters of the writer's own sentences
 AROUND = 480  # characters of the law around an exact quotation
+RULED = 1200  # characters of what a court decided
+ELSEWHERE = 330  # characters of a sentence that limits the rule and stands at another place of the act
 
 
 @dataclass
@@ -363,14 +365,33 @@ _GONE = re.compile(r"^\W*(?:derogad[oa]|suprimid[oa]|sin contenido|anulad[oa]|re
 _COUNTED = ("", *("uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince".split()))
 
 
+_NUMBER = re.compile(r"\W?(?P<open>\(?)(?:Abs\. )?(?P<n>\d{1,2}|[A-Z][a-zé]+)(?P<sign>\.?[ºª°]|[.)])(?:\s|$|-)")
+
+
 def _paragraphs(lines: list[str]) -> dict[str, list[str]]:
-    """The numbered paragraphs of an article: "1", "2" ... -> their lines. Only numbers that count up from one."""
-    out: dict[str, list[str]] = {}
+    """The numbered paragraphs of an article: "1", "2" ... -> their lines. Only numbers that count up from one, written as the first one is:
+    "1.º" under "a)" of paragraph 2, and "1." under "(2)", are items of that paragraph."""
+    read: list[int] = []  # the number of each line, or 0
+    style = ""
     for line in lines:
-        m = re.match(r"\W?\(?(?:Abs\. )?(\d{1,2}|[A-Z][a-zé]+)(?:[.)ºª°]|\.[ºª°])(?:\s|$|-)", line)
-        number = m and (m[1] if m[1].isdigit() else str(_COUNTED.index(m[1].lower())) if m[1].lower() in _COUNTED[1:] else "")
-        if number and (int(number) == len(out) + 1 or number not in out and out and int(number) > len(out)):
-            out[number] = [line]
+        m = _NUMBER.match(line)
+        n = (int(m["n"]) if m["n"].isdigit() else _COUNTED.index(m["n"].lower()) if m["n"].lower() in _COUNTED[1:] else 0) if m else 0
+        written = f"{m['open']}{'1' if m['n'].isdigit() else 'one'}{re.sub('[ºª°]', 'º', m['sign'])[-1]}" if m and n else ""
+        style = style or written
+        read.append(n if written and written == style else 0)
+    out: dict[str, list[str]] = {}
+    inner = 0  # the last number of a list inside a paragraph that is counted in the same way
+    for at, (line, n) in enumerate(zip(lines, read)):
+        outer = int(next(reversed(out))) if out else 0
+        if n == 1 and out:
+            inner, n = 1, 0
+        elif inner and n == inner + 1:
+            rest = read[at + 1 :]
+            rest = rest[: rest.index(1)] if 1 in rest else rest
+            if n != outer + 1 or n in rest:  # the paragraph of this number comes later
+                inner, n = n, 0
+        if n > outer and (n == outer + 1 or n > len(out) and out):
+            out[str(n)], inner = [line], 0
         elif out:
             out[next(reversed(out))].append(line)
     return out
@@ -445,13 +466,16 @@ def _items(text: str, known: dict[str, str]) -> tuple[list[_Item], list[cited.Ac
             best = min(near, key=lambda n: (a - outside[n].end if outside[n].end <= a else outside[n].start - b + 15 if outside[n].start >= b else 0))
             held.setdefault(best, []).append(words)
     items = []
+    german = language(text) == "DEU"
+    ordinal = re.compile(r"\b\d{1,2}\.\s*$" if german else r"(?!)")  # "des 25. Lebensjahres" is no end of a sentence
+    goes_on = re.compile(rf"\b(?:arts?|n[úu]m|Abs|Nr|No|Art|ss?|Sr|Sra|D|Dr|Mr|Mrs|S|pp?|apdo)\.\s*$|{ordinal.pattern}", re.I)
     for n, c in enumerate(outside):
-        before = max(marked.rfind("\n", 0, c.start), *(m.end() for m in re.finditer(r"[.;!?]\s+(?=[A-ZÁÉÍÓÚÄÖÜ¿«\"“\0])", marked[: c.start]) if not re.search(r"\b(?:arts?|n[úu]m|Abs|Nr|No|Art|ss?|Sr|Sra|D|Dr|Mr|Mrs|S|pp?|apdo)\.\s*$", marked[: m.end()], re.I)), -1, 0)
-        ends = next((m.end() for m in re.finditer(r"[.;!?](?=\s+[A-ZÁÉÍÓÚÄÖÜ¿«\"“\0]|\s*\n|\s*$)", marked[c.end :])), len(marked) - c.end) + c.end
+        before = max(marked.rfind("\n", 0, c.start), *(m.end() for m in re.finditer(r"[.;!?]\s+(?=[A-ZÁÉÍÓÚÄÖÜ¿«\"“\0])", marked[: c.start]) if not goes_on.search(marked[: m.end()])), -1, 0)
+        ends = next((c.end + m.end() for m in re.finditer(r"[.;!?](?=\s+[A-ZÁÉÍÓÚÄÖÜ¿«\"“\0]|\s*\n|\s*$)", marked[c.end :]) if not ordinal.search(marked[: c.end + m.end()])), len(marked))
         claim = " ".join(re.sub(r"\0+", " ... ", marked[max(0, before) : ends]).replace("\0", "").split())
         stop = min([end for end in (marked.find("\n\n", ends),) if end >= 0] + [o.start for o in outside if o.start >= ends] + [len(marked)])
         rest = re.sub(r"\0+", " ... ", marked[ends:stop]).replace("\0", "")
-        after = [" ".join(s.split()) for s in re.split(r"(?<=[.;!?])\s+(?=[A-ZÁÉÍÓÚÄÖÜ¿«\"“])", rest) if s.strip()]
+        after = [" ".join(s.split()) for s in re.split(rf"(?<=[.;!?]){r'(?<!\b\d\.)(?<!\b\d\d\.)' if german else ''}\s+(?=[A-ZÁÉÍÓÚÄÖÜ¿«\"“])", rest) if s.strip()]
         items.append(_Item(c, _place(text, c.start), held.get(n, []), claim, after if stop == len(marked) or marked[stop] == "\n" else after[:-1]))  # the last one belongs to the next citation
     return items, alone
 
@@ -516,6 +540,9 @@ def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str
         if all(n and c.paragraph not in n for n in counts.values()):
             last = list(next(iter(counts.values())))
             return say("wrong", f"NO PARAGRAPH {c.paragraph} in this article: it has {last[0]} to {last[-1]}" + (f" on {shown_days(live)}" if len(days) > 1 else ""), _best(item, next(iter(live.values()))[-1].lines))
+        if (named := re.search(r"\b(?:Satz|S\.)\s?(\d)\b", c.words)) and all(0 < _sentences(n[c.paragraph]) < int(named[1]) for n in counts.values() if c.paragraph in n):
+            there = next(n[c.paragraph] for n in counts.values() if c.paragraph in n)
+            return say("wrong", f"NO SENTENCE {named[1]} in this paragraph: it has {_sentences(there)}" + (f" on {shown_days(live)}" if len(days) > 1 else ""), f"The law: \"{_beside(item.claim, there, 2 * SHOWN)}\"")
     if item.quotes:
         told = [_quoted(q, item.claim, c, law, key, live, days, shown_days) for q in item.quotes]
         worst = next((t for kind in ("wrong", "read", "exact") for t in told if t[0] == kind))
@@ -524,6 +551,12 @@ def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str
         if not _own_words(item):
             return say("exact", worst[1], *notes, _around(item, next(iter(live.values()))[-1]))
     return _in_own_words(item, live, wordings, say, shown_days, notes, bool(item.quotes))
+
+
+def _sentences(lines: list[str]) -> int:
+    """How many sentences a paragraph can have at most: a full stop behind a number of a list is none, every other one may be."""
+    without = (re.sub(r"(?:^\W*|(?<=[,;:] )|(?<= und )|(?<= oder ))\d{1,2}[a-z]?\.(?=\s)", " ", line) for line in lines)
+    return len(re.findall(r"[.!?](?=[\"“”»)\]\d]*(?:\s|$))", " ".join(without)))
 
 
 def _last_words(wordings: list[Wording], item: _Item) -> str:
@@ -642,29 +675,133 @@ def _changed(old: str, new: str) -> list[tuple[str, str]]:
     return [(" ".join(a[i:j]), " ".join(b[k:l])) for op, i, j, k, l in SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if op != "equal"]
 
 
+# ---------------- what limits the rule at another place of the act ----------------
+
+_LIMITS = re.compile(
+    r"\b(?:no obstante|sin perjuicio|salvo|excepto|a excepci[oó]n|en ning[uú]n caso|podr[aá]n? (?:acordar|pactar|convenir|excluir)|(?:se )?exclu(?:ye|yen|ida|idas|ido|idos)\b|no (?:se |les? |ser[aá]n? |resultar[aá]n? |determinar[aá]|proceder[aá]|afectar[aá]|impedir[aá]|perjudicar[aá]|habr[aá]|es |son ))"
+    r"|\b(?:however|notwithstanding|unless|except|without prejudice|by way of derogation|(?:shall|does|do|is|are|need) not|no such)\b"
+    r"|\b(?:es sei denn|ausgenommen|abweichend|unberührt|jedoch|(?:gilt|gelten|findet|finden|ist|sind|kann|können|darf)\b[^.;]{0,80}?\b(?:nicht|kein\w*))\b", re.I)
+_STRONG = re.compile(r"no (?:se |ser[aá]n? |resultar[aá]n? )(?:de )?aplic|no (?:ser[aá]n? |resultar[aá]n? )de aplicaci[oó]n|no determinar|podr[aá]n? (?:acordar|pactar|convenir|excluir)|exclu(?:ye|yen|id[ao]s?)\b|shall not apply|does not apply|do not apply|by way of derogation|(?:nicht|keine) an(?:zu)?wend|abweichend", re.I)
+
+
+def _named_in(c: cited.Cited, act: str) -> re.Pattern[str]:
+    """Finds the article cited in the words of another article of its own act."""
+    number = re.escape(c.article.partition(" ")[0] if c.article[:1].isdigit() else c.article)
+    others = r"(?:\d+[\w.()ºª]*(?:,|\s(?:y|e|o|u|a|al|and|or|to|und|bis|oder)\b|\s)\s*)*"
+    foreign = r"(?![\w.()ºª, ]{0,24}\b(?:de la|del|of|der|des)\s(?!present|this|dies)(?:the\s)?(?:Ley|Real|C[oó]digo|Reglamento|Directiva|Directive|Regulation|Decision|Treaty|Tratado|Gesetz|Constituci))"
+    return re.compile(rf"(?:\bart(?:[ií]culos?|icles?|s?\.)\s|§§?\s?){others}(?<![\d./]){number}(?![\d/]){foreign}", re.I)
+
+
+def _limits(item: _Item, law: Law, found: Finding, days: dict[str, str]) -> Finding:
+    """The finding with the sentences that take something back from the rule and were not shown: of the same article, when they speak of what the
+    writer speaks of, and of other articles of the act that name this one. Who quotes a paragraph word for word has not read them."""
+    if found.kind not in ("read", "exact") or not (key := _article_of(law, item.cite.article)[0]):
+        return found
+    shown = " ".join(_words(" ".join([*item.quotes, *found.more])))
+    telling = lambda text: {cited.plain(w)[:6] for w in re.findall(r"[^\W\d_]{5,}", text)}  # noqa: E731
+    asked = telling(" ".join([item.claim, *item.quotes, *item.after]))
+    parts = lambda w: [s.strip() for line in w.lines[1:] or w.lines for s in re.split(r"(?<=[.;])\s+(?=[A-ZÁÉÍÓÚÄÖÜ(])", line) if s.strip()]  # noqa: E731
+    now = lambda name: list({id(w): w for day in days.values() for w in _on(law.articles[name], day) if not w.gone}.values())  # noqa: E731
+    fresh = lambda s: " ".join(_words(s)) not in shown  # noqa: E731
+    names = _named_in(item.cite, law.id)
+    told: list[tuple[float, str]] = []
+    own = [s for w in now(key) for s in parts(w)]
+    often = {word: sum(word in telling(s) for s in own) for word in asked}
+    for s in dict.fromkeys(own):
+        same = {word for word in asked & telling(s) if often[word] <= max(2, len(own) / 4)}
+        if _LIMITS.search(s) and fresh(s) and len(same) >= (2 if _STRONG.search(s) else 4):
+            told.append((len(same) + 2 * bool(_STRONG.search(s)), f"Elsewhere in this article: \"{_cut(s, asked)}\""))
+    if law.whole:
+        for name in law.articles:
+            if name != key:
+                for s in dict.fromkeys(s for w in now(name) for s in parts(w)):
+                    if names.search(s) and _STRONG.search(s) and fresh(s):
+                        told.append((len(asked & telling(s)) / 2 + 2, f"{name.partition('\t')[2]} names this one: \"{_cut(s, asked, names)}\""))
+    best = [text for _, text in sorted(told, key=lambda x: -x[0])[:2]]
+    return replace(found, more=[*found.more, *best]) if best else found
+
+
+def _cut(sentence: str, asked: set[str], names: re.Pattern[str] | None = None) -> str:
+    """A long sentence around the words that limit, or that name the article."""
+    sentence = " ".join(sentence.split())
+    if len(sentence) <= ELSEWHERE:
+        return sentence
+    at = m.start() if (m := (names or _LIMITS).search(sentence)) else 0
+    start = max(0, min(at - ELSEWHERE // 2, len(sentence) - ELSEWHERE))
+    start = sentence.rfind(" ", 0, start) + 1 if start else 0
+    return ("[...] " if start else "") + sentence[start : start + ELSEWHERE].rsplit(" ", 1)[0] + " [...]"
+
+
 # ---------------- judgments ----------------
 
 
 _SUBJECT = re.compile(r"\bEn (?:el|la|los|las) (?:recursos?|cuesti[oó]n|cuestiones|conflictos?|impugnaci[oó]n)\b|\(?Reference for a preliminary ruling|\bREQUEST for a preliminary ruling|\bAPPEAL (?:under|pursuant)|\bACTION (?:for|under)|Petici[oó]n de decisi[oó]n prejudicial|Procedimiento prejudicial")
 
 
+_RULING = re.compile(  # how each court begins it: a part of its own in some, the last of these words in others
+    r"^(?:(?P<part>## (?:Fallo|Tenor|Ruling|Dispositif|Operative part)\b)|\W*FOR THESE REASONS,? THE COURT\b|\W*(?:On those grounds|En virtud de todo lo expuesto|Par ces motifs|Aus diesen Gründen|Per questi motivi)\b)[^\n]*$", re.M | re.I
+)
+_RULED_END = re.compile(r"^(?:## |\W*(?:Done in |Publíquese |Dada en |Fait en |\[?Signatures?\b|\[?Firmas?\b|Delivered in open court))", re.M | re.I)
+
+
+# The act whose meaning was asked for, with all its dates and the acts it changed, before the answer itself.
+_PREFACE = re.compile(
+    r"^(?P<act>.{0,100}?\d/\d+(?:/\w+)?|.{20,110}?)(?=[ ,]).{60,}? (?=(?:must|is to|are to) be interpreted |deben? interpretarse |doi(?:t|vent) être interprétée?s? |(?:ist|sind) dahin(?:gehend)? auszulegen)", re.S
+)
+
+
+def _ruled(body: str, beside: str) -> str:
+    """What the court decided, in its own words: a judgment is often cited for the opposite. Its first words tell only what was asked."""
+    found = list(_RULING.finditer(body))
+    if not found:
+        return ""
+    start = next((m for m in found if m["part"]), found[-1]).end()
+    end = m.start() if (m := _RULED_END.search(body, start + 1)) else len(body)
+    said = re.sub(r"\A.{0,400}?\b(?:ha decidido|ha resuelto)\b\s*:?", "", body[start:end], flags=re.S)
+    lines = []
+    for line in (" ".join(raw.split()) for raw in said.splitlines() if re.search(r"[^\W\d_]{3}", raw)):
+        line = _PREFACE.sub(r"\g<act> [...] ", line)
+        lines.append(f"{line[:180].rsplit(' ', 1)[0]} [...] {line[-100:].partition(' ')[2]}" if len(line) > 420 and line.endswith(":") else line)
+    return _beside(beside, lines, RULED) if lines else ""
+
+
+def _named_case(j: cited.Judgment, records: list[dict[str, Any]], run: Run, out: Path) -> tuple[dict[str, Any] | None, Call | None]:
+    """(the case of the European Court of Human Rights that the text names, its judgment). The search gives summaries and press releases too, and a
+    case can have a judgment of a Chamber and one of the Grand Chamber: the day in the text says which."""
+    from fazan import _law
+
+    asked = j.command[2]
+    names = [] if asked.startswith("appno:") else [w for w in re.findall(r"[^\W\d_]{3,}", cited.plain(asked.rpartition(" v. ")[0])) if w not in _COMMON]
+    cases = [r for r in records if str(r.get("itemid", "")).startswith("001-") and all(re.search(rf"\b{w}", cited.plain(r.get("docname") or "")) for w in names)]
+    if not cases:
+        return None, None
+    days = set(_law.dates_in(j.beside))
+    of_day = lambda r: str(r.get("kpdate") or "")[:10].replace("-", "") in days  # noqa: E731
+    best = sorted(cases, key=lambda r: (not of_day(r), "JUD" not in str(r.get("ecli") or ""), str(r.get("importance") or "9")))[0]
+    return best, run(["hudoc", "text", str(best["itemid"])], out=out)
+
+
 def _decision(j: cited.Judgment, out: Path, run: Run) -> Finding:
     say = lambda kind, why, *more: Finding(kind, "", j.words, why, [m for m in more if m])  # noqa: E731
     if not j.command:
         return say("unchecked", "no source that Fazan may ask has this court. Look it up at the court's own site: this says nothing on whether it exists")
-    got = run(list(j.command), out=out)
+    got = run(list(j.command), **({} if j.command[1:2] == ("search",) else {"out": out}))
     said = [line.partition("] ")[2] for line in got.said]
-    if got.code == EXIT_NOT_FOUND:
+    by_name = j.command[:2] == ("hudoc", "search") and not j.command[2].startswith("appno:")
+    if got.code == EXIT_NOT_FOUND and not by_name:
         return say("wrong", f"NO SUCH DECISION FOUND: {(got.error.partition('ERROR: ')[2] or got.error)[:300]}", f"Around it: {j.beside[:260]}")
+    case, text = _named_case(j, got.records, run, out) if j.command[:2] == ("hudoc", "search") else (None, None)
+    if by_name and not case and got.code in (0, EXIT_NOT_FOUND):
+        return say("unchecked", "named without a number, and the Court's search finds no case of this name in English. Look it up: fazan law hudoc search NAME")
     if got.code or not got.records:
         return say("unchecked", f"it could not be asked: {(got.error.partition('ERROR: ')[2] or got.error)[:260]}")
-    record = got.records[-1]
+    record = {**(case or got.records[-1]), **({"path": text.records[-1]["path"]} if text and not text.code and text.records else {})}
     if record.get("path"):
         body = read_source(Path(record["path"]))[0]
     else:  # a search result
         body = ""
     title = str(record.get("title") or record.get("docname") or record.get("parties") or "")
-    day = str(record.get("decision_date") or record.get("date") or record.get("version_or_as_of") or "")
+    day = str(record.get("decision_date") or record.get("date") or str(record.get("kpdate") or "")[:10] or record.get("version_or_as_of") or "")
     about = " ".join(re.sub(r"^#.*$", " ", body, flags=re.M).split())
     if not title and (m := re.search(r"\b(?:in the (?:proceedings|procedure|case)(?: brought by)?|en el (?:procedimiento|litigio|asunto) entre|en los procedimientos entre):? (.{4,160}?)(?:,? (?:THE COURT|EL TRIBUNAL|interveners?|con intervenci[oó]n|joined parties|en el que interviene)|$)", about[:12000])):
         title = m[1].strip(" ,")
@@ -676,7 +813,9 @@ def _decision(j: cited.Judgment, out: Path, run: Run) -> Finding:
     if other := _other_name(j, f"{title} {about[:600]}"):
         return say("wrong", f"ANOTHER CASE STANDS THERE: the text calls it {other!r}", f"There: {first}", f"It begins: {about[:260]}" if about else "")
     later = next((s for s in said if re.match(r"WARNING: (?:a later decision|.*(?:overruled|reversed|vacated) by)", s)), "")
-    return say("read", "it exists. Is it the case, the day and the subject the text says?", f"There: {first or about[:200]}", f"It begins: {about[:420]}" if about and not record.get("parties") else "", f"Text: {j.beside[:260]}", later[:260])
+    ruled = _ruled(body, j.beside)
+    return say("read", f"it exists. Is it the case, the day and the subject the text says{', and did the court decide what the text says' if ruled else ''}?", f"Text: {j.beside[:SAID]}", f"There: {first or about[:200]}",
+               f"It begins: {about[: 260 if ruled else 420]}" if about and not record.get("parties") else "", f"It decided: {ruled}" if ruled else "", later[:260])
 
 
 _PARTIES = re.compile(r"(?P<a>(?:[A-Z][\w.'’&-]*,?\s(?:(?:of|the|de|and|&|ex|rel\.|in|for|et|al\.)\s)*){1,7})(?P<v>vs?\.?|c\.|gegen|contra)\s(?P<b>(?:[A-Z][\w.'’&-]*,?\s?(?:(?:of|the|de|and|&|et|al\.)\s)*){1,7})$")
@@ -757,7 +896,7 @@ def audit(text: str, days: dict[str, str], folder: Path, run: Run, known: dict[s
             elif not (number := act_id(act)):
                 findings.append((item.cite.start, Finding("unchecked", item.place, item.cite.words[:140], f"{solved[act.number][1]}. Say which one: --act \"{act.words}=BOE-A-...\"")))
             else:
-                findings.append((item.cite.start, _older(item, laws[number], _check(item, laws[number], days), days["today"], mentioned)))
+                findings.append((item.cite.start, _limits(item, laws[number], _older(item, laws[number], _check(item, laws[number], days), days["today"], mentioned), days)))
         for j, f in decided:
             found = f.result()
             found.place = _place(text, j.start)

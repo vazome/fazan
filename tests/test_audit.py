@@ -250,6 +250,31 @@ class Union(Case):
         self.assertIn("(as read for 2027-01-01)", told)
 
 
+class Counting(unittest.TestCase):
+    def test_numbers_of_a_list_are_no_paragraphs(self) -> None:
+        shape = lambda text: {n: len(lines) for n, lines in audit._paragraphs(text.split("|")).items()}  # noqa: E731
+        self.assertEqual(shape("Título|1. uno|a) x|2. dos|d) y|1.º i|2.º j|3.º k|l) z|3. tres"), {"1": 2, "2": 6, "3": 1}, "ordinals under a letter")
+        self.assertEqual(shape("(1) eins|(2) zwei|1. i|2. j|3. k|Satz|(3) drei"), {"1": 1, "2": 5, "3": 1}, "numbers under a German paragraph")
+        self.assertEqual(shape("1. a|1. i|2. j|2. b|1. i|2. j|3. k|3. c|4. d"), {"1": 3, "2": 4, "3": 1, "4": 1}, "a list counted as the paragraphs are")
+        self.assertEqual(shape("(1) eins|1. i|2. j"), {"1": 3}, "no paragraph is written in another way than the first")
+        self.assertEqual(shape("1. a|2. b|1. i|2. j|3. c|1. k|2. l|3. m|4. d"), {"1": 1, "2": 3, "3": 4, "4": 1}, "a second list")
+        self.assertEqual(shape("1. a|2. b|4. d|5. e"), {"1": 1, "2": 1, "4": 1, "5": 1}, "a paragraph that was taken out")
+        self.assertEqual(shape("Uno. a|Dos. b|1. i|2. j|Tres. c"), {"1": 1, "2": 3, "3": 1})
+        self.assertEqual(shape("1.º a|2.º b"), {"1": 1, "2": 1})
+
+    def test_how_many_sentences_a_german_paragraph_can_have(self) -> None:
+        self.assertEqual(audit._sentences(["(2) Die Frist beträgt, wenn das Verhältnis", "1. zwei Jahre bestanden hat, einen Monat, 2. fünf Jahre, zwei Monate,", "3. 20 Jahre bestanden hat, sieben Monate."]), 1)
+        law = audit.Law("de/xyz", articles={"§ 5\t§ 5": [audit.Wording(["§ 5 Frist", "(1) Ein Tag.", "(2) Die Frist beträgt einen Monat. Sie endet am Abend."], "x", days=("20270101",))]})
+        for number, kind in {"2": "read", "3": "wrong"}.items():
+            text = f"Der Betrieb ist alt. Nach § 5 Abs. 2 Satz {number} BGB zählen die Zeiten vor dem 25. Lebensjahr nicht für die Frist. Das endet am 3. Mai."
+            [item] = audit._items(text, {})[0]
+            self.assertEqual((item.claim, item.after), (f"Nach § 5 Abs. 2 Satz {number} BGB zählen die Zeiten vor dem 25. Lebensjahr nicht für die Frist.", ["Das endet am 3. Mai."]))
+            with mock.patch.object(audit, "_article_of", lambda *_: ("§ 5\t§ 5", "")):
+                found = audit._check(item, law, DAYS)
+            self.assertEqual((found.kind, "NO SENTENCE 3 in this paragraph: it has 2" in found.why), (kind, number == "3"), found)
+        self.assertEqual(audit._sentences(["(3) Das gilt nach Absatz 1. Es endet am 1. Mai. „Ja.“"]), 4, "at most: a day is counted as an end")
+
+
 class Courts(Case):
     def record(self, title: str, day: str, *said: str) -> Call:
         return Call([{"title": title, "decision_date": day}], said=[f"[law] {s}" for s in said])
@@ -274,6 +299,91 @@ class Courts(Case):
         self.answers["es tc"] = Call(code=EXIT_UPSTREAM, error="[law] ERROR: HTTP 503")
         found = self.one("Así la STC 1/2019.")
         self.assertEqual((found.kind, "503" in found.why), ("unchecked", True), "a site that is down says nothing on whether a judgment exists")
+
+
+    def saved(self, body: str, title: str = "") -> Call:
+        with contextlib.redirect_stdout(io.StringIO()):
+            write_artifact(self.dir, "judgment.md", f"# A judgment\n\n---\n{body}", kind="judgment", source_url="https://example.org/x", retrieved_at="2027-01-01T00:00:00Z", version_or_as_of="2030-01-01")
+        return Call([{"path": str(self.dir / "judgment.md"), "title": title, "version_or_as_of": "2030-01-01"}])
+
+    def decided(self, body: str, text: str = "Así la STC 12/2030.") -> str:
+        self.answers["es tc text STC 12/2030"] = self.saved(body, "SENTENCIA 12/2030")
+        return next((m for m in self.one(text).more if m.startswith("It decided: ")), "")
+
+    def test_what_the_court_decided_stands_beside_the_claim(self) -> None:
+        body = "En la cuestión de inconstitucionalidad núm. 1-2029, sobre la ley de faros.\n\n## Fundamentos\n\nNada.\n\n## Fallo\n\nEn atención a todo lo expuesto, el Tribunal Constitucional ha decidido estimar la cuestión y declarar nulo el artículo 7.\n\nPublíquese esta sentencia.\n\n## Votos particulares\n\n1. Voto de una magistrada, que no lo anularía.\n"
+        self.assertEqual(self.decided(body), "It decided: estimar la cuestión y declarar nulo el artículo 7.")
+        self.assertIn("did the court decide what the text says", self.one("Así la STC 12/2030.").why)
+        long = body.replace("estimar la cuestión y declarar", f"estimar en parte el recurso contra los artículos {', '.join(map(str, range(100, 220)))}, y en su virtud:\n\n1º Declarar")
+        self.assertRegex(self.decided(long), r"^It decided: estimar en parte .{100,200} \[\.\.\.\] .{20,110} y en su virtud: 1º Declarar nulo el artículo 7\.$")
+        self.assertEqual(self.decided("En la cuestión, nada se dice del fallo.\n"), "", "no ruling found is not made up")
+
+    def test_the_ruling_of_luxembourg_without_its_preface(self) -> None:
+        long = "Article 6 of Directive 2031/7/EU of the European Parliament and of the Council of 16 February 2031 on lighthouses, as amended by Directive 2032/8/EU,"
+        for opens, verb in {"On those grounds, the Court (Third Chamber) hereby rules:": "must be interpreted as", "En virtud de todo lo expuesto, el Tribunal de Justicia declara:": "debe interpretarse en"}.items():
+            said = self.decided(f"(Reference for a preliminary ruling – Lighthouses)\n\nOn those grounds the applicant asked for more.\n\n27.\n\nWords.\n\n{opens}\n1.\n{long} {verb} precluding such a fee.\n[Signatures]\n* Language of the case: Spanish.\n")
+            self.assertRegex(said, rf"^It decided: Article 6 of Directive 2031/7/EU?.* \[\.\.\.\] {verb} precluding such a fee\.$")
+
+    def test_a_case_of_strasbourg_is_found_by_its_name_and_its_day(self) -> None:
+        row = lambda item, name, day, kind="JUD": {"itemid": item, "docname": name, "kpdate": f"{day}T00:00:00", "ecli": f"ECLI:CE:ECHR:{kind}", "importance": "1"}  # noqa: E731
+        self.answers["hudoc search Faro v. Spain"] = Call([row("002-1", "Faro v. Spain [GC]", "2029-10-17"), row("001-9", "CASE OF GEGA v. ALBANIA", "2030-01-01"), row("001-3", "FARO v. SPAIN", "2028-01-01", "DEC"), row("001-2", "CASE OF FÁRO AND OTHERS v. SPAIN", "2028-01-09"), row("001-1", "CASE OF FÁRO AND OTHERS v. SPAIN", "2029-10-17")])
+        self.answers["hudoc text"] = self.saved("CASE OF FÁRO\n\nFOR THESE REASONS, THE COURT\n\nHolds, by ten votes to seven, that there has been no violation of Article 8 of the Convention.\n\nDone in English.\n")
+        text = "En la sentencia de {} de 2029, Faro y otros contra España, el Tribunal Europeo de Derechos Humanos vio una vulneración."
+        found = self.one(text.format("17 de octubre"))
+        self.assertEqual(self.asked[-1], ["hudoc", "text", "001-1"], "the judgment of that day, and no summary of it")
+        self.assertIn("It decided: Holds, by ten votes to seven, that there has been no violation of Article 8 of the Convention.", found.more)
+        self.assertIn("There: CASE OF FÁRO AND OTHERS v. SPAIN, 2029-10-17", found.more)
+        self.one(text.format("9 de enero").replace("2029", "2028"))
+        self.assertEqual(self.asked[-1], ["hudoc", "text", "001-2"])
+        self.one("El Tribunal Europeo de Derechos Humanos lo dijo en Faro contra España.")
+        self.assertIn(self.asked[-1][2], ("001-1", "001-2"), "a judgment before a decision")
+        for none in (Call(code=EXIT_NOT_FOUND, error="[law] ERROR: no match"), Call([row("001-9", "CASE OF GEGA v. ALBANIA", "2029-10-17")])):
+            self.answers["hudoc search Faro v. Spain"] = none
+            found = self.one(text.format("17 de octubre"))
+            self.assertEqual((found.kind, "finds no case of this name" in found.why), ("unchecked", True), "a name that is not found can be written in another way")
+
+
+class Elsewhere(Case):
+    """What takes something back from the rule and stands at another place of the act."""
+
+    LAW = """
+### a53 — Artículo 53 [vigente desde 20000101; norma BOE-A-1999-3]
+Artículo 53. Despido del farero.
+1. El despido exige un preaviso de quince días.
+2. El farero cobra una indemnización.
+3. No obstante, la falta de preaviso no determinará la improcedencia del despido del farero, sin perjuicio de los salarios.
+4. Salvo pacto, la indemnización se cobra en mano.
+
+### a60 — Artículo 60 [vigente desde 20000101; norma BOE-A-1999-3]
+Artículo 60. Pactos.
+Las partes podrán convenir que no se apliquen los artículos 12, 53 y 61 en los faros privados.
+Sin perjuicio del artículo 53, el farero lleva gorra.
+No se aplicará el artículo 53 de la Ley 7/1990, de Puertos.
+
+### a61 — Artículo 61 [vigente desde 20000101; norma BOE-A-1999-3]
+Artículo 61. Otros.
+No se aplicará a los buques el artículo 530.
+"""
+
+    def more(self, text: str) -> list[str]:
+        with contextlib.redirect_stdout(io.StringIO()):
+            write_artifact(self.dir, "faro.md", f"# Ley de Faros\n\n---\n{self.LAW}", kind="law", source_url="https://www.boe.es/x", retrieved_at="2027-01-01T00:00:00Z", version_or_as_of="x", extra={"id": "BOE-A-1999-3", "jurisdiction": "es", "official": True, "act_status": "in_force"})
+        self.answers["boe text"] = Call([{"path": str(self.dir / "faro.md")}])
+        return [m for m in self.one(text).more if m.startswith("Elsewhere") or "names this one" in m]
+
+    def test_the_exception_in_another_paragraph_and_in_another_article(self) -> None:
+        said = self.more("El artículo 53.1 LAU dice: «El despido exige un preaviso de quince días». Falta el preaviso, y el despido del farero es improcedente.")
+        self.assertEqual(said, [
+            'Elsewhere in this article: "No obstante, la falta de preaviso no determinará la improcedencia del despido del farero, sin perjuicio de los salarios."',
+            'Artículo 60 names this one: "Las partes podrán convenir que no se apliquen los artículos 12, 53 y 61 en los faros privados."',
+        ])
+
+    def test_what_is_shown_already_and_what_is_about_something_else_stays_out(self) -> None:
+        said = self.more("El despido del farero sin preaviso es nulo (artículo 53 LAU).")
+        self.assertEqual([m.partition(":")[0] for m in said], ["Artículo 60 names this one"], "the whole article was printed")
+        said = self.more("El artículo 53.2 LAU dice: «El farero cobra una indemnización».")
+        self.assertEqual([m.partition(":")[0] for m in said], ["Artículo 60 names this one"], "two words in common are not enough for an ordinary exception")
+        self.assertEqual(self.more("El artículo 61 LAU excluye los buques."), ['Artículo 60 names this one: "Las partes podrán convenir que no se apliquen los artículos 12, 53 y 61 en los faros privados."'])
 
 
 class Command(Case):
