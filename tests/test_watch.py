@@ -321,7 +321,7 @@ class Spain(WatchCase):
         self.assertTrue({f"{ACT}_a40_asof_20320601.md", f"{ACT}_a40_asof_20330601.md", f"{ACT}_a7_asof_20330601.md"} <= names, names)
         answer.write_text(f"Artículo 40 of {ACT} says: «{LONGER}»\n", encoding="utf-8")
         out = io.StringIO()
-        with mock.patch("sys.argv", ["fazan", "quotes", str(answer)]), contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()), contextlib.suppress(SystemExit):
+        with mock.patch("sys.argv", ["fazan", "quotes", str(answer), "--sources", str(self.dir / "sources")]), contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()), contextlib.suppress(SystemExit):
             kit.main()
         self.assertNotIn("NOT FOUND", out.getvalue())
         self.assertTrue(quotes.flat(LONGER) in quotes.flat((self.dir / "sources" / f"{ACT}_a40_asof_20330601.md").read_text(encoding="utf-8")))

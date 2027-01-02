@@ -66,6 +66,7 @@ def _today8() -> str:
 
 
 MAX_WORDS = 6000  # characters of one wording on the screen; the file always holds all of it
+ROOM = 14000  # and for all the laws of a question: one long article alone is shown whole, as the rule that decides can stand in its last paragraph
 SCREEN = 28000  # characters of a whole comparison: agents are shown about 30,000 of a command that worked
 SCREEN_FAILED = 9000  # and about 10,000 of one that failed
 MAX_RULES = 6  # sentences shown of one rule
@@ -340,10 +341,10 @@ def _requests(words: list[str]) -> list[tuple[str, str | None]]:
     return list(dict.fromkeys((act, article) for act, articles in asked for article in articles or [None]))
 
 
-def _shown(text: str, file: str, first_line: int) -> str:
-    if len(text) <= MAX_WORDS:
+def _shown(text: str, file: str, first_line: int, room: int = MAX_WORDS) -> str:
+    if len(text) <= room:
         return text
-    return f"{text[:MAX_WORDS].rsplit('\n', 1)[0]}\n[... CUT HERE: read the rest in {file} from line {first_line}]"
+    return f"{text[:room].rsplit('\n', 1)[0]}\n[... CUT HERE: read the rest in {file} from line {first_line}]"
 
 
 def _changes(old: str, when: str, new: str) -> str:
@@ -507,11 +508,12 @@ def _rules(record: dict[str, Any], lines: list[str], parts: tuple[Any, ...], tol
     ] if out or aside or undated or known else []
 
 
-def describe(folder: Path, record: dict[str, Any], told: dict[str, str], plain: bool = False) -> str:
+def describe(folder: Path, record: dict[str, Any], told: dict[str, str], plain: bool = False, room: int = MAX_WORDS) -> str:
     """A comparison as a person or an agent needs it: the words on each date, how to cite them, and what is still open. plain: without a case,
     so without the links and the open points that `fazan check` wants."""
     from fazan import passages
     from fazan.applicable import gap_id
+    from fazan.eu_articles import tidy
     from fazan.stored import jurisdiction
 
     file = record["path"]
@@ -538,8 +540,10 @@ def describe(folder: Path, record: dict[str, Any], told: dict[str, str], plain: 
         called = [(name, d) for d in dict.fromkeys(days) for name in names.get(d, [d])]
         when = ", ".join(_named_day(name, d) for name, d in called)
         words = "\n".join(line for line in lines[p.start + 1 : p.end] if line.strip() and not passages.is_note(line))
+        if jurisdiction(record) == "eu":
+            words = tidy(words)
         told_words = f"The same words as on {printed[words]}." if words in printed else _changes(*last[p.provision], words) if p.provision in last else words
-        out += ["", f"--- {when}{passages.plain_marks(p.heading)}", _shown(told_words, file, p.start + 1)]
+        out += ["", f"--- {when}{passages.plain_marks(p.heading)}", _shown(told_words, file, p.start + 1, room)]
         if any(mark.startswith("no effective date") or mark.endswith("see BOE's note on it") for mark in p.marks):  # the day stands only in the words of BOE's editors
             out += [f"BOE's note on it: {note.removeprefix(passages.BOE_NOTE)[:500]}" for note in p.notes if re.search(r"efectos (?:de|desde)", note, re.I)][:2]
         if p.begins and sum(q.provision == p.provision and d == days for q, d in wordings) > 1:  # two wordings for one day
@@ -699,7 +703,7 @@ def cmd_compare(a: argparse.Namespace) -> None:
     parts: list[list[str]] = []
     for n in order:
         record, said, _ = done[n]
-        shown = [describe(folder, record, told, bool(given)), *(f"LOOK AT THIS: {line}" for line in said)] if record else [f"=== {' '.join(filter(None, asked[n]))}", f"FAILED: {said[0]}", *said[1:]]
+        shown = [describe(folder, record, told, bool(given), max(MAX_WORDS, ROOM // len(asked))), *(f"LOOK AT THIS: {line}" for line in said)] if record else [f"=== {' '.join(filter(None, asked[n]))}", f"FAILED: {said[0]}", *said[1:]]
         lines = [line for line in "\n".join(shown).splitlines() if line not in listed]  # the rulings on a law, and what went wrong with it, are the same for each of its articles
         listed.update(line for line in lines if line.startswith(("  * ", "LOOK AT THIS: ")))
         result = lines[1].partition(":")[0].partition(" on every date")[0] if record else lines[1]
@@ -934,7 +938,7 @@ def _main() -> None:
     p.add_argument("--wait", type=float, default=60, metavar="SECONDS", help="how long to wait for a slow site before the finished laws are shown without it (default 60)")
     p.set_defaults(fn=cmd_compare)
     p = sub.add_parser("watch", help="Which laws of a list changed since a day, or will change")
-    p.add_argument("what", nargs="+", metavar="REGISTER|LAW ARTICLE", help='a text file with one rule on each line, its act and its article, such as "BOE-A-1994-26003 9" or "32016R0679 30(5)" (# starts a comment; - reads the standard input); or the rules themselves, as for compare')
+    p.add_argument("what", nargs="+", metavar="REGISTER|LAW ARTICLE", help='a text file with one rule on each line, as people write it ("Código Civil, art. 1902", "GDPR, Article 30(5)") or by number ("BOE-A-1994-26003 9"; # starts a comment; - reads the standard input); or the rules themselves, as for compare')
     p.add_argument("--since", metavar="YYYY-MM-DD", help="compare today with this day (default: one year back)")
     p.add_argument("--json", action="store_true", help="print one JSON object for programs")
     p.add_argument("--sources", default="sources", help="folder for the texts (default: ./sources)")

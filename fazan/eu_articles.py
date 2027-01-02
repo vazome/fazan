@@ -49,6 +49,30 @@ _SIGNED = re.compile(r"(?:Done at|Hecho en|Fait à)\b.*\d{4}\.?$")
 _BEGINS = re.compile(r"[^\W\d_a-zà-öø-ÿ]|1\.|[(▼►]")
 
 
+_MARK = re.compile(r"[▼►]\s?[A-Z]\d*|◄")
+_LABEL = re.compile(r"(?:\d{1,3}[a-z]?\.|\(?(?:\d{1,3}|[a-z]{1,2}|[ivx]{1,5})\)|[—–-])(?: \((?:\d{1,2}|[a-z]{1,2}|[ivx]{1,5})\))?")
+
+
+def tidy(text: str) -> str:
+    """An EU text as it is printed: without the marks of its editors, which cut sentences into pieces, and each point on the line of its
+    number. For the screen only: the check of quotations passes over both, and the saved file keeps them."""
+    out: list[str] = []
+    marked = True  # a mark stood before this line
+    for line in text.splitlines():
+        words = " ".join(_MARK.sub(" ", line).split())
+        if not words:
+            marked = marked or bool(_MARK.search(line))
+            continue
+        above = out[-1] if out else ""
+        cut = marked and above and (re.match(r"[a-zà-öø-ÿ]", words) and not _LABEL.match(words) or re.search(r"[a-zà-öø-ÿ,]$", above) and len(above) > 60)
+        if above and (cut or words[0] in ",.;:)" or above.endswith("(") or _LABEL.fullmatch(above)):
+            out[-1] = above + ("" if words[0] in ",.;:)" or above.endswith("(") else " ") + words
+        else:
+            out.append(words)
+        marked = bool(re.search(rf"(?:{_MARK.pattern})\s*$|^\s*(?:{_MARK.pattern})", line))
+    return "\n".join(out)
+
+
 def _heading(line: str) -> tuple[int, str] | None:
     """(number, what follows it in an inserted article) of a line that is only the heading of an article."""
     found = _HEADING.fullmatch(line.strip())

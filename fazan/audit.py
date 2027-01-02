@@ -275,11 +275,11 @@ def _eu(act: str, lang: str, days: dict[str, str], out: Path, run: Run) -> Law:
                     starts.append((n, found[1]))
             spans = {name: (at, end) for (at, name), end in zip(starts, [*(n for n, _ in starts[1:]), len(lines)])}
         for name, (a, b) in spans.items():
-            law.articles.setdefault(f"{name}\tArticle {name}", []).append(Wording([x for x in lines[a + 1 : b] if x.strip()], f"{Path(path).name} line {above + a + 1}", days=tuple(read_for)))
+            law.articles.setdefault(f"{name}\tArticle {name}", []).append(Wording(eu_articles.tidy("\n".join(lines[a + 1 : b])).splitlines(), f"{Path(path).name} line {above + a + 1}", days=tuple(read_for)))
         annexes = [n for n, line in enumerate(lines) if re.match(r"(?:ANNEXE?|ANEXO|ANHANG|ALLEGATO)\b", line.strip())]
         for a, b in zip(annexes, [*annexes[1:], len(lines)]):
             name = " ".join(lines[a].split()[:2])
-            law.articles.setdefault(f"{name}\t{name}", []).append(Wording([x for x in lines[a:b] if x.strip()], f"{Path(path).name} line {above + a + 1}", days=tuple(read_for)))
+            law.articles.setdefault(f"{name}\t{name}", []).append(Wording(eu_articles.tidy("\n".join(lines[a:b])).splitlines(), f"{Path(path).name} line {above + a + 1}", days=tuple(read_for)))
         law.title = law.title or next((line for line in lines if re.match(r"(?:COMMISSION |COUNCIL )?(?:REGULATION|DIRECTIVE|DECISION|REGLAMENTO|DIRECTIVA|DECISIÓN|VERORDNUNG|RICHTLINIE|RÈGLEMENT)", line)), "")[:160]
     return law
 

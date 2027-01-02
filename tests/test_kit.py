@@ -176,6 +176,18 @@ class Kit(unittest.TestCase):
                 out = self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29", "30", "order=2025-12-02", "reply=2026-08-11")[1]  # two articles: a table stands before them
                 self.assertEqual((told in out, "DEPENDS ON THE DATE" in out), (wanted, not wanted))
 
+    def test_a_long_article_alone_is_shown_whole(self) -> None:
+        """On 2 January 2027 a small model answered from paragraph 1 to 6 of an article: the seventh, which decides, was cut away."""
+        record = self.store()
+        file = self.case / "sources" / NAME
+        file.write_text(file.read_text(encoding="utf-8").replace("El plazo será de un mes.", "El plazo será de un mes.\n" + "Otro apartado del mismo artículo.\n" * 300 + "El último decide."), encoding="utf-8")
+        with mock.patch("fazan.law.run", return_value=Call([record])):
+            alone = self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29", "order=2025-12-02", "reply=2026-08-11")[1]
+            among = self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29", "30", "31", "order=2025-12-02", "reply=2026-08-11")[1]
+        self.assertIn("El último decide.", alone)
+        self.assertNotIn("El último decide.", among)
+        self.assertIn("CUT HERE", among)
+
     def test_dates_in_the_command_need_no_case(self) -> None:
         """In the benchmark of 29 December 2026 strong models called `compare` four times in 32 sessions: it wanted a folder first."""
         self.case.mkdir()

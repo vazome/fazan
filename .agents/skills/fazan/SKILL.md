@@ -13,10 +13,12 @@ model: haiku
 background: false
 ---
 
-The user asked for the small model. If you can start the agent `fazan-researcher` (Codex: `spawn_agent` with that agent type, and no history of this conversation), start it with the request below, word for word, and the folder you are in. Wait for it and pass its answer on as it is: it was compared with the official texts by program, so read no file and check nothing again.
+Are your instructions those of `fazan-researcher`? Then go straight to the request.
 
-If you are that agent, or cannot start one, do the work yourself with the command `fazan`, as the instructions of `fazan-researcher` say; if you were not given them, load the skill `fazan-legal-research`. Do not stop to ask: say what you assumed.
+If not, and you can start an agent (Codex: `spawn_agent` of the type `fazan-researcher`, without the history of this conversation): the user asked for the small model. Start it with the request below, word for word, and the folder you are in. Wait for it and pass its answer on as it is. It was compared with the official texts by program, so read no file and check nothing again.
 
-The request:
+If you cannot start one either, do the work yourself with the command `fazan`, as the skill `fazan-legal-research` says.
+
+Do not stop to ask: say what you assumed. The request:
 
 $ARGUMENTS
