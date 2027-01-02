@@ -222,7 +222,7 @@ def _read_times(fh: Any) -> tuple[float, float, float]:
         slot, paused_until, closed_until = ([float(x) for x in fh.read().split()] + [0.0, 0.0, 0.0])[:3]
     except ValueError:
         return 0.0, 0.0, 0.0
-    now = time.time()
+    now = time.time() + 1  # the numbers were rounded when they were written
     return (slot if slot <= now + MAX_PAUSE_S else 0.0, paused_until if paused_until <= now + MAX_PAUSE_S else 0.0,
             closed_until if closed_until <= now + MAX_CLOSED_S else 0.0)
 
