@@ -205,7 +205,7 @@ class Command(unittest.TestCase):
                             else [{"id": f"BOE-A-2000-{n}", "titulo": "x"} for n in range(find.TOO_MANY)] if "barcos" in args[3] else [])
             return Call(TITLES[:1]) if args[1] == "search" else run(args, out)
         with mock.patch.object(self, "run_law", answer):
-            code, out = self.call("los barcos del muelle, inspecciones", "--title", "faros")
+            code, out = self.call(*"los barcos del muelle inspecciones".split(), "--title", "faros")
             self.assertEqual(code, EXIT_OK, out)
             self.assertIn("  BOE-A-1992-3  Ley 3/1992, de Puertos.\n", out.partition("Their articles")[0])
             self.assertNotIn("BOE-A-2000-", out, "a pair that so many laws have tells nothing")
@@ -216,8 +216,47 @@ class Command(unittest.TestCase):
                 self.assertEqual([x[1] for x in find.by_text("barcos muelle", "andalucia")], ["BOE-A-1992-3"], "the law of another region is no answer")
                 self.assertEqual(len(find.by_text("barcos muelle", "murcia")), 2)
             asked.clear()
-            self.assertNotIn("BOE-A-1992-3", self.call("barcos muelle", "--title", "faros", "--laws", "1")[1].partition("Their articles")[0])
+            self.assertNotIn("BOE-A-1992-3", self.call("barcos", "muelle", "--title", "faros", "--laws", "1")[1].partition("Their articles")[0])
             self.assertEqual(asked, [], "who says how many laws are read gets no more")
+
+    def test_groups_of_terms(self) -> None:
+        self.assertEqual(find.groups_in(["tabaco crudo, acta", "primas + intermediarios", "explotaciones apícolas"]), [["tabaco crudo", "acta"], ["primas", "intermediarios"], ["explotaciones apícolas"]])
+        self.assertEqual(find.groups_in(["colmenas", "distancia"]), [], "single words are looked for in pairs")
+        self.assertEqual(find.groups_in(["colmenas distancia señal aviso"]), [], "a list of words stands nowhere as it is")
+        self.assertEqual(find.groups_in(['faro" OR (x), plazo, luz']), [["faro OR x", "luz"]], "a word of every law tells nothing, and no sign of the search gets through")
+        self.assertEqual(len(find.groups_in(["a uno, b dos"] * 9)), find.GROUPS)
+
+    def test_a_law_that_has_a_group_of_terms_goes_before_a_title(self) -> None:
+        """The decree on raw tobacco: no title was guessed, and two of its terms together stand in no other law."""
+        run, asked = self.run_law, []
+
+        def answer(args: list[str], out: object = None) -> Call:
+            if args[1] != "search":
+                return run(args, out)
+            asked.append(args[3])
+            if "texto:" in args[3]:
+                return Call([{"id": "BOE-A-1992-3", "titulo": "Ley 3/1992, de Puertos."}] if "muelle" in args[3] else [{"id": f"BOE-A-2000-{n}", "titulo": "x"} for n in range(find.GROUP_TELLS)] if "barcos" in args[3] else [], code=EXIT_OK if "muelle" in args[3] or "barcos" in args[3] else EXIT_NOT_FOUND)
+            return Call([{"id": "BOE-A-1999-8", "titulo": "Ley de Faros de Murcia.", "ambito": "Autonómico", "departamento": "Región de Murcia"}, *TITLES[:1]])
+        with mock.patch.object(self, "run_law", answer):
+            code, out = self.call("muelle viejo, inspección", "barcos, velas", "--title", "contratos campo", "--like", "El capitán paga la inspección del muelle.")
+            self.assertEqual(code, EXIT_OK, out)
+            self.assertIn("\n  BOE-A-1992-3  Ley 3/1992, de Puertos.\n", out.partition("Their articles")[0])
+            self.assertNotIn("BOE-A-2000-", out, "a group that so many laws have tells nothing")
+            self.assertEqual(asked[:2], ['texto:("muelle viejo" AND inspección)', "texto:(barcos AND velas)"])
+            self.assertEqual(len(asked), 3, "one request for each group, and one for all titles")
+            asked.clear()
+            self.call("muelle viejo, inspección", "--title", "faros Murcia")
+            self.assertEqual(asked[0], '(departamento:murcia) AND texto:("muelle viejo" AND inspección)')
+            asked.clear()
+            self.call("remos, velas", "--title", "faros Murcia")
+            self.assertEqual(asked[1], "texto:(remos AND velas)", "a law of the State can decide in a region")
+        with mock.patch.object(law, "run", lambda args, out=None: Call(code=EXIT_UPSTREAM, error="[law] ERROR: HTTP 503")):
+            self.assertEqual(find.choose_by_groups([["a", "b"]], ["faros"], None), ([], [], "HTTP 503"))
+
+    def test_the_law_of_a_region_that_no_guess_names_comes_later(self) -> None:
+        records = [{"id": "BOE-A-1999-8", "titulo": "Ley de Faros.", "ambito": "Autonómico", "departamento": "Región de Murcia"}, {"id": "BOE-A-1999-9", "titulo": "Ley de Faros.", "ambito": "Estatal"}]
+        with mock.patch.object(law, "run", lambda args, out=None: Call(records)):
+            self.assertEqual([number for _, number, _ in find.choose_by_groups([["a", "b"]], ["faros"], None)[0]], ["BOE-A-1999-9", "BOE-A-1999-8"])
 
     def test_a_rare_pair_counts_more_and_no_law_is_named_twice(self) -> None:
         run = self.run_law

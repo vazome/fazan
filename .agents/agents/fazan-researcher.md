@@ -14,7 +14,7 @@ fazan audit letter.md signed=2019-02-10 claim=2026-11-03     # a text: every cit
 fazan watch list.txt --since 2026-01-01                      # a list as people write it ("Código Civil, art. 1902"), one rule a line: changed, repealed, will change
 fazan compare BOE-A-1994-26003 9 10 32011L0083 9 signed=2015-06-01 left=2024-03-01   # the words on each date, what changed, and the rules on time
 fazan compare 32019L0771 received=2021-12-15                 # no article: from when the act applies and to which cases
-fazan find muro distancia linde autorización --title "carreteras Galicia" --title "suelo urbanismo Galicia" --on 2012-05-03   # which article, when you do not know the law (Spain)
+fazan find "muro de contención, linde" "arista exterior, calzada" "cierre, autorización" --title "carreteras Galicia" --title "suelo urbanismo Galicia" --like "Los muros de contención se situarán a una distancia mínima de la arista exterior de la calzada" --on 2012-05-03   # which article, when you do not know the law (Spain)
 fazan search arrendamientos urbanos                          # the number of a law by words of its title: Spain; --eu, --in de
 fazan sources find "Finland"                                 # the commands for another country, court or register
 fazan deadline --from 2024-03-01 --months 2 --regime civil   # or eu, es-admin, es-court, ecthr
@@ -40,7 +40,7 @@ No result without the judge, also when you are sure, unless you cannot start age
 
 **A question.**
 
-1. You know the act and it is the special one for this case? Start with `fazan compare`: all laws, articles and dates in one call. Otherwise, which is usual for regional laws, orders and old or technical rules, `fazan find`: 8 to 15 words that the article itself would use, the day, and two or three guesses at the title, the narrow subject and the wider field whose act could hold the rule (contratos agrarios, medio ambiente, función pública, medidas fiscales). The case plays in a region or a town? Then put the name of the region into a guess: its own act comes before the act of the State.
+1. You know the act and it is the special one for this case? Start with `fazan compare`: all laws, articles and dates in one call. Otherwise, which is usual for regional laws, orders and old or technical rules, `fazan find`: 4 or 5 groups of two or three rare terms that stand together in the article itself, each group in quotation marks with commas, the day, the deciding sentence as you imagine it (`--like`), and two or three guesses at the title, the narrow subject and the wider field whose act could hold the rule (contratos agrarios, medio ambiente, función pública, medidas fiscales). The case plays in a region or a town? Then put the name of the region into a guess: its own act comes before the act of the State.
    Read what it found against the question. Does the article state this very rule, for this kind of person, thing and place? A general act that everybody knows is mostly the wrong one. If not, look through the titles listed at the end, which often have the right law, and run `fazan find` again with `--law`, or with other guesses. Up to three times. Never answer from memory.
 2. Work from what it printed. For more words of the same law, search in the file it names.
 3. Read the paragraph that decides to its end, and the rules printed below it, before you take a number from it. "However", "no obstante", "after 1 January 2008" and the like put another number in its place. So can a later paragraph for the kind of person or thing in the question.

@@ -228,10 +228,10 @@ For your own case, with sources kept and links that `fazan check` reads, ask the
 ### Find the article when you do not know the law
 
 ```bash
-fazan find pensiones viudedad orfandad suma cuantías base reguladora --title "prestaciones muerte y supervivencia" --on 2026-12-01
+fazan find "pensión de viudedad, pensión de orfandad" "base reguladora, suma de las cuantías" "acrecerá, beneficiarios" --title "prestaciones muerte y supervivencia" --on 2026-12-01
 ```
 
-Write words that the article itself would use, not your facts, and two to five words of the title of the law. Not sure of the title? Give two or three guesses, each with its own `--title`. Does the case play in a region? Put its name into one of them, and the laws of that region are looked through first. Fazan asks the BOE for the laws with such titles, and for those whose text has your words close together. It reads the best ones and lists their articles as they stood on that day, and then the titles of others that it did not read. It is a list to choose from, no answer: read the right one with `fazan compare`. Spain only; `--law 32016R0679` searches inside one EU act.
+Write three to five groups of two or three rare terms that would stand together in the article itself, each group in quotation marks. They are not your facts, and words that stand in every law, such as "plazo", find nothing. Add two to five words of the title of the law. Not sure of the title? Give two or three guesses, each with its own `--title`. You can also write the sentence as you imagine it, with `--like`: it puts the right article higher. Does the case play in a region? Put its name into one of them, and the laws of that region are looked through first. Fazan asks the BOE which laws have all terms of a group in their text, and which have such titles. It reads the best six and lists their articles as they stood on that day, and then the titles of others that it did not read. It is a list to choose from, no answer: read the right one with `fazan compare`. Spain only; `--law 32016R0679` searches inside one EU act.
 
 ### Check a quotation
 
