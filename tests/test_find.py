@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib
 import io
 from pathlib import Path
+import re
 import tempfile
 import threading
 import unittest
@@ -144,7 +145,7 @@ class Command(unittest.TestCase):
         self.assertRegex(out, r"(?m)^  BOE-A-1991-2  .*NOT READ: .*503")
         code, out = self.call("indemnización farero", "--title", "profesiones puertos", "--laws", "1")
         self.assertEqual(code, EXIT_UPSTREAM, "the law that was not read can have the article")
-        self.assertIn("Not the right law? Others with your words in the title, not read:\n  BOE-A-1992-3 Ley 3/1992, de Puertos\n", out)
+        self.assertIn("Not the right law? Others with your words in the title or the text, not read:\n  BOE-A-1992-3 Ley 3/1992, de Puertos\n", out)
         self.assertIn("NOTHING IN FORCE THAT DAY", self.call("barcos", "--law", "BOE-A-1992-3", "--on", "1980-01-01")[1])
 
     def test_one_word_is_enough_when_few_titles_have_two(self) -> None:
@@ -178,6 +179,47 @@ class Command(unittest.TestCase):
         self.assertNotIn("BOE-A-1999-8", out, "the law of another region")
         for said, word in (("agraria Castilla y León", "leon"), ("caza Castilla-La Mancha", "mancha"), ("función pública gallega", "galicia"), ("Illes Balears", "balears OR departamento:baleares"), ("Comunitat Valenciana", "valenciana"), ("arrendamientos urbanos", ""), ("galería de tiro", "")):
             self.assertEqual(find.region_of([said]), word, said)
+
+    def test_a_law_is_found_by_its_text_when_its_title_says_nothing(self) -> None:
+        """On 2 January 2027 the decree on bee-keeping was missed twice: no guess at its title had the word that bee-keepers use."""
+        run, asked = self.run_law, []
+
+        def answer(args: list[str], out: object = None) -> Call:
+            if args[1] == "search" and args[3].startswith("texto:"):
+                asked.append(args[3])
+                return Call([{"id": "BOE-A-1992-3", "titulo": "Ley 3/1992, de Puertos."}, {"id": "BOE-A-1999-8", "titulo": "Ley de Murcia.", "ambito": "Autonómico", "departamento": "Región de Murcia"}] if "barcos" in args[3] and "muelle" in args[3]
+                            else [{"id": f"BOE-A-2000-{n}", "titulo": "x"} for n in range(find.TOO_MANY)] if "barcos" in args[3] else [])
+            return Call(TITLES[:1]) if args[1] == "search" else run(args, out)
+        with mock.patch.object(self, "run_law", answer):
+            code, out = self.call("los barcos del muelle, inspecciones", "--title", "faros")
+            self.assertEqual(code, EXIT_OK, out)
+            self.assertIn("  BOE-A-1992-3  Ley 3/1992, de Puertos.\n", out.partition("Their articles")[0])
+            self.assertNotIn("BOE-A-2000-", out, "a pair that so many laws have tells nothing")
+            self.assertEqual(len(asked), 3, "three pairs of three words")
+            self.assertIn('"barcos muelle"~40 OR "barcos muelles"~40 OR "barco muelle"~40', "".join(asked))
+            self.assertIn('"muelle inspección"~40', "".join(asked), "one and many")
+            with mock.patch.object(law, "run", answer):
+                self.assertEqual([x[1] for x in find.by_text("barcos muelle", "andalucia")], ["BOE-A-1992-3"], "the law of another region is no answer")
+                self.assertEqual(len(find.by_text("barcos muelle", "murcia")), 2)
+            asked.clear()
+            self.assertNotIn("BOE-A-1992-3", self.call("barcos muelle", "--title", "faros", "--laws", "1")[1].partition("Their articles")[0])
+            self.assertEqual(asked, [], "who says how many laws are read gets no more")
+
+    def test_a_rare_pair_counts_more_and_no_law_is_named_twice(self) -> None:
+        def answer(args: list[str], out: object = None) -> Call:
+            if args[1] != "search":
+                return self.run_law(args, out)
+            if not args[3].startswith("texto:"):
+                return Call([{"id": f"BOE-A-2000-{n}", "titulo": f"Ley {n}/2000, de faros"} for n in range(9)])
+            rare = [{"id": "BOE-A-1992-3", "titulo": "Ley 3/1992, de Puertos."}]
+            return Call(rare if '"barcos muelle"' in args[3] else [{"id": f"BOE-A-2000-{n}", "titulo": "Ley de faros"} for n in range(300)])
+        with mock.patch.object(law, "run", answer):
+            self.assertEqual([x[1] for x in find.by_text("barcos muelle grúa")][0], "BOE-A-1992-3", "two common pairs are worth less than one rare one")
+            self.assertEqual(find.by_text("plazo persona caso muelle"), [], "these stand everywhere")
+        with mock.patch.object(self, "run_law", answer):
+            out = self.call("barcos muelle", "--title", "faros")[1]
+        numbers = re.findall(r"(?m)^  (BOE-A-\d+-\d+) ", out)
+        self.assertEqual(len(numbers), len(set(numbers)), out)
 
     def test_titles_that_fit_as_well_are_listed_to_choose_from(self) -> None:
         self.search = Call([{"id": "BOE-A-1990-1", "titulo": "Ley de Faros de Ejemplo"}, *({"id": f"BOE-A-2000-{n}", "titulo": f"Ley {n}/2000, de 3 de mayo, de {name} de Ejemplo."} for n, name in enumerate(["Caza", "Pesca", "Montes", "Aguas", "Juego", "Ferias", "Minas", "Deporte", "Museos", "Archivos", "Turismo"]))])

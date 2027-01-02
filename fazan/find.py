@@ -1,7 +1,8 @@
 """Find the article that decides a question, as it stood on a day, when nobody knows the law: `fazan find`.
 
-Two steps, both live. The BOE is asked once for the laws whose title has any of the words, and they are ranked here. Then the best few
-are read, each in one request with all its wordings, and the articles in force on the day are ranked by the words of the question.
+Three steps, all live. The BOE is asked for the laws whose title has the words of a guess, and they are ranked here. It is asked too in which
+laws two words of the question stand near each other, for the law whose title says nothing of its subject. Then the best few are read, each
+in one request with all its wordings, and the articles in force on the day are ranked by the words of the question.
 Nothing is stored beside the texts that were read, and no list of laws is collected."""
 from __future__ import annotations
 
@@ -27,6 +28,11 @@ READ = 5  # laws read for one question
 READ_REGION = (4, 2)  # of the region that a guess names, and of the State
 OTHERS = (40, 20)  # titles shown of the laws that were not read: of the region, or of all where none is named, and then of the State
 # Of 80 questions, with the words and guesses of Haiku, on 2 January 2027: the right law was among those read for 50%, and for 79% with this list.
+# With the laws found by their text it was 55% and 85%.
+TELLING = 5  # words of the question that are looked for in pairs: the first ones, without those that stand everywhere
+WINDOW = 40  # how many words may stand between two of them
+TOO_MANY = 400  # laws that have a pair: then it tells nothing
+READ_BY_TEXT, OTHERS_BY_TEXT = 3, 15
 # How a region is called in a guess -> the word of its department at the BOE, which finds all its laws
 REGIONS = {
     "andaluc": "andalucia", "aragon": "aragon", "asturi": "asturias", "balear": "balears OR departamento:baleares", "canari": "canarias", "cantabr": "cantabria", "mancha": "mancha", "leon": "leon",
@@ -149,6 +155,44 @@ def choose(guesses: list[str], words: str, laws: int | None) -> tuple[list[tuple
     return ranked[:n], ranked[n : n + sum(OTHERS)], ""
 
 
+_EVERYWHERE = _COMMON | frozenset("mismo misma cada todo toda todos todas otro otra otros otras parte plazo caso casos derecho interesado persona personas presente efectos".split())
+
+
+def _forms(word: str) -> list[str]:
+    """One and many: the search inside the texts takes a word as it is written."""
+    if word.endswith("iones"):
+        return [word, f"{word[:-5]}ión"]
+    if word.endswith("ión"):
+        return [word, f"{word[:-3]}iones"]
+    if word.endswith("es") and len(word) > 5:
+        return [word, word[:-2], word[:-1]]
+    return [word, word[:-1]] if word.endswith("s") else [word, word + ("s" if word[-1] in "aeiouáéó" else "es")]
+
+
+def by_text(words: str, region: str = "") -> list[tuple[float, str, str]]:
+    """(score, number, title) of the laws in whose text two of the words stand near each other, the best first. A pair that few laws have
+    counts more. An answer that fails is left out: the titles were asked already, and this only adds to them."""
+    telling: dict[str, str] = {}
+    for w in re.findall(r"[a-záéíóúüñ]{4,}", words.lower()):
+        if cited.plain(w) not in _EVERYWHERE:
+            telling.setdefault(stem(cited.plain(w)), w)
+    def ask(pair: tuple[str, str]) -> list[dict[str, str]]:
+        near = " OR ".join(f'"{a} {b}"~{WINDOW}' for a in _forms(pair[0]) for b in _forms(pair[1]))
+        return law.run(["boe", "search", "--raw", f"texto:({near})", "--limit", str(TOO_MANY)]).records
+    with ThreadPoolExecutor(3) as pool:
+        answers = list(pool.map(with_ctx(ask), combinations(list(telling.values())[:TELLING], 2)))
+    score: Counter[str] = Counter()
+    names: dict[str, str] = {}
+    mine = region.partition(" ")[0]
+    for found in answers:
+        if len(found) < TOO_MANY:
+            for r in found:
+                if not (region and r.get("ambito") == "Autonómico" and mine not in cited.plain(r.get("departamento") or "") and not (mine == "balears" and "baleares" in cited.plain(r.get("departamento") or ""))):
+                    score[r["id"]] += math.log(LAWS_OF_SPAIN / len(found))
+                    names[r["id"]] = r["titulo"]
+    return [(points, number, names[number]) for number, points in sorted(score.items(), key=lambda x: (-x[1], x[0]))]
+
+
 def rank_articles(laws: list[audit.Law], words: str, day: str, weight: dict[str, float]) -> list[Hit]:
     """The articles in force on the day, by the words they share with the question (BM25; a heading counts twice)."""
     docs = []
@@ -206,6 +250,13 @@ def cmd_find(a: argparse.Namespace) -> None:
             if not chosen:
                 die("no law of Spain has one of these words in its title. Try others with --title: the words of the title, not those of the facts. EU law: `fazan search --eu WORDS`", EXIT_NOT_FOUND, tool=TOOL)
             read, weight = [x[1] for x in chosen], {number: 0.5 + 0.5 * score for score, number, _ in chosen}
+            if not a.laws:
+                found = [x for x in by_text(words, region_of(guesses)) if x[1] not in read]
+                read += [x[1] for x in found[:READ_BY_TEXT]]
+                weight |= {x[1]: 0.75 for x in found[:READ_BY_TEXT]}
+                others = [x for x in others if x[1] not in read]
+                listed = {x[1] for x in others}
+                others += [x for x in found[READ_BY_TEXT:] if x[1] not in listed][:OTHERS_BY_TEXT]
         kit._own_folder(out)
         load = lambda number: audit._eu(number, a.lang, {"day": day}, out, law.run) if re.match(r"3\d{4}[A-Z]", number) else audit._spain(number, out, law.run)  # noqa: E731
         with ThreadPoolExecutor(3) as pool:
@@ -230,5 +281,5 @@ def report(hits: list[Hit], laws: list[audit.Law], others: list[tuple[float, str
     if others:
         # A title without its day, "Ley 1/2014, de 19 de marzo, Agraria de Castilla y León", says as much in half the room.
         short = lambda name: re.sub(r"(?<=\d{4}), de \d{1,2} de \w+(?= ?,)", "", name).rstrip(".")[:120]  # noqa: E731
-        out += ["Not the right law? Others with your words in the title, not read:", *(f"  {number} {short(name)}" for _, number, name in others), "Read one with --law NUMBER, or guess again: --title can be given several times, each with other words."]
+        out += ["Not the right law? Others with your words in the title or the text, not read:", *(f"  {number} {short(name)}" for _, number, name in others), "Read one with --law NUMBER, or guess again: --title can be given several times, each with other words."]
     return out
