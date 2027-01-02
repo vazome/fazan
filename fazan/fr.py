@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import os
 import re
@@ -188,7 +188,8 @@ def day_of(said: object) -> str:
     if said in (None, ""):
         return ""
     if isinstance(said, (int, float)):
-        moment = datetime.fromtimestamp(said / 1000, timezone.utc)
+        # Windows' timestamp conversion cannot read dates before 1970.
+        moment = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=said)
         if moment.hour or moment.minute:
             raise ValueError(f"a day that does not begin at midnight UTC: {said}")
         day = moment.strftime("%Y%m%d").zfill(8)

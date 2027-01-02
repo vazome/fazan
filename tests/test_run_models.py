@@ -120,6 +120,7 @@ class Runs(unittest.TestCase):
         self.assertIn("Nothing was started", said)
         self.assertEqual(self.results(), {})
 
+    @unittest.skipIf(os.name == "nt", "the evaluation runner needs POSIX process groups and env -C")
     def test_what_is_finished_is_reused_with_its_age_until_something_it_depends_on_changes(self):
         self.main()
         first = self.results()
@@ -137,6 +138,7 @@ class Runs(unittest.TestCase):
             self.assertEqual(self.main(go=False).count("RUN (new)"), 4)
         self.assertEqual(self.main("--again", "--side", "without", go=False).count("RUN (asked again)"), 2)
 
+    @unittest.skipIf(os.name == "nt", "the evaluation runner needs POSIX process groups and env -C")
     def test_a_runaway_session_is_stopped_counted_and_not_tried_again(self):
         self.neon(steps=50, wait=.1)
         said = self.main("--only", "dated", "--session-usd", "1", "--run-usd", "9")
@@ -147,6 +149,7 @@ class Runs(unittest.TestCase):
         self.assertIn('"status": "stopped"', said)
         self.assertEqual(self.main("--only", "dated").count("reuse: stopped"), 2)
 
+    @unittest.skipIf(os.name == "nt", "the evaluation runner needs POSIX process groups and env -C")
     def test_nothing_more_is_started_after_the_limit_of_a_run_a_failure_or_the_named_share(self):
         self.assertIn("STOPPED, 2 sessions not started: $1.20", self.main("--run-usd", "1.5"))
         self.assertEqual(len(self.results()), 2)
@@ -159,11 +162,13 @@ class Runs(unittest.TestCase):
         self.neon()
         self.assertIn("2 sessions to run, 2 reused", self.main())  # a failed session is no result
 
+    @unittest.skipIf(os.name == "nt", "the evaluation runner needs POSIX process groups and env -C")
     def test_a_question_whose_document_is_away_starts_on_no_side(self):
         self.shut = [{"small-find-1": ["question 9, www.ecoi.net: no answer"]}, {}]
         self.assertIn("NOT STARTED on either side: small-find-1", self.main())
         self.assertEqual({k[:2] for k in self.results()}, {("with-neon", "small-dated-1"), ("without-neon", "small-dated-1")})
 
+    @unittest.skipIf(os.name == "nt", "the evaluation runner needs POSIX process groups and env -C")
     def test_a_disturbed_session_brings_both_sides_back_once_and_then_the_batch_is_given_up(self):
         self.main("--only", "dated")
         self.neon(output="curl: (28) Operation timed out")  # two calls, both to a site the questions need
@@ -175,6 +180,7 @@ class Runs(unittest.TestCase):
         self.main("--only", "dated")
         self.assertEqual(self.main("--only", "dated", go=False).count("NOT MEASURABLE, disturbed twice"), 2)
 
+    @unittest.skipIf(os.name == "nt", "the evaluation runner needs POSIX process groups and env -C")
     def test_a_document_that_went_away_during_the_run_disturbs_both_sides(self):
         self.shut = [{}, {"small-dated-1": ["question 3: no answer"]}]
         self.main("--only", "dated")
@@ -212,6 +218,7 @@ class Rules(unittest.TestCase):
             self.assertEqual(saved[test]["questions"], sorted(sorted(counts, key=lambda q: (abs(counts[q] - .5), q))[:4]))
         self.assertEqual([run_models.numbers(p) for _, p in run_models.batches(True)], [set(saved[t]["questions"]) for t in ("dated", "find")])
 
+    @unittest.skipIf(os.name == "nt", "the evaluation sandbox uses bubblewrap and /etc/hosts")
     def test_the_two_sides_get_the_same_words_the_same_day_and_the_same_start(self):
         for name, prompt in run_models.batches():
             self.assertRegex(prompt, r"today is 2[23] December 2026, also where your computer")

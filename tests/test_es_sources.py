@@ -119,7 +119,7 @@ class TestConstitutionalCourt(EsCase):
         self.assertEqual(recheck.fresh_command(record), ["law", "es", "tc", "text", "STC 148/2021"])
         self.assertFalse(evidence.is_legislation(record))
         answer = self.out.parent / "answer.md"
-        answer.write_text('The court says "Mediante escrito registrado en este tribunal" [STC 148/2021](out/STC_148_2021.md).\n')
+        answer.write_text('The court says "Mediante escrito registrado en este tribunal" [STC 148/2021](out/STC_148_2021.md).\n', encoding="utf-8")
         self.assertEqual(evidence.verify(answer, {}, general=True)["problems"], [])
 
     def test_unknown_or_other_decisions_are_never_saved(self) -> None:
@@ -176,7 +176,7 @@ class TestDogc(EsCase):
         self.assertEqual((code, [r["format"] for r in rows]), (0, ["pdf", "markdown_from_pdf"]))
         self.assertEqual((rows[1]["source_sha256"], rows[1]["identity"], rows[1]["wording"], rows[1]["act_status"]), (rows[0]["sha256"], "confirmed", "as_published", "unknown"))
         answer = self.out.parent / "answer.md"
-        answer.write_text('The law says "Los artículos prevén que las leyes son promulgadas" [Ley 9/2025](out/DOGC_23303029_spa.md).\n')
+        answer.write_text('The law says "Los artículos prevén que las leyes son promulgadas" [Ley 9/2025](out/DOGC_23303029_spa.md).\n', encoding="utf-8")
         self.assertEqual((rows[1]["jurisdiction"], rows[1]["official"]), ("es", True))
         told = lambda: [p["problem"] for p in evidence.verify(answer, {}, general=True)["problems"]]  # noqa: E731
         self.assertEqual([p[:27] for p in told()], ["DOGC gives programs no date"])

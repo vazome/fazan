@@ -40,7 +40,7 @@ class CacheTest(unittest.TestCase):
 
     def test_parallel_writers_never_mix_two_answers(self) -> None:
         script = (
-            "import sys, httpx\n"
+            "import sys, time, httpx\n"
             "from fazan import _http\n"
             "me = sys.argv[1]\n"
             "_http.make_client = lambda **k: httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=me.encode(), headers={'x-me': me})))\n"
@@ -49,7 +49,11 @@ class CacheTest(unittest.TestCase):
             "    _, body, headers, _ = _http.cached_get('https://example.org/a', ttl_s=60 if i % 2 else 1)\n"
             "    assert body.decode() == headers['x-me'], (body, headers)\n"
             "    for f in (_http.cache_dir() / 'http').glob('*.entry'):\n"
-            "        f.unlink(missing_ok=True)\n"
+            "        for attempt in range(100):\n"
+            "            try: f.unlink(missing_ok=True); break\n"
+            "            except PermissionError as exc:\n"
+            "                if getattr(exc, 'winerror', None) != 32 or attempt == 99: raise\n"
+            "                time.sleep(0.01)\n"
         )
         with tempfile.TemporaryDirectory() as tmp:
             env = {**os.environ, "XDG_CACHE_HOME": tmp}
@@ -208,6 +212,7 @@ class CacheTest(unittest.TestCase):
             "    time.sleep(0.5)\n"
             "    return httpx.Response(200, content=b'law')\n"
             "_http.make_client = lambda **k: httpx.Client(transport=httpx.MockTransport(answer))\n"
+            "sys.stdout.reconfigure(newline='\\n')\n"
             "print('ready', flush=True); sys.stdin.readline()\n"
             "assert _http.cached_get('https://example.org/a', ttl_s=int(sys.argv[2]))[1] == b'law'\n"
         )
@@ -224,8 +229,12 @@ class CacheTest(unittest.TestCase):
                 for run in runs:
                     _, err = run.communicate(timeout=60)
                     self.assertEqual(run.returncode, 0, err.decode())
-                self.assertEqual(len(sent.read_text()), requests)
-                self.assertEqual(list(Path(tmp).rglob("*.turn")), [])
+                self.assertEqual(len(sent.read_text(encoding="utf-8")), requests)
+                turns = list(Path(tmp).rglob("*.turn"))
+                self.assertEqual(len(turns), int(os.name == "nt" and ttl > 0))
+                for turn in turns:
+                    with turn.open("a+b") as fh:
+                        _http.lock(fh.fileno(), wait=False)
 
     def test_waiting_for_the_same_document_has_an_end(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp}), mock.patch.object(_http, "TURN_S", 0.2):

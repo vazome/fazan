@@ -9,7 +9,7 @@ from unittest import mock
 import zipfile
 
 from fazan import au
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, MANIFEST_LOCK, RETRIEVED_AT
 from fazan.act import recognise
 from fazan.applicable import gap_id
 from fazan.passages import RULES
@@ -467,7 +467,7 @@ class Australia(CountryCase):
 
     def test_no_file_is_written_beside_the_record(self) -> None:
         self.run_law("text", self.act, "--article", "4B")
-        self.assertEqual({f.suffix for f in Path(self.dir / "sources").iterdir()}, {".md", ".jsonl"})
+        self.assertEqual({f.suffix for f in Path(self.dir / "sources").iterdir() if f.name != MANIFEST_LOCK}, {".md", ".jsonl"})
 
 
 if __name__ == "__main__":

@@ -609,7 +609,7 @@ def _save_comparison(folder: Path, asked: list[tuple[str, str | None]], events: 
     place.mkdir(exist_ok=True)
     for turn in range(1, 1000):
         file = place / f"{name}{f'_{turn}' if turn > 1 else ''}.txt"
-        first = f"Comparison of {date.today().isoformat()}, in {file}. Dates: {', '.join(_named_day(n, d) for n, d in events.items())}, today. Compared: {'; '.join(f'{act} {', '.join(articles)}' if articles != ['whole'] else act for act, articles in acts.items())}"
+        first = f"Comparison of {date.today().isoformat()}, in {file.as_posix()}. Dates: {', '.join(_named_day(n, d) for n, d in events.items())}, today. Compared: {'; '.join(f'{act} {', '.join(articles)}' if articles != ['whole'] else act for act, articles in acts.items())}"
         lines = [first, *table, "", *text]
         whole = "\n".join(lines) + "\n"
         try:
@@ -766,7 +766,7 @@ def cmd_check(a: argparse.Namespace) -> None:
         "required": require_review,
         "present": rev["present"],
         "ok": rev["ok"],
-        "review_file": os.path.relpath(rpath, answer.parent),
+        "review_file": Path(os.path.relpath(rpath, answer.parent)).as_posix(),
         "review_sha256": rev.get("review_sha256", ""),
         "summary": rev.get("summary", ""),
         "findings": rev.get("findings", 0),
@@ -968,7 +968,7 @@ def _main() -> None:
     p = sub.add_parser("mcp", help="Serve the tools check_citations, law_on_dates, what_changed and find_law to an app without a command line, such as Claude Desktop (Model Context Protocol, standard input and output)")
     p.set_defaults(fn=_cmd_mcp)
     p = sub.add_parser("setup", help="Link Fazan's skills for your coding agents (~/.agents/skills and ~/.claude/skills)")
-    p.add_argument("--remove", action="store_true", help="remove the skill symlinks")
+    p.add_argument("--remove", action="store_true", help="remove the installed skill links and unedited copies")
     p.set_defaults(fn=_cmd_setup)
     p = sub.add_parser("doctor", help="Check dependencies, network access, skills, and optional keys; exit 1 if anything required is missing")
     p.add_argument("--json", action="store_true", help="print checks as JSON")

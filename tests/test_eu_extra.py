@@ -90,7 +90,8 @@ class Cli(unittest.TestCase):
                 except SystemExit as exc:
                     code = exc.code
             self.manifest = stored.load_manifest(Path(tmp) / "out")
-            files = {p.name: p.read_bytes() for p in (Path(tmp) / "out").glob("*") if p.name != _http.MANIFEST}
+            files = {p.name: p.read_bytes() for p in (Path(tmp) / "out").glob("*")
+                     if p.name not in (_http.MANIFEST, _http.MANIFEST_LOCK)}
         return code, [json.loads(line) for line in out.getvalue().splitlines()], err.getvalue(), files
 
 

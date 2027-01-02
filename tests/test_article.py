@@ -164,18 +164,18 @@ class Command(unittest.TestCase):
         code, out, err = self.ask("nl", "BWBR0000001", "--article", "4,44", "--article", "5")
         self.assertEqual(code, _http.EXIT_NOT_FOUND)
         self.assertEqual([out[0], out[1], out[2]], ["### 4 — Artikel 4", "Woorden 4.", f"{NOTE}Changed."])
-        self.assertEqual(json.loads(out[3])["path"], str(self.dir / "4.md"))
+        self.assertEqual(json.loads(out[3])["path"], (self.dir / "4.md").as_posix())
         self.assertIn("Woorden 5.", out)
         self.assertIn('"Artikel 9" Inwerkingtreding', out[-2])
-        self.assertEqual(json.loads(out[-1])["path"], str(self.dir / "5.md"))
+        self.assertEqual(json.loads(out[-1])["path"], (self.dir / "5.md").as_posix())
         self.assertRegex(err, r"no 44(.|\n)*No provision was chosen in place of '44'")
         self.assertIn("WARNING: open point of 5", err)
-        lines = [json.loads(line)["command"] for line in (self.dir / "manifest.jsonl").read_text().splitlines()]
+        lines = [json.loads(line)["command"] for line in (self.dir / "manifest.jsonl").read_text(encoding="utf-8").splitlines()]
         self.assertEqual(lines, [["law", "nl", "text", "BWBR0000001", "--article", n] for n in "45"], "each file can be asked for again alone")
 
     def test_a_whole_act_is_only_saved(self) -> None:
         code, out, _ = self.ask("nl", "BWBR0000001")
-        self.assertEqual((code, len(out), json.loads(out[0])["path"]), (0, 1, str(self.dir / "whole.md")))
+        self.assertEqual((code, len(out), json.loads(out[0])["path"]), (0, 1, (self.dir / "whole.md").as_posix()))
 
     def test_the_full_record_for_programs(self) -> None:
         _, out, _ = self.ask("nl", "BWBR0000001", "--article", "4,5", "--json")
@@ -200,7 +200,7 @@ class Command(unittest.TestCase):
 
     def test_the_text_of_the_eu_is_fetched_once_for_all_articles(self) -> None:
         out = self.ask("eu", "32030L0001", "--article", "1,2,3")[1]
-        self.assertEqual(len((self.dir / "manifest.jsonl").read_text().splitlines()), 1)
+        self.assertEqual(len((self.dir / "manifest.jsonl").read_text(encoding="utf-8").splitlines()), 1)
         self.assertEqual([line for line in out if line.startswith("Article")], ["Article 1", "Article 2", "Article 3"])
 
     def test_an_article_that_the_eu_act_does_not_have(self) -> None:

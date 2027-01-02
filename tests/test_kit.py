@@ -67,8 +67,8 @@ class Kit(unittest.TestCase):
 
     def test_a_recheck_sees_new_dates(self) -> None:
         self.run_kit("new", self.case, "filed=2025-01-01")
-        (self.case / "answer.md").write_text("x")
-        (self.case / "answer.check.json").write_text(json.dumps({"events": {"filed": "20010101"}, "general": False}))
+        (self.case / "answer.md").write_text("x", encoding="utf-8")
+        (self.case / "answer.check.json").write_text(json.dumps({"events": {"filed": "20010101"}, "general": False}), encoding="utf-8")
         code, _, err = self.run_kit("recheck", self.case / "answer.md")
         self.assertEqual(code, EXIT_BLOCKED)
         self.assertIn("dates in case.toml changed", err)
@@ -76,9 +76,9 @@ class Kit(unittest.TestCase):
     def test_a_case_remembers_its_dates_and_does_not_overwrite_them(self) -> None:
         self.assertEqual(self.run_kit("new", self.case, "order=2025-12-02", "reply=2026-08-11")[0], EXIT_OK)
         self.assertEqual(kit.read_case(self.case), ({"order": "20251202", "reply": "20260811"}, False))
-        before = (self.case / "case.toml").read_text()
+        before = (self.case / "case.toml").read_text(encoding="utf-8")
         self.assertEqual(self.run_kit("new", self.case, "reply=2020-01-01")[0], EXIT_USAGE)
-        self.assertEqual((self.case / "case.toml").read_text(), before)
+        self.assertEqual((self.case / "case.toml").read_text(encoding="utf-8"), before)
 
     def test_dates_are_asked_for_and_never_guessed(self) -> None:
         with mock.patch("fazan.kit._ask_dates", return_value=["first-visit=2026-02-25"]), mock.patch("fazan.kit.sys.stdin.isatty", return_value=True), contextlib.redirect_stdout(io.StringIO()):
@@ -110,7 +110,7 @@ class Kit(unittest.TestCase):
         record = self.store()
         record["events"] = {"order": "20251202", "reply": "20260811", "pending": "20261224"}
         file = self.case / "sources" / NAME
-        file.write_text(file.read_text().replace(f"{SECTION}20261224 (today)", f"{SECTION}20261224 (pending)\n{SECTION}20261224 (today)"))
+        file.write_text(file.read_text(encoding="utf-8").replace(f"{SECTION}20261224 (today)", f"{SECTION}20261224 (pending)\n{SECTION}20261224 (today)"), encoding="utf-8")
         text = kit.describe(self.case, record, {})
         self.assertIn("--- reply 2026-08-11, pending 2026-12-24, today 2026-12-24 [", text)
         self.assertIn("#reply)  or #pending #today", text)
@@ -118,11 +118,11 @@ class Kit(unittest.TestCase):
     def test_a_case_file_that_says_nothing_is_not_a_general_question(self) -> None:
         self.case.mkdir()
         for text in ("", "[events]\n", "general = true\n[events]\nreply = 2026-08-11\n", "events = 3\n", "[events]\nreply = soon\n", 'general = "yes"\n'):
-            (self.case / "case.toml").write_text(text)
+            (self.case / "case.toml").write_text(text, encoding="utf-8")
             with self.assertRaises(SystemExit) as stopped, contextlib.redirect_stderr(io.StringIO()):
                 kit.read_case(self.case)
             self.assertEqual(stopped.exception.code, EXIT_USAGE, text)
-        (self.case / "case.toml").write_text("general = true\n")
+        (self.case / "case.toml").write_text("general = true\n", encoding="utf-8")
         self.assertEqual(kit.read_case(self.case), ({}, True))
 
     def test_laws_are_followed_by_their_articles(self) -> None:
@@ -167,7 +167,7 @@ class Kit(unittest.TestCase):
         self.assertEqual(code, EXIT_NOT_FOUND)  # one failure is told and does not hide the other result
         for wanted in ("DEPENDS ON THE DATE", "un mes", "dos meses", RULE, f"(sources/{NAME}#order)", f"(sources/{NAME}#rule)", "OPEN POINT gap-", "  * BOE-A-2020-1", "FAILED: [law] ERROR"):
             self.assertIn(wanted, out)
-        self.assertIn(f"line {(self.case / 'sources' / NAME).read_text().splitlines().index('### dtprimera — Disposición transitoria primera [vigente desde 20260802; norma BOE-A-2026-1]') + 1}:", out)
+        self.assertIn(f"line {(self.case / 'sources' / NAME).read_text(encoding="utf-8").splitlines().index('### dtprimera — Disposición transitoria primera [vigente desde 20260802; norma BOE-A-2026-1]') + 1}:", out)
 
     def test_dates_in_the_command_need_no_case(self) -> None:
         """In the benchmark of 29 December 2026 strong models called `compare` four times in 32 sessions: it wanted a folder first."""
@@ -183,7 +183,7 @@ class Kit(unittest.TestCase):
             self.assertNotIn(only_with_a_case, out)
         self.assertFalse((self.case / "case.toml").exists())
         self.assertFalse((self.case / "compared.txt").exists(), "its list tells which comparison has the dates of case.toml, and there is none")
-        self.assertEqual((self.case / "compared/.gitignore").read_text(), "*\n")  # dates of a case are private
+        self.assertEqual((self.case / "compared/.gitignore").read_text(encoding="utf-8"), "*\n")  # dates of a case are private
         self.assertFalse((self.case / "sources/.gitignore").exists(), "a folder that was there before is left as it is")
 
     def test_a_date_without_a_name_is_named_after_itself(self) -> None:
@@ -229,7 +229,7 @@ class Kit(unittest.TestCase):
         rule = "### dtprimera — Disposición transitoria primera [vigente desde 20260802; norma BOE-A-2026-1]"
         older = "### dtprimera — Disposición transitoria primera [new wording from 20260802; vigente desde 20250301; norma BOE-A-2025-7]"
         self.assertNotIn("Disposición transitoria primera [", kit.describe(self.case, record, {}), "one wording needs no mark")
-        file.write_text(file.read_text().replace(f"{rule}\n{RULE}", f"{rule}\n{RULE}\n\n{older}\n{RULE.replace('2026', '2025')}"))
+        file.write_text(file.read_text(encoding="utf-8").replace(f"{rule}\n{RULE}", f"{rule}\n{RULE}\n\n{older}\n{RULE.replace('2026', '2025')}"), encoding="utf-8")
         shown = kit.describe(self.case, record, {})
         self.assertIn("Disposición transitoria primera [in force since 2026-08-02; written by BOE-A-2026-1]", shown)
         self.assertIn("Disposición transitoria primera [a newer wording starts on 2026-08-02; in force since 2025-03-01; written by BOE-A-2025-7]", shown)
@@ -319,9 +319,9 @@ class Kit(unittest.TestCase):
         self.assertEqual(kit._on_other_articles(cases, None), [])
         record = self.store()
         file = self.case / "sources" / NAME
-        file.write_text(file.read_text().replace(f"{BOE_NOTE}BOE-A-2020-1 on BOE-A-2009-1: Cuestión 1/2020", "\n".join(BOE_NOTE + case for case in cases)))
+        file.write_text(file.read_text(encoding="utf-8").replace(f"{BOE_NOTE}BOE-A-2020-1 on BOE-A-2009-1: Cuestión 1/2020", "\n".join(BOE_NOTE + case for case in cases)), encoding="utf-8")
         shown = kit.describe(self.case, record, {})
-        line = next(n for n, text in enumerate(file.read_text().splitlines(), 1) if text.startswith("### 2 that BOE"))
+        line = next(n for n, text in enumerate(file.read_text(encoding="utf-8").splitlines(), 1) if text.startswith("### 2 that BOE"))
         self.assertIn(f"  * 2 more name only other articles. They are listed in sources/{NAME} from line {line}", shown)
         self.assertIn("los arts. 20 a 35", shown)
         self.assertNotIn("171.4", shown)
@@ -339,7 +339,7 @@ class Kit(unittest.TestCase):
             self.assertLess(len(out), 30000)
             self.assertIn("BOE-A-2009-1 59: DEPENDS ON THE DATE; open points: 1", out.split("===")[0])
             self.assertIn("NOT SHOWN", out)
-            whole = Path(out.partition(", in ")[2].partition(". Dates:")[0]).read_text().splitlines()
+            whole = Path(out.partition(", in ")[2].partition(". Dates:")[0]).read_text(encoding="utf-8").splitlines()
             for article, line in kit.re.findall(r"^BOE-A-2009-1 (\d+): .*; line (\d+)$", out, kit.re.M):
                 self.assertTrue(whole[int(line) - 1].startswith(f"=== BOE-A-2009-1, Article {article}:"), article)
             code, out, _ = self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", *articles, "99")
@@ -357,32 +357,32 @@ class Kit(unittest.TestCase):
             first, second, again = (saved(self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", n)[1]) for n in ("1", "2", "1"))
             self.assertEqual(first, again, "the same comparison has the same file")
             self.assertRegex(first.name, r"^BOE-A-2009-1_1_2025-12-02_\w{6}\.txt$")
-            self.assertIn("=== BOE-A-2009-1, Article 1:", first.read_text())
-            self.assertIn("=== BOE-A-2009-1, Article 2:", second.read_text())
-            words = first.read_text()
+            self.assertIn("=== BOE-A-2009-1, Article 1:", first.read_text(encoding="utf-8"))
+            self.assertIn("=== BOE-A-2009-1, Article 2:", second.read_text(encoding="utf-8"))
+            words = first.read_text(encoding="utf-8")
             answers["1"] = Call(code=EXIT_NOT_FOUND, error="the site did not answer")
             failed = saved(self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "1")[1])
             self.assertNotEqual(failed, first)
-            self.assertEqual(first.read_text(), words)
-            listed = (self.case / "compared.txt").read_text()
+            self.assertEqual(first.read_text(encoding="utf-8"), words)
+            listed = (self.case / "compared.txt").read_text(encoding="utf-8")
             self.assertNotIn("===", listed)
             self.assertNotIn("un mes", listed)
             self.assertEqual([line.partition(", in ")[2].partition(". Dates:")[0] for line in listed.splitlines()[1:]], [str(failed), str(first), str(second)])
-            (self.case / "case.toml").write_text("[events]\norder = 2025-12-03\n")
+            (self.case / "case.toml").write_text("[events]\norder = 2025-12-03\n", encoding="utf-8")
             answers["1"] = Call([{**record, "article": "1"}])
             other = saved(self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "1")[1])
         self.assertNotEqual(other, first)
-        listed = (self.case / "compared.txt").read_text().splitlines()
+        listed = (self.case / "compared.txt").read_text(encoding="utf-8").splitlines()
         self.assertNotIn("WITH OTHER DATES", listed[1])
         self.assertTrue(all("WITH OTHER DATES THAN case.toml HAS NOW" in line for line in listed[2:]), listed)
 
     def test_a_comparison_of_an_older_version_is_kept(self) -> None:
         self.run_kit("new", self.case, "order=2025-12-02")
-        (self.case / "compared.txt").write_text("=== BOE-A-2001-1, Article 5\nold words\n")
+        (self.case / "compared.txt").write_text("=== BOE-A-2001-1, Article 5\nold words\n", encoding="utf-8")
         with mock.patch("fazan.law.run", return_value=Call([self.store()])):
             self.run_kit("compare", "--case", self.case, "BOE-A-2009-1", "29")
-        self.assertIn("old words", (self.case / "compared/from_an_older_version.txt").read_text())
-        self.assertNotIn("old words", (self.case / "compared.txt").read_text())
+        self.assertIn("old words", (self.case / "compared/from_an_older_version.txt").read_text(encoding="utf-8"))
+        self.assertNotIn("old words", (self.case / "compared.txt").read_text(encoding="utf-8"))
 
     def test_long_words_are_cut_with_a_notice(self) -> None:
         self.assertEqual(kit._shown("short", "f.md", 3), "short")
@@ -394,12 +394,12 @@ class Kit(unittest.TestCase):
         line = {"file": NAME, "asked_at": "2026-12-24T10:00:00Z", "retrieved_at": "2026-12-24T10:00:00Z", "source_url": "https://www.boe.es/x", "version_or_as_of": "applicable", **record}
         file = self.case / "sources" / NAME
         line["sha256"] = hashlib.sha256(file.read_bytes()).hexdigest()
-        (self.case / "sources" / "manifest.jsonl").write_text(json.dumps(line) + "\n")
+        (self.case / "sources" / "manifest.jsonl").write_text(json.dumps(line) + "\n", encoding="utf-8")
         self.assertEqual(self.run_kit("check", self.case / "answer.md")[0], EXIT_NOT_FOUND)
         gap = gap_id(record["gaps"][0])  # type: ignore[index]
         good = f'It is "El plazo será de un mes" [29](sources/{NAME}#order).\n\nThe rule: "{RULE}" [rule](sources/{NAME}#rule)\n\nTwo rulings were not opened [open](sources/{NAME}#{gap}).\n'
         for text, code, word in ((good, EXIT_OK, "QUOTATIONS MATCH"), (good.replace("un mes", "dos meses"), EXIT_BLOCKED, "BLOCKED")):
-            (self.case / "answer.md").write_text(text)
+            (self.case / "answer.md").write_text(text, encoding="utf-8")
             got, out, _ = self.run_kit("check", self.case / "answer.md")
             self.assertEqual(got, code, out)
             self.assertTrue(out.startswith(word), out)
@@ -467,7 +467,7 @@ class Kit(unittest.TestCase):
             cwd=root,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            text=True,
+            text=True, encoding="utf-8",
         )
         assert proc.stdout is not None and proc.stderr is not None
         first_line = proc.stdout.readline()

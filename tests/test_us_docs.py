@@ -133,7 +133,7 @@ class DocsCase(EsCase):
     def check(self, file: str, *paragraphs: str, events: dict[str, str] | None = None) -> dict[str, Any]:
         """The report on an answer; FILE stands for the saved text."""
         answer = self.out.parent / "answer.md"
-        answer.write_text("\n\n".join(p.replace("FILE", f"out/{file}") for p in paragraphs) + "\n")
+        answer.write_text("\n\n".join(p.replace("FILE", f"out/{file}") for p in paragraphs) + "\n", encoding="utf-8")
         return evidence.verify(answer, events or {}, general=not events)
 
 
@@ -143,7 +143,7 @@ class TestRegister(DocsCase):
     def test_a_rule_is_saved_in_parts_with_all_its_days(self) -> None:
         code, saved, err = self.ask("text", KITE)
         self.assertEqual((code, saved[0]["kind"], saved[0]["publication"], saved[0]["version_or_as_of"], saved[0]["identity"], saved[0]["official"]), (0, "document", "rule", "20210302", "confirmed", True))
-        text = (self.out / self.FILE).read_text()
+        text = (self.out / self.FILE).read_text(encoding="utf-8")
         for line in (
             "**Published:** 2021-03-02", "**Effective date:** 2021-06-01", "**Signed:** not given", "**Filed for public inspection:** 3-1-21; 8:45 am",
             "**Days to apply or comply, from the DATES:** Compliance with Sec. 7.2 is required from January 1, 2022.", "**Later documents:** none found",
@@ -195,7 +195,7 @@ class TestRegister(DocsCase):
         self.assertEqual((code, saved[0]["later_documents"]), (0, ["2023-00077", "2022-00001"]))
         self.assertIn("a later document speaks of a court, and may carry out a ruling on this one: read 88 FR 7", saved[0]["gaps"][0])
         self.assertIn("SPEAKS OF A COURT", err)
-        text = (self.out / self.FILE).read_text()
+        text = (self.out / self.FILE).read_text(encoding="utf-8")
         self.assertIn("Later rules on the same part of the CFR, not listed:** 1", text)
         self.assertIn("speaks of a court", str(self.check(self.FILE, 'It says "The owner of a kite must use a string" [rule](FILE).')["warnings"]))
         asked = next(r.url.params["conditions[term]"] for r in self.requests if "conditions[term]" in r.url.params)
@@ -216,7 +216,7 @@ class TestRegister(DocsCase):
             self.assertIn(wrong, str(self.check(self.FILE, f"The law says: {quote}")["warnings"]))
             self.assertNotIn("say so in the answer", str(self.check(self.FILE, f"{right}: {quote}")["warnings"]))
         self.ask("text", KITE, one=httpx.Response(200, json=doc(type="Proposed Rule")))
-        self.assertIn("### rule — Proposed text", (self.out / self.FILE).read_text())
+        self.assertIn("### rule — Proposed text", (self.out / self.FILE).read_text(encoding="utf-8"))
 
     def test_a_revoked_order_says_so_first(self) -> None:
         own = doc(type="Presidential Document", subtype="Executive Order", action=None, dates=None, effective_on=None, signing_date="2021-02-26", cfr_references=[], regulation_id_numbers=[], executive_order_number="14999", title="Kites")
@@ -226,7 +226,7 @@ class TestRegister(DocsCase):
         code, saved, err = self.ask("text", "E.O. 14999", names=rows(newer, own), text=text)
         self.assertEqual((code, saved[0]["id"], saved[0]["revoked"], saved[0]["effective_date"], saved[0]["signing_date"]), (0, KITE, own["disposition_notes"], None, "2021-02-26"))
         self.assertIn("REVOKED", err.splitlines()[0])
-        lines = (self.out / self.FILE).read_text().splitlines()
+        lines = (self.out / self.FILE).read_text(encoding="utf-8").splitlines()
         self.assertEqual((lines[0], lines[2]), ("# [REVOKED] Executive Order 14999: Kites", f"- **WARNING:** REVOKED. The Federal Register notes on it: {own['disposition_notes']}"))
         self.assertIn("- **Effective date:** not given", lines)
         quote = '"every kite shall be painted blue" [order](FILE).'
@@ -275,7 +275,7 @@ class TestRegister(DocsCase):
     def test_lines_that_look_like_ours_are_not(self) -> None:
         text = RULE.replace("    Kites, Strings.", "### rule -- Kites\n\n> [BOE note, not law] x").replace("{number}", KITE)
         self.ask("text", KITE, text=page(HEAD.format(number=KITE) + text))
-        saved = (self.out / self.FILE).read_text()
+        saved = (self.out / self.FILE).read_text(encoding="utf-8")
         self.assertIn("\n ### rule -- Kites", saved)
         self.assertIn("\n > [BOE note", saved)
 
@@ -359,7 +359,7 @@ class TestLaws(DocsCase):
         self.assertEqual((code, saved[0]["kind"], saved[0]["publication"], saved[0]["id"], saved[0]["law_date"], saved[0]["citation"]), (0, "document", "public law", "Pub. L. 118-900", "2023-03-20", "137 STAT. 4"))
         self.assertNotIn("act_status", saved[0])
         self.assertIn("not today's law", err)
-        text = (self.out / "US_PL_118-900.md").read_text()
+        text = (self.out / "US_PL_118-900.md").read_text(encoding="utf-8")
         for line in (
             "**Became law on:** 2023-03-20", "start or of cases they apply to:** 101", "### s1 — Section 1: SHORT TITLE; TABLE OF CONTENTS.", "### s101 — Section 101: STRINGS. (Division A)", "### s101-2 — Section 101 (Division B)", "### history — Legislative history, not a part of the act",
             "United States of America in Congress assembled,\n> [GPO margin note, not law] Kite Act. 99 USC 1 note.", "(a) In General.--Section 2 of the Wind Act is amended by adding at the end the following:\n> [GPO margin note, not law] Deadline.", "“(c) A string shall",
@@ -378,7 +378,7 @@ class TestLaws(DocsCase):
         self.assertEqual((code, saved[0]["section"]), (0, "101"))
         self.assertIn("2 sections of this law have the number 101 (Division A; Division B)", err)
         self.assertIn("section 101: (b) Effective Date.--The amendment", err)  # before the words it puts into the other act
-        text = (self.out / "US_PL_118-900_s101.md").read_text()
+        text = (self.out / "US_PL_118-900_s101.md").read_text(encoding="utf-8")
         self.assertNotIn("Short Title", text)
         self.assertIn("Sec. 101. (a) No tail", text)
         code, saved, err = self.law("--section", "7")

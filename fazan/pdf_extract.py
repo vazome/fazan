@@ -240,10 +240,10 @@ def _main() -> None:
                         f"{stem}_p{pno}_t{tidx}{'_es' if a.normalize_es else ''}.csv",
                         buf.getvalue(),
                         kind="page",
-                        source_url=f"file://{pdf_path}#page={pno}",
+                        source_url=f"file://{pdf_path.as_posix()}#page={pno}",
                         retrieved_at=now_iso(),
                         source_bytes=pdf_bytes,
-                        citation_url=web or f"file://{pdf_path}#page={pno}",
+                        citation_url=web or f"file://{pdf_path.as_posix()}#page={pno}",
                         extra={"page": pno, "table": tidx, "rows": len(cleaned) - 1, "normalized_es": a.normalize_es},
                     )
 
@@ -282,10 +282,10 @@ def _main() -> None:
         f"{stem}{pages_tag}.md",
         "\n".join(md_parts).rstrip() + "\n",
         kind="page",
-        source_url=f"file://{pdf_path}",
+        source_url=f"file://{pdf_path.as_posix()}",
         retrieved_at=now_iso(),
         source_bytes=pdf_bytes,
-        citation_url=web or f"file://{pdf_path}",
+        citation_url=web or f"file://{pdf_path.as_posix()}",
         extra=extra,
     )
 

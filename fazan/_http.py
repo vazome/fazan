@@ -6,7 +6,6 @@ import contextlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-import fcntl
 import functools
 import hashlib
 import http.cookiejar
@@ -31,6 +30,7 @@ import httpx
 
 import fazan
 from fazan import receipt
+from fazan._lock import lock
 
 EXIT_OK = 0
 EXIT_BLOCKED = 1  # `evidence`: verification blocked, or a rechecked source changed
@@ -44,6 +44,7 @@ RETRIEVED_AT = "x-retrieved-at"
 NO_CACHE = "FAZAN_NO_CACHE"  # set by `fazan evidence recheck`: whatever can change must come from the source now
 OWN_LIST = "x-fazan-certificate-list"  # on an answer whose certificate only the list of the user's environment knows: the names of the variables
 MANIFEST = "manifest.jsonl"
+MANIFEST_LOCK = ".manifest.lock"
 USER_AGENT = "fazan/0.1 (httpx)"
 MAX_PAUSE_S = 3600.0  # longest wait for a host; a stored time further ahead means the clock was moved back
 MAX_CLOSED_S = 86400.0  # longest time a host is left alone because it said how long it is out of service
@@ -191,6 +192,10 @@ def now_iso() -> str:
 def safe_filename(name: str, max_len: int = 120) -> str:
     cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("._-")
     cleaned = cleaned or "artifact"
+    if os.name == "nt" and cleaned.partition(".")[0].upper() in (
+        "CON", "PRN", "AUX", "NUL", *(f"{port}{n}" for port in ("COM", "LPT") for n in range(10)),
+    ):
+        cleaned = "_" + cleaned
     if len(cleaned) <= max_len:
         return cleaned
     # Two long names that differ only in the part cut off must not overwrite each other.
@@ -231,7 +236,7 @@ def rate_limit(host: str, min_interval_s: float, *, max_wait_s: float | None = N
     """
     while True:
         with _host_lock(host).open("a+", encoding="utf-8") as fh:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            lock(fh.fileno())
             slot, paused_until, closed_until = _read_times(fh)
             now = time.time()
             if closed_until > now:
@@ -248,7 +253,7 @@ def rate_limit(host: str, min_interval_s: float, *, max_wait_s: float | None = N
             info(f"waiting {int(start - now)}s before the next request to {host}")
         time.sleep(start - now)
         with _host_lock(host).open("a+", encoding="utf-8") as fh:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_SH)
+            lock(fh.fileno(), shared=True)
             if max(_read_times(fh)[1:]) <= time.time():  # no new pause began while this process slept
                 return True
 
@@ -259,7 +264,7 @@ def back_off(host: str, seconds: float, *, closed: bool = False) -> None:
     closed: the site named a long time, so other runs end with a message in place of waiting for it.
     """
     with _host_lock(host).open("a+", encoding="utf-8") as fh:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+        lock(fh.fileno())
         slot, paused_until, closed_until = _read_times(fh)
         if closed:
             closed_until = max(closed_until, time.time() + min(seconds, MAX_CLOSED_S))
@@ -274,10 +279,13 @@ def _take_turn(req_key: str, host: str, tool: str) -> Any:
     fh, began, said = path.open("a+", encoding="utf-8"), time.monotonic(), False
     while True:
         try:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock(fh.fileno(), wait=False)
             return fh
         except BlockingIOError:
             waited = time.monotonic() - began
+        except BaseException:
+            fh.close()
+            raise
         if waited > TURN_S:
             fh.close()
             return None
@@ -289,14 +297,18 @@ def _take_turn(req_key: str, host: str, tool: str) -> Any:
 
 def _end_turn(fh: Any) -> None:
     """Whoever still waits on the removed file gets its lock, and looks in the cache first."""
-    Path(fh.name).unlink(missing_ok=True)
-    fh.close()
+    try:
+        # Windows cannot unlink a file held by a waiter. Keep its lock file for the next run.
+        if os.name != "nt":
+            Path(fh.name).unlink(missing_ok=True)
+    finally:
+        fh.close()
 
 
 def _take_quota(host: str, most: int, window_s: float, tool: str) -> None:
     """Count one request to a host that allows only so many in a time, for all processes together; end the run when none is left."""
     with _host_lock(f"{host}.quota").open("a+", encoding="utf-8") as fh:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+        lock(fh.fileno())
         fh.seek(0)
         now = time.time()
         try:
@@ -368,6 +380,19 @@ def _read_cache(entry: Path, ttl_s: int, accept: str, check: Check | None) -> tu
         return meta["status"], body, {**meta["headers"], RETRIEVED_AT: meta["retrieved_at"]}, meta["final_url"]
     except (OSError, ValueError, KeyError, TypeError):
         return None
+
+
+def _replace_cache(tmp: Path, entry: Path) -> None:
+    """Keep the replacement atomic while a Windows reader closes the old entry."""
+    for attempt in range(21):
+        try:
+            os.replace(tmp, entry)
+            return
+        except PermissionError as exc:
+            # MoveFileEx may report access denied or a sharing violation for an open file.
+            if getattr(exc, "winerror", None) not in (5, 32) or attempt == 20:
+                raise
+            time.sleep(0.05)
 
 
 _OWN_LIST_USED: set[str] = set()  # by a connection of this run
@@ -967,8 +992,11 @@ def cached_get(
                     "sha256": hashlib.sha256(content).hexdigest(),
                 }
                 tmp = entry.with_name(f".{entry.name}.{os.getpid()}.{threading.get_ident()}.{uuid.uuid4().hex[:8]}.tmp")
-                tmp.write_bytes(json.dumps(meta).encode("utf-8") + b"\n" + content)
-                os.replace(tmp, entry)
+                try:
+                    tmp.write_bytes(json.dumps(meta).encode("utf-8") + b"\n" + content)
+                    _replace_cache(tmp, entry)
+                finally:
+                    tmp.unlink(missing_ok=True)
             if run_owner and run_slot is not None and r.status_code in _WHOLE_OR_PART and content.strip():
                 run_slot.append((result, False))
             return result
@@ -997,11 +1025,13 @@ def cached_post_json(url: str, payload: Any, **how: Any) -> tuple[int, bytes, di
 def manifest_lock(folder: Path) -> Iterator[None]:
     """Hold a folder's manifest while its files are written or read together with it."""
     try:
-        fh = os.open(folder, os.O_RDONLY)
+        # Fazan's sources folder ignores its contents in Git. Windows cannot open a directory this way.
+        fh = (os.open(folder / MANIFEST_LOCK, os.O_RDWR | os.O_CREAT | os.O_BINARY)
+              if os.name == "nt" else os.open(folder, os.O_RDONLY))
     except OSError as exc:  # going on without the lock could pair a file with another file's record
         die(f"cannot lock {folder}: {exc.strerror}. The folder must be readable", EXIT_UPSTREAM)
     try:
-        fcntl.flock(fh, fcntl.LOCK_EX)
+        lock(fh)
         yield
     finally:
         os.close(fh)
@@ -1044,6 +1074,8 @@ def write_artifact(
         raise ValueError(f"the record of {filename} does not say: {', '.join(missing)}")
     if not retrieved_at:
         raise ValueError(f"the record of {filename} does not say when the source was read")
+    if filename.casefold() == MANIFEST_LOCK:
+        raise ValueError(f"{filename} is an internal lock file")
     dest_dir = Path(out_dir)
     if dest_dir.suffix in (".md", ".json", ".pdf", ".txt", ".html") and not dest_dir.is_dir():
         die(f"--out is a folder, and {str(out_dir)!r} looks like a file: leave it out to save in ./sources under Fazan's own file name", EXIT_USAGE)
@@ -1053,7 +1085,7 @@ def write_artifact(
     tmp = dest.with_name(f".{dest.name}.{os.getpid()}.{threading.get_ident()}.{uuid.uuid4().hex[:8]}.tmp")
 
     # Store relative path when writing under a `sources/` directory so absolute local paths do not leak into manifest.jsonl.
-    stored_path = f"sources/{filename}" if dest_dir.name == "sources" else str(dest)
+    stored_path = f"sources/{filename}" if dest_dir.name == "sources" else dest.as_posix()
     record: dict[str, Any] = {
         "path": stored_path,
         "kind": kind,
@@ -1080,6 +1112,6 @@ def write_artifact(
         tmp.write_bytes(raw)
         os.replace(tmp, dest)
         fh.write(line + "\n")
-    out_record = {**record, "path": str(dest)}
+    out_record = {**record, "path": dest.as_posix()}
     emit(receipt.short(out_record) if fazan.short_receipts and not _CTX.call else out_record)
     return out_record

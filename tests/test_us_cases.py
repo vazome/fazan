@@ -63,7 +63,7 @@ class CaseCase(EsCase):
 
     def check(self, said: str) -> dict:
         path = self.out.parent / "answer.md"
-        path.write_text(said.replace("LINK", "[Kite](out/US_kite-2d_69_0108-01.md)") + "\n")
+        path.write_text(said.replace("LINK", "[Kite](out/US_kite-2d_69_0108-01.md)") + "\n", encoding="utf-8")
         return evidence.verify(path, {}, general=True)
 
 
@@ -82,7 +82,7 @@ class TestFind(CaseCase):
     def test_every_result_says_that_it_is_a_scan_and_that_later_history_is_unknown(self) -> None:
         _, rows, err = self.ask("text", KITE)
         self.assertEqual(rows[1]["gaps"], [us_cases.OPEN, us_cases.LATER])
-        head = next(self.out.glob("*.md")).read_text().partition("\n---\n")[0]
+        head = next(self.out.glob("*.md")).read_text(encoding="utf-8").partition("\n---\n")[0]
         for told in ("no official source", "official reporter", "overruled, reversed or vacated"):
             self.assertIn(told, err)
             self.assertIn(told, head)

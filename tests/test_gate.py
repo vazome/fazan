@@ -99,7 +99,7 @@ class Rechecks(Case):
             path = Path(tmp) / record["file"]
 
             def again(today: str, **changed: object) -> dict:
-                path.write_text("h\n\n---\n" + body(today))
+                path.write_text("h\n\n---\n" + body(today), encoding="utf-8")
                 with mock.patch.object(recheck, "_fetch_again", return_value=_http.Call([{**record, "path": str(path)}])):
                     return recheck._compare({**record, **changed}, [OLD], body(OLD), tmp, placed=placed)
 

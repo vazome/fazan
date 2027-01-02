@@ -979,7 +979,7 @@ def cmd_boe_sumario(a: argparse.Namespace) -> None:
     if log:
         log.parent.mkdir(exist_ok=True)
     with manifest_lock(log.parent) if log else contextlib.nullcontext():  # two days asked for at the same time both count
-        read = log.read_text().split() if log and log.is_file() else []
+        read = log.read_text(encoding="utf-8").split() if log and log.is_file() else []
         if log and dt not in read and len(read) >= MAX_DAYS and not a.more:
             die(f"{len(read)} days of the gazette were read for this case. Search the web for the title of the act instead, or add --more if you know why the next day matters", EXIT_USAGE, tool=TOOL)
         j, _, _ = _boe_json(f"/boe/sumario/{dt}", ttl_s=FRESH_S)
@@ -987,7 +987,7 @@ def cmd_boe_sumario(a: argparse.Namespace) -> None:
         if not items:
             die(f"No BOE sumario items for {dt}", EXIT_NOT_FOUND, tool=TOOL)
         if log and dt not in read:
-            log.write_text("\n".join([*read, str(dt)]) + "\n")
+            log.write_text("\n".join([*read, str(dt)]) + "\n", encoding="utf-8")
     for it in items[: a.limit]:
         print(
             json.dumps(
