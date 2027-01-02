@@ -487,28 +487,49 @@ def _told(law: Law, c: cited.Cited) -> str:
     return f"{'art. ' if re.match(r'\d|[LRD]\*?\.?\s?\d', c.article) and not law.id.startswith('de/') else '§ ' if c.article[:1].isdigit() else ''}{c.article}{f'({c.paragraph})' if c.paragraph else ''} {law.id}".strip()
 
 
-def _beside(claim: str, lines: list[str], size: int = SHOWN) -> str:
-    """The sentences of an article that what a writer says is about: the whole of it when it is short."""
+_LETTER = re.compile(r"(?:\d[ºª]?|\bletras?|\bBuchst\.?|\)|\bbis|\bter)[.,]?\s?\(?(?P<a>[a-zñ]{1,2}(?:\s(?:bis|ter|qu[aá]ter))?)\)")
+_LISTED_ITEM = re.compile(r"\W?\(?(?:[a-zñ]{1,2}(?:\s(?:bis|ter|qu[aá]ter))?|\d{1,2}|[ivx]{1,4})\)|\W?\d{1,2}\.[ºª]|\|")
+
+
+def _letter(c: cited.Cited) -> str:
+    """The letter that is cited: "d" of "artículo 52.d)", "b bis" of "37.3.b bis)", "f" of "Article 6(1)(f)"."""
+    found = [m["a"] for m in _LETTER.finditer(c.words)]
+    several = re.search(r"[a-zñ]\)\s?(?:,|y|e|o|u|a|and|or|to|und|bis)\s?\(?[a-zñ]{1,2}\)", c.words)  # "a) y b)"
+    return found[-1] if found and not several else ""
+
+
+def _of_letter(lines: list[str], letter: str) -> list[int]:
+    """Which lines begin with that letter."""
+    return [n for n, line in enumerate(lines) if re.match(rf"\W?\(?{re.escape(letter)}\)", line)] if letter else []
+
+
+def _beside(claim: str, lines: list[str], size: int = SHOWN, letter: str = "") -> str:
+    """The sentences of an article that what a writer says is about: the whole of it when it is short. The letter that is cited is always there,
+    and so is the sentence that opens a list, when a part of the list is shown: it says for whom, and from when a term runs."""
     whole = " ".join(" ".join(lines).split())
     if len(whole) <= size:
         return whole
     stems = lambda text: {cited.plain(w)[:6] for w in re.findall(r"[^\W\d_]{4,}", text)}  # noqa: E731
-    parts = [s for line in lines for s in re.split(r"(?<=[.;:])\s+(?=[A-ZÁÉÍÓÚÄÖÜ¿«(])", line) if s.strip()]
-    asked, held = stems(claim), [stems(p) for p in parts]
+    parts = [(at, s) for at, line in enumerate(lines) for s in re.split(r"(?<=[.;:])\s+(?=[A-ZÁÉÍÓÚÄÖÜ¿«(])", line) if s.strip()]
+    asked, held = stems(claim), [stems(p) for _, p in parts]
     weight = {w: 1 / sum(w in h for h in held) for w in asked if any(w in h for h in held)}
-    units = {u for _, u in _terms(claim)}
-    score = [sum(weight[w] for w in asked & h) + (0.7 if units & {u for _, u in _terms(p)} else 0) for p, h in zip(parts, held)]
+    claimed = _terms(claim)
+    units = {u for _, u in claimed}
+    score = [sum(weight[w] for w in asked & h) + (0.7 if units & {u for _, u in _terms(p)} else 0) + (2 if p.startswith("|") and claimed.keys() & _terms(p).keys() else 0) for (_, p), h in zip(parts, held)]
+    must = _of_letter(lines, letter)[:2]
     chosen: set[int] = set()
     left = size
-    for n in sorted(range(len(parts)), key=lambda n: -score[n]):
-        if len(parts[n]) + 4 <= left and (score[n] > 0 or not chosen):
+    for n in sorted(range(len(parts)), key=lambda n: (parts[n][0] not in must, -score[n])):
+        if len(parts[n][1]) + 4 <= left and (score[n] > 0 or not chosen or parts[n][0] in must):
             chosen.add(n)
-            left -= len(parts[n]) + 4
+            left -= len(parts[n][1]) + 4
         elif not chosen:
-            return parts[n][:size] + "..."
+            return parts[n][1][:size] + "..."
+    opening = {at: next((k for k in range(at - 1, -1, -1) if not _LISTED_ITEM.match(lines[k])), -1) for at in {parts[n][0] for n in chosen} if _LISTED_ITEM.match(lines[at])}
+    chosen |= {next(n for n in reversed(range(len(parts))) if parts[n][0] == at) for at in opening.values() if at >= 0 and lines[at].rstrip().endswith(":")}
     out, last = [], -1
     for n in sorted(chosen):
-        out += (["[...]"] if n != last + 1 else []) + [parts[n]]
+        out += (["[...]"] if n != last + 1 else []) + [parts[n][1]]
         last = n
     return " ".join([*out, *(["[...]"] if last != len(parts) - 1 else [])])
 
@@ -704,6 +725,14 @@ def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str
         if (named := re.search(r"\b(?:Satz|S\.)\s?(\d)\b", c.words)) and all(0 < _sentences(n[c.paragraph]) < int(named[1]) for n in counts.values() if c.paragraph in n):
             there = next(n[c.paragraph] for n in counts.values() if c.paragraph in n)
             return say("wrong", f"NO SENTENCE {named[1]} in this paragraph: it has {_sentences(there)}" + (f" on {shown_days(live)}" if len(days) > 1 else ""), f"The law: \"{_beside(item.claim, there, 2 * SHOWN)}\"")
+    if letter := _letter(c):
+        rows = {name: [line for lines in [_paragraphs(w[-1].lines).get(c.paragraph, w[-1].lines)] for n in _of_letter(lines, letter) for line in [lines[n]]] for name, w in live.items()}
+        ended = [name for name, lines in rows.items() if lines and all(_GONE.match(re.sub(r"^\W?\(?[a-zñ ]{1,8}\)", "", line)) for line in lines)]
+        if ended:
+            before = next((lines[n] for w in reversed(wordings) for lines in [_paragraphs(w.lines).get(c.paragraph, w.lines)] for n in _of_letter(lines, letter) if not _GONE.match(re.sub(r"^\W?\(?[a-zñ ]{1,8}\)", "", lines[n]))), "")
+            gone = next(w[-1] for name, w in live.items() if name == ended[0])
+            return say("wrong", f"LETTER {letter}) IS REPEALED on {shown_days(ended)}" + (f", and not on {shown_days(n for n in live if n not in ended)}" if len(ended) < len(live) else "") + f": the article says \"{rows[ended[0]][0]}\" ({_since(wordings, gone, rows[ended[0]][0])})",
+                       f"Claim: {item.claim[:SAID]}", f"Before that it said: \"{before[:SHOWN]}\"" if before else "", *notes)
     if item.quotes:
         told = [_quoted(q, item.claim, c, law, key, live, days, shown_days) for q in item.quotes]
         worst = next((t for kind in ("wrong", "read", "exact") for t in told if t[0] == kind))
@@ -1026,7 +1055,7 @@ def _in_own_words(item: _Item, live: dict[str, list[Wording]], wordings: list[Wo
     for name, ws in live.items():
         for w in ws:
             lines = _paragraphs(w.lines).get(item.cite.paragraph, w.lines) if item.cite.paragraph else w.lines
-            shown.setdefault(_beside(item.claim, lines), []).append(name)
+            shown.setdefault(_beside(item.claim, lines, letter=_letter(item.cite)), []).append(name)
     terms = _terms(re.sub(r"\b\d{1,2} de \w+ de \d{4}\b|\b\d{4}-\d\d-\d\d\b", " ", item.claim))
     flags = []
     for words, names in shown.items():
