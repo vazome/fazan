@@ -20,14 +20,14 @@ compatibility: Requires the fazan command (https://github.com/vazome/fazan#insta
 
 ```bash
 fazan search arrendamientos urbanos        # the number of a law by its title: Spain; --eu, --in de. Skip it when you know the number
-fazan find muro contención distancia linde autorización --title "carreteras Galicia" --on 2012-05-03   # which article, when you do not know the law (Spain)
+fazan find muro contención distancia linde autorización --title "carreteras Galicia" --title "suelo urbanismo Galicia" --on 2012-05-03   # which article, when you do not know the law (Spain)
 fazan compare BOE-A-1994-26003 9 10 32011L0083 9 signed=2015-06-01 left=2024-03-01
 fazan deadline --from 2024-03-01 --months 2 --regime civil       # or eu, es-admin, es-court, ecthr
 fazan sources find "Germany"               # the command for any other law, court, register or statistic
 ```
 
 - **`fazan compare` comes first for every question with a date.** Put all laws, articles and dates of the question into **one** call: it loads them together. It prints the words on each date, what changed, and the rules that say from when and to which cases the law applies. Only asked from when? Leave out the article.
-- **You do not know which law decides?** That is usual for regional laws, orders, old or technical rules, and a guess from memory is often wrong. `fazan find`: 8 to 15 words that **the article itself would use** (not the facts), 2 to 5 words of the law's **title**, and the day. It reads the laws whose titles fit and lists their articles as they stood that day. Then `fazan compare` on the right one. Nothing fits? Change the words of the title first.
+- **You do not know which law decides?** That is usual for regional laws, orders, old or technical rules, and a guess from memory is often wrong. `fazan find`: 8 to 15 words that **the article itself would use** (not the facts), two or three guesses at the **title** (2 to 5 words each, every guess its own `--title`), and the day. Does a region decide? Put its name into a guess. It reads the laws whose titles fit and some whose text has your words close together, and lists their articles as they stood that day, then more titles that it did not read. Then `fazan compare` on the right one. Nothing fits? Change the guesses at the title first.
 - **Work from what it printed.** Do not fetch a law again that is there. For more, search in the file it names, at the line it gives.
 - `DEPENDS ON THE DATE`: a printed rule decides which date counts, not the newest wording. An exception or a later act can move a date: read those rules before you say yes or no.
 - **One quotation is one unbroken passage**, word for word: the whole sentence that decides, with its number or date. Never join two.

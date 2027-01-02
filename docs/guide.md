@@ -195,6 +195,11 @@ That took two seconds and no AI model. What it says:
 | `NOT CHECKED` | Fazan does not know this law, its site did not answer, or no source it may use has this court. **It can be right or invented.** Most Spanish judgments are here: only those of the Constitutional Court can be checked |
 | `EXACT` | The quotation is right, word for word. What the writer makes of it is for you to read |
 
+Two lines are there because a right quotation can still mislead:
+
+- `It decided:` stands below a judgment of the Spanish Constitutional Court, the EU courts or Strasbourg, with the ruling in the court's own words. A letter can cite a real judgment for the opposite.
+- `Elsewhere in this article:` and `Artículo 34 names this one:` show a sentence that takes something back from the rule cited: "No obstante", "no se aplicará", "podrán pactar". Most do not concern your case. Read them before you build on the quotation.
+
 It finds Spanish and EU citations best. Of other countries it knows the usual forms of Germany, France, Italy, the UK and the US, and fewer names. Name a law that it missed with its number, `--act "the Housing Act=ukpga/1988/50"`. Whether a rule fits the facts, and which rule the letter forgot, is not checked.
 
 To keep a checked answer with links instead, make a case (`fazan new`), write the findings in `answer.md` and run `fazan check`.
@@ -209,11 +214,16 @@ The program tells what differs. Somebody still has to read the claims against th
 /fazan A driver was stopped in Belgium on 18 September 2013. For how many days back had he to show his record sheets?
 ```
 
-The work runs beside your conversation, on Haiku. The model you talk to does none of it and sees only the result. In Codex type `$fazan` instead: your model hands the work to Luna and passes the answer on. In other apps the same text runs on the model you have.
+The work runs beside your conversation, on Haiku. Before Haiku answers, it shows its result to Opus, which looks nothing up: it reads the letter with the faults found, or the question with the answer, and says what is no fault, what to look at again, or which law is nearer to the case. Haiku then looks at those points in the official text. In Codex type `$fazan` instead: Luna does the work and the model you talk to judges it. In other apps the same text runs on the model you have.
 
-For a case that needs judgement, or a letter that you will send, ask the model you talk to instead: it uses the skill `fazan-legal-research` and keeps a case with links that `fazan check` reads.
+What it cost in our test, and what it missed, is in the [benchmarks](benchmarks.md#a-small-model-reads-a-strong-one-judges). Two things to know:
 
-`fazan setup` installs the command and the small helper behind it (`~/.claude/agents/fazan-researcher.md`, `~/.codex/agents/fazan-researcher.toml`). To use another model, change the line `model` in that file, and again after each `fazan setup`, which writes it anew.
+- **Type it.** Asked in plain words, a strong model does the work again itself, and you pay for both.
+- **It is weaker where Fazan has no source**, such as France without a key. Then the small model searches the web, and often cannot show the sentence of the law. It says so.
+
+For your own case, with sources kept and links that `fazan check` reads, ask the model you talk to instead: it uses the skill `fazan-legal-research`.
+
+`fazan setup` installs the command and the two helpers behind it (`fazan-researcher.md` and `fazan-judge.md` in `~/.claude/agents`, `fazan-researcher.toml` in `~/.codex/agents`). To use another model, change the line `model` in that file, and again after each `fazan setup`, which writes it anew.
 
 ### Find the article when you do not know the law
 
@@ -221,7 +231,7 @@ For a case that needs judgement, or a letter that you will send, ask the model y
 fazan find pensiones viudedad orfandad suma cuantías base reguladora --title "prestaciones muerte y supervivencia" --on 2026-12-01
 ```
 
-Write words that the article itself would use, not your facts, and two to five words of the title of the law. Fazan asks the BOE for the laws with such titles, reads the best five, and lists their articles as they stood on that day. It is a list to choose from, no answer: read the right one with `fazan compare`. Spain only; `--law 32016R0679` searches inside one EU act.
+Write words that the article itself would use, not your facts, and two to five words of the title of the law. Not sure of the title? Give two or three guesses, each with its own `--title`. Does the case play in a region? Put its name into one of them, and the laws of that region are looked through first. Fazan asks the BOE for the laws with such titles, and for those whose text has your words close together. It reads the best ones and lists their articles as they stood on that day, and then the titles of others that it did not read. It is a list to choose from, no answer: read the right one with `fazan compare`. Spain only; `--law 32016R0679` searches inside one EU act.
 
 ### Check a quotation
 
