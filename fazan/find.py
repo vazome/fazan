@@ -41,7 +41,7 @@ GROUP_TELLS = 200  # laws that have all terms of a group: then it tells nothing
 REGION_UNNAMED = 0.6  # of the score of a region's law, when no guess names a region
 READ_BY_GROUPS = 6  # laws
 TITLE_COUNTS = 2  # how much more a title counts than the text. Of 42 questions, with the guesses of a strong and of a small model, the right law
-# was among the first five for 40 and 38. With titles alone it was for 33 and 32, and with groups alone for 34 and 28. On 2 January 2027.
+# was among the first five for 39 and 39. With titles alone it was for 33 and 32, and with groups alone for 34 and 28. On 2 January 2027.
 # How a region is called in a guess -> the word of its department at the BOE, which finds all its laws
 REGIONS = {
     "andaluc": "andalucia", "aragon": "aragon", "asturi": "asturias", "balear": "balears OR departamento:baleares", "canari": "canarias", "cantabr": "cantabria", "mancha": "mancha", "leon": "leon",
