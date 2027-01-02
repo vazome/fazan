@@ -265,7 +265,9 @@ def laws(text: str, known: dict[str, str] | None = None) -> list[Cited]:
         if not act and not another:
             act, guessed = next((a for a in reversed(named) if a.end <= start), None), True
             # "artículo 21.1 de la LAU y 1554 del Código Civil ... (artículo 21.3)": in one paragraph the same article is one of the same act.
-            act = next((c.act for c in reversed(out) if c.act and not c.guessed and c.article == listed[0][0] and "\n\n" not in text[c.end : start]), act) if listed else act
+            # Not where the act named last stands without an article: "artículo 14 de la Constitución. La Ley 39/2015 dice ... (artículo 14.2)".
+            if listed and any(c.act is act for c in out if c.article):
+                act = next((c.act for c in reversed(out) if c.act and not c.guessed and c.article == listed[0][0] and "\n\n" not in text[c.end : start]), act)
         last = act.end if after and act else end
         out += [Cited(start, max(end, last), " ".join(text[start : max(end, last)].split()), act, article, paragraph, guessed, " ".join(text[another.start("of") : title].split()) if another and not act else "") for article, paragraph in listed]
     seen = {(c.act.id or c.act.number) for c in out if c.act}

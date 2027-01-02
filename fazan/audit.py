@@ -490,20 +490,23 @@ def _told(law: Law, c: cited.Cited) -> str:
     return f"{'art. ' if re.match(r'\d|[LRD]\*?\.?\s?\d', c.article) and not law.id.startswith('de/') else '§ ' if c.article[:1].isdigit() else ''}{c.article}{f'({c.paragraph})' if c.paragraph else ''} {law.id}".strip()
 
 
-_LETTER = re.compile(r"(?:\d[ºª]?|\bletras?|\bBuchst\.?|\)|\bbis|\bter)[.,]?\s?\(?(?P<a>[a-zñ]{1,2}(?:\s(?:bis|ter|qu[aá]ter))?)\)")
+_ONE_LETTER = r"\(?[a-zñ]{1,2}(?:\s(?:bis|ter|qu[aá]ter))?\)"
+_LETTERS = rf"(?P<letters>{_ONE_LETTER}(?:(?:\s?,\s?|\s(?:y|e|o|u|and|or|und|oder)\s){_ONE_LETTER})*)(?!\s(?:a|to|bis)\s{_ONE_LETTER})"
+_LETTER_BEHIND = re.compile(rf"(?:\d[ºª]?|\bletras?|\bBuchst\.?|\)|\bbis|\bter)[.,]?\s?{_LETTERS}|\d\.(?P<bare>[a-zñ])(?![\w)])")
+_LETTER_BEFORE = re.compile(rf"\b(?:letras?|apartados?|incisos?|supuestos?|causas?|points?|Buchst\.?)\s{_LETTERS}\s(?:del?|en el|of|des)\s(?:\w+\s)?$")
 _LISTED_ITEM = re.compile(r"\W?\(?(?:[a-zñ]{1,2}(?:\s(?:bis|ter|qu[aá]ter))?|\d{1,2}|[ivx]{1,4})\)|\W?\d{1,2}\.[ºª]|\|")
 
 
-def _letter(c: cited.Cited) -> str:
-    """The letter that is cited: "d" of "artículo 52.d)", "b bis" of "37.3.b bis)", "f" of "Article 6(1)(f)"."""
-    found = [m["a"] for m in _LETTER.finditer(c.words)]
-    several = re.search(r"[a-zñ]\)\s?(?:,|y|e|o|u|a|and|or|to|und|bis)\s?\(?[a-zñ]{1,2}\)", c.words)  # "a) y b)"
-    return found[-1] if found and not several else ""
+def _letters(c: cited.Cited, claim: str = "") -> list[str]:
+    """The letters that are cited: "d" of "artículo 52.d)", "52.d" and "la letra d) del artículo 52", "b bis" of "37.3.b bis)", "f" of "Article 6(1)(f)"."""
+    words, claim = " ".join(c.words.split()), " ".join(claim.split())
+    found = [*_LETTER_BEHIND.finditer(words)][-1:] or ([m] if words in claim and (m := _LETTER_BEFORE.search(claim[: claim.index(words)])) else [])
+    return [one for m in found for one in ([m["bare"]] if m.groupdict().get("bare") else re.findall(r"([a-zñ]{1,2}(?:\s(?:bis|ter|qu[aá]ter))?)\)", m["letters"]))]
 
 
 def _of_letter(lines: list[str], letter: str) -> list[str]:
     """The lines that begin with that letter."""
-    return [line for line in lines if re.match(rf"\W?\(?{re.escape(letter)}\)", line)] if letter else []
+    return [line for line in lines if re.match(rf"\W?\(?{re.escape(letter)}\)", line)]
 
 
 def _empty(line: str) -> bool:
@@ -511,7 +514,7 @@ def _empty(line: str) -> bool:
     return bool(_GONE.match(re.sub(r"^\W?\(?[a-zñ ]{1,8}\)", "", line)))
 
 
-def _beside(claim: str, lines: list[str], size: int = SHOWN, letter: str = "") -> str:
+def _beside(claim: str, lines: list[str], size: int = SHOWN, letters: Iterable[str] = ()) -> str:
     """The sentences of an article that what a writer says is about: the whole of it when it is short. The letter that is cited is always there,
     and so is the sentence that opens a list, when a part of the list is shown: it says for whom, and from when a term runs."""
     whole = " ".join(" ".join(lines).split())
@@ -524,7 +527,7 @@ def _beside(claim: str, lines: list[str], size: int = SHOWN, letter: str = "") -
     claimed = _terms(claim)
     units = {u for _, u in claimed}
     score = [sum(weight[w] for w in asked & h) + (0.7 if units & {u for _, u in _terms(p)} else 0) + (2 if p.startswith("|") and claimed.keys() & _terms(p).keys() else 0) for (_, p), h in zip(parts, held)]
-    cited_lines = _of_letter(lines, letter)[:2]
+    cited_lines = [line for letter in letters for line in _of_letter(lines, letter)[:2]][:4]
     must = {at for at, line in enumerate(lines) if line in cited_lines}
     chosen = _table(claim, [p for _, p in parts])
     left = size - sum(len(parts[n][1]) + 1 for n in chosen) // 2  # a table is short lines: the sentence above it has to be read too
@@ -742,7 +745,7 @@ def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str
         if (named := re.search(r"\b(?:Satz|S\.)\s?(\d)\b", c.words)) and all(0 < _sentences(n[c.paragraph]) < int(named[1]) for n in counts.values() if c.paragraph in n):
             there = next(n[c.paragraph] for n in counts.values() if c.paragraph in n)
             return say("wrong", f"NO SENTENCE {named[1]} in this paragraph: it has {_sentences(there)}" + (f" on {shown_days(live)}" if len(days) > 1 else ""), f"The law: \"{_beside(item.claim, there, 2 * SHOWN)}\"")
-    if letter := _letter(c):
+    for letter in _letters(c, item.claim):
         rows = {name: _of_letter(_paragraphs(w[-1].lines).get(c.paragraph, w[-1].lines), letter) for name, w in live.items()}
         if ended := [name for name, lines in rows.items() if lines and all(map(_empty, lines))]:
             before = next((line for w in reversed(wordings) for line in _of_letter(_paragraphs(w.lines).get(c.paragraph, w.lines), letter) if not _empty(line)), "")
@@ -1111,7 +1114,7 @@ def _in_own_words(item: _Item, live: dict[str, list[Wording]], wordings: list[Wo
     for name, ws in live.items():
         for w in ws:
             lines = _paragraphs(w.lines).get(item.cite.paragraph, w.lines) if item.cite.paragraph else w.lines
-            shown.setdefault(_beside(item.claim, lines, letter=_letter(item.cite)), []).append(name)
+            shown.setdefault(_beside(item.claim, lines, letters=_letters(item.cite, item.claim)), []).append(name)
     terms = _terms(re.sub(r"\b\d{1,2} de \w+ de \d{4}\b|\b\d{4}-\d\d-\d\d\b", " ", item.claim))
     flags = []
     whole = {words: _terms(" ".join(x for n in names for w in live[n] for x in w.lines)) for words, names in shown.items()}

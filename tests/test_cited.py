@@ -20,6 +20,8 @@ class Laws(unittest.TestCase):
         self.assertEqual(laws(text)[-1], ("BOE-A-1994-26003", "21", "3"))
         self.assertEqual(laws(text.replace(". El inquilino", ".\n\nEl inquilino"))[-1], ("BOE-A-1889-4763", "21", "3"), "another paragraph: the act named last")
         self.assertEqual(laws(text.replace("(artículo 21.3)", "(artículo 22.3)"))[-1], ("BOE-A-1889-4763", "22", "3"))
+        other = "Según el artículo 14 de la Constitución, todos son iguales. La Ley 39/2015, de 1 de octubre, lo repite (artículo 14.2)."
+        self.assertIn(("Ley 39/2015", "14", "2"), laws(other), "an act that is named without an article waits for its own")
 
     def test_the_act_can_stand_far_behind_its_article(self) -> None:
         text = "El artículo 102 del texto refundido de la Ley General para la Defensa de los Consumidores y Usuarios y otras leyes complementarias, aprobado por el Real Decreto Legislativo 1/2007, da catorce días."

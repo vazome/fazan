@@ -185,20 +185,28 @@ d) Por faltas de asistencia al trabajo, aun justificadas pero intermitentes, que
         self.assertEqual(found.kind, "wrong", found)
         self.assertIn("LETTER d) IS REPEALED on letter 2024-03-01, today 2027-01-01: the article says \"d) (Derogada)\" (in force since 2020-02-20, written by BOE-A-2020-9", found.why)
         self.assertIn("Before that it said: \"d) Por faltas de asistencia", "".join(found.more))
+        for same in ("artículo 5.1.d de la LAU", "letra d) del artículo 5.1 de la LAU", "artículo 5.1, letras b) y d), de la LAU"):
+            self.assertIn("LETTER d) IS REPEALED", self.one(f"Se le despide por faltas de asistencia, según el {same}.", letter="20240301").why, same)
         self.assertIn("LETTER d) IS REPEALED on today 2027-01-01, and not on letter 2019-03-01", self.one(said, letter="20190301").why)
         self.assertNotIn("REPEALED", self.one("Se le despide por falta de pago (artículo 5.1.b) de la LAU).").why)
 
     def test_which_letter_is_cited(self) -> None:
-        for words, letter in {"artículo 52.d) del Estatuto de los Trabajadores": "d", "artículo 37.3.b bis) del Estatuto de los Trabajadores": "b bis", "Article 6(1)(f) GDPR": "f", "artículo 5.1, letra c) de la LAU": "c", "artículo 5.1.a) y b) de la LAU": "", "artículo 5.1 de la LAU": ""}.items():
-            self.assertEqual(audit._letter(cited.laws(f"Según el {words}, se paga.")[0]), letter, words)
+        for words, letters in {
+            "artículo 52.d) del Estatuto de los Trabajadores": ["d"], "artículo 52.d del Estatuto de los Trabajadores": ["d"], "art. 52 d) del Estatuto de los Trabajadores": ["d"], "artículo 37.3.b bis) del Estatuto de los Trabajadores": ["b bis"],
+            "artículo 5.1, letra c) de la LAU": ["c"], "artículo 52, letras c) y d), del Estatuto de los Trabajadores": ["c", "d"], "artículo 5.1.a) y b) de la LAU": ["a", "b"], "artículo 5.1 de la LAU": [],
+            "supuesto de la letra d) del artículo 52 del Estatuto de los Trabajadores": ["d"], "apartado d) del artículo 52 del Estatuto de los Trabajadores": ["d"], "plazo (véase a) del artículo 5.1 de la LAU": [],
+        }.items():
+            text = f"Según el {words}, se paga."
+            self.assertEqual(audit._letters(cited.laws(text)[0], text), letters, words)
+        self.assertEqual(audit._letters(cited.laws("Under Article 6(1)(f) GDPR it is allowed.")[0]), ["f"])
 
     def test_what_is_shown_of_a_long_list(self) -> None:
         """The letter that is cited, and the sentence that opens the list: it says for whom, and from when the term runs."""
         filler = " ".join(["Los faros de la costa norte tienen una luz blanca y los de la costa sur tienen una luz roja."] * 6)
         lines = ["Artículo 5. Garantías.", "1. El constructor responde de los daños durante los plazos siguientes, contados desde la entrega de la obra:", f"a) Durante diez años, de los daños. {filler}", f"b) Durante tres años, del resto. {filler}", "c) Durante un año, de la pintura.", f"2. {filler}"]
-        shown = audit._beside("La pintura tiene garantía (artículo 5.1.c).", lines, 400, "c")
+        shown = audit._beside("La pintura tiene garantía (artículo 5.1.c).", lines, 400, ["c"])
         self.assertIn("contados desde la entrega de la obra: [...] c) Durante un año, de la pintura.", shown)
-        self.assertIn("b) Durante tres años", audit._beside("Una cosa sin palabras de la ley.", lines, 700, "b"), "the letter is there though it shares no word with the claim")
+        self.assertIn("b) Durante tres años", audit._beside("Una cosa sin palabras de la ley.", lines, 700, ["b"]), "the letter is there though it shares no word with the claim")
 
     def test_a_small_table_is_shown_whole_beside_a_figure(self) -> None:
         """The letter said "for that period the coefficient is 0,21", and the years stood in another sentence of it."""
