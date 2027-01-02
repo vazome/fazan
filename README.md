@@ -102,7 +102,7 @@ Both are in the [guide](https://github.com/vazome/fazan/blob/main/docs/guide.md#
 
 Requires [uv](https://docs.astral.sh/uv/). Fazan runs on Windows, macOS and Linux. `pdftotext` is optional (`sudo apt install poppler-utils` or `brew install poppler`). Without it Fazan still reads PDFs, but it asks you to check more pages against the original PDF, and it cannot compare the laws of Indiana, Iowa and Maryland, or some acts of Connecticut.
 
-For Claude Desktop, open the Fazan desktop extension. See [how to build it](extension/README.md).
+No terminal? The [desktop extension](https://github.com/vazome/fazan/blob/main/extension/README.md) brings the same checks to Claude Desktop.
 
 ```bash
 uv tool install fazan
