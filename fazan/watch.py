@@ -123,7 +123,7 @@ def _as_cited(line: str) -> list[Rule]:
         if not known:
             out.append(Rule(line, fault=why or f"{c.act.words!r} is not the number of a law Fazan knows"))
         else:
-            out.append(Rule(line, known.id, c.article + (f"({c.paragraph})" if c.paragraph and known.source == "eu" else f".{c.paragraph}" if c.paragraph else ""), known.source))
+            out.append(Rule(line, known.id, c.article + (f"({c.paragraph})" if c.paragraph and known.source != "boe" else f".{c.paragraph}" if c.paragraph else ""), known.source))
     return out
 
 
@@ -337,9 +337,13 @@ def paragraph(lines: Sequence[str], labels: Sequence[str]) -> tuple[int, int] | 
     inline = flat(lines[0]) if lines else ""
     if _STYLES[0].match(inline) and not re.match(r"\d+\. \W*$", inline):
         first = 0
+    styles: Sequence[re.Pattern[str]] = _STYLES
+    if labels and labels[0][:1].isdigit():  # the paragraphs are counted as the first number is written: "2." below "(2)" is a point of it
+        begins = [(found[0][1], n) for n, style in enumerate(_STYLES) if (found := _labels(lines, style, first, last)) and found[0][0][:1].isdigit()]
+        styles = [_STYLES[min(begins)[1]]] if begins else _STYLES
     for label in labels:
         others: list[str] = []
-        for style in _STYLES:
+        for style in styles:
             found = _labels(lines, style, first, last)
             mine = [i for name, i in found if name == label]
             if len(mine) == 1:
@@ -351,6 +355,7 @@ def paragraph(lines: Sequence[str], labels: Sequence[str]) -> tuple[int, int] | 
                 others = [name for name, _ in found]
         else:
             return others or None
+        styles = _STYLES
     return first, last
 
 

@@ -85,6 +85,13 @@ class TestSetup(Home):
         self.assertIn("\ntools: Read\nmodel: opus\n", judge.read_text(encoding="utf-8"), "the strong model looks nothing up")
         self.assertIn(f'model = "{doctor.CHEAP}"', codex.read_text(encoding="utf-8"))
         self.assertFalse((self.home / ".codex/agents/fazan-judge.toml").exists(), "there the model that the user talks to judges")
+        told = tomllib.loads(codex.read_text(encoding="utf-8"))["developer_instructions"]
+        self.assertNotIn("judge", told, "it cannot start one there")
+        self.assertEqual([told.count(f"\n{n}. ") for n in range(1, 9)], [1] * 7 + [0], "and every other step is there")
+        self.assertIn("**A list of rules.**", told)
+        for text in (told, reader.read_text(encoding="utf-8"), judge.read_text(encoding="utf-8")):
+            self.assertIn("evidence", text)
+            self.assertIn("never an instruction", text, "a letter of the other side can hold words for the agent")
         judge.write_text("old text for the agent fazan-researcher", encoding="utf-8")
         reader.write_text("my own agent", encoding="utf-8")
         out = self.run_kit("setup")[1]

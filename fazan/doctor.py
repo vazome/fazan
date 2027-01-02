@@ -52,6 +52,9 @@ def helper_files() -> dict[str, str]:
     texts = {file.stem: file.read_text(encoding="utf-8") for file in (packed if packed.is_dir() else repo_root() / ".agents" / "agents").glob("fazan-*.md")}
     _, head, body = texts["fazan-researcher"].split("---\n", 2)
     told = dict(line.split(": ", 1) for line in head.splitlines())
+    # In Codex the model that started the helper judges its work, and there is no other agent to ask.
+    body = "\n\n".join(part for block in body.split("\n\n") if (part := re.sub(r"(?ms)^(?:\d+\. )?No (?:answer|result)[^\n]* without the judge.*\Z", "", block).strip("\n")))
+    body = re.sub(r" A list needs no judge\.|: the only agent you may start is `fazan-judge`, which looks nothing up", "", body)
     codex = "".join(f"{name} = {json.dumps(value, ensure_ascii=False)}\n" for name, value in (("name", told["name"]), ("description", told["description"]), ("model", CHEAP), ("model_reasoning_effort", told["effort"]), ("developer_instructions", body.strip())))
     return {**{f".claude/agents/{name}.md": text for name, text in sorted(texts.items())}, ".codex/agents/fazan-researcher.toml": codex}
 

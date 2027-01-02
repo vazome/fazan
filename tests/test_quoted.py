@@ -119,6 +119,24 @@ class Quoted(unittest.TestCase):
     def test_only_named_fields_of_json_are_quotations(self) -> None:
         self.assertEqual(quoted.in_text('[{"sentence": "a", "fields": {"years": "b"}, "quotes": ["c", {"text": "d"}]}]'), ["a", "c", "d"])
 
+    def test_words_that_a_correction_replaced_are_not_the_law(self) -> None:
+        body = "Article 1\n\nThe deadline shall be fourteen days from receipt of the lamp.\n\n### CORRIGENDUM 32031L0007R(01)\n\nfor: \"The deadline shall be fourteen days from receipt of the lamp.\"\n\nread: \"The deadline shall be thirty days from receipt of the lamp.\"\n"
+        with contextlib.redirect_stdout(io.StringIO()):
+            write_artifact(self.dir / "sources", "eu.md", "# Directive\n\n---\n" + body, kind="law", source_url="https://eur-lex.europa.eu/x", retrieved_at="2027-01-01T00:00:00Z", version_or_as_of="x", extra={"celex": "32031L0007", "jurisdiction": "eu", "official": True, "act_status": "in_force"})
+        code, out = self.ask("The deadline shall be fourteen days from receipt of the lamp")
+        self.assertEqual((code, "a corrigendum replaced this sentence" in out, "FOUND word for word" in out), (EXIT_BLOCKED, True, False), out)
+        self.assertEqual(self.ask("The deadline shall be thirty days from receipt of the lamp")[0], EXIT_OK)
+
+    def test_which_fields_of_a_json_file_are_quotations(self) -> None:
+        for value, wanted in (
+            ({"quote": "a b", "quote_url": "https://x", "citation": "art. 9", "quoteId": "7", "quota": "5"}, ["a b"]),
+            ({"source_sentence": "a b", "sourceQuote": "c d"}, ["a b", "c d"]),
+            ({"quotes": [{"article": "9", "text": "a b", "url": "https://x"}, "c d"]}, ["a b", "c d"]),
+            ({"quotes": {"first": "a b", "source": "x"}}, ["a b"]),
+        ):
+            self.assertEqual(quoted.in_text(json.dumps(value), json_file=True), wanted, value)
+        self.assertEqual(quoted.in_text('{"quote": "a b"}\n\n{"quote": "c d"}\n', json_file=True), ["a b", "c d"], "one value in each line")
+
 
 if __name__ == "__main__":
     unittest.main()

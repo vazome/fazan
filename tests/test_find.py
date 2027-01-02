@@ -139,6 +139,20 @@ class Command(unittest.TestCase):
         self.assertNotIn("a5 ", later, "it was removed, though its words are still printed")
         self.assertNotRegex(later, r"\d\. BOE-A-1990-1 (?:pr|tii)", "headings and the preamble decide nothing")
 
+    def test_an_article_of_which_only_the_heading_is_left(self) -> None:
+        act = audit.Law("BOE-A-1990-1", title="Ley 1/1990", articles={f"a{n}\tArtículo {n}": [audit.Wording(lines, "x", "19900101")] for n, lines in enumerate((["Artículo 0. Barcos del puerto.", "(Derogado)"], ["Artículo 1. Barcos del puerto. (Derogado)"], ["Artículo 2. Barcos del puerto.", "Entran de día."]))})
+        self.assertEqual([h.key for h in find.rank_articles([act], "barcos puerto", "20200101", {})], ["a2"])
+
+    def test_words_of_the_text_are_enough_when_no_title_has_one(self) -> None:
+        run = self.run_law
+        with mock.patch.object(self, "run_law", lambda args, out=None: Call(TITLES[:1] if args[3].startswith("texto:") else []) if args[1] == "search" else run(args, out)):
+            code, out = self.call("indemnización farero vivienda", "--title", "montes")
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertIn("1. BOE-A-1990-1 ", out)
+        self.search = Call([])
+        code, out = self.call("indemnización farero vivienda", "--title", "montes")
+        self.assertEqual((code, "no law of Spain has one of these words in its title" in out), (EXIT_NOT_FOUND, True), out)
+
     def test_laws_that_were_not_read_are_told(self) -> None:
         code, out = self.call("indemnización farero", "--title", "fareros faros", "--laws", "2")
         self.assertEqual(code, EXIT_OK)

@@ -203,6 +203,8 @@ def rank_articles(laws: list[audit.Law], words: str, day: str, weight: dict[str,
             if not then or then[-1].gone or len(then[-1].lines) < 1 or key == "pr" or re.match(r"(?:cap[ií]tulo|t[ií]tulo|secci[oó]n|libro|subsecci[oó]n|\[?pre[aá]mbulo|pr\.?$|\[?firma)", called.strip("[ "), re.I):
                 continue
             lines = then[-1].lines
+            if audit._GONE.match(" ".join(lines[1:])) or len(lines) == 1 and re.search(r"[(\[](?:derogad|suprimid|anulad|sin contenido)[^()]{0,60}[)\]]?\W*$", lines[0], re.I):  # its heading stays printed
+                continue
             counts = Counter(stems(" ".join(lines))) + Counter(stems(lines[0]))
             docs.append((act, key, called, then[-1], len(wordings), counts, sum(counts.values())))
     usual = sum(d[-1] for d in docs) / max(1, len(docs)) or 1
@@ -247,11 +249,11 @@ def cmd_find(a: argparse.Namespace) -> None:
             chosen, others, why = choose([g for g in guesses if stems(g)], words, a.laws)
             if why:
                 die(f"the BOE could not be asked, so this says nothing on whether there is such a law: {why}", EXIT_UPSTREAM, tool=TOOL)
-            if not chosen:
+            found = [] if a.laws else [x for x in by_text(words, region_of(guesses)) if x[1] not in {c[1] for c in chosen}]
+            if not chosen and not found:
                 die("no law of Spain has one of these words in its title. Try others with --title: the words of the title, not those of the facts. EU law: `fazan search --eu WORDS`", EXIT_NOT_FOUND, tool=TOOL)
             read, weight = [x[1] for x in chosen], {number: 0.5 + 0.5 * score for score, number, _ in chosen}
-            if not a.laws:
-                found = [x for x in by_text(words, region_of(guesses)) if x[1] not in read]
+            if found:
                 read += [x[1] for x in found[:READ_BY_TEXT]]
                 weight |= {x[1]: 0.75 for x in found[:READ_BY_TEXT]}
                 others = [x for x in others if x[1] not in read]

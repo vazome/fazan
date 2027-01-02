@@ -15,7 +15,10 @@ from typing import Any
 from fazan import cited, passages, quotes
 from fazan.stored import Problem, load_manifest, read_source
 
-NAMES = re.compile(r"quot|sentence|cita|zitat|passage|verbatim", re.I)  # of the fields of a JSON file that hold quotations
+# The fields of a JSON file that hold quotations, and those that only say where one comes from: "quote", "source_sentence"; not "quote_url".
+_QUOTE = re.compile(r"quot(?:e[sd]?|ations?)|sentences?|citas?|zitate?|passages?|verbatim", re.I)
+_TEXT = re.compile(r"text|words?|wording|texto|palabras|content", re.I)
+_ABOUT = re.compile(r"urls?|uri|links?|sources?|ids?|refs?|files?|paths?|lang(?:uage)?|pages?|lines?|dates?|counts?|articles?|acts?|titles?", re.I)
 NEAR = 0.6  # of the words in common: below this a passage says something else
 
 
@@ -36,10 +39,11 @@ def asked(given: list[str]) -> list[str]:
 
 def in_text(text: str, *, json_file: bool = False) -> list[str]:
     if json_file or text.lstrip()[:1] in ("[", "{"):
-        try:
-            return list(_strings(json.loads(text)))
-        except ValueError:
-            pass  # a draft can begin with a bracket too
+        for parts in ([text], [line for line in text.splitlines() if line.strip()]):  # one value, or one in each line
+            try:
+                return list(_strings([json.loads(part) for part in parts]))
+            except ValueError:
+                pass  # a draft can begin with a bracket too
     return [words for *_, words, short in quotes._read_quotes(quotes._pin_links(text)[0]) if not short]
 
 
@@ -49,8 +53,13 @@ def _strings(value: Any, named: bool = False) -> Iterator[str]:
     elif isinstance(value, str):
         yield from in_text(value) if value.lstrip()[:1] not in ("[", "{") else ()
     elif isinstance(value, dict):
+        last = {name: (re.findall(r"[^\W\d_]+?(?=[A-Z]|[\W\d_]|$)", name) or [""]) for name in value}  # its words: "source_sentence", "sourceSentence"
+        about = {name for name, words in last.items() if _ABOUT.fullmatch(words[-1])}
+        quotes_here = {name for name, words in last.items() if name not in about and any(map(_QUOTE.fullmatch, words))}
+        if named and not quotes_here:  # {"quotes": [{"article": "9", "text": "..."}]}
+            quotes_here = {name for name, words in last.items() if _TEXT.fullmatch(words[-1])} or set(value) - about
         for name, inner in value.items():
-            yield from _strings(inner, named or bool(NAMES.search(name)))
+            yield from _strings(inner, name in quotes_here)
     elif isinstance(value, list):
         for inner in value:
             yield from _strings(inner, named)
@@ -89,8 +98,12 @@ def look(quote: str, texts: list[tuple[str, str, dict[str, Any]]]) -> tuple[bool
     why = ""
     for name, body, record in texts:
         try:
-            for line in quotes.locate_all(body, quote):
+            lines = quotes.locate_all(body, quote)
+            quotes.not_corrected(quote, quotes.corrected_pairs(body), body)
+            for line in lines:
                 found.setdefault(*_place(name, body, record, line))
+        except quotes.Superseded as problem:  # also when another saved text, without the correction, has the words
+            return False, [f"{problem} ({name})"]
         except Problem as problem:
             why = why if str(problem).startswith("not found") else str(problem)
     if found:

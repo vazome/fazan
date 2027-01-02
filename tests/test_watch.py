@@ -176,6 +176,7 @@ class Register(WatchCase):
             "7) GDPR, Article 30(5)": [("32016R0679", "30(5)")],
             "Regulation (EU) 2016/679, Articles 6 and 7": [("32016R0679", "6"), ("32016R0679", "7")],
             "§ 573 BGB": [("de/bgb", "573")],
+            "§ 573 Abs. 2 BGB": [("de/bgb", "573(2)")],
         }.items():
             self.assertEqual([(r.act, r.article) for r in watch.read_register(line)], wanted, line)
         with mock.patch.object(audit, "number_of", lambda act, text, run: (ACT, "") if act.number == "Ley 9/2030" else ("", "two laws bear this number")):
@@ -231,6 +232,13 @@ class Spain(WatchCase):
         self.assertIn("1 changed in another paragraph", self.watch(ACT, "4(3)"))
         self.assertEqual(self.code, 1)
         self.assertIn("NO PARAGRAPH 7 in this article today; it has 1, 2, 3", self.one(*both, asked="4(7)"))
+
+    def test_a_point_of_a_list_is_not_the_paragraph(self) -> None:
+        text = ["§ 5 Lampe", "(1) Eins.", "(2) Er darf, wenn:", "1. sie brennt,", "2. sie raucht.", "3. sie steht.", "(4) Vier."]
+        self.assertEqual(watch.paragraph(text, ("2",)), (2, 6), "'2.' stands below '(2)'")
+        self.assertEqual(watch.paragraph(text, ("2", "2")), (4, 5))
+        self.assertEqual(watch.paragraph(text, ("3",)), ["1", "2", "4"], "'3.' is no paragraph")
+        self.assertEqual(watch.paragraph(["Artículo 4.", "1. Uno.", "2. Dos:", "(1) a", "(2) b", "3. Tres."], ("2",)), (2, 5))
 
     def test_an_article_with_a_dot_in_its_number(self) -> None:
         self.boe_act(always("9"), article("9.1", wording("20300201", ACT, "Artículo 9.1.", PLAIN), wording("20330101", BY, "Artículo 9.1.", LONGER)))

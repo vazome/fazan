@@ -49,6 +49,17 @@ def _forms(celex: str) -> re.Pattern[str]:
     return re.compile(rf"(?<![\d/])(?:{year}/0*{number}|{number}/{year}|{year[2:]}/{number}|{number}/{year[2:]})(?!\d|/\d)")
 
 
+def _closes(text: str, closer: str) -> bool:
+    """Whether the new words end with this line. A term in marks at its end, "means a ‘trader’;", closes only itself."""
+    tail = re.search(rf"[\s;.,’”»\"'{closer}]*$", text)[0]
+    opener = next(a for a, b in _CLOSERS.items() if b == closer)
+    if opener == closer:
+        return closer in tail and text.count(closer) % 2 == 1
+    term = text.rfind(opener)
+    inner = term >= 0 and closer not in text[term : len(text) - len(tail)]
+    return tail.count(closer) > inner
+
+
 def _outside(lines: list[str]) -> list[bool]:
     """Whether each line stands outside the new words, which are set in quotation marks. An order found inside them, or the next article of the act itself,
     counts as outside: then a mark was not closed."""
@@ -63,7 +74,7 @@ def _outside(lines: list[str]) -> list[bool]:
             begins = text if text.startswith(tuple(_CLOSERS)) else text.partition("following:")[2].strip()
             if begins.startswith(tuple(_CLOSERS)):
                 closer, text = _CLOSERS[begins[0]], begins[1:]
-        if closer and re.search(rf"{re.escape(closer)}[\s;.,’”»\"']*$", text):
+        if closer and _closes(text, closer):
             closer = ""
     return out
 
@@ -127,7 +138,8 @@ def _new_words(lines: list[str], outside: list[bool], at: int) -> tuple[str, ...
         found.append(lines[i].strip())
     if found:
         found[0] = found[0].lstrip("‘“«„\"")
-        found[-1] = re.sub(r"[’”»\"][\s;.,’”»\"']*$", "", found[-1])
+        last = r"[’”»\"][\s;.,']*$" if re.search(r"[‘“«„]", found[-1]) else r"[’”»\"][\s;.,’”»\"']*$"  # "... or a ‘trader’.’;"
+        found[-1] = re.sub(last, "", found[-1])
     return tuple(line for line in _without_notes(found) if line)
 
 
@@ -176,6 +188,8 @@ def changes(text: str, celex: str, article: str, places: Iterable[str] = ()) -> 
                     found.append(Change(line.strip(), _new_words(lines, outside, i), frozenset(), False, False, day))
                 continue
         words = _new_words(lines, outside, i)
+        if re.search(r"\bfollowing (?:new )?Articles?\b", said, re.I):  # "after Article 5, the following Article is inserted" leaves 5 as it is
+            said = re.sub(r"\b(?:after|before|following)\s+Articles?\s+\d+[a-z]{0,3}\b", "", said, flags=re.I)
         if re.search(r"\bfollowing (?:new )?(?:Articles?|Chapters?|Titles?|Sections?|Parts?)\b", said, re.I):  # "the following Article is inserted: ‘Article 4a"
             named = _numbers(said) | {m[1].lower() for w in words if (m := re.match(r"[‘“«„\"]?Article\s+(\d+[a-z]{0,3})\b", w, re.I))}
             now, within = named, set()
@@ -225,7 +239,7 @@ def start(text: str, entries: Iterable[str], celex: str = "") -> Start:
         title = (article.splitlines() + ["", ""])[1]
         if eu_articles._AMENDS.search(opening) or re.match(r"Amendments? (?:to|of)\b|Review\b|Report", title, re.I):
             continue
-        said = [s for s in _sentences(article) if (_law.dates_in(s) or _PARTS.search(s) and _APPLIES.search(s)) and not re.search(r"\bthe Commission shall\b|\bshall (?:submit|report|review|evaluate)\b", s, re.I)]
+        said = [s for s in _sentences(article) if (_law.dates_in(s) or _DELAY.search(s) or _PARTS.search(s) and _APPLIES.search(s)) and not re.search(r"\bthe Commission shall\b|\bshall (?:submit|report|review|evaluate)\b", s, re.I)]
         others = [s for s in said if (ours and re.search(rf"\b(?:Regulations?|Directives?|Decisions?)\b[^;]{{0,40}}?{_ACT_NUMBER}", s) and not ours.search(s) and not re.search(r"\bThis (?:Regulation|Directive|Decision) shall", s))]
         said = [s for s in said if s not in others]
         known = [d for d in known if d not in {x for s in others for x in _law.dates_in(s)}] or known

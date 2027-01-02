@@ -70,7 +70,63 @@ class Laws(unittest.TestCase):
         self.assertEqual([n for n in cited.short_names().values() if not recognise(n)], [])
 
 
+class Whose(unittest.TestCase):
+    """Which act an article belongs to, and when nobody can tell."""
+
+    def test_a_german_range_is_no_article_bis(self) -> None:
+        self.assertEqual(laws("Nach §§ 12 bis 15 BGB gilt das."), [("de/bgb", "12", ""), ("de/bgb", "15", "")])
+        self.assertEqual(laws("Nach Art. 12 bis 15 DSGVO. Y el artículo 12 bis.1 LAU."), [("32016R0679", "12", ""), ("32016R0679", "15", ""), ("BOE-A-1994-26003", "12 bis", "1")])
+
+    def test_an_act_can_stand_before_its_article(self) -> None:
+        self.assertEqual(laws("También rigen la LAU artículo 9 y el Código Civil artículo 1902."), [("BOE-A-1994-26003", "9", ""), ("BOE-A-1889-4763", "1902", "")])
+        self.assertEqual(laws("GDPR Article 6 and Directive 2011/83/EU Article 9."), [("32016R0679", "6", ""), ("32011L0083", "9", "")])
+        self.assertEqual(laws("GDPR Article 6 as well as Directive 2011/83/EU Article 9."), [("32016R0679", "6", ""), ("32011L0083", "9", "")])
+        self.assertEqual(laws("GDPR Article 6 and the LAU say so."), [("32016R0679", "6", ""), ("BOE-A-1994-26003", "", "")])
+        self.assertEqual(laws("El artículo 9 LAU y el artículo 1902 del Código Civil."), [("BOE-A-1994-26003", "9", ""), ("BOE-A-1889-4763", "1902", "")])
+
+    def test_an_act_with_a_name_that_is_not_known_is_not_the_one_before(self) -> None:
+        for other in ("Under section 21 of the Housing Act 1988, notice is required.", "L'article 1240 du Code civil aussi.", "El artículo 8 del CEDH también.", "El artículo 101 del TFUE también.", "El artículo 5 de la Ley de Costas.", "Section 4 of the Act of 1988.", "L'article L. 121-1-1 du Code de la consommation.",
+                      "Nach § 5 Abs. 1 der AGB.", "Nach § 5 Abs. 1 Satz 2 der AGB."):
+            self.assertEqual([(a, n != "") for a, n, _ in laws(f"Article 6 of the GDPR applies. {other}")], [("32016R0679", True), ("", True)], other)
+        for same in ("Article 7 of the Regulation does not apply.", "El artículo 10 de la Ley también.", "El artículo 11 de la misma ley.", "Article 8 of the Act applies here.", "Article 9 too.", "§ 5 des Gesetzes gilt."):
+            self.assertEqual([a for a, _, _ in laws(f"Article 6 of the GDPR applies. {same}")], ["32016R0679"] * 2, same)
+        self.assertEqual(laws("L'article 1240 du Code civil et le RGPD disent cela."), [("", "1240", ""), ("32016R0679", "", "")])
+
+    def test_what_the_text_calls_an_act_that_is_not_known(self) -> None:
+        for text, name in {"section 21 of the Housing Act 1988, notice": "Housing Act 1988", "L'article 1240 du Code civil s'applique.": "Code civil", "L'article L. 121-1 du Code de la consommation dit.": "Code de la consommation", "El artículo 8 del CEDH también.": "CEDH", "El artículo 5 de la Ley de Costas dice.": "Ley de Costas",
+                           "Article 3 of the Convention says.": "Convention", "El artículo 7 de la Ley General de Faros y Señales Marítimas exige.": "Ley General de Faros y Señales Marítimas", "El artículo 5 del Contrato de arrendamiento dice": "Contrato de arrendamiento", "El artículo 5 lo dice.": "", "El artículo 9 LAU.": ""}.items():
+            self.assertEqual([c.of for c in cited.laws(text)], [name], text)
+
+    def test_a_short_name_at_the_end_of_the_same_bracket(self) -> None:
+        text = "La Ley de Faros (texto refundido aprobado por el Real Decreto Legislativo 6/2031, LFARO) rige. La Ley 39/2031 también. El artículo 96.3 de la LFARO dice."
+        self.assertEqual(laws(text)[-1], ("Real Decreto Legislativo 6/2031", "96", "3"))
+        self.assertEqual(laws("La Ley 6/2031, LFARO) rige. El artículo 9 de la LFARO.")[-1], ("", "9", ""), "no bracket was opened")
+
+    def test_what_a_text_calls_the_law_is_not_every_law(self) -> None:
+        found = laws("La Ley 29/1994 (en adelante, la Ley) rige. El artículo 5 de la Ley de Costas dice. El artículo 9 de la Ley dice.")
+        self.assertEqual(found, [("", "5", ""), ("Ley 29/1994", "9", "")])
+
+    def test_courts_and_contract_terms_are_no_german_codes(self) -> None:
+        self.assertEqual([a.id for a in cited.acts("§ 5 Abs. 1 der AGB. § 1 Abs. 2 Satz 2 BAG. § 3 OLG. § 1 KSchG.")], ["de/kschg"])
+
+    def test_a_french_number_with_two_strokes(self) -> None:
+        self.assertEqual(laws("L'article L. 121-1-1 et l'article L. 221-18."), [("", "L. 121-1-1", ""), ("", "L. 221-18", "")])
+
+
 class Judgments(unittest.TestCase):
+    def test_a_judgment_with_its_court_written_out(self) -> None:
+        asked = lambda text: [j.command[3:] for j in cited.judgments(text)]  # noqa: E731
+        for text in ("La Sentencia del Tribunal Constitucional 182/2021 lo anuló.", "El Tribunal Supremo aplicó la sentencia 182/2021 del Tribunal Constitucional.", "El Tribunal Supremo cita la sentencia del Tribunal Constitucional 182/2021.", "La sentencia 182/2021, de 26 de octubre, del Tribunal Constitucional, que el Tribunal Supremo aplicó."):
+            self.assertEqual(asked(text), [("STC 182/2021",)], text)
+        for text in ("La Sentencia del Tribunal Supremo 494/2020 lo dijo.", "La sentencia del Tribunal Supremo (Sala Primera) núm. 494/2020.", "El Tribunal Supremo, en la sentencia 494/2020, que el TC citó después.", "La Sentencia del Tribunal Superior de Justicia de Madrid 12/2020."):
+            self.assertEqual(asked(text), [()], text)
+        self.assertEqual(asked("La sentencia del TC aplica la Ley 29/1994."), [], "the number is that of the law")
+
+    def test_the_name_of_a_case_without_what_stands_before_it(self) -> None:
+        for text, name in {"En la STEDH López Ribalda y Otros contra España, se dijo.": "López Ribalda v. Spain", "So ECtHR, Handyside v. the United Kingdom.": "Handyside v. the United Kingdom", "CEDH X contre le Royaume-Uni.": "X v. the United Kingdom", "In ECHR case X v. France, no.": "X v. France",
+                           "The ECtHR in M.S.S. v. Belgium and Greece.": "M.S.S. v. Belgium", "The ECtHR in A, B and C v. Ireland.": "A, B and C v. Ireland", "ECHR, De Souza v. France.": "De Souza v. France", "In La Rosa v. Italy the ECtHR.": "La Rosa v. Italy"}.items():
+            self.assertEqual([j.command[2] for j in cited.judgments(text)], [name], text)
+
     def test_each_court_is_asked_by_its_own_command(self) -> None:
         for text, command in (
             ("STC 32/2019", ("es", "tc", "text", "STC 32/2019")), ("Case C-311/18", ("eu", "text", "62018CJ0311")), ("asunto T-7/99", ("eu", "text", "61999TJ0007")), ("576 U.S. 644", ("us-courts", "text", "576 U.S. 644")),

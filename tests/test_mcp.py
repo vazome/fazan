@@ -43,6 +43,8 @@ class Protocol(unittest.TestCase):
         self.assertEqual(mcp.command("check_citations", {"text": "a letter", "days": days, "acts": {"the Act": "ukpga/1988/50"}}), (["audit", "-", "signed=2019-02-10", "--act", "the Act=ukpga/1988/50"], "a letter"))
         self.assertEqual(mcp.command("check_citations", {"file": "/x/letter.docx"}), (["audit", "/x/letter.docx"], None))
         self.assertEqual(mcp.command("law_on_dates", {"provisions": ["BOE-A-1994-26003 9 10", "32011L0083 9"], "days": days})[0], ["compare", "BOE-A-1994-26003", "9", "10", "32011L0083", "9", "signed=2019-02-10"])
+        for law, words in {"BOE-A-1994-26003 disposición transitoria segunda, 9 bis": ["disposición transitoria segunda", "9", "bis"], "ukpga/2015/15 section 9 and schedule 2": ["9", "schedule 2"], "de/bgb § 573": ["573"], "32016R0679 art. 6, Annex I": ["6", "Annex I"], "BOE-A-1994-26003 dt2 a9": ["dt2", "a9"], "de/bgb": []}.items():
+            self.assertEqual(mcp.command("law_on_dates", {"provisions": [law]})[0], ["compare", law.split()[0], *words])
         self.assertEqual(mcp.command("find_law", {"words": "consumer rights", "place": "EU"})[0], ["search", "--eu", "consumer", "rights"])
         self.assertEqual(mcp.command("find_law", {"words": "Mietrecht", "place": "de"})[0], ["search", "--in", "de", "Mietrecht"])
 

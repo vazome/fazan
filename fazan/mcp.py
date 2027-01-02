@@ -9,12 +9,14 @@ from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import threading
 from typing import Any
 
+from fazan import cited
 from fazan._http import EXIT_BLOCKED, EXIT_OK
 
 MODERN = ("2026-07-28",)
@@ -84,6 +86,15 @@ for _tool in TOOLS:
     _tool["annotations"] = {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": True}
 
 
+# "disposición transitoria segunda" and "schedule 2" are one provision; "section 9", "art. 9" and "9" are the same one.
+_NAMED = re.compile(rf"disposici[oó]n(?:es)?\s\w+\s{cited._ORD}|(?:annexe?|anexo|anhang|allegato|schedule)\s\w+|(?:sections?|sec\.|s\.|articles?|art[ií]culos?|artikel|arts?\.|§+)\s?(?P<number>\S+)|(?P<word>\S+)", re.I)
+
+
+def _provisions(law: str) -> list[str]:
+    act, *rest = law.split(None, 1)
+    return [act, *(m["number"] or m[0] for m in _NAMED.finditer(re.sub(r"[,;]\s+|\s(?:and|y|und)\s", " ", rest[0]) if rest else ""))]
+
+
 class Wrong(Exception):
     """A call that cannot be run as it was made."""
 
@@ -91,7 +102,7 @@ class Wrong(Exception):
 def command(name: str, given: dict[str, Any]) -> tuple[list[str], str | None]:
     """(the words of the command, what it reads)"""
     days = [f"{day}={when}" for day, when in (given.get("days") or {}).items()]
-    laws = [part for law in map(str, given.get("provisions") or []) for part in law.split()]
+    laws = [part for law in map(str, given.get("provisions") or []) if law.strip() for part in _provisions(law)]
     titles = str(given.get("words") or "").split()
     place = str(given.get("place") or "es").lower()
     if any(w.startswith("-") for w in [*laws, *titles, *days, place, str(given.get("file") or ""), str(given.get("since") or "")]):
