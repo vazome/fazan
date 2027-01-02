@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import contextlib
+import hashlib
 from importlib.metadata import version
 import io
 import json
@@ -12,6 +13,7 @@ from pathlib import Path
 import platform
 import shutil
 import subprocess
+import tempfile
 from typing import Iterator
 
 import httpx
@@ -68,29 +70,89 @@ def _setup_helper(remove: bool) -> None:
             print(f"Wrote {file}")
 
 
+_COPY_MARK = ".fazan-skill-copy"
+
+
+def _skill_hash(folder: Path) -> str | None:
+    """Recognise an unchanged copy even after the installed version of Fazan changes."""
+    digest = hashlib.sha256()
+    for path in sorted(folder.rglob("*")):
+        if path == folder / _COPY_MARK:
+            continue
+        if path.is_symlink() or path.is_junction() or not (path.is_dir() or path.is_file()):
+            return None
+        name = path.relative_to(folder).as_posix()
+        digest.update((name + "\0").encode("utf-8"))
+        digest.update(hashlib.sha256(path.read_bytes()).digest() if path.is_file() else b"/")
+    return digest.hexdigest()
+
+
+def _is_skill_copy(folder: Path) -> bool:
+    mark = folder / _COPY_MARK
+    return (not folder.is_symlink() and not folder.is_junction() and not mark.is_symlink() and mark.is_file()
+            and mark.read_text(encoding="utf-8", errors="replace") == _skill_hash(folder))
+
+
+def _copy_skill(skill: Path, dest: Path, *, replace: bool) -> None:
+    with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
+        staged = Path(temp) / "new"
+        shutil.copytree(skill, staged)
+        digest = _skill_hash(staged)
+        if digest is None:
+            raise OSError(f"cannot copy the skill at {skill}")
+        (staged / _COPY_MARK).write_text(digest, encoding="utf-8")
+        previous = Path(temp) / "old"
+        if replace:
+            dest.rename(previous)
+        try:
+            staged.rename(dest)
+        except OSError:
+            if replace:
+                previous.rename(dest)
+            raise
+
+
 def cmd_setup(a: argparse.Namespace) -> None:
     code = EXIT_OK
     for place in _places():
         for skill in _skills():
             link = place / skill.name
-            if link.exists() and not link.is_symlink():
+            copied = _is_skill_copy(link)
+            if link.exists() and not link.is_symlink() and not copied:
                 print(f"LEFT ALONE: {link} is your own directory, not a Fazan symlink. Rename or move it, then run fazan setup again.")
                 code = EXIT_BLOCKED
                 continue
             if a.remove:
-                if link.is_symlink():
+                if copied:
+                    shutil.rmtree(link)
+                    print(f"Removed {link}")
+                elif link.is_symlink():
                     link.unlink()
                     print(f"Removed {link}")
                 else:
                     print(f"Not linked {link}")
+                continue
+            if copied:
+                if _skill_hash(link) == _skill_hash(skill):
+                    print(f"Unchanged {link}")
+                else:
+                    _copy_skill(skill, link, replace=True)
+                    print(f"Updated copy at {link}")
                 continue
             if link.is_symlink() and link.resolve() == skill.resolve():
                 print(f"Unchanged {link}")
                 continue
             link.unlink(missing_ok=True)  # an old symlink may point to an earlier Python install
             place.mkdir(parents=True, exist_ok=True)
-            link.symlink_to(skill, target_is_directory=True)
-            print(f"Linked {link}")
+            try:
+                link.symlink_to(skill, target_is_directory=True)
+            except OSError as exc:
+                if getattr(exc, "winerror", None) not in (5, 1314):
+                    raise
+                _copy_skill(skill, link, replace=False)
+                print(f"Copied {link}: Windows did not allow a link")
+            else:
+                print(f"Linked {link}")
     _setup_helper(a.remove)
     if not a.remove:
         print("\nRestart your agent session to pick up the skills, then run `fazan doctor` (in your terminal and inside your agent).")
@@ -104,7 +166,7 @@ def _cache() -> Finding:
             return "Environment", "OK", f"cache folder {cache_dir()}", ""
     except SystemExit:
         folder = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "fazan"
-        return "Environment", "MISSING", f"cache folder {folder} is not writable", f'make it writable. In Codex, add to ~/.codex/config.toml under [sandbox_workspace_write]: writable_roots = ["{folder}"]'
+        return "Environment", "MISSING", f"cache folder {folder} is not writable", f'make it writable. In Codex, add to ~/.codex/config.toml under [sandbox_workspace_write]: writable_roots = ["{folder.as_posix()}"]'
 
 
 def _site(name: str) -> Finding:
@@ -157,7 +219,8 @@ def _instructions(plugin: bool = False) -> Iterator[Finding]:
     for place in _places():
         if plugin and not any((place / s.name).is_symlink() or (place / s.name).exists() for s in _skills()):
             continue  # `fazan setup` would give Claude every skill twice
-        lost = [s.name for s in _skills() if (place / s.name).resolve() != s.resolve()]
+        lost = [s.name for s in _skills() if (place / s.name).resolve() != s.resolve()
+                and not (_is_skill_copy(place / s.name) and _skill_hash(place / s.name) == _skill_hash(s))]
         yield ("Agent integration", "OPTIONAL", f"agent skills in {place}: {', '.join(lost)} missing or outdated", "fazan setup") if lost else ("Agent integration", "OK", f"agent skills in {place}", "")
 
 

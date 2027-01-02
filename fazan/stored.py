@@ -9,7 +9,7 @@ import re
 from typing import Any, Iterable
 from urllib.parse import urlsplit
 
-from fazan._http import KINDS, MANIFEST, info, manifest_lock
+from fazan._http import KINDS, MANIFEST, MANIFEST_LOCK, info, manifest_lock
 from fazan.act import PLACES, numbers, recognise
 
 _JUDICIAL_TITLE = re.compile(
@@ -140,6 +140,8 @@ def changes_missing(record: dict[str, Any]) -> list[str] | None:
 
 def read_source(path: Path) -> tuple[str, dict[str, Any]]:
     """The text below the header we wrote, and the record of its download."""
+    if path.name.casefold() == MANIFEST_LOCK:
+        raise Problem(f"{path} is an internal lock file")
     if not path.is_file():
         raise Problem(f"{path} does not exist")
     with manifest_lock(path.parent):
@@ -153,7 +155,7 @@ def read_source(path: Path) -> tuple[str, dict[str, Any]]:
         raise Problem(f"{path} was changed after the download")
     if path.suffix not in (".md", ".txt", ".csv", ".json", ".xml"):
         raise Problem(f"{path.name} is not a text file; extract its text first (pdf-extract) and quote that")
-    text = raw.decode("utf-8", "replace")
+    text = raw.decode("utf-8", "replace").replace("\r\n", "\n")
     _, sep, body = text.partition("\n---\n")
     record |= {"kind": kind_of(record, text), "kind_inferred": "kind" not in record, "title_line": text.partition("\n")[0]}
     return (body if sep and path.suffix == ".md" else text), record

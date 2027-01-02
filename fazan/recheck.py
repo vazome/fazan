@@ -86,7 +86,7 @@ def _fetch_again(command: list[str], folder: str) -> Call:
         run = subprocess.run(
             [sys.executable, "-m", _MODULES[command[0]], *command[1:], "--out", folder, "--json"],  # a receipt leaves out what is as usual
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             timeout=300,
             env={**os.environ, NO_CACHE: "1", "PYTHONPATH": str(Path(__file__).resolve().parent.parent)},
         )

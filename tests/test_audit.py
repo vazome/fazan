@@ -269,7 +269,7 @@ class Command(Case):
 
     def test_faults_come_first_and_everything_is_counted(self) -> None:
         letter = self.dir / "letter.md"
-        letter.write_text("1. La fianza es de una mensualidad (artículo 10 LAU).\n\n2. El artículo 99 LAU lo permite.\n\n3. Así la STS 494/2020.\n\n4. El artículo 10 LAU dice: «La fianza será de una mensualidad de renta».\n\n5. Véase la Ley 29/1994, de Arrendamientos Urbanos.\n\n6. Dura siete años (artículo 9.1 LAU).\n")
+        letter.write_text("1. La fianza es de una mensualidad (artículo 10 LAU).\n\n2. El artículo 99 LAU lo permite.\n\n3. Así la STS 494/2020.\n\n4. El artículo 10 LAU dice: «La fianza será de una mensualidad de renta».\n\n5. Véase la Ley 29/1994, de Arrendamientos Urbanos.\n\n6. Dura siete años (artículo 9.1 LAU).\n", encoding="utf-8")
         code, out = self.call(str(letter), "signed=2019-02-10")
         self.assertEqual(code, EXIT_BLOCKED)
         self.assertIn("5 citations of law and judgments found: 1 wrong, 2 for you to compare, 1 not checked, 1 exact. Read on signed 2019-02-10, today", out)
@@ -279,7 +279,7 @@ class Command(Case):
 
     def test_no_fault_is_no_proof(self) -> None:
         letter = self.dir / "letter.txt"
-        letter.write_text("La fianza es de una mensualidad (artículo 10 LAU).")
+        letter.write_text("La fianza es de una mensualidad (artículo 10 LAU).", encoding="utf-8")
         code, out = self.call(str(letter))
         self.assertEqual(code, EXIT_OK)
         self.assertIn("No date of the case was given", out)
@@ -288,7 +288,7 @@ class Command(Case):
     def test_a_wrong_call_says_what_is_missing(self) -> None:
         self.assertEqual(self.call("nowhere.md")[0], EXIT_USAGE)
         letter = self.dir / "letter.txt"
-        letter.write_text("x")
+        letter.write_text("x", encoding="utf-8")
         self.assertEqual(self.call(str(letter), "signed=2019-02-31")[0], EXIT_USAGE)
         self.assertEqual(self.call(str(letter), act=["the Act=nonsense"])[0], EXIT_USAGE)
 

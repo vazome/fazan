@@ -100,7 +100,7 @@ class TestText(CourtCase):
         self.ask("text", "7 A 2.30")
         self.assertEqual(self.requests[0].url.params["fileNumber"], "7 A 2/30")
         body, record = self.saved()
-        self.assertIn("trial service", (self.out / record["file"]).read_text())
+        self.assertIn("trial service", (self.out / record["file"]).read_text(encoding="utf-8"))
         self.assertIn("## Tenor", body)
         self.assertEqual(recheck.fresh_command(record)[:3], ["law", "de-courts", "text"])
 
@@ -119,7 +119,7 @@ class TestText(CourtCase):
         answer = self.out.parent / "answer.md"
 
         def check(quote: str, said: str = "The court held") -> dict:
-            answer.write_text(f'{said}: "{quote}" [VIII ZR 999/30](out/DE_{KITE}.md).\n')
+            answer.write_text(f'{said}: "{quote}" [VIII ZR 999/30](out/DE_{KITE}.md).\n', encoding="utf-8")
             return evidence.verify(answer, {}, general=True)
 
         for quote, result in (("Diese Beurteilung hält der Nachprüfung nicht stand", "passed"), ("Diese Beurteilung hält der Nachprüfung durchaus stand", "blocked"), ("Wer die Schnur hält, haftet für den Drachen", "blocked")):

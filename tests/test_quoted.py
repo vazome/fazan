@@ -57,7 +57,7 @@ class Quoted(unittest.TestCase):
         self.assertIn("BOE-A-2009-1, Artículo 29 [a newer wording starts on 2026-07-01; in force since 2009-01-01", out)
         self.assertIn("compared for order 2025-12-02", out, "right words of the wrong day have to be seen")
         line = int(out.split("law.md line ")[1].split()[0])
-        self.assertIn("un mes", (self.dir / "sources/law.md").read_text().splitlines()[line - 1])
+        self.assertIn("un mes", (self.dir / "sources/law.md").read_text(encoding="utf-8").splitlines()[line - 1])
 
     def test_one_changed_word_is_named(self) -> None:
         code, out = self.ask("puede recurrir en el plazo de tres meses desde la notificación")
@@ -82,19 +82,19 @@ class Quoted(unittest.TestCase):
 
     def test_drafts_and_answers_in_json(self) -> None:
         draft = self.dir / "draft.md"
-        draft.write_text("The law said «puede recurrir en el plazo de un mes desde la notificación» and later “en el plazo de cinco meses desde la notificación”.")
+        draft.write_text("The law said «puede recurrir en el plazo de un mes desde la notificación» and later “en el plazo de cinco meses desde la notificación”.", encoding="utf-8")
         code, out = self.ask(str(draft))
         self.assertEqual(code, EXIT_BLOCKED)
         self.assertIn("1 of 2 stand word for word", out)
         answers = self.dir / "answers.json"
-        answers.write_text(json.dumps([{"q": 1, "rule_quote": "puede recurrir en el plazo de dos meses desde la notificación", "answer": "These are my own words and no quotation at all."}]))
+        answers.write_text(json.dumps([{"q": 1, "rule_quote": "puede recurrir en el plazo de dos meses desde la notificación", "answer": "These are my own words and no quotation at all."}]), encoding="utf-8")
         code, out = self.ask(str(answers))
         self.assertEqual(code, EXIT_OK, out)
         self.assertIn("1 of 1", out)
 
     def test_a_file_changed_by_hand_is_no_evidence(self) -> None:
         file = self.dir / "sources/law.md"
-        file.write_text(file.read_text().replace("un mes", "nueve meses"))
+        file.write_text(file.read_text(encoding="utf-8").replace("un mes", "nueve meses"), encoding="utf-8")
         code, out = self.ask("puede recurrir en el plazo de nueve meses desde la notificación")
         self.assertEqual(code, EXIT_BLOCKED)
         self.assertIn("NOT READ law.md", out)
@@ -104,7 +104,7 @@ class Quoted(unittest.TestCase):
             kit.cmd_quotes(kit.argparse.Namespace(what=["x"], sources=str(self.dir / "none")))
         self.assertEqual(stop.exception.code, EXIT_NOT_FOUND)
         draft = self.dir / "draft.md"
-        draft.write_text("No quotation here.")
+        draft.write_text("No quotation here.", encoding="utf-8")
         self.assertEqual(self.ask(str(draft))[0], EXIT_BLOCKED)
 
     def test_an_accent_does_not_make_another_passage_the_nearest(self) -> None:

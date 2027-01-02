@@ -4,7 +4,7 @@ description: Internet-history and web-archive research using Wayback Machine CDX
 license: MIT
 metadata:
   source: https://github.com/vazome/fazan
-compatibility: Requires the fazan command (https://github.com/vazome/fazan#install) and internet access to the official sites. Saving a page to the Internet Archive needs its free key. On Windows, run it in WSL.
+compatibility: Requires the fazan command (https://github.com/vazome/fazan#install) and internet access to the official sites. Saving a page to the Internet Archive needs its free key. Runs on Windows, macOS and Linux.
 ---
 
 # Web Archives & Internet-History Research

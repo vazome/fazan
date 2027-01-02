@@ -24,7 +24,7 @@ class CourtCase(EsCase):
 
     def check(self, quote: str, said: str = "The court held") -> dict:
         path, source = self.out.parent / "answer.md", next(self.out.glob("*.md"))
-        path.write_text(f'{said}: "{quote}" [decision](out/{source.name}).\n')
+        path.write_text(f'{said}: "{quote}" [decision](out/{source.name}).\n', encoding="utf-8")
         return evidence.verify(path, {}, general=True)
 
     def refused(self, number: str, page: httpx.Response, code: int) -> str:
