@@ -244,9 +244,24 @@ def join_soft_hyphens(text: str) -> str:
 _NO_TEXT_LOST = re.compile(r"colou?r ?space|annotation|appearance|destination|link action|shading|pattern|image|JBIG2|CCITT|DCT|JPX|JPEG|Expected the default config", re.I)
 
 
-NO_PDFTOTEXT = "pdftotext is not installed: sudo apt install poppler-utils, or brew install poppler"
+NO_PDFTOTEXT = "pdftotext is not installed: sudo apt install poppler-utils, brew install poppler, or winget install oschwartz10612.Poppler"
 HYPHENS_LOST = "pdftotext may have dropped a hyphen at the end of a line on page(s) {}, and its place was not found: compare numbers and words with a hyphen with the PDF"
 HYPHENS_UNCHECKED = "pdftotext can drop a hyphen at the end of a line, and that could not be checked in this PDF: compare words with a hyphen with the page"
+
+
+def _poppler(*command: str, body: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
+    """Git for Windows brings a `pdftotext` of Xpdf, which knows neither these options nor a PDF from the standard input: as good as none."""
+    run = subprocess.run(command, input=body, capture_output=True, timeout=120)
+    if b"Glyph & Cog" in run.stderr and b"Poppler" not in run.stderr:
+        raise FileNotFoundError(command[0])
+    return run
+
+
+def has_pdftotext() -> bool:
+    try:
+        return bool(shutil.which("pdftotext") and _poppler("pdftotext", "-v"))
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 def pdftotext(source: str, *options: str, body: bytes | None = None) -> tuple[str, str]:
@@ -255,7 +270,7 @@ def pdftotext(source: str, *options: str, body: bytes | None = None) -> tuple[st
 
     source: a path, or "-" for body."""
     try:
-        run = subprocess.run(["pdftotext", "-enc", "UTF-8", *options, source, "-"], input=body, capture_output=True, timeout=120)
+        run = _poppler("pdftotext", "-enc", "UTF-8", *options, source, "-", body=body)
     except FileNotFoundError:
         return "", NO_PDFTOTEXT
     except subprocess.TimeoutExpired:
@@ -318,7 +333,7 @@ def scanned_pages(body: bytes) -> list[int]:
         return words < 80 and dark > 1.5 + 0.03 * words
 
     def run(*command: str) -> bytes:
-        return subprocess.run(command, input=body, capture_output=True, timeout=120).stdout
+        return _poppler(*command, body=body).stdout
 
     out = []
     try:
@@ -341,7 +356,7 @@ def scanned_pages(body: bytes) -> list[int]:
 
 def unordered(body: bytes) -> list[int]:
     """The pages of a PDF whose order of lines is not certain, when PDFium read them."""
-    return [] if shutil.which("pdftotext") else [n for n, p in enumerate(pdfium.read(body, places=True)[0], 1) if not p.ordered]
+    return [] if has_pdftotext() else [n for n, p in enumerate(pdfium.read(body, places=True)[0], 1) if not p.ordered]
 
 
 def told_scans(body: bytes, name: str) -> dict[str, list[int]]:

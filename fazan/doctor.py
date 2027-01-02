@@ -21,6 +21,7 @@ import httpx
 
 from fazan import cl, fr, stats_bea, stats_census, stats_fred, stats_national, trademark, us_lower, us_states_ny
 from fazan._http import EXIT_BLOCKED, EXIT_OK, cache_dir, certificate_fault, make_client, repo_root
+from fazan._law import has_pdftotext
 
 SITES = {"Spain": "https://www.boe.es/robots.txt", "EU": "https://publications.europa.eu/robots.txt", "UK": "https://www.legislation.gov.uk/robots.txt", "Human rights court": "https://hudoc.echr.coe.int/robots.txt"}
 ARCHIVE_KEYS = ("IA_S3_ACCESS_KEY", "IA_S3_SECRET_KEY")
@@ -188,9 +189,9 @@ def _site(name: str) -> Finding:
 
 
 def _pdf() -> Finding:
-    if shutil.which("pdftotext"):
+    if has_pdftotext():
         return "Environment", "OK", "pdftotext (PDF text extraction)", ""
-    return "Environment", "OPTIONAL", "pdftotext not found: PDFs are read without it, but more pages will ask you to compare them, and the laws of Indiana, Iowa and Maryland and some acts of Connecticut need it", "sudo apt install poppler-utils, or brew install poppler"
+    return "Environment", "OPTIONAL", "pdftotext not found: PDFs are read without it, but more pages will ask you to compare them, and the laws of Indiana, Iowa and Maryland and some acts of Connecticut need it", "sudo apt install poppler-utils, brew install poppler, or winget install oschwartz10612.Poppler"
 
 
 def _browser() -> Finding:

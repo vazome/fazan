@@ -174,7 +174,7 @@ class TestDoctor(Home):
 
     def test_with_the_claude_plugin_it_does_not_ask_for_a_second_copy_of_the_skills(self) -> None:
         def listed(answer: str) -> str:
-            with mock.patch.object(doctor.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, answer.encode())):
+            with mock.patch.object(doctor.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, answer.encode(), b"")):
                 return self.doctor(programs=("pdftotext", "agent-browser", "claude"))[1]
 
         (self.home / ".claude").mkdir()

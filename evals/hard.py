@@ -36,7 +36,7 @@ from evals import official, paired, run_models  # noqa: E402
 from evals.agent_logs import CLAUDE, CODEX, login, no_answers, used  # noqa: E402
 from fazan import quotes  # noqa: E402
 
-TODAY = os.getenv("FAZAN_EVAL_TODAY") or f"{datetime.now():%-d %B %Y}"  # the real day: an agent that finds another one on its computer loses turns over it. Set it to score sessions of an earlier day
+TODAY = os.getenv("FAZAN_EVAL_TODAY") or f"{datetime.now().day} {datetime.now():%B %Y}"  # the real day: an agent that finds another one on its computer loses turns over it. Set it to score sessions of an earlier day
 TAIL = """
 Write `answers.json` in the current folder: one JSON object
 {"fields": {"the names given in the question": "value"}, "rule_act": "official number or title of the act containing the sentence that decides this", "rule_quote": "that sentence, word for word from the official text, in the language of that text", "answer": "two to four plain sentences", "not_checked": "what you could not confirm, or empty"}"""
