@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import copy
+from dataclasses import dataclass
 from functools import lru_cache
 import json
 import re
@@ -13,7 +15,7 @@ import unicodedata
 from lxml import etree
 
 from fazan import _law
-from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, manifest_lock, safe_filename, write_artifact
+from fazan._http import EXIT_NOT_FOUND, EXIT_UPSTREAM, EXIT_USAGE, RETRIEVED_AT, cached_get, die, emit, info, manifest_lock, run_memo, safe_filename, write_artifact
 from fazan._law import FRESH_S, TOOL, _TRANSITION, _check_date8
 from fazan.act import BOE, EU_IN_BOE, EU_NUMBER
 from fazan.passages import ANNULLED, BOE_NOTE, WHOLE, heading, judgments
@@ -80,6 +82,65 @@ def _walk_boe_items(obj: Any):
     elif isinstance(obj, list):
         for v in obj:
             yield from _walk_boe_items(v)
+
+
+@dataclass(frozen=True)
+class Whole:
+    """All that BOE has on a consolidated act."""
+
+    meta: dict[str, Any]
+    links: Any  # the acts and judgments that BOE lists for it, as in the JSON of /analisis
+    index: list[dict[str, Any]]
+    root: Any  # every provision with every wording it has had
+    url: str
+    read_at: str
+
+
+def whole(boe_id: str, *, ttl_s: int = 0) -> Whole | None:
+    """The act in one request; None when BOE does not consolidate it. Its data, its later acts, its index and its text are four addresses too, and
+    an answer waits 0.3 s behind the last one: a comparison with seven amending acts asked 25 times, and nearly all its time was that wait."""
+    return run_memo(("boe whole", boe_id, bool(ttl_s)), lambda: _whole(boe_id, ttl_s))
+
+
+def _whole(boe_id: str, ttl_s: int) -> Whole | None:
+    path = f"/legislacion-consolidada/id/{boe_id}"
+    body, url, read_at = _boe_get(path, "application/xml", ttl_s=ttl_s, allow_404=True)
+    if body is None:
+        return None
+    parts = {etree.QName(part).localname: part for part in _boe_xml(body).xpath("/*/*[local-name()='data']/*")}
+    if {"metadatos", "analisis", "texto"} <= parts.keys() and (meta := _as_json(parts["metadatos"]) or {}).get("identificador") == boe_id:
+        return _made(meta, _as_json(parts["analisis"]), copy.deepcopy(parts["texto"]), url, read_at)  # alone, or "//version" finds those of the ELI data too
+    # Not the layout of January 2027: each part has an address of its own.
+    data, _, _ = _boe_json(f"{path}/metadatos", ttl_s=ttl_s, allow_404=True)
+    text, url, read_at = _boe_get(f"{path}/texto", "application/xml", ttl_s=ttl_s, allow_404=True)
+    if data is None or text is None:
+        return None
+    links, _, _ = _boe_json(f"{path}/analisis", ttl_s=FRESH_S, allow_404=True)
+    first = lambda found: found[0] if isinstance(found, list) and found else found  # noqa: E731
+    return _made(first(data.get("data")) or {}, first((links or {}).get("data")), _boe_xml(text), url, read_at)
+
+
+def _made(meta: dict[str, Any], links: Any, root: Any, url: str, read_at: str) -> Whole:
+    return Whole(meta, links, [{"id": b.get("id") or "", "titulo": b.get("titulo") or ""} for b in root.iter("{*}bloque")], root, url, read_at)
+
+
+def _boe_xml(body: bytes) -> Any:
+    try:
+        return etree.fromstring(body)
+    except etree.XMLSyntaxError as exc:
+        die(f"BOE did not return valid XML: {exc}", EXIT_UPSTREAM, tool=TOOL)
+
+
+def _as_json(part: Any) -> Any:
+    """What the JSON of BOE has for an element of its XML: <rango codigo="1320">Ley</rango> is {"codigo": "1320", "texto": "Ley"}."""
+    children = [child for child in part if isinstance(child.tag, str)]
+    if not children:
+        text = (part.text or "").strip()
+        return {"codigo": part.get("codigo"), "texto": text} if part.get("codigo") else text or None
+    told: dict[str, list[Any]] = {}
+    for child in children:
+        told.setdefault(etree.QName(child).localname, []).append(_as_json(child))
+    return {name: found[0] if len(found) == 1 else found for name, found in told.items()}
 
 
 def _boe_field_text(val: Any) -> Any:
@@ -706,17 +767,15 @@ def _write_boe_consolidated_artifact(
     meta: dict[str, Any],
     *,
     as_of: str | None,
-    block_id: str | None,
+    block_id: str,
 ) -> None:
-    path = f"/legislacion-consolidada/id/{a.id}/texto"
-    if block_id:
-        path += f"/bloque/{block_id}"
-    xml_bytes, final_url, retrieved_at = _boe_get(path, "application/xml", ttl_s=0, allow_404=bool(block_id))
+    path = f"/legislacion-consolidada/id/{a.id}/texto/bloque/{block_id}"
+    xml_bytes, final_url, retrieved_at = _boe_get(path, "application/xml", ttl_s=0, allow_404=True)
     if xml_bytes is None:
         hint_s = ""
         try:
             idx_blocks = _boe_index_blocks(a.id, ttl_s=FRESH_S)
-            norm_b = _normalize_boe_title(block_id or "")
+            norm_b = _normalize_boe_title(block_id)
             hints = [
                 f"{b.get('id')} ({b.get('titulo')})"
                 for b in idx_blocks
@@ -732,7 +791,7 @@ def _write_boe_consolidated_artifact(
 
     ends = bool(meta.get("fecha_derogacion") or meta.get("vigencia_agotada") == "S")
     act_xml = xml_bytes
-    if block_id and (ends or b"fecha_caducidad=\"" in xml_bytes):
+    if ends or b"fecha_caducidad=\"" in xml_bytes:
         act_xml = _boe_get(f"/legislacion-consolidada/id/{a.id}/texto", "application/xml", ttl_s=FRESH_S)[0] or xml_bytes
     try:
         act_root = etree.fromstring(act_xml)
@@ -845,9 +904,11 @@ def cmd_boe_text(a: argparse.Namespace) -> None:
         die(f"{a.id} {EU_NUMBER}", EXIT_USAGE, tool=TOOL)
     if not re.fullmatch(BOE, a.id):
         die(f"{a.id!r} is not a BOE identifier such as BOE-A-2000-323", EXIT_USAGE, tool=TOOL)
-    meta_j, _, _ = _boe_json(f"/legislacion-consolidada/id/{a.id}/metadatos", ttl_s=0, allow_404=True)
+    provisions = bool(a.block or a.article)
+    act = None if provisions else whole(a.id)
+    meta_j = _boe_json(f"/legislacion-consolidada/id/{a.id}/metadatos", ttl_s=0, allow_404=True)[0] if provisions else None
 
-    if meta_j is None:
+    if act is None and meta_j is None:
         unsupported = [
             flag
             for flag, present in (
@@ -934,7 +995,7 @@ def cmd_boe_text(a: argparse.Namespace) -> None:
         )
         return
 
-    raw_meta = meta_j.get("data") or {}
+    raw_meta = act.meta if act else (meta_j or {}).get("data") or {}
     meta = raw_meta[0] if (isinstance(raw_meta, list) and raw_meta and isinstance(raw_meta[0], dict)) else (raw_meta if isinstance(raw_meta, dict) else {})
     estado = _boe_field_text(meta.get("estado_consolidacion")) or ""
     if estado and estado != "Finalizado":
@@ -952,7 +1013,9 @@ def cmd_boe_text(a: argparse.Namespace) -> None:
             _write_boe_consolidated_artifact(a, meta, as_of=as_of, block_id=str(blk["id"]))
         return
 
-    for block in wanted or [None]:
+    if act:
+        save_wording(a, meta, etree.tostring(act.root), act.root, act.url, act.read_at, as_of=as_of, block_id=None)
+    for block in wanted:
         _write_boe_consolidated_artifact(a, meta, as_of=as_of, block_id=block)
 
 

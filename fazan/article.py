@@ -112,10 +112,10 @@ def _eu_names(text: str) -> list[Named]:
 def names(place: str, act: str, command: list[str], run: Run) -> list[Named]:
     """Every provision of the act of this command without --article. [] when the pages that were fetched already do not hold it."""
     if place == "boe":
-        from fazan.boe import _boe_index_blocks
+        from fazan import boe
 
         titles: list[str] = []
-        _http.call_command([], lambda: titles.extend(str(b.get("titulo") or b.get("id") or "") for b in _boe_index_blocks(act, ttl_s=_law.FRESH_S)))
+        _http.call_command([], lambda: titles.extend(str(b.get("titulo") or b.get("id") or "") for b in getattr(boe.whole(act, ttl_s=_law.FRESH_S), "index", [])))
         return [Named(t, "", bool(_ON_TIME.search(t))) for t in titles]
     if place == "uk":
         from fazan.uk import contents

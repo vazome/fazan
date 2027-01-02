@@ -59,7 +59,6 @@ class Case(unittest.TestCase):
         meta = {"titulo": "Ley de prueba", "fecha_vigencia": "20100101", "vigencia_agotada": "N"}
         for target, value in (
             ("fazan.boe._boe_get", _boe_get),
-            ("fazan.boe_applicable._boe_meta", lambda *_, **__: meta),
             ("fazan.boe._boe_json", lambda *_, **__: ({"data": [{**meta, "referencias": {"posteriores": None}}]}, "u", NOW)),
             ("fazan.boe._boe_index_blocks", lambda *_, **__: [{"id": "a5", "titulo": "Artículo 5"}, {"id": "a6", "titulo": "Artículo 6"}]),
             ("fazan._law._today8", lambda: "20261222"),
@@ -793,7 +792,7 @@ class TestEvidence(Case):
 
     def test_every_gap_of_the_comparison_is_addressed(self) -> None:
         judgment = boe_applicable._Ref("BOE-A-2025-7", "SE DECLARA", "la nulidad del art. 5", True)
-        with mock.patch("fazan.boe_applicable._boe_later", side_effect=lambda act: boe_applicable._Later([judgment] if act == "BOE-A-2010-1" else [], True)):
+        with mock.patch("fazan.boe_applicable._boe_later", side_effect=lambda act, *_: boe_applicable._Later([judgment] if act == "BOE-A-2010-1" else [], True)):
             name = Path(self.run_law("boe", "applicable", "BOE-A-2010-1", "--article", "5", "--event", "filed=2023-05-01")["path"]).name
         gap = applicable.gap_id(stored.load_manifest(self.dir)[name]["gaps"][0])
         self.assertIn(gap, (self.dir / name).read_text(encoding="utf-8"))

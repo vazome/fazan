@@ -31,6 +31,17 @@ def _act(number: str, *articles: tuple[str, str, list[tuple[str, str, str]]]) ->
     ) + "</texto>").encode()
 
 
+def _whole(number: str, later: list[tuple[str, str, str]] | None, act: bytes) -> bytes:
+    """All that BOE has on a consolidated act, in one answer. later: what it lists as (id, label, words); None: it gives no list."""
+    rows = "".join(f'<posterior><id_norma>{i}</id_norma><relacion codigo="0">{label}</relacion><texto>{words}</texto></posterior>' for i, label, words in later or [])
+    listed = "" if later is None else f"<referencias><posteriores>{rows}</posteriores></referencias>"
+    return (
+        f"<response><status><code>200</code></status><data><metadatos><identificador>{number}</identificador><titulo>Ley de prueba</titulo><fecha_publicacion>20100101</fecha_publicacion>"
+        '<fecha_vigencia>20100101</fecha_vigencia><vigencia_agotada>N</vigencia_agotada><estado_consolidacion codigo="3">Finalizado</estado_consolidacion></metadatos>'
+        f"<analisis>{listed}</analisis><metadata-eli><version>x</version></metadata-eli>"
+    ).encode() + act + b"</data></response>"
+
+
 class Sites(unittest.TestCase):
     """The sites are invented and answer over HTTP, so that these tests hold wherever the code of a source lies."""
 
@@ -74,11 +85,7 @@ class Sites(unittest.TestCase):
 
     def boe(self, number: str, later: list[tuple[str, str, str]] | None, act: bytes) -> None:
         """A consolidated act. later: what BOE lists as (id, label, words); None: BOE gives no list."""
-        rows = [{"id_norma": i, "relacion": {"texto": label}, "texto": words} for i, label, words in later or []]
-        meta = {"titulo": "Ley de prueba", "fecha_publicacion": "20100101", "fecha_vigencia": "20100101", "vigencia_agotada": "N", "estado_consolidacion": {"texto": "Finalizado"}}
-        for part, data in (("metadatos", [meta]), ("texto/indice", [{"id": "a5", "titulo": "Artículo 5"}, {"id": "a6", "titulo": "Artículo 6"}]), ("analisis", [{"referencias": None if later is None else {"posteriores": [{"posterior": rows}]}}])):
-            self.pages[f"{API}{number}/{part}"] = json.dumps({"status": {"code": "200"}, "data": data}).encode()
-        self.pages[f"{API}{number}/texto"] = act
+        self.pages[f"{API}{number}"] = _whole(number, later, act)
 
 
 class Decisions(Sites):
@@ -242,13 +249,13 @@ class Results(Sites):
             code, _, err = self.run_kit("search", "ley")
         self.assertEqual(code, _http.EXIT_INTERNAL)
         self.assertIn("TypeError: a slip", err)
-        self.pages[f"{API}BOE-A-2010-1/texto"] = b"<broken><xml"
+        self.pages[f"{API}BOE-A-2010-1"] = b"<broken><xml"
         code, out, _ = self.run_kit(*compare)
         self.assertEqual(code, _http.EXIT_UPSTREAM)
-        self.assertIn("XML that cannot be read", out)
+        self.assertIn("BOE did not return valid XML", out)
 
     def test_what_went_wrong_in_a_comparison_that_worked_is_told_once(self) -> None:
-        self.down, self.busy = ("BOE-A-2023-9/texto",), [f"{API}BOE-A-2010-1/texto"]  # a wait is no warning
+        self.down, self.busy = ("BOE-A-2023-9",), [f"{API}BOE-A-2010-1"]  # a wait is no warning
         code, out, _ = self.run_kit("compare", "--case", self.case, "BOE-A-2010-1", "5", "6")
         self.assertEqual((code, out.count("the transitional rules of BOE-A-2023-9 could not be read")), (0, 2))  # the open point, for each article
         [told] = [line for line in out.splitlines() if line.startswith("LOOK AT THIS")]
@@ -268,12 +275,32 @@ class Results(Sites):
         self.assertEqual((call.code, call.error, len(call.said)), (_http.EXIT_NOT_FOUND, "[tool] ERROR: the act was not found", 2))
 
     def test_a_recheck_never_reads_a_stored_answer(self) -> None:
-        args = ["boe", "applicable", "BOE-A-2010-1", "--article", "6", "--event", "filed=2025-05-01"]
+        args = ["boe", "applicable", "BOE-A-2010-1", "--article", "5", "--event", "filed=2023-05-01"]
+        rule = ("dt", "Disposición transitoria única", [("20240101", "BOE-A-2023-9", "Los plazos en curso siguen la ley anterior.")])
+        none = ("a1", "Artículo 1", [("20240101", "BOE-A-2023-9", "Se modifica el artículo 5.")])
         with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": f"{self.dir}{self.runs}"}):
-            for no_cache, later, gaps in ((False, [], 0), (False, [CHALLENGE], 0), (True, [CHALLENGE], 1)):
+            # Of the act itself nothing stored is read; an act that changed it may come from the store for some minutes, but not in a recheck.
+            for no_cache, later, article, found in (
+                (False, [], rule, (0, 1)),
+                (False, [CHALLENGE], none, (1, 1)),
+                (True, [CHALLENGE], none, (1, 0)),
+            ):
                 self.boe("BOE-A-2010-1", later, self.ACT)
+                self.boe("BOE-A-2023-9", [], _act("BOE-A-2023-9", article))
                 [record] = law.run(args, out=self.dir, no_cache=no_cache).records
-                self.assertEqual(len(record["gaps"]), gaps, (no_cache, later))
+                self.assertEqual((sum("court ruling" in gap for gap in record["gaps"]), record["rules_found"]), found, (no_cache, later, record["gaps"]))
+
+    def test_an_act_in_another_layout_is_read_part_by_part(self) -> None:
+        """If BOE changes what one answer holds, the four older addresses still serve."""
+        args = ["boe", "applicable", "BOE-A-2010-1", "--article", "5", "--event", "filed=2023-05-01"]
+        new = self.run_law(*args)
+        meta = {"identificador": "BOE-A-2010-1", "titulo": "Ley de prueba", "fecha_publicacion": "20100101", "fecha_vigencia": "20100101", "vigencia_agotada": "N", "estado_consolidacion": {"codigo": "3", "texto": "Finalizado"}}
+        for part, data in (("metadatos", [meta]), ("analisis", [{"referencias": {"posteriores": None}}])):
+            self.pages[f"{API}BOE-A-2010-1/{part}"] = json.dumps({"status": {"code": "200"}, "data": data}).encode()
+        self.pages[f"{API}BOE-A-2010-1/texto"], self.pages[f"{API}BOE-A-2010-1"] = self.ACT, b"<response><data><ley/></data></response>"
+        old = self.run_law(*args)
+        told = lambda r: (r["decision"], r["rules_found"], r["gaps"], r["sha256"])  # noqa: E731
+        self.assertEqual(told(old), told(new))
 
     def test_a_recheck_tells_an_error_in_fazan_from_a_site_that_failed(self) -> None:
         self.assertEqual(self.run_kit("compare", "--case", self.case, "BOE-A-2010-1", "5")[0], 0)

@@ -79,12 +79,6 @@ def _boe_rules_diario(boe_id: str, names: re.Pattern[str] | None) -> tuple[str, 
     return meta["titulo"], _with_start(rules, meta), listed
 
 
-def _boe_root(boe_id: str) -> Any | None:
-    """The consolidated text of an act with every wording it has had; None when BOE does not consolidate it."""
-    xml, _, _ = boe._boe_get(f"/legislacion-consolidada/id/{boe_id}/texto", "application/xml", ttl_s=_law.FRESH_S, allow_404=True)
-    return None if xml is None else etree.fromstring(xml)
-
-
 def _boe_rule_blocks(root: Any, days: Iterable[str], names: re.Pattern[str] | None, compared: set[str] = frozenset()) -> tuple[list[tuple[str, str]], list[str]]:
     """((block id, text) of each rule, as it stands today and as it stood on each of the days; the provisions that are only listed)."""
     versions = boe._boe_versions(root)
@@ -115,17 +109,11 @@ def _boe_rule_blocks(root: Any, days: Iterable[str], names: re.Pattern[str] | No
 
 def boe_rules(boe_id: str, days: Iterable[str], names: re.Pattern[str] | None) -> tuple[str, list[tuple[str, str]], list[str], Any | None]:
     """(title, rules by block id, the provisions that are only listed, the act), from its consolidated or original text."""
-    root = _boe_root(boe_id)
-    if root is None:
+    act = boe.whole(boe_id, ttl_s=_law.FRESH_S)
+    if act is None:
         title, passages, listed = _boe_rules_diario(boe_id, names)
         return title, [("", text) for text in passages], listed, None
-    return _boe_meta(boe_id, ttl_s=_law.FRESH_S).get("titulo") or boe_id, *_boe_rule_blocks(root, days, names), root
-
-
-def _boe_meta(boe_id: str, ttl_s: int = 0) -> dict[str, Any]:
-    j, _, _ = boe._boe_json(f"/legislacion-consolidada/id/{boe_id}/metadatos", ttl_s=ttl_s)
-    data = (j or {}).get("data") or {}
-    return data[0] if isinstance(data, list) else data
+    return act.meta.get("titulo") or boe_id, *_boe_rule_blocks(act.root, days, names), act.root
 
 
 # BOE's labels for later references. 150 consolidated acts (1,883 references) used 23 of them; courts: 470, 530, 552, 693, 694.
@@ -177,18 +165,15 @@ class _Later:
     complete: bool  # False: BOE gave no list, or a row without its document, label or description
 
 
-def _boe_later(boe_id: str) -> _Later:
+def _boe_later(boe_id: str, act: boe.Whole | None = None) -> _Later:
     """Every later act, judgment and challenge BOE lists for an act. What a broken row still says is kept."""
-    j, _, _ = boe._boe_json(f"/legislacion-consolidada/id/{boe_id}/analisis", ttl_s=_law.FRESH_S, allow_404=True)
-    if j is None:
+    if (act := act or boe.whole(boe_id, ttl_s=_law.FRESH_S)) is None:
         status, xml, _, _ = cached_get(
             boe.BOE_DIARIO_XML, params={"id": boe_id}, headers={"Accept": "application/xml"}, ttl_s=_law.FRESH_S, min_interval_s=0.3, tool=_law.TOOL
         )
         rows = boe._extract_boe_diario_analisis(xml, boe_id)["referencias"]["posteriores"] if status == 200 else None
         return _later_refs(rows)
-    data = j.get("data")
-    data = data[0] if isinstance(data, list) and data else data
-    found = data.get("referencias") if isinstance(data, dict) else None
+    found = act.links.get("referencias") if isinstance(act.links, dict) else None
     if not isinstance(found, dict):  # without later references BOE writes "posteriores": null, or leaves it out
         return _Later([], False)
     rows: list[Any] = []
@@ -501,28 +486,18 @@ def _start_of(root: Any) -> Any | None:
 
 def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
     first, last = min(days.values()), max(days.values())
-    meta_j, _, _ = boe._boe_json(f"/legislacion-consolidada/id/{a.id}/metadatos", ttl_s=0, allow_404=True)
-    if meta_j is None:
+    act = boe.whole(a.id)
+    if act is None:
         return _as_published(a, days)
     if a.block and a.article:
         die("Specify either --block or --article, not both", EXIT_USAGE, tool=_law.TOOL)
-    raw_meta = meta_j.get("data") or {}
-    meta = raw_meta[0] if isinstance(raw_meta, list) else raw_meta
-    with ThreadPoolExecutor(3) as pool:
-        f_xml = pool.submit(with_ctx(boe._boe_get), f"/legislacion-consolidada/id/{a.id}/texto", "application/xml", ttl_s=0)
-        f_idx = pool.submit(with_ctx(boe._boe_index_blocks), a.id, ttl_s=_law.FRESH_S) if a.article else None
-        f_later = pool.submit(with_ctx(_boe_later), a.id)
-        xml, url, _ = f_xml.result()
-        idx_blocks = f_idx.result() if f_idx is not None else None
-        later = f_later.result()
-    xml_key = ("boe_xml", len(xml or b""), hashlib.sha256(xml or b"").digest())
-    root, versions, by_id, note = run_memo(
-        xml_key,
+    meta, root, url, later = act.meta, act.root, act.url, _boe_later(a.id, act)
+    versions, by_id, note = run_memo(
+        ("boe wordings", a.id),
         lambda: (
-            (r := etree.fromstring(xml or b"<x/>")),
-            boe._boe_versions(r),
-            {b.get("id"): b for b in r.xpath("//*[local-name()='bloque']")},
-            " ".join("".join(op[0].itertext()).split()) if (op := r.xpath("//*[local-name()='bloque'][@tipo='nota_inicial']")) else "",
+            boe._boe_versions(root),
+            {b.get("id"): b for b in root.xpath("//*[local-name()='bloque']")},
+            " ".join("".join(op[0].itertext()).split()) if (op := root.xpath("//*[local-name()='bloque'][@tipo='nota_inicial']")) else "",
         ),
     )
     article = a.block or a.article
@@ -538,7 +513,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
             die(f"{a.id} has no block {a.block!r}", EXIT_NOT_FOUND, tool=_law.TOOL)
         chosen = [{"id": a.block, "titulo": blk_node.get("titulo") or a.block}]
     else:
-        chosen = boe._resolve_boe_articles(idx_blocks or [], a.article, a.id)
+        chosen = boe._resolve_boe_articles(act.index, a.article, a.id)
 
     body: list[str] = []
     gaps: dict[str, bool] = {}
