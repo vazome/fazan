@@ -38,7 +38,7 @@ def _whole(number: str, later: list[tuple[str, str, str]] | None, act: bytes) ->
     return (
         f"<response><status><code>200</code></status><data><metadatos><identificador>{number}</identificador><titulo>Ley de prueba</titulo><fecha_publicacion>20100101</fecha_publicacion>"
         '<fecha_vigencia>20100101</fecha_vigencia><vigencia_agotada>N</vigencia_agotada><estado_consolidacion codigo="3">Finalizado</estado_consolidacion></metadatos>'
-        f"<analisis>{listed}</analisis><metadata-eli/>"
+        f"<analisis>{listed}</analisis><metadata-eli><version>x</version></metadata-eli>"
     ).encode() + act + b"</data></response>"
 
 
@@ -295,7 +295,7 @@ class Results(Sites):
         args = ["boe", "applicable", "BOE-A-2010-1", "--article", "5", "--event", "filed=2023-05-01"]
         new = self.run_law(*args)
         meta = {"identificador": "BOE-A-2010-1", "titulo": "Ley de prueba", "fecha_publicacion": "20100101", "fecha_vigencia": "20100101", "vigencia_agotada": "N", "estado_consolidacion": {"codigo": "3", "texto": "Finalizado"}}
-        for part, data in (("metadatos", [meta]), ("texto/indice", [{"bloque": [{"id": "a5", "titulo": "Artículo 5"}, {"id": "a6", "titulo": "Artículo 6"}]}]), ("analisis", [{"referencias": {"posteriores": None}}])):
+        for part, data in (("metadatos", [meta]), ("analisis", [{"referencias": {"posteriores": None}}])):
             self.pages[f"{API}BOE-A-2010-1/{part}"] = json.dumps({"status": {"code": "200"}, "data": data}).encode()
         self.pages[f"{API}BOE-A-2010-1/texto"], self.pages[f"{API}BOE-A-2010-1"] = self.ACT, b"<response><data><ley/></data></response>"
         old = self.run_law(*args)

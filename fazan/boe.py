@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import copy
 from dataclasses import dataclass
 from functools import lru_cache
 import json
@@ -98,7 +99,7 @@ class Whole:
 def whole(boe_id: str, *, ttl_s: int = 0) -> Whole | None:
     """The act in one request; None when BOE does not consolidate it. Its data, its later acts, its index and its text are four addresses too, and
     an answer waits 0.3 s behind the last one: a comparison with seven amending acts asked 25 times, and nearly all its time was that wait."""
-    return run_memo(("boe whole", boe_id), lambda: _whole(boe_id, ttl_s))
+    return run_memo(("boe whole", boe_id, bool(ttl_s)), lambda: _whole(boe_id, ttl_s))
 
 
 def _whole(boe_id: str, ttl_s: int) -> Whole | None:
@@ -108,8 +109,7 @@ def _whole(boe_id: str, ttl_s: int) -> Whole | None:
         return None
     parts = {etree.QName(part).localname: part for part in _boe_xml(body).xpath("/*/*[local-name()='data']/*")}
     if {"metadatos", "analisis", "texto"} <= parts.keys() and (meta := _as_json(parts["metadatos"]) or {}).get("identificador") == boe_id:
-        index = [{"id": b.get("id") or "", "titulo": b.get("titulo") or "", "fecha_actualizacion": b.get("fecha_actualizacion")} for b in parts["texto"].iterchildren("{*}bloque")]
-        return Whole(meta, _as_json(parts["analisis"]), index, parts["texto"], url, read_at)
+        return _made(meta, _as_json(parts["analisis"]), copy.deepcopy(parts["texto"]), url, read_at)  # alone, or "//version" finds those of the ELI data too
     # Not the layout of January 2027: each part has an address of its own.
     data, _, _ = _boe_json(f"{path}/metadatos", ttl_s=ttl_s, allow_404=True)
     text, url, read_at = _boe_get(f"{path}/texto", "application/xml", ttl_s=ttl_s, allow_404=True)
@@ -117,7 +117,11 @@ def _whole(boe_id: str, ttl_s: int) -> Whole | None:
         return None
     links, _, _ = _boe_json(f"{path}/analisis", ttl_s=FRESH_S, allow_404=True)
     first = lambda found: found[0] if isinstance(found, list) and found else found  # noqa: E731
-    return Whole(first(data.get("data")) or {}, first((links or {}).get("data")), _boe_index_blocks(boe_id, ttl_s=FRESH_S), _boe_xml(text), url, read_at)
+    return _made(first(data.get("data")) or {}, first((links or {}).get("data")), _boe_xml(text), url, read_at)
+
+
+def _made(meta: dict[str, Any], links: Any, root: Any, url: str, read_at: str) -> Whole:
+    return Whole(meta, links, [{"id": b.get("id") or "", "titulo": b.get("titulo") or ""} for b in root.iter("{*}bloque")], root, url, read_at)
 
 
 def _boe_xml(body: bytes) -> Any:

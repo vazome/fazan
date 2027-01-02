@@ -278,6 +278,15 @@ class TestBoeInForce(unittest.TestCase):
                 err = self._run_text(meta, block=None, **asked)[2]
             self.assertEqual("change later, and a day that they set can move with them: Disposición final séptima (2020-08-05). Read" in err, told, err)
 
+    def test_the_act_stands_alone_in_its_answer_and_is_asked_for_anew(self) -> None:
+        """The answer of the BOE holds ELI data with elements called `version` too, and an act read from the store must not stand for a new one."""
+        act = b"<response><data><metadatos><identificador>BOE-A-2020-1</identificador></metadatos><analisis/><metadata-eli><version>x</version></metadata-eli><texto><bloque id='a1' titulo='Art 1'><version fecha_vigencia='20200101' fecha_publicacion='20191201'><p>Uno.</p></version></bloque></texto></data></response>"
+        asked = []
+        with mock.patch.object(boe, "_boe_get", lambda path, _, ttl_s=0, **__: asked.append(ttl_s) or (act, "u", "t")), _http.run_cache():
+            stored, fresh, again = boe.whole("BOE-A-2020-1", ttl_s=900), boe.whole("BOE-A-2020-1"), boe.whole("BOE-A-2020-1")
+        self.assertEqual((asked, fresh is again, fresh is stored), ([900, 0], True, False))
+        self.assertEqual((len(fresh.root.xpath("//*[local-name()='version']")), boe._boe_versions(fresh.root), fresh.index), (1, boe._boe_versions(stored.root), [{"id": "a1", "titulo": "Art 1"}]))
+
     def test_every_block_asked_for_is_saved(self) -> None:
         def saved(*typed: str) -> list[str]:
             a = law.build_parser().parse_args(["boe", "text", "BOE-A-1992-26318", *typed])
