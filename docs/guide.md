@@ -200,7 +200,7 @@ Two lines are there because a right quotation can still mislead:
 - `It decided:` stands below a judgment of the Spanish Constitutional Court, the EU courts or Strasbourg, with the ruling in the court's own words. A letter can cite a real judgment for the opposite.
 - `Elsewhere in this article:` and `Artículo 34 names this one:` show a sentence that takes something back from the rule cited: "No obstante", "no se aplicará", "podrán pactar". Most do not concern your case. Read them before you build on the quotation.
 
-It finds Spanish and EU citations best. Of other countries it knows the usual forms of Germany, France, Italy, the UK and the US, and fewer names. Name a law that it missed with its number, `--act "the Housing Act=ukpga/1988/50"`. Whether a rule fits the facts, and which rule the letter forgot, is not checked.
+It finds Spanish and EU citations best. Of other countries it knows the usual forms of Germany, France, Italy, the UK and the US, and fewer names. A letter can quote a law and not say which article. For Spanish and EU law Fazan then looks for the words in the whole law, and says which article it is and until what day it said so. Name a law that it missed with its number, `--act "the Housing Act=ukpga/1988/50"`. Whether a rule fits the facts, and which rule the letter forgot, is not checked.
 
 To keep a checked answer with links instead, make a case (`fazan new`), write the findings in `answer.md` and run `fazan check`.
 

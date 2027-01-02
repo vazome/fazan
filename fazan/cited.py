@@ -123,6 +123,11 @@ def celex(kind: str, first: str, second: str) -> str:
     return f"3{year}{kind}{number:04d}"
 
 
+def _full_year(name: str) -> str:
+    """"Ley 29/1994" for "Ley 29/94"."""
+    return re.sub(r"(\d/)(\d\d)(?!\d)", lambda m: f"{m[1]}{'19' if int(m[2]) > 50 else '20'}{m[2]}", name)
+
+
 def acts(text: str, known: dict[str, str] | None = None) -> list[Act]:
     """Every law that the text names, in order. known: names the reader explained -> number of the act."""
     found: list[Act] = []
@@ -140,7 +145,9 @@ def acts(text: str, known: dict[str, str] | None = None) -> list[Act]:
             add(Act(m.start(), m.end(), m[0], celex(_EU_KIND[plain(m["kind"])[:2]], m["first"], m["second"])))
     for m in _SPANISH.finditer(text):
         kind = _SPELLED.get(re.sub(r"[. -]", "", m["kind"]).upper(), m["kind"])
-        add(Act(m.start(), m.end(), m[0], "", f"{kind} {m['number']}"))
+        called = plain(_full_year(f"{kind} {m['number']}"))
+        said = next((to for name, to in (known or {}).items() if re.match(rf"{re.escape(called)}(?!\d)", plain(_full_year(name)))), "")  # two regions count a law each of this number
+        add(Act(m.start(), m.end(), m[0], said, "" if said else f"{kind} {m['number']}"))
     names = {**short_names(), **(known or {})}
     for act in sorted(found, key=lambda a: a.start):  # what the text itself calls a law, for the rest of the text
         stop = _ENDS.search(text, act.end)
