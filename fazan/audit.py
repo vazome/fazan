@@ -46,11 +46,16 @@ class Wording:
     later: str = ""  # the last day from which a part of it has effect, when that is after the day it begins
     earlier: str = ""  # the first day from which a part of it had effect, when that is before the day it begins
     undated: bool = False  # the BOE gives no day from which it is the law: `begins` is the day it was published
-    court: tuple[str, ...] = ()  # the BOE's notes on judgments about it: the words that a court annulled stay in the text
+    notes: tuple[str, ...] = ()  # of the BOE's editors, below the text
 
     @property
     def text(self) -> str:
         return "\n".join(self.lines)
+
+    @property
+    def court(self) -> list[str]:
+        """The notes on judgments about it: the words that a court annulled stay in the text."""
+        return [note for note in self.notes if passages.judgments(note)]
 
     def over(self, day: str) -> bool:
         """Whether the article was no law on a day. The mark stands on every wording of a provision that was removed, with the day of the removal."""
@@ -288,7 +293,7 @@ def _spain(act: str, out: Path, run: Run) -> Law:
         by, gone, later, earlier = _marks(p)
         begins = p.begins or next((m.rpartition("published ")[2] for m in p.marks if m.startswith("no effective date")), "")
         words = [line for line in lines[p.start + 1 : p.end] if line.strip() and not passages.is_note(line)]
-        law.articles.setdefault(f"{p.provision}\t{name}", []).append(Wording(words, f"{path.name} line {above + p.start + 1}", begins, by, (), gone, later, earlier, not p.begins and bool(begins), tuple(dict.fromkeys(p.court_notes.values()))))
+        law.articles.setdefault(f"{p.provision}\t{name}", []).append(Wording(words, f"{path.name} line {above + p.start + 1}", begins, by, (), gone, later, earlier, not p.begins and bool(begins), tuple(dict.fromkeys(note.removeprefix(passages.BOE_NOTE) for note in p.notes))))
     return law
 
 
@@ -715,17 +720,19 @@ _PARTS = re.compile(r"\bapartados?\s+(\d{1,2}(?:\.?[ºª°])?(?:(?:\s*,\s*|\s+(?
 
 
 def _judged(w: Wording, paragraphs: set[str]) -> list[str]:
-    """The notes on judgments about a wording, without those that name only other paragraphs."""
-    out = []
+    """The notes on judgments about a wording, without those that name only other paragraphs. "Este artículo, salvo el apartado 4" names them all.
+    The BOE often tells the same twice, below the paragraph and below the article: the first one is enough."""
+    told: dict[tuple[frozenset[str], frozenset[str]], str] = {}
     for note in w.court:
         named: set[str] = set()
-        for part in _PARTS.finditer(note):
-            for span in re.split(r"\s*,\s*|\s+[ye]\s+", part[1]):
-                ends = [int(n) for n in re.findall(r"\d+", span)]
-                named |= {str(n) for n in range(ends[0], ends[-1] + 1)}
+        if not re.search(r"\b(?:salvo|excep\w+|(?:este|del|el|al) (?:art[íi]culo|art\.|precepto)(?! \d))", note, re.I):
+            for part in _PARTS.finditer(note):
+                for span in re.split(r"\s*,\s*|\s+[ye]\s+", part[1]):
+                    ends = [int(n) for n in re.findall(r"\d+", span)]
+                    named |= {str(n) for n in range(ends[0], ends[-1] + 1)}
         if not (paragraphs and named) or paragraphs & named:
-            out.append(note)
-    return out
+            told.setdefault((frozenset(passages.judgments(note)), frozenset(paragraphs & named)), note)
+    return list(told.values())
 
 
 def _with_court(found: Finding, item: _Item, law: Law, days: dict[str, str]) -> Finding:

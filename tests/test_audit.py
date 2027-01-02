@@ -154,9 +154,15 @@ Artículo 7. Barcos.
         wrong = self.one("Según el artículo 7 LAU, «El barco sin permiso de la autoridad pagará una multa grande».")
         self.assertEqual((wrong.kind, "Sentencia del TC 9/2020" in "".join(wrong.more)), ("wrong", True))
 
+    def test_two_notes_on_the_same_judgment_are_both_read(self) -> None:
+        """The first one named paragraph 1, and the one on paragraph 2 was left out."""
+        notes = tuple(f"Téngase en cuenta que el apartado {n} no es inconstitucional si se interpreta como dice la Sentencia del TC 13/2021, de 28 de enero. Ref. BOE-A-2021-13" for n in (1, 2))
+        self.assertEqual(audit._judged(audit.Wording(["x"], "x", notes=notes), {"2"}), [notes[1]])
+
     def test_which_paragraphs_a_note_on_a_judgment_names(self) -> None:
-        for said, named in {"el inciso «y otros» del apartado 2": "2", "los apartados 1, 3 y 5": "135", "los apartados 2 a 4": "234", "el apartado 1.b)": "1", "el párrafo tercero": "123456", "el precepto": "123456"}.items():
-            w = audit.Wording(["x"], "x", court=(f"Se declara inconstitucional y nulo {said}, por Sentencia del TC 9/2020.",))
+        for said, named in {"el inciso «y otros» del apartado 2": "2", "los apartados 1, 3 y 5": "135", "los apartados 2 a 4": "234", "el apartado 1.b)": "1", "el párrafo tercero": "123456", "el precepto": "123456",
+                            "este artículo, salvo los párrafos segundo y tercero del apartado 4": "123456", "el apartado 2 del artículo 5": "2"}.items():
+            w = audit.Wording(["x"], "x", notes=(f"Se declara inconstitucional y nulo {said}, por Sentencia del TC 9/2020.", "Se modifica el apartado 6 por la Ley 3/2001. Ref. BOE-A-2001-3"))
             self.assertEqual("".join(n for n in "123456" if audit._judged(w, {n})), named, said)
             self.assertTrue(audit._judged(w, set()), "the paragraph of the quotation is not known")
 
