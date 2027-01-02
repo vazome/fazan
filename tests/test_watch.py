@@ -278,6 +278,17 @@ class Spain(WatchCase):
         self.assertEqual(self.one(self.first(), fecha_derogacion="20310101"), "THE WHOLE ACT IS REPEALED already, since 2031-01-01")
         self.assertEqual(self.one(self.first(), fecha_derogacion="20330901"), "THE WHOLE ACT ENDS 2033-09-01")
 
+    def test_an_act_repealed_but_for_some_provisions(self) -> None:
+        """BOE's data call it not repealed, and only its opening note tells the repeal: it was "the same words"."""
+        def told(spared: str, day: str) -> str:
+            note = f"<p>Norma derogada, salvo {spared}, por la disposición derogatoria única de la Ley 3/2033, de 1 de enero.</p>"
+            self.boe_act(f'<bloque id="no" tipo="nota_inicial" titulo=""><version id_norma="{BY}" fecha_publicacion="{day}" fecha_vigencia="{day}">{note}</version></bloque>', article("4", self.first()), always("5"))
+            return self.told(ACT, "4")
+
+        self.assertEqual(told("las disposiciones finales 2 y 3", "20330101"), "THE WHOLE ACT IS REPEALED, since 2033-01-01")
+        self.assertIn("NOT CERTAIN: act repealed from 20330101, only some provisions lasted longer", told("el art. 4", "20330101"))
+        self.assertIn("THE ACT ENDS 2033-09-01 but for some provisions: Norma derogada, salvo el art. 4", told("el art. 4", "20330901"))
+
     def test_a_new_article(self) -> None:
         self.assertEqual(self.one(wording("20330101", BY, "Artículo 4.", PLAIN)), f"NEW, in force since 2033-01-01 by {BY}")
 

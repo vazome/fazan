@@ -405,7 +405,7 @@ def report(hits: list[Hit], laws: list[audit.Law], others: list[Found], day: str
     title = lambda text: text if len(text) < 150 else f"{text[:60]} ... {text[-80:]}"  # noqa: E731
     out = [f"Laws read as they stood on {_iso_date(day)}:"]
     for act in laws:
-        why = f"NOT READ: {act.unread[:200]}" if act.unread else re.sub(r"\b(\d{4})(\d\d)(\d\d)\b", r"\1-\2-\3", act.out_of_force(day)) or ("" if act.in_force(day) else "NOTHING IN FORCE THAT DAY")
+        why = f"NOT READ: {act.unread[:200]}" if act.unread else audit.iso(act.out_of_force(day)) or ("" if act.in_force(day) else "NOTHING IN FORCE THAT DAY")
         out.append(f"  {act.id}  {title(act.title)}" + (f"  {why}" if why else ""))
     if hits:
         out += ["", "Their articles that share most words with yours, the best first. A list to choose from, no answer:"]

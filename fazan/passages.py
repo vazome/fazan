@@ -13,7 +13,7 @@ from typing import Iterable
 
 def edition(place: str | None) -> int:
     """The edition that a comparison of this place needs. Only some places had to be compared again."""
-    return EDITION + (place in _AGAIN)
+    return EDITION + _AGAIN.get(place or "", 0)
 
 
 def note(source: str) -> str:
@@ -30,8 +30,9 @@ EDITION = 8  # of `applicable`: raise it when a comparison finds more than befor
 # Edition 8: a comparison was called `same` though a printed rule names a day after the first date, when that day is written in numbers,
 # when the act that sets it began before that date, or when no act had changed the provision. That could happen in every place.
 # The EU once more: an article that writes others into another act was cut off at the first of them, and one of those could be taken for an article of the act.
-# Spain once more: a wording was taken as the law from the one day that the BOE gives it, though a part of it had effect later or earlier.
-_AGAIN: frozenset[str] = frozenset({"eu", "es"})  # places that alone need one edition more than the others
+# Spain twice more: a wording was taken as the law from the one day that the BOE gives it, though a part of it had effect later or earlier;
+# and a law that was repealed with the exception of a few provisions was compared as if it were in force.
+_AGAIN: dict[str, int] = {"eu": 1, "es": 2}  # places that alone need more editions than the others, and how many
 WHOLE = "act"  # the provision of BOE's opening note, which speaks of the act as a whole
 RULES = "## Transitional and application rules"
 COURTS = "## Court rulings and pending challenges"
@@ -243,6 +244,7 @@ def plain_marks(heading: str) -> str:
     marks = re.search(r"\[(.*)\]", heading)
     if not marks:
         return ""
-    plain = marks[1].replace("vigente desde", "in force since").replace("norma BOE", "written by BOE").replace("new wording from", "a newer wording starts on").replace("original diario publication", "as first published").replace("publicada", "published")
+    plain = marks[1].replace("vigente desde", "in force since").replace("norma BOE", "written by BOE").replace("new wording from", "a newer wording starts on").replace("original diario publication", "as first published")
+    plain = re.sub(r"\bpublicada (?=\d{8}\b)", "published ", plain)  # a note of the BOE in the heading has the word too
     plain = re.sub(r"text of the act on \d{8}", "the law on this day; the source does not tell since when", plain)
     return " [" + re.sub(r"\b(\d{4})(\d\d)(\d\d)\b", r"\1-\2-\3", plain) + "]"

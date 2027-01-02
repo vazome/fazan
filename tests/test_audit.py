@@ -166,6 +166,21 @@ Artículo 7. Barcos.
         self.answers["boe text"] = self.act(wording("20040101", "BOE-A-2004-1", "El impuesto crece con los años de posesión de la casa.") + wording("20211110", "BOE-A-2021-2", "El impuesto crece con los años de posesión de la casa."))
         self.assertIn("COURT", self.one("Según el artículo 7 LAU, «El impuesto crece con los años de posesión de la casa».").why, "the later law says the same words")
 
+    def test_a_quotation_from_a_law_that_had_ended(self) -> None:
+        """Every citation was "exact" on a day long after the end of the law, with one line at the top of the report."""
+        right, said = "Según el artículo 9.1 LAU, «Si esta fuera inferior a cinco años, se prorrogará».", "El contrato dura al menos 5 años (artículo 9.1 LAU)."
+        with mock.patch.object(audit, "read_source", side_effect=lambda path, real=audit.read_source: (real(path)[0], real(path)[1] | {"act_dates": {"fecha_vigencia": "19950101", "fecha_derogacion": "20220401", "vigencia_agotada": "S"}})):
+            for text in (right, said):
+                over = self.one(text, sale="20240301")
+                self.assertEqual((over.kind, "THE WHOLE LAW HAD ENDED on sale 2024-03-01, today 2027-01-01: no longer in force since 2022-04-01" in over.why), ("wrong", True), over)
+            then = self.one(right, sale="20210301")
+            self.assertEqual((then.kind, then.more[0]), ("exact", "THE WHOLE LAW HAS ENDED, since 2022-04-01: not in force on today 2027-01-01"))
+        note = "Norma derogada, salvo el art. 9, por la disposición derogatoria única de la Ley 3/2022, de 30 de marzo."
+        with mock.patch.object(audit, "read_source", side_effect=lambda path, real=audit.read_source: (real(path)[0], real(path)[1] | {"act_dates": {"fecha_vigencia": "19950101", "note": note, "repealed": "20220401"}})):
+            perhaps = self.one(right, sale="20240301")
+            self.assertEqual((perhaps.kind, "LOOK FIRST: NOT CERTAIN that this was still the law on sale 2024-03-01, today 2027-01-01: act repealed from 2022-04-01" in perhaps.why), ("read", True), perhaps)
+            self.assertEqual(self.one(right, sale="20210301").kind, "read", "the words are quoted as the law of today too")
+
     def test_two_notes_on_the_same_judgment_are_both_read(self) -> None:
         """The first one named paragraph 1, and the one on paragraph 2 was left out."""
         notes = tuple(f"Téngase en cuenta que el apartado {n} no es inconstitucional si se interpreta como dice la Sentencia del TC 13/2021, de 28 de enero. Ref. BOE-A-2021-13" for n in (1, 2))

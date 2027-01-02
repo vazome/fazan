@@ -1083,6 +1083,14 @@ class TestRound3(Case):
         self.assertIn("(BOE-A-2018-5057)", self.problems(answer))
         self.assertEqual(self.problems(f'{answer}\n\n"{note}" [note]({name}#annulment)'), "")
 
+    def test_a_law_repealed_but_for_some_provisions_is_not_the_same_on_every_date(self) -> None:
+        """Until January 2027 the comparison of an article of such a law said SAME WORDING and COMPLETE, and not a word of the repeal."""
+        note = "Norma derogada, excepto las disposiciones finales 2 y 4, por la disposición derogatoria única del Real Decreto 9/2015, de 24 de julio. Ref. BOE-A-2015-99."
+        spared = f'<version fecha_publicacion="20240725" fecha_vigencia="20240725" id_norma="BOE-A-2015-99"><p>{note}</p></version>'
+        record, text = self.compare([], ACT.replace(b"<texto>", f'<texto><bloque id="no" tipo="nota_inicial" titulo="">{spared}</bloque>'.encode()))[:2]
+        self.assertEqual((record["decision"], record["act_status"]["filed"], record["act_status"]["today"]), ("choose", "in_force", "not_in_force"))
+        self.assertIn("ACT NOT IN FORCE since 20240725", text)
+
     def test_a_date_beside_a_rule_of_an_amending_act_claims_its_words(self) -> None:
         name = self.comparison("choose", [])
         for answer in ('On [5]({0}#filed) the law said "{1}" [rule]({0}#rule).', '"{1}" [rule]({0}#rule), as [5]({0}#filed) shows.'):
