@@ -107,6 +107,15 @@ class Quoted(unittest.TestCase):
         draft.write_text("No quotation here.")
         self.assertEqual(self.ask(str(draft))[0], EXIT_BLOCKED)
 
+    def test_an_accent_does_not_make_another_passage_the_nearest(self) -> None:
+        code, out = self.ask("La persona interesada puede recurrír en el plázo de un mes desde la notificacion")
+        self.assertEqual(code, EXIT_BLOCKED)
+        self.assertIn("law.md line", out)
+        self.assertIn("de un mes desde la notificación.", out.partition("there: ")[2])
+
+    def test_quotations_inside_the_texts_of_a_json_file(self) -> None:
+        self.assertEqual(quoted.in_text('[{"paragraph": 1, "right": "The law says «un plazo de un mes desde la notificación», no more."}]'), ["un plazo de un mes desde la notificación"])
+
     def test_only_named_fields_of_json_are_quotations(self) -> None:
         self.assertEqual(quoted.in_text('[{"sentence": "a", "fields": {"years": "b"}, "quotes": ["c", {"text": "d"}]}]'), ["a", "c", "d"])
 

@@ -12,7 +12,7 @@ import re
 import sys
 from typing import Any
 
-from fazan import passages, quotes
+from fazan import cited, passages, quotes
 from fazan.stored import Problem, load_manifest, read_source
 
 NAMES = re.compile(r"quot|sentence|cita|zitat|passage|verbatim", re.I)  # of the fields of a JSON file that hold quotations
@@ -104,14 +104,15 @@ def look(quote: str, texts: list[tuple[str, str, dict[str, Any]]]) -> tuple[bool
 def nearest(quote: str, texts: list[tuple[str, str, dict[str, Any]]]) -> list[str]:
     """The passage that shares most words with a quotation that is not there, and the words that differ."""
     wanted = quotes.flat(quote).split()
-    bag = set(w.lower() for w in wanted)
+    alike = lambda words: [cited.plain(w).strip(".,;:") or w for w in words]  # noqa: E731  # an accent or a comma makes no other passage the nearest
+    bag = set(alike(wanted))
     best: tuple[float, str, str, dict[str, Any], int, list[str]] | None = None
     for name, body, record in texts:
         for n, line in enumerate(body.splitlines()):
             words = quotes.flat(line).split()
-            if not words or line.startswith("#") or len(bag & {w.lower() for w in words}) < NEAR * len(bag):
+            if not words or line.startswith("#") or len(bag & set(alike(words))) < NEAR * len(bag):
                 continue
-            pairs = SequenceMatcher(None, wanted, words, autojunk=False).get_matching_blocks()
+            pairs = SequenceMatcher(None, alike(wanted), alike(words), autojunk=False).get_matching_blocks()
             share = sum(p.size for p in pairs) / len(wanted)
             if best is None or share > best[0]:
                 real = [p for p in pairs if p.size]

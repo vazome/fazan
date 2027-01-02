@@ -80,6 +80,12 @@ class Judgments(unittest.TestCase):
     def test_no_number_is_taken_twice(self) -> None:
         self.assertEqual(len(cited.judgments("ECLI:EU:C:2020:559, C-311/18; STC 1/2000")), 3)
 
+    def test_the_words_around_a_judgment_stay_in_its_paragraph(self) -> None:
+        one = cited.judgments("Otra cosa dice el punto anterior.\n\nAsí lo confirmó la STC 999/2019, entre Faro y Puerto.\n\nFin.")[0]
+        self.assertEqual((one.beside, one.before), ("Así lo confirmó la STC 999/2019, entre Faro y Puerto.", "Así lo confirmó la"))
+        long = cited.judgments("indemnización " * 30 + "STC 999/2019")[0]
+        self.assertEqual(set(long.beside.split()), {"indemnización", "STC", "999/2019"}, "no half word")
+
     def test_which_act_an_article_belongs_to(self) -> None:
         def read(text: str) -> list[tuple[str, str]]:
             return [(c.article, (c.act.id or c.act.number) if c.act and not c.guessed else "?") for c in cited.laws(text) if c.article]

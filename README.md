@@ -68,6 +68,36 @@ BLOCKED: 1 to correct in answer.md
 1. paragraph 1: not found word for word: 'durante un periodo de quince días naturales sin indicar el motivo'
 ```
 
+## A letter somebody wrote
+
+Give Fazan a letter, a brief or the answer of a model. It looks up every citation, in seconds and without an AI call:
+
+```console
+$ fazan audit letter.md signed=2019-02-10
+4 citations of law and judgments found: 2 wrong, 2 for you to compare, 0 not checked, 0 exact.
+...
+* point 1, line 1: artículo 9.1 LAU
+  DEPENDS ON THE DATE: "si esta fuera inferior a cinco años" is the law on today 2027-01-02, and not on signed 2019-02-10
+  On signed 2019-02-10: "Si ésta fuera inferior a tres años,"
+* point 4, line 7: STC 999/2019
+  NO SUCH DECISION FOUND: the Constitutional Court has no decision STC 999/2019
+```
+
+It lists what it could not check, and most Spanish judgments are among that. What the writer says in their own words stands beside the text of the law, for you or your agent to compare.
+
+## A list of laws you rely on
+
+`fazan watch` tells which of them changed, were repealed, or will change by an act that is already published:
+
+```console
+$ fazan watch register.txt --since 2026-01-01
+BOE-A-1992-28740 34  REPEALED already on 2026-01-01, since 2021-07-01 by BOE-A-2021-6872
+32016R0679 30(5)     WILL CHANGE 2027-01-18 by 32026R2835: -"250 persons" +"1 000 persons" ; ...
+32019L0771 7         CHANGED 2026-07-31 by 32024L1799: +", repairability"
+```
+
+Both are in the [guide](https://github.com/vazome/fazan/blob/main/docs/guide.md#check-the-citations-of-a-letter), also for apps without a terminal.
+
 ## Install
 
 Requires [uv](https://docs.astral.sh/uv/). On Windows, run it in WSL. `pdftotext` is optional (`sudo apt install poppler-utils` or `brew install poppler`). Without it Fazan still reads PDFs, but it asks you to check more pages against the original PDF, and it cannot compare the laws of Indiana, Iowa and Maryland, or some acts of Connecticut.

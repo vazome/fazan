@@ -265,7 +265,10 @@ def judgments(text: str) -> list[Judgment]:
 
     def add(m: re.Match[str], command: tuple[str, ...]) -> None:
         if not any(j.start < m.end() and m.start() < j.end for j in out):
-            out.append(Judgment(m.start(), m.end(), " ".join(m[0].split()), command, " ".join(text[max(0, m.start() - 160) : m.end() + 120].split()), " ".join(text[max(0, m.start() - 120) : m.start()].split())))
+            top = max(0, text.rfind("\n\n", 0, m.start()) + 2, m.start() - 160)
+            above = text[top : m.start()].partition(" ")[2] if top == m.start() - 160 else text[top : m.start()]  # no half word
+            below = text[m.end() : m.end() + 120].partition("\n\n")[0]
+            out.append(Judgment(m.start(), m.end(), " ".join(m[0].split()), command, " ".join(f"{above}{m[0]}{below}".split()), " ".join(above[-120:].split())))
 
     for pattern, command in _COURTS:
         for m in pattern.finditer(text):
