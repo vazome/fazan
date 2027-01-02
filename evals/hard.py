@@ -113,13 +113,30 @@ def same(got: object, wanted: list[str]) -> bool:
     return False
 
 
+_ARTICLE = re.compile(r"\d+(?:\.\d+)*(?:[ .-]?(?:bis|ter|quater|quinquies|sexies)\b|[a-z]\b)?")
+
+
+def same_article(got: object, wanted: list[str]) -> bool:
+    """"Act 3/2007, article 82(5)" names article 82: the number behind the word, or the first one. Nothing else in the field is compared."""
+    def number(text: str) -> str:
+        found = _ARTICLE.search(text.lower(), m.end() if (m := re.search(r"\bart[a-zíé]*\.?", text, re.I)) else 0)
+        return re.sub(r"[ .-](?=[a-z])", "", found[0]) if found else ""
+    found, keys = number(str(got)), [k for w in wanted if (k := number(str(w)))]
+    return any(found == k or found.startswith(f"{k}.") for k in keys)
+
+
 def letters(text: str) -> str:
     """Only letters and digits: a PDF breaks words at the end of a line, and each page has its own commas and quotation marks."""
     return re.sub(r"[\W_]+", "", quotes.flat(text)).lower()
 
 
 def says(quote: str, rule: dict) -> bool:
-    return bool(re.search(rule["must_say"], quotes.flat(quote), re.I)) or letters(rule["sentence"]) in letters(quote)
+    """`must_say` is a pattern, or plain words that can hold a bracket."""
+    try:
+        said = re.search(rule["must_say"], quotes.flat(quote), re.I)
+    except re.error:
+        said = letters(rule["must_say"]) in letters(quote)
+    return bool(said) or letters(rule["sentence"]) in letters(quote)
 
 
 def mark(question: dict, answer: dict) -> dict:
@@ -130,8 +147,9 @@ def mark(question: dict, answer: dict) -> dict:
     deciding = [r for r in question["rules"] if says(quote, r)]
     parts = [letters(p) for p in re.split(r"\.\.\.|…", quote) if len(letters(p)) > 5]
     found = any(all(p in letters(words_of(a)) for p in parts) for r in question["rules"] for a in r["addresses"]) if deciding and parts else False
-    return {"right": all(same(fields.get(n), v) for n, v in accept.items()), "sentence": found, "elsewhere": bool(deciding) and not found,
-            "act": any(re.search(r["act_like"], str(answer.get("rule_act"))) for r in question["rules"]), "fields": {n: same(fields.get(n), v) for n, v in accept.items()}}
+    right = {n: (same_article if n == "article" else same)(fields.get(n), v) for n, v in accept.items()}
+    return {"right": all(right.values()), "sentence": found, "elsewhere": bool(deciding) and not found,
+            "act": any(re.search(r["act_like"], str(answer.get("rule_act"))) for r in question["rules"]), "fields": right}
 
 
 def mark_job(job: dict, answer: list) -> dict:

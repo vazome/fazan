@@ -61,6 +61,20 @@ class Jobs(unittest.TestCase):
         self.assertEqual((marks["missed"], marks["false"]), ([2, 4], [1]))
 
 
+class Articles(unittest.TestCase):
+    def test_an_article_is_named_in_many_ways(self) -> None:
+        for got in ("82", 82, "Artículo 82.5 de la Ley 3/2007", "art. 82, apartado 5", "Article 82(5)", "Ley 3/2007, artículo 82"):
+            self.assertTrue(hard.same_article(got, ["82"]), got)
+        for got in ("", None, "not found", "Ley 82/2007, artículo 3", "82 bis", "820", "8"):
+            self.assertFalse(hard.same_article(got, ["82"]), got)
+        self.assertTrue(hard.same_article("Artículo 60.bis", ["60 bis"]))
+
+    def test_deciding_words_can_hold_a_bracket(self) -> None:
+        rule = {"must_say": "f) Spreading twice the dose", "sentence": "f) Spreading twice the dose costs money."}
+        self.assertTrue(hard.says("Article 3. f) Spreading twice the dose costs money.", rule))
+        self.assertFalse(hard.says("Article 3 says nothing.", rule))
+
+
 class Chance(unittest.TestCase):
     def test_many_pairs_are_tried_at_random_and_few_exactly(self) -> None:
         self.assertEqual(paired.chance([1.0] * 8), paired.flip_test([1.0] * 8))
