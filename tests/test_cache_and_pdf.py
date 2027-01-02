@@ -125,6 +125,14 @@ class CacheTest(unittest.TestCase):
                 self._get(tmp, httpx.Response(429, headers={"retry-after": str(365 * 86400)}), url="https://other.example/")
             self.assertEqual(cm.exception.code, _http.EXIT_UPSTREAM)
 
+    def test_the_longest_pause_is_kept_when_it_is_read_at_once(self) -> None:
+        """It is written with six decimals, and rounded up it was longer than the longest one: then nobody waited."""
+        for now in (1798908467.4716055, 1798908467.4716051):
+            with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp}), mock.patch.object(_http.time, "time", return_value=now):
+                _http.back_off("example.org", 365 * 86400)
+                with _http._host_lock("example.org").open() as fh:
+                    self.assertAlmostEqual(_http._read_times(fh)[1], now + _http.MAX_PAUSE_S, delta=1)
+
     def test_http_429_pauses_the_host_for_every_process(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp}):
             with self.assertRaises(SystemExit):
@@ -204,7 +212,7 @@ class CacheTest(unittest.TestCase):
             "import os, sys, time, httpx\n"
             "from fazan import _http\n"
             "def answer(r):\n"
-            "    with open(sys.argv[1], 'a') as f: f.write('x')\n"
+            "    open(sys.argv[1] + str(os.getpid()), 'x').close()\n"
             "    time.sleep(0.5)\n"
             "    return httpx.Response(200, content=b'law')\n"
             "_http.make_client = lambda **k: httpx.Client(transport=httpx.MockTransport(answer))\n"
@@ -224,7 +232,7 @@ class CacheTest(unittest.TestCase):
                 for run in runs:
                     _, err = run.communicate(timeout=60)
                     self.assertEqual(run.returncode, 0, err.decode())
-                self.assertEqual(len(sent.read_text()), requests)
+                self.assertEqual(len(list(Path(tmp).glob("sent*"))), requests)  # on Windows, two that add to one file at once can lose a letter
                 self.assertEqual(list(Path(tmp).rglob("*.turn")), [])
 
     def test_waiting_for_the_same_document_has_an_end(self) -> None:
