@@ -270,17 +270,19 @@ class WithoutAnArticle(Case):
         self.assertEqual(self.kinds("Se aplica la LAU! (en adelante, «la Ley de Viviendas Especiales»)."), [("Ley 29/1994", "named")])
 
     def test_the_preamble_is_no_rule(self) -> None:
-        """It keeps the first words of the law for ever, and so an old rule was exact for today."""
-        self.answers["boe text"] = self.act("### preambulo [vigente desde 19950101; norma BOE-A-1994-26003]\nEl plazo mínimo de los contratos será de cinco años de duración.\n\n"
-                                            "### a1 — Artículo 1 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 1. El plazo mínimo de los contratos será de cinco años de duración.\n\n"
-                                            "### a1 — Artículo 1 [vigente desde 20130606; norma BOE-A-2013-7]\nArtículo 1. El plazo mínimo de los contratos será de tres años de duración.\n\n"
-                                            "### a2 — Artículo 2 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 2. Gatos.\n")
-        found = self.one(f"La {self.LAU} dice: «El plazo mínimo de los contratos será de cinco años de duración».")
-        self.assertEqual(found.kind, "wrong")
-        self.assertIn("was the law from 1995-01-01 until 2013-06-06, when BOE-A-2013-7 changed them, not on today", found.why)
-        self.answers["boe text"] = self.act("### preambulo [vigente desde 19950101; norma BOE-A-1994-26003]\nEl plazo mínimo de los contratos será de cinco años de duración.\n\n### a2 — Artículo 2 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 2. Gatos.\n")
-        found = self.one(f"La {self.LAU} dice: «El plazo mínimo de los contratos será de cinco años de duración».")
-        self.assertEqual((found.kind, "IN THE PREAMBLE" in found.why), ("unchecked", True))
+        """It keeps the first words of the law for ever, and so an old rule was exact for today. The BOE writes its heading in two ways, and
+        one of them was taken for an article."""
+        for heading in ("preambulo", "pr — [preambulo]"):
+            preamble = f"### {heading} [vigente desde 19950101; norma BOE-A-1994-26003]\nEl plazo mínimo de los contratos será de cinco años de duración.\n\n"
+            self.answers["boe text"] = self.act(preamble + "### a1 — Artículo 1 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 1. El plazo mínimo de los contratos será de cinco años de duración.\n\n"
+                                                "### a1 — Artículo 1 [vigente desde 20130606; norma BOE-A-2013-7]\nArtículo 1. El plazo mínimo de los contratos será de tres años de duración.\n\n"
+                                                "### a2 — Artículo 2 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 2. Gatos.\n")
+            found = self.one(f"La {self.LAU} dice: «El plazo mínimo de los contratos será de cinco años de duración».")
+            self.assertEqual(found.kind, "wrong", heading)
+            self.assertIn("was the law from 1995-01-01 until 2013-06-06, when BOE-A-2013-7 changed them, not on today", found.why)
+            self.answers["boe text"] = self.act(preamble + "### a2 — Artículo 2 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 2. Gatos.\n")
+            found = self.one(f"La {self.LAU} dice: «El plazo mínimo de los contratos será de cinco años de duración».")
+            self.assertEqual((found.kind, "IN THE PREAMBLE" in found.why), ("unchecked", True), heading)
 
     def test_words_that_left_the_law_and_came_back(self) -> None:
         def wording(day: str, years: str, mark: str = "") -> str:

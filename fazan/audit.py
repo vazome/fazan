@@ -857,7 +857,7 @@ def _by_its_words(item: _Item, law: Law | None, days: dict[str, str]) -> _Item |
     return replace(item, key=key, cite=replace(item.cite, article=_ARTICLE_WORD.sub("", title)))
 
 
-_NO_RULE = re.compile(r"(?:pre[áa]mbulo|pr|exposici[óo]n|firma|fi|nota\w*|recitals?|t[íi]tulo|cap[íi]tulo|secci[óo]n|libro)\b", re.I)
+_NO_RULE = re.compile(r"\[?(?:informaci[óo]n relacionada|pre[áa]mbulo|pr|exposici[óo]n|firma|fi|nota\w*|recitals?|t[íi]tulo|cap[íi]tulo|(?:sub)?secci[óo]n|libro)\b", re.I)
 
 
 def _spells(wordings: list[Wording], quote: str) -> list[tuple[str, str]]:
