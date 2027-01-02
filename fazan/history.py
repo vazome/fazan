@@ -61,7 +61,7 @@ def report(wanted: list[str], acts: list[str], folder: Path, run: audit.Run) -> 
 def told(quote: str, laws: list[audit.Law], today: str, *, several: bool = False) -> tuple[str, list[str]]:
     """(what became of these words, the article and what it says today)"""
     quote = quote[m.end() :] if (m := _NUMBER.match(quote)) and len(quote) - m.end() > 20 else quote  # words keep their sense when a paragraph before them goes: the new number is told
-    places = [Place(law, key, spells) for law in laws for key, ws in law.articles.items() if not audit._NO_RULE.match(_name(key)) and (spells := _whole(law, audit._spells(ws, quote), today))]
+    places = [Place(law, key, spells) for law in laws for key, ws in law.articles.items() if not audit._NO_RULE.match(_name(key)) and (spells := _whole(law, key, audit._spells(ws, quote), today))]
     if not places:
         return _nowhere(quote, laws, today)
 
@@ -78,7 +78,8 @@ def told(quote: str, laws: list[audit.Law], today: str, *, several: bool = False
     lives, begun, *_ = when(best)
     court = list(dict.fromkeys(note for w in wordings if audit._holds(w.text, quote) and best.first.begins <= w.begins for note in audit._judged(w, _paragraphs_of(quote, w))))
     title = _title_only(quote, best.first)
-    still = "STILL IN THE TEXT" if court or title or best.doubt or law.perhaps_over(today) else "STILL THE LAW,"
+    grown = _other_sentence(quote, wordings, best.first, today) if lives else None
+    still = "STILL IN THE TEXT" if court or title or grown or best.doubt or law.perhaps_over(today, key) else "STILL THE LAW,"
     if not begun:
         said = f"NOT YET THE LAW, only {since.replace('since', 'from', 1)}"
     elif lives:
@@ -91,7 +92,9 @@ def told(quote: str, laws: list[audit.Law], today: str, *, several: bool = False
         said += ", AS THE TITLE OF AN ARTICLE, which is no rule by itself"
     if court:
         said += f", {'BUT' if lives else 'AND'} A COURT ANNULLED OR LIMITED A PART OF THIS ARTICLE: read the note"
-    if lives and law.perhaps_over(today):
+    if grown:
+        said += f", BUT THEIR SENTENCE SAYS MORE OR LESS THAN BEFORE since {_iso_date(grown.begins)}" + (f" ({grown.by})" if grown.by else "") + ": read it below"
+    if lives and law.perhaps_over(today, key):
         said += ", and it is NOT CERTAIN that this law is in force: read what stands below its name above"
     if rest := [s for s in spells if s is not best]:
         said += f"; {'before that' if all(s.start < best.start for s in rest) else 'another time'} {audit._told_spells(rest)}"
@@ -100,7 +103,7 @@ def told(quote: str, laws: list[audit.Law], today: str, *, several: bool = False
         more.append(f"CHECK the day: {best.doubt}")
     if lives:
         more += _around(quote, wordings, best.first, today)
-    elif begun and not law.out_of_force(today):
+    elif begun and not law.out_of_force(today, key):
         more += _now(quote, place, today)
     if also := [f"{p.law.id + ', ' if several else ''}{p.name} ({audit._told_spells(p.spells)})" for p in places[1:]]:
         more.append(f"The same words in: {'; '.join(also[:PLACES])}" + (f"; and {len(also) - PLACES} more" if len(also) > PLACES else ""))
@@ -132,6 +135,16 @@ def _now(quote: str, place: Place, today: str) -> list[str]:
     return [f"The article today, {here[-1].since()}: \"{audit._beside(quote, here[-1].lines, SHOWN)}\"" if here else "The article is no longer there"]
 
 
+def _other_sentence(quote: str, wordings: list[audit.Wording], first: audit.Wording, today: str) -> audit.Wording | None:
+    """The wording that put other words before or behind these in their sentence: "no" or "unless" there turns what they say."""
+    def beside(w: audit.Wording) -> list[list[str]] | None:
+        found = next((f for line in w.lines if (f := audit._sentence(_NUMBER.sub("", line), quote))), None)
+        return found and [audit._words(part) for part in found]
+
+    since = [(w, said) for w in wordings[next(n for n, w in enumerate(wordings) if w is first) :] if w.begins <= today and (said := beside(w))]
+    return None if not since or since[0][1] == since[-1][1] else next(w for (_, before), (w, after) in reversed(list(zip(since, since[1:]))) if before != after)
+
+
 def _around(quote: str, wordings: list[audit.Wording], first: audit.Wording, today: str) -> list[str]:
     """What was changed since in the paragraph of words that still stand: a sentence that was added behind them can turn what they say."""
     def words(w: audit.Wording) -> tuple[str, str]:
@@ -160,16 +173,16 @@ def _paragraphs_of(quote: str, w: audit.Wording) -> set[str]:
     return {n for n, lines in audit._paragraphs(w.lines).items() if audit._holds("\n".join(lines), quote)}
 
 
-def _whole(law: audit.Law, spells: list[audit.Spell], today: str) -> list[audit.Spell]:
+def _whole(law: audit.Law, key: str, spells: list[audit.Spell], today: str) -> list[audit.Spell]:
     """The same times within those of the act as a whole: the BOE does not close the articles of an act that ends."""
     begins, note = law.dates.get("fecha_vigencia") or "", law.dates.get("note") or ""
     if begins > today:
         return [s._replace(begins=_iso_date(begins), start=begins) if s.start < begins else s for s in spells]
-    if not law.out_of_force(today):
+    if not law.out_of_force(today, key):
         return spells
     from fazan import boe
 
-    last = min((day for name in ("fecha_derogacion", "fecha_anulacion") if (day := law.dates.get(name))), default="") or boe._boe_note_last_hour(note)
+    last = min((day for name in ("fecha_derogacion", "fecha_anulacion") if (day := law.dates.get(name))), default="") or boe._boe_note_last_hour(note) or law.dates.get("repealed") or ""
     by = f" ({m[1]})" if (m := re.search(r"\bnorma derogada\b.*?\b(BOE-[A-Z]-\d{4}-\d+)", note, re.I | re.S)) else ""
     if not last:
         return [s if s.until and s.ends <= today else s._replace(until="until the whole law ended, on a day that the BOE does not give: read its note above", ends=today, then=None) for s in spells]

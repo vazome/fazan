@@ -614,9 +614,8 @@ def _spain(act: str, rules: list[Rule], since: str, today: str, out: Path) -> li
     if not blocks or meta.get("identificador") != act:
         die(f"BOE answered without the text of {act}", EXIT_UPSTREAM, tool="law")
     versions = boe._boe_versions(root)
-    opening = next((" ".join("".join(b.itertext()).split()) for b in blocks.values() if b.get("tipo") == "nota_inicial"), "")
+    note, ended_in_part = boe.opening_note(root)
     index = [{"id": i, "titulo": b.get("titulo") or ""} for i, b in blocks.items()]
-    (before, _), (state, told) = (boe._boe_act_status(meta, day, opening) for day in (since, today))
     ends = min((d for d in (meta.get("fecha_derogacion"), meta.get("fecha_anulacion")) if d), default="")
     save = argparse.Namespace(id=act, out=str(out), all_versions=False)
 
@@ -637,8 +636,9 @@ def _spain(act: str, rules: list[Rule], since: str, today: str, out: Path) -> li
             continue
         block = _Block(blocks[chosen["id"]], versions)
         keep(block, today)
+        (before, _), (state, told) = (boe._boe_act_status(meta, day, note, ended_in_part, str(chosen["id"])) for day in (since, today))
         if state == "not_in_force":
-            found.tell("repealed", f"THE WHOLE ACT IS REPEALED{' already' if before == state else ''}{f', since {_iso_date(ends)}' if ends else ''}")
+            found.tell("repealed", f"THE WHOLE ACT IS REPEALED{' already' if before == state else ''}{f', since {_iso_date(ends or ended_in_part)}' if ends or ended_in_part else ''}")
             continue
         ended = boe._boe_removed_from(block.block, block.versions, versions)
         if ended and "" < ended[0] <= today < ended[1]:  # the BOE gives the day on which an act that removes it was published, and not from when
@@ -671,6 +671,8 @@ def _spain(act: str, rules: list[Rule], since: str, today: str, out: Path) -> li
             found.tell("look", f"NOT CERTAIN: {_cut(told.removeprefix('CHECK: '), 160)}")
         elif ends > today:
             found.tell("coming", f"THE WHOLE ACT ENDS {_iso_date(ends)}")
+        elif not ends and ended_in_part > today:
+            found.tell("coming", f"THE ACT ENDS {_iso_date(ended_in_part)} but for some provisions: {_cut(note, 160)}")
         if now:
             _spanish_notes(found, block, text_then, text, since, today)
             read.append((found, str(chosen["titulo"]), text))

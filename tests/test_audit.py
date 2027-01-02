@@ -154,6 +154,33 @@ Artículo 7. Barcos.
         wrong = self.one("Según el artículo 7 LAU, «El barco sin permiso de la autoridad pagará una multa grande».")
         self.assertEqual((wrong.kind, "Sentencia del TC 9/2020" in "".join(wrong.more)), ("wrong", True))
 
+    def test_a_judgment_on_words_that_a_later_law_replaced(self) -> None:
+        """The BOE keeps the note below each later wording: the ruling of 2019 on the municipal tax was told beside the text of 2021."""
+        note = f"{passages.BOE_NOTE}Se declara la inconstitucionalidad del apartado 1, por Sentencia del TC 9/2019, de 31 de octubre. Ref. BOE-A-2019-9"
+        wording = lambda day, act, words: f"### a7 — Artículo 7 [{passages.ANNULLED} or limited by a court, see the BOE note below; vigente desde {day}; norma {act}]\nArtículo 7. Impuesto.\n1. {words}\n2. Se paga en junio.\n{note}\n\n"  # noqa: E731
+        self.answers["boe text"] = self.act(wording("20040101", "BOE-A-2004-1", "El impuesto crece con los años de posesión de la casa.") + wording("20211110", "BOE-A-2021-2", "El impuesto se calcula con el coeficiente del año de la venta.") + wording("20230101", "BOE-A-2022-3", "El impuesto se calcula con el coeficiente del año de la venta."))
+        self.assertEqual(self.one("Según el artículo 7 LAU, «El impuesto se calcula con el coeficiente del año de la venta».").kind, "exact")
+        self.assertNotIn("COURT", self.one("El impuesto se calcula con un coeficiente según el artículo 7.1 LAU.").why)
+        then = "".join(self.one("Según el artículo 7 LAU, «El impuesto crece con los años de posesión de la casa».", sale="20200101").more)
+        self.assertIn("note on it (sale 2020-01-01): ", then, "the wording that the court judged, and not the one of today")
+        self.answers["boe text"] = self.act(wording("20040101", "BOE-A-2004-1", "El impuesto crece con los años de posesión de la casa.") + wording("20211110", "BOE-A-2021-2", "El impuesto crece con los años de posesión de la casa."))
+        self.assertIn("COURT", self.one("Según el artículo 7 LAU, «El impuesto crece con los años de posesión de la casa».").why, "the later law says the same words")
+
+    def test_a_quotation_from_a_law_that_had_ended(self) -> None:
+        """Every citation was "exact" on a day long after the end of the law, with one line at the top of the report."""
+        right, said = "Según el artículo 9.1 LAU, «Si esta fuera inferior a cinco años, se prorrogará».", "El contrato dura al menos 5 años (artículo 9.1 LAU)."
+        with mock.patch.object(audit, "read_source", side_effect=lambda path, real=audit.read_source: (real(path)[0], real(path)[1] | {"act_dates": {"fecha_vigencia": "19950101", "fecha_derogacion": "20220401", "vigencia_agotada": "S"}})):
+            for text in (right, said):
+                over = self.one(text, sale="20240301")
+                self.assertEqual((over.kind, "THE WHOLE LAW HAD ENDED on sale 2024-03-01, today 2027-01-01: no longer in force since 2022-04-01" in over.why), ("wrong", True), over)
+            then = self.one(right, sale="20210301")
+            self.assertEqual((then.kind, then.more[0]), ("exact", "THE WHOLE LAW HAS ENDED, since 2022-04-01: not in force on today 2027-01-01"))
+        note = "Norma derogada, salvo el art. 9, por la disposición derogatoria única de la Ley 3/2022, de 30 de marzo."
+        with mock.patch.object(audit, "read_source", side_effect=lambda path, real=audit.read_source: (real(path)[0], real(path)[1] | {"act_dates": {"fecha_vigencia": "19950101", "note": note, "repealed": "20220401"}})):
+            perhaps = self.one(right, sale="20240301")
+            self.assertEqual((perhaps.kind, "LOOK FIRST: NOT CERTAIN that this was still the law on sale 2024-03-01, today 2027-01-01: act repealed from 2022-04-01" in perhaps.why), ("read", True), perhaps)
+            self.assertEqual(self.one(right, sale="20210301").kind, "read", "the words are quoted as the law of today too")
+
     def test_two_notes_on_the_same_judgment_are_both_read(self) -> None:
         """The first one named paragraph 1, and the one on paragraph 2 was left out."""
         notes = tuple(f"Téngase en cuenta que el apartado {n} no es inconstitucional si se interpreta como dice la Sentencia del TC 13/2021, de 28 de enero. Ref. BOE-A-2021-13" for n in (1, 2))

@@ -92,26 +92,28 @@ class Law:
     corrected: str = ""  # the whole text of an EU act with the corrigenda printed below it
     dates: dict[str, str] = field(default_factory=dict)  # of a Spanish act as a whole, as the BOE gives them, with its note on the end
 
-    def _status(self, day: str) -> tuple[str, str]:
+    def _status(self, day: str, key: str = "") -> tuple[str, str]:
+        """key: the article in question, as one can have ended with the act where another one did not."""
         if not self.dates:
             return "", ""
         from fazan import boe
 
-        return boe._boe_act_status(self.dates, day, self.dates.get("note") or "")
+        return boe._boe_act_status(self.dates, day, self.dates.get("note") or "", self.dates.get("repealed") or "", key.partition("\t")[0])
 
-    def out_of_force(self, day: str) -> str:
+    def out_of_force(self, day: str, key: str = "") -> str:
         """Why the act as a whole was not the law on that day, or "". The BOE ends an act without closing its articles: their own dates do not tell."""
-        status, why = self._status(day)
+        status, why = self._status(day, key)
         return why if status in ("not_in_force", "not_yet_in_force") else ""
 
-    def perhaps_over(self, day: str) -> str:
-        """Why it is not certain that the act was the law on that day: some acts end in stages."""
-        status, why = self._status(day)
+    def perhaps_over(self, day: str, key: str = "") -> str:
+        """Why it is not certain that the act was the law on that day: some acts end in stages, or keep a few provisions."""
+        status, why = self._status(day, key)
         return why if status == "unknown" else ""
 
     def in_force(self, day: str) -> bool:
-        """Whether one of its articles was the law on that day."""
-        return not self.out_of_force(day) and any(_on(wordings, day) for wordings in self.articles.values())
+        """Whether one of its articles was the law on that day. A final provision that outlived them is not enough."""
+        articles = {key: wordings for key, wordings in self.articles.items() if re.match(r"a\d", key)} or self.articles
+        return any(_on(wordings, day) and not self.out_of_force(day, key) for key, wordings in articles.items())
 
 
 @dataclass
@@ -772,17 +774,57 @@ def _judged(w: Wording, paragraphs: set[str]) -> list[str]:
     return list(told.values())
 
 
+_MONTHS = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
+_RULED_ON = re.compile(rf"\b\d{{1,3}}/(\d{{4}}), de (\d{{1,2}})\.?[ºo]? de ({'|'.join(_MONTHS)})\b", re.I)
+
+
+def _of_other_words(note: str, w: Wording, wordings: list[Wording], same: Callable[[Wording], bool]) -> bool:
+    """Whether a judgment was about words that a later law replaced: the BOE keeps the note below every later wording. same: whether a wording
+    has the words in question."""
+    days = [f"{m[1]}{_MONTHS.index(m[3].lower()) + 1:02d}{int(m[2]):02d}" for m in _RULED_ON.finditer(note)]
+    if not days or w.begins <= (ruled := max(days)):
+        return False
+    then = [other for other in wordings if other.begins <= ruled and not other.undated]
+    return bool(then) and not same(then[-1])
+
+
+def _with_end(found: Finding, item: _Item, law: Law, days: dict[str, str]) -> Finding:
+    """With the end of the act as a whole. The BOE does not write it into the articles, which look like the law of today: a quotation from a
+    law that had ended was exact."""
+    key = _article_of(law, item.cite.article, item)[0]
+    ended = {name: why for name, day in days.items() if (why := law.out_of_force(day, key)).startswith("ACT NOT IN FORCE")}
+    doubt = {name: why for name, day in days.items() if re.match(r"CHECK: (?:the )?act (?:has expired|repealed)", why := law.perhaps_over(day, key))}
+    if found.kind == "unchecked" or not ended and not doubt:
+        return found
+    called = lambda names: ", ".join(f"{name} {_iso_date(days[name])}" for name in names)  # noqa: E731
+    since = iso(next(iter(ended.values()), "")).partition("; BOE note: ")[0].removeprefix("ACT NOT IN FORCE ").strip("()")  # the note stands at the top
+    own = "" if found.why == "in the writer's words" else found.why
+    if len(ended) == len(days):
+        return replace(found, kind="wrong", why=f"THE WHOLE LAW HAD ENDED on {called(ended)}: no longer in force {since}" + (f". Before that: {own}" if own else ""))
+    end = [f"THE WHOLE LAW HAS ENDED, {since}: not in force on {called(ended)}"] if ended else []
+    if not doubt:
+        return replace(found, more=[*end, *found.more])
+    why = f"LOOK FIRST: NOT CERTAIN that this was still the law on {called(doubt)}: {iso(next(iter(doubt.values()))).removeprefix('CHECK: ')[:400]}"
+    return replace(found, kind="read" if found.kind == "exact" else found.kind, why=f"{found.why}. {why}" if found.kind == "wrong" else f"{why}. What is quoted is {own}" if found.kind == "exact" else f"{why}. {own}" if own else why, more=[*end, *([f"Claim: {item.claim[:SAID]}"] if found.kind == "exact" else []), *found.more])
+
+
 def _with_court(found: Finding, item: _Item, law: Law, days: dict[str, str]) -> Finding:
     """With what a court said of this article. The BOE leaves the words that the Constitutional Court annulled in the text, and tells it in a note:
     a quotation of them is word for word, and no law."""
+    found = _with_end(found, item, law, days)
     wordings = law.articles.get(_article_of(law, item.cite.article, item)[0], [])
     told: dict[str, list[str]] = {}
     for name, day in days.items():
         for w in _on(wordings, day):
             counts = _paragraphs(w.lines)
             within = {n for n, lines in counts.items() if any(_holds("\n".join(lines), q) for q in item.quotes)} if item.quotes else set()
-            for note in _judged(w, within or ({item.cite.paragraph} if item.cite.paragraph in counts else set())):
-                told.setdefault(note, []).append(name)
+            cited_one = item.cite.paragraph if item.cite.paragraph in counts else ""
+            part = lambda of: _words("\n".join(_paragraphs(of.lines).get(cited_one, []) if cited_one else of.lines))  # noqa: E731, B023
+            quoted = [q for q in item.quotes if _holds(w.text, q)]
+            same = lambda then: any(_holds(then.text, q) for q in quoted) if quoted else SequenceMatcher(None, part(then), part(w), autojunk=False).ratio() > 0.9  # noqa: E731, B023
+            for note in _judged(w, within or ({cited_one} if cited_one else set())):
+                if not _of_other_words(note, w, wordings, same):
+                    told.setdefault(note, []).append(name)
     if not told:
         return found
     more = [f"The BOE's note on it ({', '.join(f'{name} {_iso_date(days[name])}' for name in names)}): \"{note[:600]}\"" for note, names in list(told.items())[:4]]

@@ -166,7 +166,7 @@ class Countries(unittest.TestCase):
         """Up to edition 7 one was called the same though a printed rule named a day after the first date."""
         for code in ("es", "eu", *COUNTRIES, "de-nw", "us-ny", "au-qld"):
             self.assertGreaterEqual(passages.edition(code), 8, code)
-        with mock.patch.object(passages, "_AGAIN", frozenset({"ch"})):  # one place alone can be asked for once more
+        with mock.patch.object(passages, "_AGAIN", {"ch": 1}):  # one place alone can be asked for once more
             self.assertEqual((passages.edition("ch"), passages.edition("es")), (passages.EDITION + 1, passages.EDITION))
 
     def test_dates_in_the_languages_of_the_countries(self) -> None:
