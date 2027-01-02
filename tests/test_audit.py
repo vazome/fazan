@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from fazan import audit, cited, kit, law
+from fazan import audit, boe, cited, kit, law
 from tests.docx_file import docx
 from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, Call, write_artifact
 
@@ -72,6 +72,10 @@ This Regulation shall enter into force on 1 January 2020.
 Done at Brussels, 1 December 2019.
 """
 DAYS = {"today": "20270101"}
+
+
+def audit_text(xml: bytes, **how: object) -> str:
+    return boe._extract_boe_xml(xml, **how)[0]
 
 
 class Case(unittest.TestCase):
@@ -343,6 +347,24 @@ Se cotizará un 0,6 por ciento.
         self.assertEqual(on("a29", "20241228"), ["20200101", "20241222", "20241225"], "a change by another act between does not end the doubt")
         self.assertEqual(on("a29", "20250101"), ["20241225"])
         self.assertEqual((on("a30", "20221231"), on("a30", "20230208"), on("a30", "20230401")), ([], ["20230318"], ["20230318"]))
+
+    def test_the_wording_of_a_day_is_the_one_that_a_comparison_takes(self) -> None:
+        """`audit` reads all wordings at once, and took the last in the order of the BOE: for article 43 of the general tax act that was a correction
+        of 2004, printed behind the wording of 2015. An article removed in 2021 was "repealed" in 2019 too. 303 provisions of the saved laws."""
+        version = lambda starts, published, act, words: f"<version id_norma='{act}' fecha_publicacion='{published}' fecha_vigencia='{starts}'><p>{words}</p></version>"  # noqa: E731
+        xml = (
+            "<texto><bloque id='a43' titulo='Artículo 43'>" + version("20040701", "20031218", "A", "Uno.") + version("20151012", "20150922", "B", "Tres.") + version("20040719", "20040719", "C", "Dos.") + "</bloque>"
+            "<bloque id='a331' titulo='Artículo 331'>" + version("20160102", "20151031", "A", "Uno.") + version("20230101", "20220727", "D", "Dos.") + version("20221007", "20220907", "E", "Tres.") + "</bloque>"
+            "<bloque id='a199' titulo='Artículo 199' fecha_caducidad='20210903'>" + version("19000101", "18890725", "A", "Uno.") + version("19831026", "19831025", "F", "Dos.") + "</bloque>"
+            "<bloque id='a200' titulo='Artículo 200'>" + version("20210903", "20210603", "G", "Uno.") + "</bloque></texto>"
+        ).encode()
+        with mock.patch(f"{__name__}.RENT", "\n" + audit_text(xml, all_versions=True)):
+            law = audit._spain("BOE-A-1994-26003", self.dir, self.run_law)
+        for name, wordings in law.articles.items():
+            for day in ("19500101", "20040705", "20040720", "20150101", "20190101", "20220801", "20221101", "20230201", "20261231"):
+                shown = audit_text(xml, as_of=day)
+                part = next((p for p in shown.split("### ") if p.startswith(name.partition("\t")[0] + " ")), "")
+                self.assertEqual([line for w in audit._on(wordings, day) if not w.over(day) for line in w.lines], [line for line in part.partition("## ")[0].splitlines()[1:] if line], (name, day))
 
     def test_words_with_effect_from_an_earlier_day_are_exact_with_a_doubt(self) -> None:
         with mock.patch(f"{__name__}.RENT", self.TAX):

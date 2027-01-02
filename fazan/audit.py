@@ -15,7 +15,7 @@ import re
 import sys
 from typing import Any
 
-from fazan import cited, passages, quotes
+from fazan import _law, cited, passages, quotes
 from fazan._http import EXIT_NOT_FOUND, EXIT_USAGE, Call, die, run_cache, with_ctx
 from fazan._law import _iso_date
 from fazan.act import recognise
@@ -48,6 +48,11 @@ class Wording:
     @property
     def text(self) -> str:
         return "\n".join(self.lines)
+
+    def over(self, day: str) -> bool:
+        """Whether the article was no law on a day. The mark stands on every wording of a provision that was removed, with the day of the removal."""
+        ends = re.findall(r"\d{8}", self.gone)
+        return bool(self.gone) and (bool(self.days) or day >= (ends[-1] if ends else _law._today8()))
 
     def since(self) -> str:
         return (f"in force since {_iso_date(self.begins)}" if self.begins else f"as read for {', '.join(map(_iso_date, self.days))}" if self.days else "") + (f", written by {self.by}" if self.by else "")
@@ -354,7 +359,7 @@ def _article_of(law: Law, asked: str, item: _Item | None = None) -> tuple[str, s
 
 
 def _on(wordings: list[Wording], day: str) -> list[Wording]:
-    """The wording of a day. More than one when a part of the newest has effect later, or a part of a later one had it already."""
+    """The wording of a day: the last published that has begun. More than one when a part of the newest has effect later, or a part of a later one had it already."""
     read_for = [w for w in wordings if day in w.days]
     if read_for or any(w.days for w in wordings):
         return read_for
@@ -372,7 +377,7 @@ def _since(wordings: list[Wording], w: Wording, words: str) -> str:
         return ("the same words on every day above" if same == read and len(read) > 1 else f"as read for {', '.join(map(_iso_date, sorted(same)))}") + (f", written by {w.by}" if w.by else "")
     first = w
     for older in reversed(wordings[: next((n for n, other in enumerate(wordings) if other is w), 0)]):
-        if older.gone or not _holds(older.text, words):
+        if older.over(w.begins) or not _holds(older.text, words):
             break
         first = older
     return first.since() + (f"; the article as it stands since {_iso_date(w.begins)}" if first is not w else "")
@@ -540,7 +545,7 @@ def _older(item: _Item, law: Law, found: Finding, today: str, mentioned: list[st
     said = lambda w: _beside(item.claim, _paragraphs(w.lines).get(item.cite.paragraph, w.lines))  # noqa: E731
     days: dict[int, list[str]] = {}
     for day in mentioned:
-        if (then := _on(law.articles[key], day)) and then[-1] is not now[-1] and not then[-1].gone:
+        if (then := _on(law.articles[key], day)) and then[-1] is not now[-1] and not then[-1].over(day):
             other = not all(_holds(then[-1].text, q) for q in item.quotes) if item.quotes else _terms(said(then[-1])) != _terms(said(now[-1]))
             if other:
                 days.setdefault(id(then[-1]), []).append(day)
@@ -584,7 +589,7 @@ def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str
     if not there:
         first = next((w.begins for w in wordings if w.begins), "")
         return say("wrong", f"NOT IN FORCE on {', '.join(f'{n} {_iso_date(d)}' for n, d in days.items())}" + (f": its first wording starts on {_iso_date(first)}" if first else ""))
-    over = {name: w[-1] for name, w in there.items() if w[-1].gone or _GONE.match(" ".join(w[-1].lines[1:] or w[-1].lines))}
+    over = {name: w[-1] for name, w in there.items() if w[-1].over(days[name]) or _GONE.match(" ".join(w[-1].lines[1:] or w[-1].lines))}
     called = lambda names: ", ".join(name if name == _iso_date(days[name]) else f"{name} {_iso_date(days[name])}" for name in names)  # noqa: E731
     shown_days = lambda names: f"all {len(days)} days" if len(names := list(names)) == len(days) > 2 else called(names)  # noqa: E731
     if len(over) == len(there):
@@ -803,7 +808,7 @@ def _limits(item: _Item, law: Law, found: Finding, days: dict[str, str]) -> Find
     asked = telling(" ".join([item.claim, *item.quotes, *item.after]))
     titled = lambda w: not w.lines or not re.search(r"[.;:]$", w.lines[0].rstrip()) or re.match(r"art|§|sec", w.lines[0].strip(), re.I)  # noqa: E731  # or its first line is a paragraph
     parts = lambda w: [s.strip() for line in (w.lines[1:] or w.lines if titled(w) else w.lines) for s in re.split(r"(?<=[.;])\s+(?=[A-ZÁÉÍÓÚÄÖÜ(])", line) if s.strip()]  # noqa: E731
-    now = lambda name: list({id(w): w for day in days.values() for w in _on(law.articles[name], day) if not w.gone}.values())  # noqa: E731
+    now = lambda name: list({id(w): w for day in days.values() for w in _on(law.articles[name], day) if not w.over(day)}.values())  # noqa: E731
     fresh = lambda s: " ".join(_words(s)) not in shown  # noqa: E731
     names = _named_in(item.cite, law.id)
     told: list[tuple[float, str]] = []
@@ -884,8 +889,6 @@ def _ruled(body: str, beside: str, source: str = "") -> str:
 def _named_case(j: cited.Judgment, records: list[dict[str, Any]], run: Run, out: Path) -> tuple[dict[str, Any] | None, Call | None]:
     """(the case of the European Court of Human Rights that the text names, its judgment). The search gives summaries and press releases too, and a
     case can have a judgment of a Chamber and one of the Grand Chamber: the day in the text says which."""
-    from fazan import _law
-
     who, _, state = j.command[2].rpartition(" v. ")
     cases = [r for r in records if str(r.get("itemid", "")).startswith("001-")]
     names = [w for w in re.findall(r"[^\W\d_]{3,}", cited.plain(who)) if w not in _COMMON]

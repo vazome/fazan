@@ -262,6 +262,12 @@ def _effects(version: Any) -> list[str]:
     return sorted(days - {version.get("fecha_vigencia")} - {v.get("fecha_vigencia") for side in of_act for v in side if v.get("id_norma") == act})
 
 
+def order(version: Any) -> tuple[str, str]:
+    """BOE writes each wording on top of the ones published before it, so the last PUBLISHED one that has started is the text in force, also when
+    an earlier-published one starts later."""
+    return version.get("fecha_publicacion") or "", version.get("fecha_vigencia") or ""
+
+
 def _extract_boe_xml(
     xml_bytes: bytes,
     *,
@@ -322,14 +328,9 @@ def _extract_boe_xml(
 
         if not vers:
             chosen = [b]
-        elif all_versions:
-            chosen = vers
+        elif all_versions:  # the BOE puts some of them in an order of its own
+            chosen = sorted(vers, key=order)
         else:
-            # BOE writes each wording on top of the ones published before it, so the last PUBLISHED one that has
-            # started is the text in force, also when an earlier-published one starts later.
-            def order(v: Any) -> tuple[str, str]:
-                return v.get("fecha_publicacion") or "", v.get("fecha_vigencia") or ""
-
             dated = sorted((v for v in vers if v.get("fecha_vigencia")), key=order)
             undated = sorted((v for v in vers if not v.get("fecha_vigencia")), key=lambda v: v.get("fecha_publicacion") or "")
             started = [v for v in dated if v.get("fecha_vigencia") <= cutoff]
