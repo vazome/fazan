@@ -311,7 +311,9 @@ def show(typed: list[str], asked_for: Any, run: Run) -> None:
                     print(held, flush=True)
                 for part in parts:
                     if not (part or record.get("article") or getattr(asked_for, "block", None)):
-                        continue  # a whole act is only saved
+                        # A model that did not see where the file is looked for it on the whole disk.
+                        _http.info(f"the whole act is saved in {Path(file).resolve()}: search there, or add --article to print a provision", tool=TOOL)
+                        continue
                     out, fault = _printed(record, part if eu else None, min(ALONE if len(asked) < 3 else EACH, max(left, 0)))
                     if fault:
                         _http.info(f"ERROR: {act}: {fault}. {hint(part or '', listed())}", tool=TOOL)

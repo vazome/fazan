@@ -672,7 +672,7 @@ def cmd_compare(a: argparse.Namespace) -> None:
         die(f"this is a general question without case dates, so there is nothing to compare. Fetch today's text with `fazan law <source> text ID --article N` (e.g. `fazan law boe text ...`, `fazan law eu text ... --as-of {date.today().isoformat()}`, or `fazan law uk text ...`).", EXIT_USAGE, tool=TOOL)
     dates = [part for name, day in events.items() for part in ("--event", f"{name}={_iso_date(day)}")]
 
-    from fazan import _http, article as article_names, law
+    from fazan import _http, article as article_names, contents, law
     from fazan.applicable import gap_id
 
     def one(request: tuple[str, str | None]) -> tuple[dict[str, Any] | None, list[str], int]:
@@ -680,11 +680,16 @@ def cmd_compare(a: argparse.Namespace) -> None:
         act, article = request
         kind = recognise(act).source
         run = law.run([kind, "applicable", act, *(["--article", article] if article else []), *dates, *(["--lang", a.lang] if kind == "eu" else [])], out=folder / "sources")
+        listing = lambda: contents.of(act, kind, {**events, "today": date.today().strftime("%Y%m%d")}, a.lang, folder)  # noqa: E731
+        if run.code == EXIT_USAGE and not article and kind == "boe" and (told := listing()):  # no provision says when the act starts
+            return None, ["NO ARTICLE WAS NAMED, so nothing was compared", "", *told], EXIT_OK
         if run.code:
             near = article_names.nearest(kind, act, article, run, law.run)
             return None, [run.error, *(line for line in run.said if line != run.error), *near], run.code
         record = {**run.records[-1]}
         record["path"] = f"sources/{Path(record['path']).name}"
+        if not article and (kind == "eu" or kind == "boe" and record.get("article")):  # the act alone: the reader looks for the article. An act that BOE did not consolidate is compared whole
+            record["contents"] = listing()
         # Its open points are in the comparison already, and a wait for a site is over.
         return record, [line for line in run.said if re.match(r"\[\w+\] (?:WARNING|ERROR): ", line) and not any(f"{gap_id(gap)}: {gap}" in line for gap in record["gaps"])], EXIT_OK
 
@@ -702,8 +707,8 @@ def cmd_compare(a: argparse.Namespace) -> None:
     table: list[str] = []
     parts: list[list[str]] = []
     for n in order:
-        record, said, _ = done[n]
-        shown = [describe(folder, record, told, bool(given), max(MAX_WORDS, ROOM // len(asked))), *(f"LOOK AT THIS: {line}" for line in said)] if record else [f"=== {' '.join(filter(None, asked[n]))}", f"FAILED: {said[0]}", *said[1:]]
+        record, said, code = done[n]
+        shown = [describe(folder, record, told, bool(given), max(MAX_WORDS, ROOM // len(asked))), *(["", *listing] if (listing := record.get("contents")) else []), *(f"LOOK AT THIS: {line}" for line in said)] if record else [f"=== {' '.join(filter(None, asked[n]))}", f"FAILED: {said[0]}" if code else said[0], *said[1:]]
         lines = [line for line in "\n".join(shown).splitlines() if line not in listed]  # the rulings on a law, and what went wrong with it, are the same for each of its articles
         listed.update(line for line in lines if line.startswith(("  * ", "LOOK AT THIS: ")))
         result = lines[1].partition(":")[0].partition(" on every date")[0] if record else lines[1]
@@ -722,7 +727,7 @@ def cmd_compare(a: argparse.Namespace) -> None:
             break
         print(line)
     else:
-        if given and not worst and not any(line.startswith(("MISSING: ", "LOOK AT THIS: ", "DOUBT: ")) for line in lines):
+        if given and not worst and not any(line.startswith(("MISSING: ", "LOOK AT THIS: ", "DOUBT: ", "NO ARTICLE WAS NAMED")) for line in lines):
             print("COMPLETE: every law, date and rule on time asked for was read, and nothing failed. The sentences above can be quoted as they stand")
     if late:
         _leave(worst)
