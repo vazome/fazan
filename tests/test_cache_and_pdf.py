@@ -60,7 +60,7 @@ class CacheTest(unittest.TestCase):
             "        for attempt in range(100):\n"
             "            try: f.unlink(missing_ok=True); break\n"
             "            except PermissionError as exc:\n"
-            "                if getattr(exc, 'winerror', None) != 32 or attempt == 99: raise\n"
+            "                if getattr(exc, 'winerror', None) not in (5, 32) or attempt == 99: raise\n"
             "                time.sleep(0.01)\n"
         )
         with tempfile.TemporaryDirectory() as tmp:
