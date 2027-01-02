@@ -14,7 +14,7 @@ fazan audit letter.md signed=2019-02-10 claim=2026-11-03     # a text: every cit
 fazan watch list.txt --since 2026-01-01                      # a list as people write it ("Código Civil, art. 1902"), one rule a line: changed, repealed, will change
 fazan compare BOE-A-1994-26003 9 10 32011L0083 9 signed=2015-06-01 left=2024-03-01   # the words on each date, what changed, and the rules on time
 fazan compare 32019L0771 received=2021-12-15                 # no article: from when the act applies and to which cases
-fazan find muro distancia linde autorización --title "carreteras Galicia" --on 2012-05-03   # which article, when you do not know the law (Spain)
+fazan find muro distancia linde autorización --title "carreteras Galicia" --title "suelo urbanismo Galicia" --on 2012-05-03   # which article, when you do not know the law (Spain)
 fazan search arrendamientos urbanos                          # the number of a law by words of its title: Spain; --eu, --in de
 fazan sources find "Finland"                                 # the commands for another country, court or register
 fazan deadline --from 2024-03-01 --months 2 --regime civil   # or eu, es-admin, es-court, ecthr
@@ -37,7 +37,7 @@ Run `fazan compare` only for a point that the list leaves open: a passage cut be
 
 **A question.**
 
-1. You know the act? Start with `fazan compare`: all laws, articles and dates in one call. You do not, which is usual for regional laws, orders and old or technical rules: `fazan find` with 8 to 15 words that the article itself would use, 2 to 5 words of the title of the law, and the day. Nothing fits: change the words of the title first. Never guess from memory.
+1. You know the act? Start with `fazan compare`: all laws, articles and dates in one call. You do not, which is usual for regional laws, orders and old or technical rules: `fazan find` with 8 to 15 words that the article itself would use, the day, and two or three guesses at the title, each with the region: the narrow subject, and the wider field whose act could hold the rule (agraria, medio ambiente, comercio, función pública, medidas fiscales). Nothing fits: pick from the titles it lists, or guess others. Never answer from memory.
 2. Work from what it printed. For more words of the same law, search in the file it names.
 3. Read the paragraph that decides to its end, and the rules printed below it, before you take a number from it. "However", "no obstante", "after 1 January 2008" and the like put another number in its place. So can a later paragraph for the kind of person or thing in the question.
 4. When the words differ between the dates, a printed rule says which date counts: an exception, a transitional rule or a later act can move it. Never take the newest wording without that rule.

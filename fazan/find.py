@@ -24,6 +24,7 @@ TOOL = "fazan"
 MOST_TITLES = 1000
 FEW = 12  # titles with two of the words: below this, those with one are asked for too
 READ = 5  # laws read for one question
+OTHERS = 40  # titles shown of the laws that were not read, when they fit about as well: a model picks the right one from a list
 SHOWN = 10
 SAID = 260  # characters of the sentence shown of an article
 LAWS_OF_SPAIN = 12500  # about as many as the BOE has in consolidated form: what a rare word is measured against
@@ -102,6 +103,17 @@ def titles(title: str) -> tuple[list[dict[str, str]], str]:
     return list(found.values()), ""
 
 
+def by_turns(ranked: list[list[tuple[float, str, str]]]) -> list[tuple[float, str, str]]:
+    """One list from that of each guess at the title: the best of each, then the second of each. The score is the share of the best one's."""
+    rows = [[(score / some[0][0], number, name) for score, number, name in some] for some in ranked if some]
+    out: dict[str, tuple[float, str, str]] = {}
+    for n in range(max(map(len, rows), default=0)):
+        for row in rows:
+            if n < len(row):
+                out.setdefault(row[n][1], row[n])
+    return list(out.values())
+
+
 def rank_articles(laws: list[audit.Law], words: str, day: str, weight: dict[str, float]) -> list[Hit]:
     """The articles in force on the day, by the words they share with the question (BM25; a heading counts twice)."""
     docs = []
@@ -135,7 +147,7 @@ def _sentence(lines: list[str], wanted: list[str]) -> str:
 
 
 def cmd_find(a: argparse.Namespace) -> None:
-    words, title = " ".join(a.words), a.title or " ".join(a.words)
+    words, guesses = " ".join(a.words), a.title or [" ".join(a.words)]
     try:
         day = date.fromisoformat(a.on).strftime("%Y%m%d") if a.on else f"{date.today():%Y%m%d}"
     except ValueError:
@@ -151,21 +163,26 @@ def cmd_find(a: argparse.Namespace) -> None:
         if asked:
             read, weight = [act.id for _, act in asked], {}
         else:
-            if not stems(title):
+            if not any(map(stems, guesses)):
                 die("give words of the title of the law: --title \"arrendamientos urbanos\"", EXIT_USAGE, tool=TOOL)
-            found, why = titles(title)
-            if why:
-                die(f"the BOE could not be asked, so this says nothing on whether there is such a law: {why}", EXIT_UPSTREAM, tool=TOOL)
-            ranked = rank_titles(found, title, words)
+            each = []
+            for title in filter(stems, guesses):
+                found, why = titles(title)
+                if why:
+                    die(f"the BOE could not be asked, so this says nothing on whether there is such a law: {why}", EXIT_UPSTREAM, tool=TOOL)
+                each.append(rank_titles(found, title, words))
+            ranked = by_turns(each)
             if not ranked:
                 die("no law of Spain has one of these words in its title. Try others with --title: the words of the title, not those of the facts. EU law: `fazan search --eu WORDS`", EXIT_NOT_FOUND, tool=TOOL)
-            read, others = [x[1] for x in ranked[: a.laws]], ranked[a.laws : a.laws + 8]
-            weight = {number: 0.5 + 0.5 * score / ranked[0][0] for score, number, _ in ranked[: a.laws]}
+            laws_read = a.laws or max(READ, 2 * len(each))  # the best two of each guess
+            read = [x[1] for x in ranked[:laws_read]]
+            others = [x for n, x in enumerate(ranked[laws_read : laws_read + OTHERS]) if n < 8 or x[0] > 0.5]
+            weight = {number: 0.5 + 0.5 * score for score, number, _ in ranked[:laws_read]}
         kit._own_folder(out)
         load = lambda number: audit._eu(number, a.lang, {"day": day}, out, law.run) if re.match(r"3\d{4}[A-Z]", number) else audit._spain(number, out, law.run)  # noqa: E731
         with ThreadPoolExecutor(3) as pool:
             laws = list(pool.map(with_ctx(load), read))
-    hits = rank_articles(laws, f"{words} {a.title or ''}", day, weight)[: a.limit]
+    hits = rank_articles(laws, " ".join([words, *(a.title or [])]), day, weight)[: a.limit]
     print("\n".join(report(hits, laws, others, day, a.folder)))
     raise SystemExit(EXIT_OK if hits else EXIT_UPSTREAM if any(act.unread for act in laws) else EXIT_NOT_FOUND)
 
@@ -183,5 +200,7 @@ def report(hits: list[Hit], laws: list[audit.Law], others: list[tuple[float, str
     else:
         out += ["", "No article in force that day has these words."]
     if others:
-        out += ["Not the right law? Other titles with your words: " + "; ".join(f"{number} {title(name)[:110]}" for _, number, name in others), "Read one with --law NUMBER, or give other words of the title with --title."]
+        # A title without its day, "Ley 1/2014, de 19 de marzo, Agraria de Castilla y León", says as much in half the room.
+        short = lambda name: re.sub(r"(?<=\d{4}), de \d{1,2} de \w+(?= ?,)", "", name).rstrip(".")[:120]  # noqa: E731
+        out += ["Not the right law? Others with your words in the title, not read:", *(f"  {number} {short(name)}" for _, number, name in others), "Read one with --law NUMBER, or guess again: --title can be given several times, each with other words."]
     return out

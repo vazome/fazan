@@ -5,6 +5,7 @@ import contextlib
 import io
 from pathlib import Path
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -104,6 +105,7 @@ class Command(unittest.TestCase):
         self.dir = Path(tmp.name)
         self.asked: list[list[str]] = []
         self.search = Call(TITLES)
+        self.printing = threading.Lock()  # the laws are read at the same time, and only one of them can redirect the output
 
     def run_law(self, args: list[str], out: object = None) -> Call:
         self.asked.append(args)
@@ -112,7 +114,7 @@ class Command(unittest.TestCase):
         body = {"BOE-A-1990-1": FAROS, "BOE-A-1992-3": PUERTOS}.get(args[2])
         if body is None:
             return Call(code=EXIT_UPSTREAM, error="[law] ERROR: HTTP 503")
-        with contextlib.redirect_stdout(io.StringIO()):
+        with self.printing, contextlib.redirect_stdout(io.StringIO()):
             write_artifact(Path(str(out)), f"{args[2]}.md", f"# {next(t['titulo'] for t in TITLES if t['id'] == args[2])}\n\n---\n{body}", kind="law", source_url="https://www.boe.es/x", retrieved_at="2027-01-01T00:00:00Z", version_or_as_of="x", extra={"id": args[2], "jurisdiction": "es", "official": True, "act_status": "in_force"})
         return Call([{"path": str(Path(str(out)) / f"{args[2]}.md")}])
 
@@ -142,7 +144,7 @@ class Command(unittest.TestCase):
         self.assertRegex(out, r"(?m)^  BOE-A-1991-2  .*NOT READ: .*503")
         code, out = self.call("indemnización farero", "--title", "profesiones puertos", "--laws", "1")
         self.assertEqual(code, EXIT_UPSTREAM, "the law that was not read can have the article")
-        self.assertIn("Not the right law? Other titles with your words: BOE-A-1992-3 Ley 3/1992, de Puertos.", out)
+        self.assertIn("Not the right law? Others with your words in the title, not read:\n  BOE-A-1992-3 Ley 3/1992, de Puertos\n", out)
         self.assertIn("NOTHING IN FORCE THAT DAY", self.call("barcos", "--law", "BOE-A-1992-3", "--on", "1980-01-01")[1])
 
     def test_one_word_is_enough_when_few_titles_have_two(self) -> None:
@@ -152,6 +154,21 @@ class Command(unittest.TestCase):
         self.search = Call([{"id": f"BOE-A-2000-{n}", "titulo": f"Ley de Faros y señales de {n}"} for n in range(20)])
         self.call("farero", "--title", "faros señales", "--laws", "1")
         self.assertEqual([" AND " in a[3] for a in self.asked if a[1] == "search"], [True])
+
+    def test_each_guess_at_the_title_has_its_laws_read(self) -> None:
+        """One guess at the subject misses a wider law, such as the agrarian act of a region that has the fines for its cheese."""
+        code, out = self.call("barcos", "--title", "faros señales", "--title", "puertos", "--laws", "2")
+        self.assertEqual(code, EXIT_OK)
+        self.assertEqual([a[2] for a in self.asked if a[1] == "text"], ["BOE-A-1990-1", "BOE-A-1992-3"])
+        self.assertRegex(out, r"(?s)read as they stood on.*\n  BOE-A-1990-1 .*\n  BOE-A-1992-3 .*1\. BOE-A-1992-3 a1")
+        rows = [[(4.0, "A", "a"), (2.0, "B", "b"), (1.0, "C", "c")], [], [(9.0, "D", "d"), (3.0, "A", "a")]]
+        self.assertEqual(find.by_turns(rows), [(1.0, "A", "a"), (1.0, "D", "d"), (0.5, "B", "b"), (0.25, "C", "c")])
+
+    def test_titles_that_fit_as_well_are_listed_to_choose_from(self) -> None:
+        self.search = Call([{"id": "BOE-A-1990-1", "titulo": "Ley de Faros de Ejemplo"}, *({"id": f"BOE-A-2000-{n}", "titulo": f"Ley {n}/2000, de 3 de mayo, de {name} de Ejemplo."} for n, name in enumerate(["Caza", "Pesca", "Montes", "Aguas", "Juego", "Ferias", "Minas", "Deporte", "Museos", "Archivos", "Turismo"]))])
+        listed = self.call("farero", "--title", "ejemplo", "--laws", "1")[1].partition("not read:\n")[2]
+        self.assertEqual(listed.count("\n  BOE-A-2000-") + listed.startswith("  BOE-A-2000-"), 11)
+        self.assertIn("  BOE-A-2000-10 Ley 10/2000, de Turismo de Ejemplo\n", listed)
 
     def test_one_law_that_is_named_is_read_without_a_search(self) -> None:
         code, out = self.call("barcos", "--law", "BOE-A-1992-3")
