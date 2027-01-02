@@ -492,12 +492,12 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
     if a.block and a.article:
         die("Specify either --block or --article, not both", EXIT_USAGE, tool=_law.TOOL)
     meta, root, url, later = act.meta, act.root, act.url, _boe_later(a.id, act)
-    versions, by_id, note = run_memo(
+    versions, by_id, (note, repealed) = run_memo(
         ("boe wordings", a.id),
         lambda: (
             boe._boe_versions(root),
             {b.get("id"): b for b in root.xpath("//*[local-name()='bloque']")},
-            " ".join("".join(op[0].itertext()).split()) if (op := root.xpath("//*[local-name()='bloque'][@tipo='nota_inicial']")) else "",
+            boe.opening_note(root),
         ),
     )
     article = a.block or a.article
@@ -521,7 +521,8 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
     doubts: list[str] = []
     recent: set[str] = set()
     changing: set[str] = set()
-    status = {name: boe._boe_act_status(meta, day, note)[0] for name, day in days.items()}
+    told = {name: {boe._boe_act_status(meta, day, note, repealed, str(blk["id"])) for blk in chosen} for name, day in days.items()}
+    status = {name: next(iter(every))[0] if len({state for state, _ in every}) == 1 else "unknown" for name, every in told.items()}
     differs = False
     if set(status.values()) != {"in_force"}:
         notes.append("the act as a whole: " + ", ".join(f"{s} on {n}" for n, s in status.items()))
@@ -549,7 +550,7 @@ def comparison(a: argparse.Namespace, days: dict[str, str]) -> Comparison:
                 etree.tostring(block),
                 as_of=day,
                 show_removed=True,
-                act_note="" if status[name] == "in_force" else boe._boe_act_status(meta, day, note)[1],
+                act_note="" if status[name] == "in_force" else boe._boe_act_status(meta, day, note, repealed, str(blk["id"]))[1],
                 act_versions=versions,
             )
             if counts["removed"]:

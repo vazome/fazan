@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from fazan import audit, boe, cited, kit, law
+from fazan import audit, boe, cited, kit, law, passages
 from tests.docx_file import docx
 from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, Call, write_artifact
 
@@ -129,6 +129,70 @@ class Quotations(Case):
         claim = self.one("El contrato dura al menos 5 años (artículo 9.1 LAU).").more[1]
         self.assertTrue(claim.startswith("Law (in force since 2019-03-06"), claim)
 
+    def test_words_that_a_court_annulled_are_not_exact(self) -> None:
+        """The BOE leaves them in the text, with a note below: until January 2027 a quotation of them was "word for word" and nothing more."""
+        note = f"{passages.BOE_NOTE}Téngase en cuenta que se declara la inconstitucionalidad y nulidad del inciso destacado del apartado 2, por la Sentencia del TC 9/2020, de 19 de noviembre. Ref. BOE-A-2020-9"
+        body = f"""### a7 — Artículo 7 [vigente desde 20150701; norma BOE-A-1994-26003]
+Artículo 7. Barcos.
+1. El barco llevará una luz en la proa durante la noche.
+2. El barco sin permiso de la autoridad pagará una multa.
+
+### a7 — Artículo 7 [ANNULLED IN PART or limited by a court, see the BOE note below; vigente desde 20201222; norma BOE-A-2020-9]
+Artículo 7. Barcos.
+1. El barco llevará una luz en la proa durante la noche.
+2. El barco sin permiso de la autoridad pagará una multa.
+{note}
+"""
+        self.answers["boe text"] = self.act(body)
+        found = self.one("Según el artículo 7 LAU, «El barco sin permiso de la autoridad pagará una multa».")
+        self.assertEqual((found.kind, "LOOK FIRST: A COURT ANNULLED OR LIMITED" in found.why, "word for word" in found.why), ("read", True, True), found)
+        self.assertIn("Sentencia del TC 9/2020", "".join(found.more))
+        self.assertEqual(self.one("Según el artículo 7 LAU, «El barco llevará una luz en la proa durante la noche».").kind, "exact", "the note names another paragraph")
+        own = self.one("El barco sin permiso paga una multa según el artículo 7.2 LAU.")
+        self.assertIn("LOOK FIRST: A COURT ANNULLED", own.why)
+        self.assertNotIn("COURT", self.one("El barco lleva una luz por la noche según el artículo 7.1 LAU.").why)
+        wrong = self.one("Según el artículo 7 LAU, «El barco sin permiso de la autoridad pagará una multa grande».")
+        self.assertEqual((wrong.kind, "Sentencia del TC 9/2020" in "".join(wrong.more)), ("wrong", True))
+
+    def test_a_judgment_on_words_that_a_later_law_replaced(self) -> None:
+        """The BOE keeps the note below each later wording: the ruling of 2019 on the municipal tax was told beside the text of 2021."""
+        note = f"{passages.BOE_NOTE}Se declara la inconstitucionalidad del apartado 1, por Sentencia del TC 9/2019, de 31 de octubre. Ref. BOE-A-2019-9"
+        wording = lambda day, act, words: f"### a7 — Artículo 7 [{passages.ANNULLED} or limited by a court, see the BOE note below; vigente desde {day}; norma {act}]\nArtículo 7. Impuesto.\n1. {words}\n2. Se paga en junio.\n{note}\n\n"  # noqa: E731
+        self.answers["boe text"] = self.act(wording("20040101", "BOE-A-2004-1", "El impuesto crece con los años de posesión de la casa.") + wording("20211110", "BOE-A-2021-2", "El impuesto se calcula con el coeficiente del año de la venta.") + wording("20230101", "BOE-A-2022-3", "El impuesto se calcula con el coeficiente del año de la venta."))
+        self.assertEqual(self.one("Según el artículo 7 LAU, «El impuesto se calcula con el coeficiente del año de la venta».").kind, "exact")
+        self.assertNotIn("COURT", self.one("El impuesto se calcula con un coeficiente según el artículo 7.1 LAU.").why)
+        then = "".join(self.one("Según el artículo 7 LAU, «El impuesto crece con los años de posesión de la casa».", sale="20200101").more)
+        self.assertIn("note on it (sale 2020-01-01): ", then, "the wording that the court judged, and not the one of today")
+        self.answers["boe text"] = self.act(wording("20040101", "BOE-A-2004-1", "El impuesto crece con los años de posesión de la casa.") + wording("20211110", "BOE-A-2021-2", "El impuesto crece con los años de posesión de la casa."))
+        self.assertIn("COURT", self.one("Según el artículo 7 LAU, «El impuesto crece con los años de posesión de la casa».").why, "the later law says the same words")
+
+    def test_a_quotation_from_a_law_that_had_ended(self) -> None:
+        """Every citation was "exact" on a day long after the end of the law, with one line at the top of the report."""
+        right, said = "Según el artículo 9.1 LAU, «Si esta fuera inferior a cinco años, se prorrogará».", "El contrato dura al menos 5 años (artículo 9.1 LAU)."
+        with mock.patch.object(audit, "read_source", side_effect=lambda path, real=audit.read_source: (real(path)[0], real(path)[1] | {"act_dates": {"fecha_vigencia": "19950101", "fecha_derogacion": "20220401", "vigencia_agotada": "S"}})):
+            for text in (right, said):
+                over = self.one(text, sale="20240301")
+                self.assertEqual((over.kind, "THE WHOLE LAW HAD ENDED on sale 2024-03-01, today 2027-01-01: no longer in force since 2022-04-01" in over.why), ("wrong", True), over)
+            then = self.one(right, sale="20210301")
+            self.assertEqual((then.kind, then.more[0]), ("exact", "THE WHOLE LAW HAS ENDED, since 2022-04-01: not in force on today 2027-01-01"))
+        note = "Norma derogada, salvo el art. 9, por la disposición derogatoria única de la Ley 3/2022, de 30 de marzo."
+        with mock.patch.object(audit, "read_source", side_effect=lambda path, real=audit.read_source: (real(path)[0], real(path)[1] | {"act_dates": {"fecha_vigencia": "19950101", "note": note, "repealed": "20220401"}})):
+            perhaps = self.one(right, sale="20240301")
+            self.assertEqual((perhaps.kind, "LOOK FIRST: NOT CERTAIN that this was still the law on sale 2024-03-01, today 2027-01-01: act repealed from 2022-04-01" in perhaps.why), ("read", True), perhaps)
+            self.assertEqual(self.one(right, sale="20210301").kind, "read", "the words are quoted as the law of today too")
+
+    def test_two_notes_on_the_same_judgment_are_both_read(self) -> None:
+        """The first one named paragraph 1, and the one on paragraph 2 was left out."""
+        notes = tuple(f"Téngase en cuenta que el apartado {n} no es inconstitucional si se interpreta como dice la Sentencia del TC 13/2021, de 28 de enero. Ref. BOE-A-2021-13" for n in (1, 2))
+        self.assertEqual(audit._judged(audit.Wording(["x"], "x", notes=notes), {"2"}), [notes[1]])
+
+    def test_which_paragraphs_a_note_on_a_judgment_names(self) -> None:
+        for said, named in {"el inciso «y otros» del apartado 2": "2", "los apartados 1, 3 y 5": "135", "los apartados 2 a 4": "234", "el apartado 1.b)": "1", "el párrafo tercero": "123456", "el precepto": "123456",
+                            "este artículo, salvo los párrafos segundo y tercero del apartado 4": "123456", "el apartado 2 del artículo 5": "2"}.items():
+            w = audit.Wording(["x"], "x", notes=(f"Se declara inconstitucional y nulo {said}, por Sentencia del TC 9/2020.", "Se modifica el apartado 6 por la Ley 3/2001. Ref. BOE-A-2001-3"))
+            self.assertEqual("".join(n for n in "123456" if audit._judged(w, {n})), named, said)
+            self.assertTrue(audit._judged(w, set()), "the paragraph of the quotation is not known")
+
     def test_a_changed_word_is_named_with_the_word_of_the_law(self) -> None:
         found = self.one("Según el artículo 9.1 LAU, «Si esta fuera inferior a seis años, se prorrogará».")
         self.assertEqual(found.kind, "wrong")
@@ -239,17 +303,19 @@ class WithoutAnArticle(Case):
         self.assertEqual(self.kinds("Se aplica la LAU! (en adelante, «la Ley de Viviendas Especiales»)."), [("Ley 29/1994", "named")])
 
     def test_the_preamble_is_no_rule(self) -> None:
-        """It keeps the first words of the law for ever, and so an old rule was exact for today."""
-        self.answers["boe text"] = self.act("### preambulo [vigente desde 19950101; norma BOE-A-1994-26003]\nEl plazo mínimo de los contratos será de cinco años de duración.\n\n"
-                                            "### a1 — Artículo 1 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 1. El plazo mínimo de los contratos será de cinco años de duración.\n\n"
-                                            "### a1 — Artículo 1 [vigente desde 20130606; norma BOE-A-2013-7]\nArtículo 1. El plazo mínimo de los contratos será de tres años de duración.\n\n"
-                                            "### a2 — Artículo 2 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 2. Gatos.\n")
-        found = self.one(f"La {self.LAU} dice: «El plazo mínimo de los contratos será de cinco años de duración».")
-        self.assertEqual(found.kind, "wrong")
-        self.assertIn("was the law from 1995-01-01 until 2013-06-06, when BOE-A-2013-7 changed them, not on today", found.why)
-        self.answers["boe text"] = self.act("### preambulo [vigente desde 19950101; norma BOE-A-1994-26003]\nEl plazo mínimo de los contratos será de cinco años de duración.\n\n### a2 — Artículo 2 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 2. Gatos.\n")
-        found = self.one(f"La {self.LAU} dice: «El plazo mínimo de los contratos será de cinco años de duración».")
-        self.assertEqual((found.kind, "IN THE PREAMBLE" in found.why), ("unchecked", True))
+        """It keeps the first words of the law for ever, and so an old rule was exact for today. The BOE writes its heading in two ways, and
+        one of them was taken for an article."""
+        for heading in ("preambulo", "pr — [preambulo]"):
+            preamble = f"### {heading} [vigente desde 19950101; norma BOE-A-1994-26003]\nEl plazo mínimo de los contratos será de cinco años de duración.\n\n"
+            self.answers["boe text"] = self.act(preamble + "### a1 — Artículo 1 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 1. El plazo mínimo de los contratos será de cinco años de duración.\n\n"
+                                                "### a1 — Artículo 1 [vigente desde 20130606; norma BOE-A-2013-7]\nArtículo 1. El plazo mínimo de los contratos será de tres años de duración.\n\n"
+                                                "### a2 — Artículo 2 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 2. Gatos.\n")
+            found = self.one(f"La {self.LAU} dice: «El plazo mínimo de los contratos será de cinco años de duración».")
+            self.assertEqual(found.kind, "wrong", heading)
+            self.assertIn("was the law from 1995-01-01 until 2013-06-06, when BOE-A-2013-7 changed them, not on today", found.why)
+            self.answers["boe text"] = self.act(preamble + "### a2 — Artículo 2 [vigente desde 19950101; norma BOE-A-1994-26003]\nArtículo 2. Gatos.\n")
+            found = self.one(f"La {self.LAU} dice: «El plazo mínimo de los contratos será de cinco años de duración».")
+            self.assertEqual((found.kind, "IN THE PREAMBLE" in found.why), ("unchecked", True), heading)
 
     def test_words_that_left_the_law_and_came_back(self) -> None:
         def wording(day: str, years: str, mark: str = "") -> str:
