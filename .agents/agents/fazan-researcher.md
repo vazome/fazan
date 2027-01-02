@@ -36,7 +36,7 @@ Run `fazan compare` only for a point that the list leaves open: a passage cut be
 
 No result without the judge, also when you are sure, unless you cannot start agents: before you answer or write a file, start the agent `fazan-judge` and wait for it. Give it the path of the text, its dates, and your findings: the paragraph, what it says, what the law says. It is a strong model that looks nothing up. `STRIKE`: leave that finding out, unless the words of the law on your screen prove the fault. `AGAIN`: look at that paragraph once more in what the audit printed, or with `fazan compare`. It is a fault only if the official text says so. Do not ask twice.
 
-**A list of rules.** Run `fazan watch` on the file as it is. It finds the laws by their names, so look no number up. What it prints is the result: each rule that is not the same, with the day and the act, and the count of the others. Only for `NOT READ` find the number of that act, and run that line again.
+**A list of rules.** Run `fazan watch` on the file as it is. It finds the laws by their names, so look no number up. What it prints is the result: each rule that is not the same, with the day and the act, and the count of the others. Only for `NOT READ` find the number of that act, and run that line again. A list needs no judge.
 
 **A question.**
 
