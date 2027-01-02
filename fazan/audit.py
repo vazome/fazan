@@ -46,6 +46,7 @@ class Wording:
     later: str = ""  # the last day from which a part of it has effect, when that is after the day it begins
     earlier: str = ""  # the first day from which a part of it had effect, when that is before the day it begins
     undated: bool = False  # the BOE gives no day from which it is the law: `begins` is the day it was published
+    court: tuple[str, ...] = ()  # the BOE's notes on judgments about it: the words that a court annulled stay in the text
 
     @property
     def text(self) -> str:
@@ -282,7 +283,7 @@ def _spain(act: str, out: Path, run: Run) -> Law:
         by, gone, later, earlier = _marks(p)
         begins = p.begins or next((m.rpartition("published ")[2] for m in p.marks if m.startswith("no effective date")), "")
         words = [line for line in lines[p.start + 1 : p.end] if line.strip() and not passages.is_note(line)]
-        law.articles.setdefault(f"{p.provision}\t{name}", []).append(Wording(words, f"{path.name} line {above + p.start + 1}", begins, by, (), gone, later, earlier, not p.begins and bool(begins)))
+        law.articles.setdefault(f"{p.provision}\t{name}", []).append(Wording(words, f"{path.name} line {above + p.start + 1}", begins, by, (), gone, later, earlier, not p.begins and bool(begins), tuple(dict.fromkeys(p.court_notes.values()))))
     return law
 
 
@@ -703,6 +704,43 @@ def _check(item: _Item, law: Law, days: dict[str, str], _all_days: dict[str, str
         before = f"NOT IN FORCE on {', '.join(name if name == _iso_date(day) else f'{name} {_iso_date(day)}' for name, day in absent.items())}" + (f": its first wording starts on {_iso_date(first)}" if first else "")
         return replace(found, why=f"{found.why}. {before}")
     return found
+
+
+_PARTS = re.compile(r"\bapartados?\s+(\d{1,2}(?:\.?[ºª°])?(?:(?:\s*,\s*|\s+(?:y|e|a|al)\s+)\d{1,2}(?:\.?[ºª°])?)*)", re.I)
+
+
+def _judged(w: Wording, paragraphs: set[str]) -> list[str]:
+    """The notes on judgments about a wording, without those that name only other paragraphs."""
+    out = []
+    for note in w.court:
+        named: set[str] = set()
+        for part in _PARTS.finditer(note):
+            for span in re.split(r"\s*,\s*|\s+[ye]\s+", part[1]):
+                ends = [int(n) for n in re.findall(r"\d+", span)]
+                named |= {str(n) for n in range(ends[0], ends[-1] + 1)}
+        if not (paragraphs and named) or paragraphs & named:
+            out.append(note)
+    return out
+
+
+def _with_court(found: Finding, item: _Item, law: Law, days: dict[str, str]) -> Finding:
+    """With what a court said of this article. The BOE leaves the words that the Constitutional Court annulled in the text, and tells it in a note:
+    a quotation of them is word for word, and no law."""
+    wordings = law.articles.get(_article_of(law, item.cite.article, item)[0], [])
+    told: dict[str, list[str]] = {}
+    for name, day in days.items():
+        for w in _on(wordings, day):
+            counts = _paragraphs(w.lines)
+            within = {n for n, lines in counts.items() if any(_holds("\n".join(lines), q) for q in item.quotes)} if item.quotes else set()
+            for note in _judged(w, within or ({item.cite.paragraph} if item.cite.paragraph in counts else set())):
+                told.setdefault(note, []).append(name)
+    if not told:
+        return found
+    more = [f"The BOE's note on it ({', '.join(f'{name} {_iso_date(days[name])}' for name in names)}): \"{note[:600]}\"" for note, names in list(told.items())[:4]]
+    if found.kind not in ("exact", "read"):
+        return replace(found, more=[*found.more, *more])
+    first = f"LOOK FIRST: A COURT ANNULLED OR LIMITED A PART OF THIS ARTICLE, and its words still stand in the text: read the note. {'What is quoted is ' if found.kind == 'exact' else ''}"
+    return replace(found, kind="read", why=first + found.why.removeprefix("LOOK FIRST: "), more=[*more, *([] if found.more or found.kind == "read" else [f"Claim: {item.claim[:SAID]}"]), *found.more])
 
 
 def _sentences(lines: list[str]) -> int:
@@ -1196,12 +1234,12 @@ def audit(text: str, days: dict[str, str], folder: Path, run: Run, known: dict[s
                     if isinstance(found, str):
                         findings.append((item.cite.start, Finding("unchecked", item.place, f"{item.cite.words[:110]} [{number}]", found)))
                         continue
-                    told = _limits(found, laws[number], _older(found, laws[number], _check(found, laws[number], days), days["today"], mentioned), days)
+                    told = _limits(found, laws[number], _older(found, laws[number], _with_court(_check(found, laws[number], days), found, laws[number], days), days["today"], mentioned), days)
                     if item.other and "NOT WORD FOR WORD" in told.why:
                         told = replace(told, kind="read", why=f"LOOK FIRST: ARE THESE WORDS OF THE LAW, or of the other text that the sentence names? If of the law: {told.why}", more=[f"Text: {item.claim[:SAID]}", *told.more])
                     findings.append((item.cite.start, replace(told, why=f"{told.why}. The text names no article: this is {found.key.partition(chr(9))[2] or found.key}")))
                     continue
-                findings.append((item.cite.start, _limits(item, laws[number], _older(item, laws[number], _check(item, laws[number], days), days["today"], mentioned), days)))
+                findings.append((item.cite.start, _limits(item, laws[number], _older(item, laws[number], _with_court(_check(item, laws[number], days), item, laws[number], days), days["today"], mentioned), days)))
         for j, f in decided:
             found = f.result()
             found.place = _place(text, j.start)

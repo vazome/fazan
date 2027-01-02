@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from fazan import audit, boe, cited, kit, law
+from fazan import audit, boe, cited, kit, law, passages
 from tests.docx_file import docx
 from fazan._http import EXIT_BLOCKED, EXIT_NOT_FOUND, EXIT_OK, EXIT_UPSTREAM, EXIT_USAGE, Call, write_artifact
 
@@ -128,6 +128,37 @@ class Quotations(Case):
         self.assertNotIn("the article as it stands", newer)
         claim = self.one("El contrato dura al menos 5 años (artículo 9.1 LAU).").more[1]
         self.assertTrue(claim.startswith("Law (in force since 2019-03-06"), claim)
+
+    def test_words_that_a_court_annulled_are_not_exact(self) -> None:
+        """The BOE leaves them in the text, with a note below: until January 2027 a quotation of them was "word for word" and nothing more."""
+        note = f"{passages.BOE_NOTE}Téngase en cuenta que se declara la inconstitucionalidad y nulidad del inciso destacado del apartado 2, por la Sentencia del TC 9/2020, de 19 de noviembre. Ref. BOE-A-2020-9"
+        body = f"""### a7 — Artículo 7 [vigente desde 20150701; norma BOE-A-1994-26003]
+Artículo 7. Barcos.
+1. El barco llevará una luz en la proa durante la noche.
+2. El barco sin permiso de la autoridad pagará una multa.
+
+### a7 — Artículo 7 [ANNULLED IN PART or limited by a court, see the BOE note below; vigente desde 20201222; norma BOE-A-2020-9]
+Artículo 7. Barcos.
+1. El barco llevará una luz en la proa durante la noche.
+2. El barco sin permiso de la autoridad pagará una multa.
+{note}
+"""
+        self.answers["boe text"] = self.act(body)
+        found = self.one("Según el artículo 7 LAU, «El barco sin permiso de la autoridad pagará una multa».")
+        self.assertEqual((found.kind, "LOOK FIRST: A COURT ANNULLED OR LIMITED" in found.why, "word for word" in found.why), ("read", True, True), found)
+        self.assertIn("Sentencia del TC 9/2020", "".join(found.more))
+        self.assertEqual(self.one("Según el artículo 7 LAU, «El barco llevará una luz en la proa durante la noche».").kind, "exact", "the note names another paragraph")
+        own = self.one("El barco sin permiso paga una multa según el artículo 7.2 LAU.")
+        self.assertIn("LOOK FIRST: A COURT ANNULLED", own.why)
+        self.assertNotIn("COURT", self.one("El barco lleva una luz por la noche según el artículo 7.1 LAU.").why)
+        wrong = self.one("Según el artículo 7 LAU, «El barco sin permiso de la autoridad pagará una multa grande».")
+        self.assertEqual((wrong.kind, "Sentencia del TC 9/2020" in "".join(wrong.more)), ("wrong", True))
+
+    def test_which_paragraphs_a_note_on_a_judgment_names(self) -> None:
+        for said, named in {"el inciso «y otros» del apartado 2": "2", "los apartados 1, 3 y 5": "135", "los apartados 2 a 4": "234", "el apartado 1.b)": "1", "el párrafo tercero": "123456", "el precepto": "123456"}.items():
+            w = audit.Wording(["x"], "x", court=(f"Se declara inconstitucional y nulo {said}, por Sentencia del TC 9/2020.",))
+            self.assertEqual("".join(n for n in "123456" if audit._judged(w, {n})), named, said)
+            self.assertTrue(audit._judged(w, set()), "the paragraph of the quotation is not known")
 
     def test_a_changed_word_is_named_with_the_word_of_the_law(self) -> None:
         found = self.one("Según el artículo 9.1 LAU, «Si esta fuera inferior a seis años, se prorrogará».")
