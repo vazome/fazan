@@ -199,6 +199,22 @@ It finds Spanish and EU citations best. Of other countries it knows the usual fo
 
 To keep a checked answer with links instead, make a case (`fazan new`), write the findings in `answer.md` and run `fazan check`.
 
+### Let a small model do it: `/fazan`
+
+The program tells what differs. Somebody still has to read the claims against the law, and a small model does that well when the law stands beside each one. In Claude Code type:
+
+```text
+/fazan letter.md The lease was signed on 10 February 2019.
+/fazan register.txt Which of these changed since 1 January 2026?
+/fazan A driver was stopped in Belgium on 18 September 2013. For how many days back had he to show his record sheets?
+```
+
+The work runs beside your conversation, on Haiku. The model you talk to does none of it and sees only the result. In Codex type `$fazan` instead: your model hands the work to Luna and passes the answer on. In other apps the same text runs on the model you have.
+
+For a case that needs judgement, or a letter that you will send, ask the model you talk to instead: it uses the skill `fazan-legal-research` and keeps a case with links that `fazan check` reads.
+
+`fazan setup` installs the command and the small helper behind it (`~/.claude/agents/fazan-researcher.md`, `~/.codex/agents/fazan-researcher.toml`). To use another model, change the line `model` in that file, and again after each `fazan setup`, which writes it anew.
+
 ### Find the article when you do not know the law
 
 ```bash

@@ -4,11 +4,11 @@
 [![Tests](https://img.shields.io/github/actions/workflow/status/vazome/fazan/ci.yml?branch=main&label=tests)](https://github.com/vazome/fazan/actions/workflows/ci.yml)
 [![Python 3.12 or newer](https://img.shields.io/badge/Python-3.12%2B-blue)](https://pypi.org/project/fazan/)
 [![MIT licence](https://img.shields.io/github/license/vazome/fazan?label=licence)](https://github.com/vazome/fazan/blob/main/LICENSE)
-[![3 agent skills](https://img.shields.io/badge/agent_skills-3-blue)](#skills)
+[![4 agent skills](https://img.shields.io/badge/agent_skills-4-blue)](#skills)
 
 **Law for AI agents. Stops made-up facts and wrong dates. Saves tokens.**
 
-Fazan is a command-line law checker, with three [skills](#skills) that let your AI agent work a whole case with it. It finds official law, shows what it said on the dates of your case, and blocks an answer that misquotes it.
+Fazan is a command-line law checker, with four [skills](#skills) that let your AI agent work a whole case with it. It finds official law, shows what it said on the dates of your case, and blocks an answer that misquotes it.
 
 <a href="https://github.com/vazome/fazan/blob/main/assets/film.mp4"><picture><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film-dark.png"><source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film.png"><source media="(prefers-color-scheme: dark)" type="image/heic" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film-apple-dark.avif"><source type="image/heic" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film-apple.avif"><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="https://raw.githubusercontent.com/vazome/fazan/main/assets/film-dark.avif"><img src="https://raw.githubusercontent.com/vazome/fazan/main/assets/film.avif" alt="Questions of other people fly past: Evicted in Texas? Fired in Austria? Flight cancelled in the EU? Then you ask: I rented in Madrid in February 2019. I can stay 5 years, right? My landlord says 3. The agent answers that your landlord is wrong, you can stay 5 years, and quotes Spanish law: cinco años. fazan check says BLOCKED, wrong date. fazan compare turns article 9 back, page by page, from today, cinco años (5 years), to February 2019, tres años (3 years). The agent corrects itself: your landlord is right, you can stay 3 years. QUOTATIONS MATCH. This law, in tokens: 5,795 with Fazan, 51,648 for the full law. Law for AI agents. Stops made-up facts and wrong dates. Saves tokens. Beside it run the flags of the places whose law Fazan finds. At the end: uv tool install fazan, vazome/fazan on GitHub, and beside three small pages: research skills included." width="840"></picture></a>
 
@@ -106,7 +106,7 @@ No terminal? The [desktop extension](https://github.com/vazome/fazan/blob/main/e
 
 ```bash
 uv tool install fazan
-fazan setup     # install the three agent skills (recommended way to use Fazan)
+fazan setup     # install the four agent skills (recommended way to use Fazan)
 fazan doctor    # check dependencies, network access, and optional keys
 ```
 
@@ -116,9 +116,10 @@ fazan doctor    # check dependencies, network access, and optional keys
 
 A skill is a set of instructions that teaches an AI agent how to carry out a task. Here the skills guide the agent, while the `fazan` command does the downloading and checking.
 
-Run `fazan setup` to install all three, then restart your agent session so it loads them.
+Run `fazan setup` to install all four, then restart your agent session so it loads them.
 
-- **[`fazan-legal-research`](https://github.com/vazome/fazan/blob/main/.agents/skills/fazan-legal-research/SKILL.md)**: start here. It runs a case from the question to a checked answer: collects the dates, finds the law in force on each, counts deadlines, writes the answer with a source link beside each quotation, and has `fazan check` compare the quotations and dates. It also audits a draft or letter you already have, and calls on the other two skills when needed. Example: *"Audit this draft letter against the law in force on 14 March 2024."*
+- **[`fazan`](https://github.com/vazome/fazan/blob/main/.agents/skills/fazan/SKILL.md)**: only when you type it. `/fazan letter.md` checks a letter, a list of laws or one question on a small, cheap model beside your conversation.
+- **[`fazan-legal-research`](https://github.com/vazome/fazan/blob/main/.agents/skills/fazan-legal-research/SKILL.md)**: start here with a case. It runs a case from the question to a checked answer: collects the dates, finds the law in force on each, counts deadlines, writes the answer with a source link beside each quotation, and has `fazan check` compare the quotations and dates. It also audits a draft or letter you already have, and calls on the other two skills when needed. Example: *"Audit this draft letter against the law in force on 14 March 2024."*
 - **[`fazan-legal-sources`](https://github.com/vazome/fazan/blob/main/.agents/skills/fazan-legal-sources/SKILL.md)**: knows which official source and command to use, and the traps of each: Spanish, EU and UK law, Strasbourg and UN decisions, trademark registers, country reports and official statistics. Example: *"Find the UK Consumer Rights Act 2015 and save section 20."*
 - **[`fazan-web-archives`](https://github.com/vazome/fazan/blob/main/.agents/skills/fazan-web-archives/SKILL.md)**: finds what a web page or document said on a past date, and recovers deleted pages (Wayback Machine, Arquivo.pt). With a free Internet Archive key it also archives a public page. Example: *"Find what `example.com/returns` said on 10 October 2023."*
 
