@@ -75,6 +75,24 @@ class TestSetup(Home):
         self.assertEqual(self.run_kit("setup", "--remove")[0], EXIT_OK)
         self.assertEqual(list((self.home / ".claude" / "skills").iterdir()), [])
 
+    def test_the_helper_and_its_judge_are_written_where_each_program_looks(self) -> None:
+        for name in (".claude", ".codex"):
+            (self.home / name).mkdir()
+        judge, reader, codex = (self.home / n for n in (".claude/agents/fazan-judge.md", ".claude/agents/fazan-researcher.md", ".codex/agents/fazan-researcher.toml"))
+        self.run_kit("setup")
+        self.assertIn("\nmodel: haiku\n", reader.read_text(encoding="utf-8"))
+        self.assertIn("Agent(fazan-judge)\n", reader.read_text(encoding="utf-8"), "it starts no copy of itself")
+        self.assertIn("\ntools: Read\nmodel: opus\n", judge.read_text(encoding="utf-8"), "the strong model looks nothing up")
+        self.assertIn(f'model = "{doctor.CHEAP}"', codex.read_text(encoding="utf-8"))
+        self.assertFalse((self.home / ".codex/agents/fazan-judge.toml").exists(), "there the model that the user talks to judges")
+        judge.write_text("old text for the agent fazan-researcher", encoding="utf-8")
+        reader.write_text("my own agent", encoding="utf-8")
+        out = self.run_kit("setup")[1]
+        self.assertIn("\nmodel: opus\n", judge.read_text(encoding="utf-8"), "an older one is replaced")
+        self.assertIn(f"LEFT ALONE: {reader}", out)
+        self.run_kit("setup", "--remove")
+        self.assertEqual((judge.exists(), codex.exists(), reader.read_text(encoding="utf-8")), (False, False, "my own agent"))
+
     def test_a_folder_of_the_user_is_left_alone(self) -> None:
         own = self.home / ".agents" / "skills" / "fazan-legal-sources"
         own.mkdir(parents=True)

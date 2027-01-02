@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import tempfile
@@ -44,14 +45,15 @@ CHEAP = "gpt-6-luna"  # what the helper runs on in Codex; in Claude Code its own
 
 
 def helper_files() -> dict[str, str]:
-    """The helper agent, in the form of each program that can start one: {path below the home folder: content}. It does the research on a cheap
-    model and in a context of its own, so that the agent the user talks to reads only the result."""
+    """The helper agents, in the form of each program that can start them: {path below the home folder: content}. One does the research on a cheap
+    model and in a context of its own, so that the agent the user talks to reads only the result. The other is a strong model that sees only a
+    question and the answer found, and says whether another rule is nearer. In Codex the model that the user talks to does that."""
     packed = Path(__file__).resolve().parent / "agents"
-    text = next(iter((packed if packed.is_dir() else repo_root() / ".agents" / "agents").glob("fazan-researcher.md"))).read_text(encoding="utf-8")
-    _, head, body = text.split("---\n", 2)
+    texts = {file.stem: file.read_text(encoding="utf-8") for file in (packed if packed.is_dir() else repo_root() / ".agents" / "agents").glob("fazan-*.md")}
+    _, head, body = texts["fazan-researcher"].split("---\n", 2)
     told = dict(line.split(": ", 1) for line in head.splitlines())
     codex = "".join(f"{name} = {json.dumps(value, ensure_ascii=False)}\n" for name, value in (("name", told["name"]), ("description", told["description"]), ("model", CHEAP), ("model_reasoning_effort", told["effort"]), ("developer_instructions", body.strip())))
-    return {".claude/agents/fazan-researcher.md": text, ".codex/agents/fazan-researcher.toml": codex}
+    return {**{f".claude/agents/{name}.md": text for name, text in sorted(texts.items())}, ".codex/agents/fazan-researcher.toml": codex}
 
 
 def _setup_helper(remove: bool) -> None:
@@ -59,7 +61,7 @@ def _setup_helper(remove: bool) -> None:
         file = Path.home() / name
         if not file.parents[1].is_dir():  # that program is not here
             continue
-        ours = file.is_file() and 'fazan quotes' in file.read_text(encoding="utf-8")
+        ours = file.is_file() and re.search(r"fazan quotes|the agent fazan-researcher", file.read_text(encoding="utf-8"))
         if file.exists() and not ours:
             print(f"LEFT ALONE: {file} is your own")
         elif remove:

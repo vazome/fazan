@@ -54,7 +54,7 @@ def kit() -> None:
     KIT.mkdir(parents=True)
     shutil.copytree(ROOT / ".agents/skills", KIT / "skills")
     for name, text in doctor.helper_files().items():
-        (KIT / name).parent.mkdir(parents=True)
+        (KIT / name).parent.mkdir(parents=True, exist_ok=True)
         (KIT / name).write_text(text, encoding="utf-8")
     subprocess.run(["uv", "venv", "-q", KIT / "venv"], check=True)
     subprocess.run(["uv", "pip", "install", "-q", "--python", KIT / "venv/bin/python", ROOT], check=True)
